@@ -3,6 +3,71 @@
 This page lists the changes between releases, with the steps to take.
 Start from [Getting started](getting-started.md).
 
+## 0.5.0 to 0.6.0
+
+Source and binary break. The `boolean caseSensitive` search overloads are removed, and so is
+`searchPattern(String, SearchWhere.Anchor, boolean)`. Use the `SearchOptions` overloads instead,
+which take the same column and value plus a `SearchOptions` argument. Code compiled against
+0.5.0 throws `NoSuchMethodError` at run time until it is recompiled.
+
+The 27 removed members:
+
+- `Builder`: 12 `(String, String, boolean)` overloads: `whereContains`, `orWhereContains`,
+  `whereNotContains`, `orWhereNotContains`, `whereStartsWith`, `orWhereStartsWith`,
+  `whereNotStartsWith`, `orWhereNotStartsWith`, `whereEndsWith`, `orWhereEndsWith`,
+  `whereNotEndsWith` and `orWhereNotEndsWith`.
+- `EloquentBuilder`: the same 12 overloads.
+- `searchPattern(String, SearchWhere.Anchor, boolean)` on the query grammar, `SQLiteQueryGrammar`
+  and `PostgresQueryGrammar`.
+
+Migration steps:
+
+1. Replace `true` with `SearchOptions.caseSensitive()`.
+2. Replace `false` with `SearchOptions.DEFAULT`, or drop the argument, since the two-argument form
+   uses the default.
+3. When the flag is a variable, use `SearchOptions.DEFAULT.withCaseSensitive(flag)`.
+4. Recompile all code built against 0.5.0.
+5. If a custom grammar overrides `searchPattern`, move it to the `SearchOptions` form and mark it
+   `@Override`.
+
+```java
+import org.aristonis.diwan.database.query.SearchOptions;
+
+// 0.5.0
+query.whereContains("email", "@example", true);
+query.whereStartsWith("name", "A", false);
+
+// 0.6.0
+query.whereContains("email", "@example", SearchOptions.caseSensitive());
+query.whereStartsWith("name", "A");
+```
+
+Custom grammars need the same change. Before, a grammar overrode the boolean form:
+
+```java
+// 0.5.0
+@Override
+public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
+    return super.searchPattern(value, anchor, caseSensitive);
+}
+```
+
+After, it overrides the `SearchOptions` form:
+
+```java
+// 0.6.0
+@Override
+public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
+    return super.searchPattern(value, anchor, options);
+}
+```
+
+Warning: a class that still declares `searchPattern(String, SearchWhere.Anchor, boolean)` without
+`@Override` compiles against 0.6.0, but the method is never called. The builder calls the
+`SearchOptions` form, so the search runs through the inherited method instead. Delete the boolean
+method and declare the `SearchOptions` form with `@Override`, so the compiler checks it against the
+base signature.
+
 ## 0.3.0 to 0.4.0
 
 Source compatible. `index()` and `unique()` now return an `IndexDefinition` where they returned

@@ -128,7 +128,7 @@ treat the text as literal: `%`, `_` and `!` match themselves, never as wildcards
     List<Map<String, Object>> rows = query.table("users")
             .whereContains("name", userInput)            // the name holds the input, as typed
             .orWhereStartsWith("email", prefix)
-            .whereNotEndsWith("email", ".test", true)    // case-sensitive
+            .whereNotEndsWith("email", ".test", SearchOptions.caseSensitive())    // case-sensitive
             .get();
     ```
 
@@ -138,12 +138,13 @@ treat the text as literal: `%`, `_` and `!` match themselves, never as wildcards
     val rows = query.table("users")
         .whereContains("name", userInput)            // the name holds the input, as typed
         .orWhereStartsWith("email", prefix)
-        .whereNotEndsWith("email", ".test", true)    // case-sensitive
+        .whereNotEndsWith("email", ".test", SearchOptions.caseSensitive())    // case-sensitive
         .get()
     ```
 
-Each method takes `(column, value)` or `(column, value, caseSensitive)`. The flag defaults to
-`false`, as on `whereLike`. Each anchor has four forms: `whereContains`, `orWhereContains`,
+Each method takes `(column, value)` or `(column, value, options)`. The options default to
+`SearchOptions.DEFAULT`, a case-insensitive match; `SearchOptions.caseSensitive()` makes the match
+respect case. Each anchor has four forms: `whereContains`, `orWhereContains`,
 `whereNotContains` and `orWhereNotContains`, and the same for `StartsWith` and `EndsWith`.
 
 - A `null` value throws `IllegalArgumentException`.
@@ -153,7 +154,7 @@ Each method takes `(column, value)` or `(column, value, caseSensitive)`. The fla
 The value is bound as one parameter. Diwan escapes it first, with `!` as the escape character:
 `!` becomes `!!`, then `%` and `_` gain a `!` in front. The SQL depends on the database:
 
-| Database | Default (`caseSensitive` false) | `caseSensitive` true |
+| Database | Default options | `SearchOptions.caseSensitive()` |
 |---|---|---|
 | PostgreSQL | `col::text ilike ? escape '!'` | `col::text like ? escape '!'` |
 | SQLite | `col like ? escape '!'` | `col glob ?` |
@@ -644,7 +645,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `orWhereColumn` | `Builder` | Compares two columns for equality (`orWhereColumn` joins with OR). | `q.orWhereColumn("a", "b")` |
 | `whereNotExists` `orWhereExists` `orWhereNotExists` | `Builder` | Subquery EXISTS and NOT EXISTS conditions, with the `or` forms. | `q.whereNotExists(sub -> ...)` |
 | `whereNotLike` `orWhereLike` `orWhereNotLike` | `Builder` | Case-insensitive LIKE and NOT LIKE conditions, with the `or` forms. | `q.whereNotLike("name", "a%")` |
-| `whereContains` `whereStartsWith` `whereEndsWith`, with `or`, `Not` and `orNot` forms | `Builder` | Text search for user input, with the value always literal and an optional `caseSensitive` flag. | `q.whereContains("name", input)` |
+| `whereContains` `whereStartsWith` `whereEndsWith`, with `or`, `Not` and `orNot` forms | `Builder` | Text search for user input, with the value always literal and an optional `SearchOptions` argument. | `q.whereContains("name", input)` |
 | `orWhereAll` `orWhereAny` `orWhereNone` | `Builder` | `or` groups over several columns: every column equals the value (`All`), at least one (`Any`), or none (`None`). | `q.orWhereAny(cols, "x")` |
 | `whereDay` `whereYear` `whereTime` `orWhereDate` `orWhereDay` `orWhereMonth` `orWhereYear` `orWhereTime` | `Builder` | Conditions on one part of a text date or time column: day, month, year or time (and the date part with `orWhereDate`), compared with `=`. The `or` forms join with OR. | `q.whereYear("created_at", 2026)` |
 | `whereIntegerInRaw` | `Builder` | A column is in a list of integers written into the SQL, not bound; an empty list matches no row. | `q.whereIntegerInRaw("id", List.of(1, 2))` |
