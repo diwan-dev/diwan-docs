@@ -72,6 +72,7 @@ Override these methods to change the defaults:
 | `uniqueIdKind()` | `UniqueIdKind.NONE`; `UUID` (version 7) or `ULID` generates the key on insert |
 | `perPage()` | the page size for `paginate()` with no argument |
 | `softDeletes()`, `deletedAtColumn()` | off, `deleted_at` |
+| `compositeKey()` | empty; a non-empty list makes the key composite, see [Composite keys](#composite-keys) |
 | `attributeEncrypter()` | no encrypter (an `encrypted` cast on a non-null value then fails) |
 | `attributeHasher()` | no hasher (a `hashed` cast on a non-null value then fails) |
 
@@ -556,6 +557,109 @@ limit (999 on SQLite before 3.32).
 To build models for tests and seeding, see [factories](factories.md): `Factory` makes, creates or inserts
 models from a definition you write.
 
+## Composite keys
+
+Use a composite key when the table is keyed by two or more columns together, such as a price row
+keyed by a product and a level. Override `compositeKey()` and return the columns:
+
+=== "Java"
+    ```java
+    public class ProductLevelPrice extends Model {
+        @Override
+        protected List<String> compositeKey() { return List.of("product_id", "level_id"); }
+    }
+
+    ProductLevelPrice price = prices.find(CompositeKey.of(7, 3));
+    price.getKey();            // CompositeKey.of(7, 3)
+    price.getKeyNames();       // ["product_id", "level_id"]
+    price.isCompositeKey();    // true
+    ```
+=== "Kotlin"
+    ```kotlin
+    class ProductLevelPrice : Model() {
+        override fun compositeKey(): List<String> = listOf("product_id", "level_id")
+    }
+
+    val price = prices.find(CompositeKey.of(7, 3))
+    price.key                  // CompositeKey.of(7, 3)
+    price.keyNames             // ["product_id", "level_id"]
+    price.isCompositeKey       // true
+    ```
+
+The list needs at least two distinct, non-blank column names, or the model throws
+`IllegalArgumentException` when it is first used. Declare only `compositeKey()`: a model that also
+overrides `primaryKey()` to anything but `id` throws `IllegalStateException`. `getKeyNames()`
+returns the key columns of any model (an empty list when it has no key), and `isCompositeKey()`
+tells whether the key spans several columns.
+
+### The key value
+
+`getKey()` returns a `CompositeKey`. Build one with `CompositeKey.of(7, 3)`; the values follow the
+order of `compositeKey()`. Two keys are equal when they hold equal values in the same order, so a
+`CompositeKey` works in a `Set` or as a `Map` key. `size()`, `get(int)` and `values()` read its parts.
+
+### Read
+
+`find`, `findOrFail`, `findMany`, `whereKey`, `whereKeyNot` and `destroy` take a `CompositeKey`, or
+a collection of them, where a single-key model takes an id. A plain value, a key of the wrong
+size or `null` throws `IllegalArgumentException`.
+
+=== "Java"
+    ```java
+    prices.find(CompositeKey.of(7, 3));
+    prices.findMany(List.of(CompositeKey.of(7, 3), CompositeKey.of(8, 3)));
+    prices.query().whereKeyNot(CompositeKey.of(7, 3)).get();
+    prices.destroy(CompositeKey.of(7, 3));
+    ```
+=== "Kotlin"
+    ```kotlin
+    prices.find(CompositeKey.of(7, 3))
+    prices.findMany(listOf(CompositeKey.of(7, 3), CompositeKey.of(8, 3)))
+    prices.query().whereKeyNot(CompositeKey.of(7, 3)).get()
+    prices.destroy(CompositeKey.of(7, 3))
+    ```
+
+`findMany`, `destroy` and `fresh` on a collection split a large key list into several queries that
+stay under the binding limit. `whereKey` and `whereKeyNot` send one query, so a list that needs
+more bindings than the limit throws `IllegalArgumentException` and names the limit; use
+`findMany` or `destroy` for such a list.
+
+### Write
+
+`save()` inserts a new model with no generated key, so every key column needs a value. A null key
+column throws `IllegalStateException` and names the column, never its value. An update, `delete()`,
+a soft delete, `refresh()`, `fresh()`, `increment` and `touch` match each key column by the
+value it had when the model was loaded. A changed key column therefore updates the row you loaded,
+not a row that does not exist yet. `delete()` returns `false` for a model that is not stored.
+
+### Not available
+
+A composite key does not work with:
+
+- relations that use the composite key as the local, owner or parent key;
+- `chunkById`, `lazyById` and `cursorPaginate` with the default key (pass a single column);
+- `ModelKeys` and `foreignIdFor`;
+- `getForeignKey()`;
+- factories.
+
+`getKeyName()` throws `IllegalStateException` on a composite model; use `getKeyNames()`. Relations
+that name explicit non-key columns still work.
+
+### Example
+
+The `ProductLevelPrice` model above, on SQLite or PostgreSQL:
+
+```sql
+-- find(CompositeKey.of(7, 3)), bindings [7, 3]
+select * from "product_level_prices" where "product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ? limit 1
+
+-- findMany of two keys, bindings [7, 3, 8, 3]
+select * from "product_level_prices" where (("product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ?) or ("product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ?))
+
+-- save() after changing level_id, bindings [price, time, 7, original level]
+update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_id" = ? and "level_id" = ?
+```
+
 ## Query shortcuts
 
 `whereBelongsTo` filters the children of a parent through the `belongsTo` relation the child
@@ -757,6 +861,7 @@ page. `simplePaginate` and `cursorPaginate` work as on the query builder.
 - A `binary:uuid` or `binary:ulid` column must be `binary()`, a `where` clause on it takes the bytes from `BinaryIds`, and a stored value that is not 16 bytes surfaces as `InvalidCastException`.
 - Listeners and scopes belong to the class registered with `ModelQuery.of`; a subclass registered
   separately has its own list.
+- A composite key does not work with relations keyed on it, `chunkById`, `lazyById` and `cursorPaginate` on the default key, `ModelKeys`, `foreignIdFor`, `getForeignKey()` or factories; see [Composite keys](#composite-keys).
 
 See [Relations](relations.md) for relations, [Differences from Laravel](differences.md) and
 [Errors](errors.md).
@@ -776,6 +881,9 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `preventSilentlyDiscardingAttributes` | `Model` | Sets, for every model in the process, whether `fill` throws for keys it would otherwise drop silently. | `Model.preventSilentlyDiscardingAttributes(true)` |
 | `getFillable` `getGuarded` `isFillable` `isGuarded` `isUnguarded` `totallyGuarded` | `Model` | Mass assignment settings: the fillable and guarded keys, whether one key may be set, whether guarding is off on this thread, and whether the model allows no mass assignment at all. | `post.isFillable("title")` |
 | `getHidden` `getVisible` `setHidden` `setVisible` `makeHidden` `makeVisible` `getAppends` `setAppends` `append` `withoutAppends` | `Model` | Serialization lists: read or replace the hidden, visible and appended (computed) attributes, add to them (`makeHidden`, `append`), show hidden ones (`makeVisible`) or remove every appended one (`withoutAppends`). | `post.makeHidden("secret")` |
+| `compositeKey` | `Model` | The columns of a composite key, two or more; empty by default. Override it to make the key composite. | `protected List<String> compositeKey() { return List.of("product_id", "level_id"); }` |
+| `getKeyNames` `isCompositeKey` | `Model` | The key column names (empty with no key) and whether the key spans several columns. | `price.getKeyNames()` |
+| `CompositeKey.of` | `CompositeKey` | Builds a key from its values in column order; `size`, `get` and `values` read it back, and equal values make equal keys. | `CompositeKey.of(7, 3)` |
 | `getTable` `getKeyName` `getKeyType` `getIncrementing` `getQualifiedKeyName` `qualifyColumn` `getForeignKey` `getPerPage` `getUniqueIdKind` | `Model` | Model settings as the model resolves them: table, primary key name and type, whether the database assigns the key, the key qualified by table (`users.id`), a column qualified by table, the foreign key name other tables use for this model, the default page size and the unique id kind. | `post.getQualifiedKeyName()` |
 | `getConnection` `getConnectionName` `setConnection` `getQueryFactory` `newBaseQuery` | `Model` | Connection access: the model's connection and its name, binding the model to a query factory (`setConnection`), the factory it uses, and a new base query builder on the model's table. | `post.newBaseQuery().where("id", 1)` |
 | `Casts.instant` | `Casts` | A cast that stores an `Instant` whatever the model's timestamp format, for `Blueprint.instant` columns. Timestamp columns also need `TimestampFormat.INSTANT`. | `.put("sent_at", Casts.instant())` |

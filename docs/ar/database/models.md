@@ -66,6 +66,7 @@
 |---|---|
 | `table()` | الجمع بصيغة snake-case لاسم الصنف (`BlogPost` تعطي `blog_posts`) |
 | `primaryKey()` و`keyType()` و`incrementing()` | `id` و`int` و`true` |
+| `compositeKey()` | فارغة؛ قائمة غير فارغة تجعل المفتاح مركّبًا، انظر [المفاتيح المركبة](#المفاتيح-المركبة) |
 | `connectionName()` | الاتصال الافتراضي |
 | `timestamps()` و`createdAtColumn()` و`updatedAtColumn()` | مفعّلة، `created_at`، `updated_at` |
 | `timestampFormat()` و`dateFormat()` | نص UTC بصيغة `yyyy-MM-dd HH:mm:ss`؛ و`TimestampFormat.INSTANT` لأعمدة instant (لحظة زمنية محددة) |
@@ -507,6 +508,92 @@
 
 لبناء نماذج للاختبارات وتعبئة البيانات راجع [المصانع](factories.md): يبني `Factory` النماذج أو ينشئها أو يدرجها من تعريف تكتبه أنت.
 
+## المفاتيح المركبة
+
+استعمل مفتاحًا مركّبًا حين يُعرَّف الجدول بعمودين أو أكثر معًا، مثل صف سعر مفتاحه المنتج والمستوى. تجاوز `compositeKey()` وأعد الأعمدة:
+
+=== "Java"
+    ```java
+    public class ProductLevelPrice extends Model {
+        @Override
+        protected List<String> compositeKey() { return List.of("product_id", "level_id"); }
+    }
+
+    ProductLevelPrice price = prices.find(CompositeKey.of(7, 3));
+    price.getKey();            // CompositeKey.of(7, 3)
+    price.getKeyNames();       // ["product_id", "level_id"]
+    price.isCompositeKey();    // true
+    ```
+=== "Kotlin"
+    ```kotlin
+    class ProductLevelPrice : Model() {
+        override fun compositeKey(): List<String> = listOf("product_id", "level_id")
+    }
+
+    val price = prices.find(CompositeKey.of(7, 3))
+    price.key                  // CompositeKey.of(7, 3)
+    price.keyNames             // ["product_id", "level_id"]
+    price.isCompositeKey       // true
+    ```
+
+تحتاج القائمة إلى اسمي عمودين مختلفين على الأقل وغير فارغين، وإلا رمى النموذج `IllegalArgumentException` عند أول استعمال. صرّح بـ `compositeKey()` وحدها: النموذج الذي يتجاوز أيضًا `primaryKey()` إلى غير `id` يرمي `IllegalStateException`. تعيد `getKeyNames()` أعمدة مفتاح أي نموذج (قائمة فارغة إن لم يكن له مفتاح)، وتخبر `isCompositeKey()` هل يمتد المفتاح على عدة أعمدة.
+
+### قيمة المفتاح
+
+تعيد `getKey()` كائن `CompositeKey`. ابنِ واحدًا بـ `CompositeKey.of(7, 3)`؛ وتتبع القيم ترتيب `compositeKey()`. يتساوى مفتاحان حين يحملان قيمًا متساوية بالترتيب نفسه، فيصلح `CompositeKey` داخل `Set` أو مفتاحًا في `Map`. وتقرأ `size()` و`get(int)` و`values()` أجزاءه.
+
+### القراءة
+
+تأخذ `find` و`findOrFail` و`findMany` و`whereKey` و`whereKeyNot` و`destroy` كائن `CompositeKey`، أو مجموعة منها، حيث يأخذ نموذج المفتاح المفرد معرّفًا. وقيمة عادية أو مفتاح بحجم خاطئ أو `null` يرمي `IllegalArgumentException`.
+
+=== "Java"
+    ```java
+    prices.find(CompositeKey.of(7, 3));
+    prices.findMany(List.of(CompositeKey.of(7, 3), CompositeKey.of(8, 3)));
+    prices.query().whereKeyNot(CompositeKey.of(7, 3)).get();
+    prices.destroy(CompositeKey.of(7, 3));
+    ```
+=== "Kotlin"
+    ```kotlin
+    prices.find(CompositeKey.of(7, 3))
+    prices.findMany(listOf(CompositeKey.of(7, 3), CompositeKey.of(8, 3)))
+    prices.query().whereKeyNot(CompositeKey.of(7, 3)).get()
+    prices.destroy(CompositeKey.of(7, 3))
+    ```
+
+تقسّم `findMany` و`destroy` و`fresh` على مجموعة قائمة مفاتيح كبيرة إلى عدة استعلامات تبقى تحت حد الربط. أما `whereKey` و`whereKeyNot` فترسلان استعلامًا واحدًا، فقائمة تحتاج ربطًا أكثر من الحد ترمي `IllegalArgumentException` وتذكر الحد؛ استعمل `findMany` أو `destroy` لمثل هذه القائمة.
+
+### الكتابة
+
+يدرج `save()` نموذجًا جديدًا بلا مفتاح مولَّد، فيجب أن تحمل كل أعمدة المفتاح قيمة. عمود مفتاح null يرمي `IllegalStateException` ويذكر اسم العمود لا قيمته. أما التحديث و`delete()` والحذف الناعم و`refresh()` و`fresh()` و`increment` و`touch` فتطابق كل عمود مفتاح بالقيمة التي كانت له عند تحميل النموذج. لذلك يحدّث عمود المفتاح المتغيّر الصف الذي حمّلته، لا صفًّا غير موجود بعد. وتعيد `delete()` القيمة `false` لنموذج غير مخزَّن.
+
+### غير المتاح
+
+لا يعمل المفتاح المركّب مع:
+
+- العلاقات التي تستعمل المفتاح المركّب مفتاحًا محليًا أو للمالك أو للأب؛
+- `chunkById` و`lazyById` و`cursorPaginate` مع المفتاح الافتراضي (مرّر عمودًا واحدًا)؛
+- `ModelKeys` و`foreignIdFor`؛
+- `getForeignKey()`؛
+- المصانع.
+
+ترمي `getKeyName()` استثناء `IllegalStateException` على نموذج مركّب؛ استعمل `getKeyNames()`. والعلاقات التي تسمّي أعمدة صريحة ليست مفاتيح تبقى تعمل.
+
+### مثال
+
+نموذج `ProductLevelPrice` أعلاه، على SQLite أو PostgreSQL:
+
+```sql
+-- find(CompositeKey.of(7, 3)), bindings [7, 3]
+select * from "product_level_prices" where "product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ? limit 1
+
+-- findMany of two keys, bindings [7, 3, 8, 3]
+select * from "product_level_prices" where (("product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ?) or ("product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ?))
+
+-- save() after changing level_id, bindings [price, time, 7, original level]
+update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_id" = ? and "level_id" = ?
+```
+
 ## اختصارات الاستعلام
 
 تصفّي `whereBelongsTo` أبناء أب عبر علاقة `belongsTo` التي يعلنها الابن. من دون اسم تستعمل اسم صنف الأب بصيغة camel case، فيكون `user` للصنف `User`. مع R8 أو أي إعادة تسمية أخرى، مرّر اسم العلاقة:
@@ -692,6 +779,7 @@
 - لا تقوم Diwan بأي تجزئة. العمود المجزَّأ يجب أن يكون نصيًّا، وcast من نوع `hashed` يقبل `String` فقط، وفشل الـ hasher يظهر على هيئة `InvalidCastException`.
 - عمود `binary:uuid` أو `binary:ulid` يجب أن يكون `binary()`، وجملة `where` عليه تأخذ البايتات من `BinaryIds`، والقيمة المخزَّنة التي ليست 16 بايت تظهر على هيئة `InvalidCastException`.
 - تنتمي الـ listeners والـ scopes إلى الصنف المسجَّل عبر `ModelQuery.of`؛ والصنف الفرعي المسجَّل منفصلًا له قائمته الخاصة.
+- لا يعمل المفتاح المركّب مع العلاقات المبنية عليه، ولا مع `chunkById` و`lazyById` و`cursorPaginate` على المفتاح الافتراضي، ولا `ModelKeys` و`foreignIdFor` و`getForeignKey()` والمصانع؛ انظر [المفاتيح المركبة](#المفاتيح-المركبة).
 
 انظر [العلاقات](relations.md) و[الفروق عن Laravel](differences.md) و[الأخطاء](errors.md).
 
@@ -760,3 +848,6 @@
 | `hasMorePages` | `ModelPage`, `SimpleModelPage` | تعيد هل تليها صفحة. | `page.hasMorePages()` |
 | `currentPage` `lastPage` | `ModelPage`, `SimpleModelPage` | أرقام الصفحات في كائن الصفحة: الصفحة الحالية بدءًا من 1، والصفحة الأخيرة. | `page.lastPage()` |
 | `nextCursor` `previousCursor` | `CursorModelPage` | تعيدان cursor الصفحة التالية أو السابقة. | `page.nextCursor()` |
+| `compositeKey` | `Model` | أعمدة المفتاح المركّب، اثنان أو أكثر؛ فارغة افتراضيًا. تجاوزها لجعل المفتاح مركّبًا. | `protected List<String> compositeKey() { return List.of("product_id", "level_id"); }` |
+| `getKeyNames` `isCompositeKey` | `Model` | أسماء أعمدة المفتاح (فارغة بلا مفتاح) وهل يمتد المفتاح على عدة أعمدة. | `price.getKeyNames()` |
+| `CompositeKey.of` | `CompositeKey` | تبني مفتاحًا من قيمه بترتيب الأعمدة؛ وتقرأ `size` و`get` و`values` أجزاءه، والقيم المتساوية تعطي مفاتيح متساوية. | `CompositeKey.of(7, 3)` |
