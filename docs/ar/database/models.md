@@ -567,15 +567,84 @@
 
 يدرج `save()` نموذجًا جديدًا بلا مفتاح مولَّد، فيجب أن تحمل كل أعمدة المفتاح قيمة. عمود مفتاح null يرمي `IllegalStateException` ويذكر اسم العمود لا قيمته. أما التحديث و`delete()` والحذف الناعم و`refresh()` و`fresh()` و`increment` و`touch` فتطابق كل عمود مفتاح بالقيمة التي كانت له عند تحميل النموذج. لذلك يحدّث عمود المفتاح المتغيّر الصف الذي حمّلته، لا صفًّا غير موجود بعد. وتعيد `delete()` القيمة `false` لنموذج غير مخزَّن.
 
+### المصانع
+
+يبني المصنع نموذجًا مركّبًا من صف يحمل كل أعمدة المفتاح. تعيد `make()` النموذج غير محفوظ، وتخزّنه `create()`، وبعدها تعيد `getKey()` كائن `CompositeKey`.
+
+=== "Java"
+    ```java
+    Factory<ProductLevelPrice> factory = Factory.of(ProductLevelPrice.QUERY.on(db),
+        () -> row("product_id", 7, "level_id", 3, "price", 1200));
+
+    ProductLevelPrice draft = factory.make();    // not stored
+    ProductLevelPrice price = factory.create();  // stored
+    price.getKey();                              // CompositeKey.of(7, 3)
+    ```
+=== "Kotlin"
+    ```kotlin
+    val factory = Factory.of(ProductLevelPrice.QUERY.on(db)) {
+        row("product_id", 7, "level_id", 3, "price", 1200)
+    }
+
+    val draft = factory.make()      // not stored
+    val price = factory.create()    // stored
+    price.key                       // CompositeKey.of(7, 3)
+    ```
+
+صف ينقصه عمود مفتاح يفشل عند الحفظ برسالة `Cannot insert model`. وتعيد `raw()` الصف كما هو ولا تبني نموذجًا.
+
+### التصفح بالصفحات
+
+تقسّم `chunkById` و`lazyById` على نموذج مركّب الصفحات بكل أعمدة المفتاح بالترتيب. وتفعل `cursorPaginate` الشيء نفسه حين لا يحمل الاستعلام ترتيبًا، فترتّب بكل أعمدة المفتاح المؤهَّلة. وعلى الباني الأساسي تقبل `chunkById` و`chunkByIdDesc` و`eachById` و`lazyById` و`lazyByIdDesc` أيضًا `List<String>` من الأعمدة:
+
+=== "Java"
+    ```java
+    prices.query().chunkById(100, batch -> { /* ... */ return true; });
+
+    db.table("product_level_prices").chunkById(100, rows -> { /* ... */ return true; },
+        Arrays.asList("product_id", "level_id"));
+    ```
+=== "Kotlin"
+    ```kotlin
+    prices.query().chunkById(100) { batch -> /* ... */ true }
+
+    db.table("product_level_prices").chunkById(100, { rows -> /* ... */ true },
+        listOf("product_id", "level_id"))
+    ```
+
+تحتاج القائمة إلى اسم واحد على الأقل، بلا اسم null أو فارغ أو مكرر، وإلا رمت الدالة `IllegalArgumentException`. والصفحة الثانية من الاستعلام أعلاه هي:
+
+```sql
+select * from "product_level_prices" where "product_id" >= ? and ("product_id" > ? or ("product_id" = ? and ("level_id" > ?))) order by "product_id" asc, "level_id" asc limit 100
+```
+
+تربط الصفحة 2n قيمة على الأكثر لعدد n من أعمدة المفتاح. والصفحة داخل مجموعة كبيرة من العمود الأول تمسح بقية تلك المجموعة. وإذا حمل آخر صف في صفحة جزء مفتاح null توقف التشغيل بخطأ يذكر الجدول والعمود.
+
+يجب أن تكون أعمدة المفتاح الممرَّرة إلى صيغ القائمة فريدة لكل صف مجتمعةً، فاجعل المفتاح الأساسي آخر القائمة. ويحتاج `cursorPaginate` المركّب إلى أعمدة مفتاح NOT NULL.
+
+### التجميعات
+
+تعمل `loadCount` و`loadSum` و`loadMax` و`loadAggregate` على نموذج مركّب وعلى مجموعة منها. ويجب أن تسمّي العلاقة أعمدة صريحة. تُقرأ المفاتيح على دفعات، باستعلام لكل دفعة، ويُتخطّى النموذج الذي فيه جزء مفتاح null.
+
+=== "Java"
+    ```java
+    price.loadCount("items");
+    collection.loadSum("items", "quantity");
+    ```
+=== "Kotlin"
+    ```kotlin
+    price.loadCount("items")
+    collection.loadSum("items", "quantity")
+    ```
+
 ### غير المتاح
 
 لا يعمل المفتاح المركّب مع:
 
 - العلاقات التي تستعمل المفتاح المركّب مفتاحًا محليًا أو للمالك أو للأب؛
-- `chunkById` و`lazyById` و`cursorPaginate` مع المفتاح الافتراضي (مرّر عمودًا واحدًا)؛
+- سمة من نوع نموذج أو مصنع في مصنع، و`for` و`has` في المصنع؛
 - `ModelKeys` و`foreignIdFor`؛
-- `getForeignKey()`؛
-- المصانع.
+- `getForeignKey()`.
 
 ترمي `getKeyName()` استثناء `IllegalStateException` على نموذج مركّب؛ استعمل `getKeyNames()`. والعلاقات التي تسمّي أعمدة صريحة ليست مفاتيح تبقى تعمل.
 
@@ -769,7 +838,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
     ```
 
 تقسّم `chunk` الصفوف بالإزاحة (offset)، فاستعمل `chunkById` حين تتغيّر الصفوف أثناء الحلقة. أغلق `cursor()` دائمًا: المفتوح يحتفظ باتصاله.
-يرفض الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) الـ eager loads؛ أمّا `lazy()` فتحمّلها لكل صفحة. و`simplePaginate` و`cursorPaginate` تعملان كما في query builder (باني الاستعلامات).
+يرفض الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) الـ eager loads؛ أمّا `lazy()` فتحمّلها لكل صفحة. و`simplePaginate` و`cursorPaginate` تعملان كما في query builder (باني الاستعلامات). وعلى نموذج بمفتاح مركّب تقسّم الصفحات بكل أعمدة المفتاح؛ انظر [التصفح بالصفحات](#التصفح-بالصفحات).
 
 ## الحدود
 
@@ -779,7 +848,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 - لا تقوم Diwan بأي تجزئة. العمود المجزَّأ يجب أن يكون نصيًّا، وcast من نوع `hashed` يقبل `String` فقط، وفشل الـ hasher يظهر على هيئة `InvalidCastException`.
 - عمود `binary:uuid` أو `binary:ulid` يجب أن يكون `binary()`، وجملة `where` عليه تأخذ البايتات من `BinaryIds`، والقيمة المخزَّنة التي ليست 16 بايت تظهر على هيئة `InvalidCastException`.
 - تنتمي الـ listeners والـ scopes إلى الصنف المسجَّل عبر `ModelQuery.of`؛ والصنف الفرعي المسجَّل منفصلًا له قائمته الخاصة.
-- لا يعمل المفتاح المركّب مع العلاقات المبنية عليه، ولا مع `chunkById` و`lazyById` و`cursorPaginate` على المفتاح الافتراضي، ولا `ModelKeys` و`foreignIdFor` و`getForeignKey()` والمصانع؛ انظر [المفاتيح المركبة](#المفاتيح-المركبة).
+- لا يعمل المفتاح المركّب مع العلاقات المبنية عليه، ولا `ModelKeys` و`foreignIdFor` و`getForeignKey()`، ولا `for` و`has` في المصنع، ولا سمة مصنع من نوع نموذج؛ انظر [المفاتيح المركبة](#المفاتيح-المركبة).
 
 انظر [العلاقات](relations.md) و[الفروق عن Laravel](differences.md) و[الأخطاء](errors.md).
 

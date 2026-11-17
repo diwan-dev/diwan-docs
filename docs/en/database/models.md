@@ -632,15 +632,95 @@ a soft delete, `refresh()`, `fresh()`, `increment` and `touch` match each key co
 value it had when the model was loaded. A changed key column therefore updates the row you loaded,
 not a row that does not exist yet. `delete()` returns `false` for a model that is not stored.
 
+### Factories
+
+A factory builds a composite model from a row that holds every key column. `make()` returns the
+model unsaved, and `create()` stores it, after which `getKey()` returns the `CompositeKey`.
+
+=== "Java"
+    ```java
+    Factory<ProductLevelPrice> factory = Factory.of(ProductLevelPrice.QUERY.on(db),
+        () -> row("product_id", 7, "level_id", 3, "price", 1200));
+
+    ProductLevelPrice draft = factory.make();    // not stored
+    ProductLevelPrice price = factory.create();  // stored
+    price.getKey();                              // CompositeKey.of(7, 3)
+    ```
+=== "Kotlin"
+    ```kotlin
+    val factory = Factory.of(ProductLevelPrice.QUERY.on(db)) {
+        row("product_id", 7, "level_id", 3, "price", 1200)
+    }
+
+    val draft = factory.make()      // not stored
+    val price = factory.create()    // stored
+    price.key                       // CompositeKey.of(7, 3)
+    ```
+
+A row without a key column fails at save with the `Cannot insert model` message. `raw()` returns
+the row as it is and builds no model.
+
+### Paging
+
+`chunkById` and `lazyById` on a composite model page by every key column in order. `cursorPaginate`
+does the same when the query has no order, ordering by every qualified key column. On the core
+builder, `chunkById`, `chunkByIdDesc`, `eachById`, `lazyById` and `lazyByIdDesc` also take a
+`List<String>` of columns:
+
+=== "Java"
+    ```java
+    prices.query().chunkById(100, batch -> { /* ... */ return true; });
+
+    db.table("product_level_prices").chunkById(100, rows -> { /* ... */ return true; },
+        Arrays.asList("product_id", "level_id"));
+    ```
+=== "Kotlin"
+    ```kotlin
+    prices.query().chunkById(100) { batch -> /* ... */ true }
+
+    db.table("product_level_prices").chunkById(100, { rows -> /* ... */ true },
+        listOf("product_id", "level_id"))
+    ```
+
+The list needs at least one name, with no null, blank or duplicate name, or the call throws
+`IllegalArgumentException`. The second page of the query above is:
+
+```sql
+select * from "product_level_prices" where "product_id" >= ? and ("product_id" > ? or ("product_id" = ? and ("level_id" > ?))) order by "product_id" asc, "level_id" asc limit 100
+```
+
+A page binds at most 2n values for n key columns. A page inside one large group of the first
+column scans the rest of that group. If the last row of a page has a null key part, the run stops
+with an error that names the table and the column.
+
+The key columns passed to the list forms must be unique per row together, so end the list with the
+primary key. A composite `cursorPaginate` needs NOT NULL key columns.
+
+### Aggregates
+
+`loadCount`, `loadSum`, `loadMax` and `loadAggregate` work on a composite model and on a
+collection of them. The relation must name explicit columns. The keys are read in chunks, one
+query per chunk, and a model with a null key part is skipped.
+
+=== "Java"
+    ```java
+    price.loadCount("items");
+    collection.loadSum("items", "quantity");
+    ```
+=== "Kotlin"
+    ```kotlin
+    price.loadCount("items")
+    collection.loadSum("items", "quantity")
+    ```
+
 ### Not available
 
 A composite key does not work with:
 
 - relations that use the composite key as the local, owner or parent key;
-- `chunkById`, `lazyById` and `cursorPaginate` with the default key (pass a single column);
+- a model-valued or factory-valued attribute of a factory, and factory `for` and `has`;
 - `ModelKeys` and `foreignIdFor`;
-- `getForeignKey()`;
-- factories.
+- `getForeignKey()`.
 
 `getKeyName()` throws `IllegalStateException` on a composite model; use `getKeyNames()`. Relations
 that name explicit non-key columns still work.
@@ -847,7 +927,8 @@ or Gson, implement `JsonCodec` and return it from `jsonCodec()`.
 
 `chunk` pages by offset, so use `chunkById` when rows change during the loop. Always close a
 `cursor()`: an open one keeps its connection. A cursor refuses eager loads; `lazy()` loads them per
-page. `simplePaginate` and `cursorPaginate` work as on the query builder.
+page. `simplePaginate` and `cursorPaginate` work as on the query builder. On a model with a
+composite key they page by every key column; see [Paging](#paging).
 
 ## Limits
 
@@ -861,7 +942,7 @@ page. `simplePaginate` and `cursorPaginate` work as on the query builder.
 - A `binary:uuid` or `binary:ulid` column must be `binary()`, a `where` clause on it takes the bytes from `BinaryIds`, and a stored value that is not 16 bytes surfaces as `InvalidCastException`.
 - Listeners and scopes belong to the class registered with `ModelQuery.of`; a subclass registered
   separately has its own list.
-- A composite key does not work with relations keyed on it, `chunkById`, `lazyById` and `cursorPaginate` on the default key, `ModelKeys`, `foreignIdFor`, `getForeignKey()` or factories; see [Composite keys](#composite-keys).
+- A composite key does not work with relations keyed on it, `ModelKeys`, `foreignIdFor`, `getForeignKey()`, factory `for` and `has`, or a model-valued factory attribute; see [Composite keys](#composite-keys).
 
 See [Relations](relations.md) for relations, [Differences from Laravel](differences.md) and
 [Errors](errors.md).
