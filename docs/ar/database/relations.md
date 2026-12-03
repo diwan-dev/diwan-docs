@@ -340,6 +340,56 @@
 تحفظ `push()` النموذج ثم كل علاقة محمّلة تحته، بالعمق أولًا. تعيد `false` عند أول حفظ فاشل ولا تفتح transaction (معاملة). وتضبط `chaperone("post")`
 على `hasMany` الأب في كل ابن بلا استعلام.
 
+## المفاتيح المركبة
+
+تقبل `hasOne` و`hasMany` و`belongsTo` قائمة أعمدة مفاتيح بدل اسم عمود واحد. استعملها حين يُعرَّف الأب أو الجدول المرتبط بأكثر من عمود:
+
+=== "Java"
+    ```java
+    public HasMany<PriceNote> notes() {
+        return hasMany(PriceNote.class, Arrays.asList("product_id", "level_id"), Arrays.asList("product_id", "level_id"));
+    }
+
+    public BelongsTo<ProductLevel> price() {
+        return belongsTo(ProductLevel.class, Arrays.asList("product_id", "level_id"), Arrays.asList("product_id", "level_id"));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    fun notes(): HasMany<PriceNote> {
+        return hasMany(PriceNote::class.java, listOf("product_id", "level_id"), listOf("product_id", "level_id"))
+    }
+
+    fun price(): BelongsTo<ProductLevel> {
+        return belongsTo(ProductLevel::class.java, listOf("product_id", "level_id"), listOf("product_id", "level_id"))
+    }
+    ```
+
+تُقرن الأعمدة بالموضع: العمود الأجنبي الأول بالعمود المحلي (أو عمود المالك) الأول، والثاني بالثاني، وهكذا. يجب تمرير القائمتين، ويجب أن تحملا العدد نفسه من الأسماء، ولا تحتويان اسمًا فارغًا أو مكررًا. والقائمة المكوّنة من عنصر واحد تتصرف كالصيغة `String`. وصيغة القائمة تعمل على أي نموذج، لا على نموذج بمفتاح مركّب فقط. مثلًا، يمكن لنموذج `Shipment` بمفتاح أساسي مفرد أن يشير إلى `Port` عبر `port_country` و`port_code`، حين يكون `(country, code)` فريدًا في جدول `ports`.
+
+ما يعمل مع قائمة المفاتيح:
+
+- القراءة الكسولة والتحميل المسبق بـ `with`. ينفّذ التحميل المسبق استعلامًا واحدًا لكل دفعة من المفاتيح.
+- `has` و`whereHas` و`doesntHave` و`withCount` و`withSum` و`withExists`.
+- `make` و`save` و`saveMany` و`create` و`createMany`. تُملأ كل الأعمدة الأجنبية من الأب.
+- `withDefault` و`associate(model)` و`dissociate()`.
+- `touch` و`touches`.
+- `forParent` و`has` في المصنع.
+
+القيمة null في أي جزء من المفتاح تعني أنه لا يوجد مفتاح. لا يُنفَّذ أي استعلام، وتكون العلاقة فارغة أو تعيد نموذج `withDefault`. والكتابة عبر علاقة أبوها فيه جزء مفتاح فارغ ترمي `IllegalStateException` تسمي العمود وتطلب حفظ الأب أولًا.
+
+تُرفض بـ `IllegalStateException`:
+
+- `latestOfMany` و`oldestOfMany` و`ofMany`؛
+- `chaperone()` بلا اسم (`chaperone("post")` يعمل)؛
+- `associate(Object id)`، لأنها تأخذ معرّفًا واحدًا؛
+- `whereBelongsTo`؛
+- `getForeignKeyName()` و`getLocalKeyName()` و`getOwnerKeyName()` وصيغها المؤهلة.
+
+تبقى `getParentKey()` تعمل وتعيد `CompositeKey`، أو `null` عندما يكون أحد أجزاء المفتاح `null`.
+
+الصيغ التي تُسقط مفتاحًا (`hasOne(Class)` و`hasMany(Class)` وصيغ `hasOne` و`hasMany` و`belongsTo` ذات الوسيطين) تأخذ المفتاح الناقص من عمود مفتاح واحد: عمود الأب في `hasOne` و`hasMany`، وعمود المالك في `belongsTo`. وتُرفض عندما يكون لذلك النموذج مفتاح مركّب: مرّر القوائم أو سمِّ كل عمود. و`belongsToMany` والعلاقات عبر وسيط وmorph لا تأخذ قوائم مفاتيح.
+
 ## الأداء وR8
 
 - أنشئ فهرسًا (index) لكل مفتاح أجنبي في الأبناء تستعمله `has` و`whereHas` و`withCount` و`load*`. كل واحدة تنفّذ استعلامًا فرعيًا مترابطًا لكل صف خارجي.

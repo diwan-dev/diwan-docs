@@ -641,7 +641,7 @@ select * from "product_level_prices" where "product_id" >= ? and ("product_id" >
 
 لا يعمل المفتاح المركّب مع:
 
-- العلاقات التي تستعمل المفتاح المركّب مفتاحًا محليًا أو للمالك أو للأب؛
+- العلاقات التي تستعمل المفتاح المركّب مفتاحًا محليًا أو للمالك أو للأب، إلا `hasOne` و`hasMany` و`belongsTo` المعرّفة بقوائم مفاتيح، فهي تعمل؛ انظر [المفاتيح المركبة](relations.md#المفاتيح-المركبة)؛
 - سمة من نوع نموذج أو مصنع في مصنع، و`for` و`has` في المصنع؛
 - `ModelKeys` و`foreignIdFor`؛
 - `getForeignKey()`.
@@ -848,7 +848,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 - لا تقوم Diwan بأي تجزئة. العمود المجزَّأ يجب أن يكون نصيًّا، وcast من نوع `hashed` يقبل `String` فقط، وفشل الـ hasher يظهر على هيئة `InvalidCastException`.
 - عمود `binary:uuid` أو `binary:ulid` يجب أن يكون `binary()`، وجملة `where` عليه تأخذ البايتات من `BinaryIds`، والقيمة المخزَّنة التي ليست 16 بايت تظهر على هيئة `InvalidCastException`.
 - تنتمي الـ listeners والـ scopes إلى الصنف المسجَّل عبر `ModelQuery.of`؛ والصنف الفرعي المسجَّل منفصلًا له قائمته الخاصة.
-- لا يعمل المفتاح المركّب مع العلاقات المبنية عليه، ولا `ModelKeys` و`foreignIdFor` و`getForeignKey()`، ولا `for` و`has` في المصنع، ولا سمة مصنع من نوع نموذج؛ انظر [المفاتيح المركبة](#المفاتيح-المركبة).
+- لا يعمل المفتاح المركّب مع العلاقات المبنية عليه، إلا `hasOne` و`hasMany` و`belongsTo` المعرّفة بقوائم مفاتيح، فهي تعمل؛ انظر [المفاتيح المركبة](relations.md#المفاتيح-المركبة). ولا يعمل مع `ModelKeys` و`foreignIdFor` و`getForeignKey()`، ولا مع `for` و`has` في المصنع، ولا مع سمة مصنع من نوع نموذج.
 
 انظر [العلاقات](relations.md) و[الفروق عن Laravel](differences.md) و[الأخطاء](errors.md).
 

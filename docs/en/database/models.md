@@ -717,7 +717,8 @@ query per chunk, and a model with a null key part is skipped.
 
 A composite key does not work with:
 
-- relations that use the composite key as the local, owner or parent key;
+- relations that use the composite key as the local, owner or parent key, except `hasOne`, `hasMany`
+  and `belongsTo` declared with key lists, which work; see [Composite keys](relations.md#composite-keys);
 - a model-valued or factory-valued attribute of a factory, and factory `for` and `has`;
 - `ModelKeys` and `foreignIdFor`;
 - `getForeignKey()`.
@@ -942,7 +943,7 @@ composite key they page by every key column; see [Paging](#paging).
 - A `binary:uuid` or `binary:ulid` column must be `binary()`, a `where` clause on it takes the bytes from `BinaryIds`, and a stored value that is not 16 bytes surfaces as `InvalidCastException`.
 - Listeners and scopes belong to the class registered with `ModelQuery.of`; a subclass registered
   separately has its own list.
-- A composite key does not work with relations keyed on it, `ModelKeys`, `foreignIdFor`, `getForeignKey()`, factory `for` and `has`, or a model-valued factory attribute; see [Composite keys](#composite-keys).
+- A composite key does not work with relations keyed on it, except `hasOne`, `hasMany` and `belongsTo` declared with key lists; see [Composite keys](relations.md#composite-keys). It also does not work with `ModelKeys`, `foreignIdFor`, `getForeignKey()`, factory `for` and `has`, or a model-valued factory attribute.
 
 See [Relations](relations.md) for relations, [Differences from Laravel](differences.md) and
 [Errors](errors.md).
