@@ -393,7 +393,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-عند deadlock (تعانق) أو فشل serialization (تحويل النموذج إلى map أو JSON) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد أبدًا لأنه قد يكون نجح. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `IllegalArgumentException`.
+عند deadlock (تعانق) أو فشل serialization (تحويل النموذج إلى map أو JSON) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد لأنه قد يكون نجح، إلا فشل serialization (حالة SQL ‏`40001`): فالخادم ألغى المعاملة بالفعل، فيُعاد تشغيل الـ callback. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `IllegalArgumentException`.
 
 ### الاتصالات المفقودة (lost connections)
 
@@ -447,6 +447,60 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 - الـ transaction الخارجية وحدها تأخذ مدة انتظار. و`transaction(...)` متداخلة مع `lockWait` ترمي `IllegalStateException`.
 - الـ transaction التي فُتحت خارج Diwan (transaction تملكها حاوية) لا تأخذ مدة انتظار.
 - يجب أن تكون المدة موجبة وبحدّ أقصى `Integer.MAX_VALUE` ميلي ثانية. والجزء الأصغر من ميلي ثانية يُقرَّب إلى 1 ms.
+
+### مستوى العزل والقراءة فقط (isolation level and read-only)
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.database.TransactionIsolation;
+    import org.aristonis.diwan.database.TransactionOptions;
+
+    // A report that needs one snapshot of the data from start to end.
+    db.transaction(tx -> buildReport(tx),
+            TransactionOptions.isolation(TransactionIsolation.REPEATABLE_READ).withReadOnly());
+
+    // Read-only alone: the transaction refuses writes.
+    db.transaction(tx -> loadSummary(tx), TransactionOptions.readOnly());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.database.TransactionIsolation
+    import org.aristonis.diwan.database.TransactionOptions
+
+    // A report that needs one snapshot of the data from start to end.
+    db.transaction({ tx -> buildReport(tx) },
+        TransactionOptions.isolation(TransactionIsolation.REPEATABLE_READ).withReadOnly())
+
+    // Read-only alone: the transaction refuses writes.
+    db.transaction({ tx -> loadSummary(tx) }, TransactionOptions.readOnly())
+    ```
+
+المستويات هي `READ_COMMITTED` و`REPEATABLE_READ` و`SERIALIZABLE`. وبلا مستوى يُطبَّق الافتراضي في قاعدة البيانات.
+
+| قاعدة البيانات | مستوى العزل | القراءة فقط |
+|---|---|---|
+| PostgreSQL | تعمل الـ transaction بالمستوى الذي تطلبه. | قراءة فقط طوال الـ transaction. ولا يبقى شيء مضبوطًا على الاتصال بعدها. |
+| SQLite | دائمًا serializable، فكل مستوى مقبول. | تُرفض الكتابة طوال مدة الـ transaction. |
+| Android | دائمًا serializable، فكل مستوى مقبول. | تُرفض الكتابة طوال مدة الـ transaction، كما في SQLite. |
+
+- الـ transaction الخارجية وحدها تأخذ مستوى عزل أو قراءة فقط. و`transaction(...)` متداخلة تطلب أيًّا منهما ترمي `IllegalStateException`.
+- داخل transaction لم يفتحها Diwan (transaction تملكها حاوية) يُرفض طلب أيٍّ منهما بالطريقة نفسها.
+- `beginTransaction()` لا تحمل أي إعدادات.
+- المشغّل (driver) الذي لا يستطيع تطبيق المستوى أو القراءة فقط يرمي `UnsupportedOperationException`.
+- تجتمع الإعدادات مع انتظار القفل (lock wait) ومع المحاولات (attempts)، مثل
+  `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE).withLockWait(Duration.ofSeconds(2)).withAttempts(3)`.
+
+**تحذير:** تحت `REPEATABLE_READ` أو `SERIALIZABLE` قد تفشّل PostgreSQL جملة، أو الـ `COMMIT` نفسه، بحالة SQL ‏`40001` (فشل serialization). ومع `attempts` يُعاد تشغيل الـ callback كله، حتى لو فشل الـ `COMMIT` بـ `40001`، لأن الخادم ألغى الـ transaction بالفعل. والآثار الخارجية خارج قاعدة البيانات، كاستدعاء HTTP أو بريد مُرسل، تتكرر.
+
+غير متاح:
+
+- خيارات على `beginTransaction()`.
+- مستوى عزل افتراضي لاتصال كامل.
+- `DEFERRABLE`.
+- `READ UNCOMMITTED`.
 
 ### afterCommit و afterRollback
 
@@ -656,3 +710,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 | `canDeferUntilCommit` | `Connection` | تخبر هل يمكن لـ `afterCommit(Runnable)` الانتظار حتى commit على هذا الاتصال. | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | تعيد اسم الاتصال الذي تستخدمه `connection()` في هذا الـ thread. | `db.getDefaultConnection()` |
 | `seed` | `DatabaseManager` | تشغّل seeder على الاتصال الافتراضي، خارج transaction. انظر [الـ Seeders](migrations.md). | `db.seed(UserSeeder::new)` |
+| `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | تضبط مستوى العزل للـ transaction الخارجية. `isolation(level)` تبدأ خيارات جديدة، و`withIsolation(level)` تغيّر نسخة. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |
+| `TransactionOptions.readOnly` `withReadOnly` | `TransactionOptions` | تجعل الـ transaction الخارجية للقراءة فقط. `readOnly()` تبدأ خيارات جديدة، و`withReadOnly()` تغيّر نسخة. | `TransactionOptions.readOnly()` |
+| `isolation` `isReadOnly` | `TransactionOptions` | تقرأ الإعدادات: المستوى كـ `Optional` (فارغ إن لم يُضبط)، وهل طُلبت القراءة فقط. | `options.isolation()` |
+| `READ_COMMITTED` `REPEATABLE_READ` `SERIALIZABLE` | `TransactionIsolation` | مستويات العزل التي يمكن للـ transaction أن تطلبها. انظر [مستوى العزل والقراءة فقط](#isolation-level-and-read-only). | `TransactionIsolation.REPEATABLE_READ` |

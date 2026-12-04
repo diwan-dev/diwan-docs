@@ -124,6 +124,21 @@ Warning: a class that still declares `searchPattern(String, SearchWhere.Anchor, 
 method and declare the `SearchOptions` form with `@Override`, so the compiler checks it against the
 base signature.
 
+### A serialization failure at commit is retried (breaking)
+
+With `attempts` above 1, a `COMMIT` that fails with SQL state `40001` (serialization failure) now
+runs the whole callback again, as a failed statement does. PostgreSQL raises it at commit under
+`SERIALIZABLE`, and it has already rolled the transaction back, so nothing was committed. Before,
+any failed `COMMIT` was thrown at once. Other commit failures, such as a lost connection, are still
+never retried. This changes documented behaviour, and no method is removed.
+
+Migration steps:
+
+1. Callbacks with side effects outside the database (an HTTP call, a message, a file) now repeat
+   on such a retry too. Move that work to an `afterCommit` callback, or make it safe to repeat.
+2. To keep the old behaviour for one transaction, run it with a single attempt: `transaction(cb)`
+   or `TransactionOptions.attempts(1)`, and handle the `40001` failure yourself.
+
 ## 0.3.0 to 0.4.0
 
 Source compatible. `index()` and `unique()` now return an `IndexDefinition` where they returned

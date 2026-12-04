@@ -411,7 +411,7 @@ To keep going after an expected failure, run the risky statement in a nested `tx
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is never retried, because it may have landed. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`.
+On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`.
 
 ### Lost connections
 
@@ -471,6 +471,62 @@ failure.
 - A transaction opened outside Diwan (a container transaction) gets no lock wait.
 - The duration must be positive and at most `Integer.MAX_VALUE` milliseconds. A smaller part of a
   millisecond rounds up to 1 ms.
+
+### Isolation level and read-only
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.database.TransactionIsolation;
+    import org.aristonis.diwan.database.TransactionOptions;
+
+    // A report that needs one snapshot of the data from start to end.
+    db.transaction(tx -> buildReport(tx),
+            TransactionOptions.isolation(TransactionIsolation.REPEATABLE_READ).withReadOnly());
+
+    // Read-only alone: the transaction refuses writes.
+    db.transaction(tx -> loadSummary(tx), TransactionOptions.readOnly());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.database.TransactionIsolation
+    import org.aristonis.diwan.database.TransactionOptions
+
+    // A report that needs one snapshot of the data from start to end.
+    db.transaction({ tx -> buildReport(tx) },
+        TransactionOptions.isolation(TransactionIsolation.REPEATABLE_READ).withReadOnly())
+
+    // Read-only alone: the transaction refuses writes.
+    db.transaction({ tx -> loadSummary(tx) }, TransactionOptions.readOnly())
+    ```
+
+The levels are `READ_COMMITTED`, `REPEATABLE_READ` and `SERIALIZABLE`. With no level, the database default applies.
+
+| Database | Isolation level | Read-only |
+|---|---|---|
+| PostgreSQL | The transaction runs at the level you ask for. | Read-only for the whole transaction. Nothing is left set on the connection afterwards. |
+| SQLite | Always serializable, so every level is accepted. | Writes are refused for the length of the transaction. |
+| Android | Always serializable, so every level is accepted. | Writes are refused for the length of the transaction, as on SQLite. |
+
+- Only the outermost transaction takes an isolation level or read-only. A nested `transaction(...)`
+  that asks for either throws `IllegalStateException`.
+- Inside a transaction that Diwan did not begin (a container transaction), asking for either is
+  refused the same way.
+- `beginTransaction()` carries no settings.
+- A driver that cannot apply the level or read-only throws `UnsupportedOperationException`.
+- The settings combine with a lock wait and with attempts, for example
+  `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE).withLockWait(Duration.ofSeconds(2)).withAttempts(3)`.
+
+**Warning:** under `REPEATABLE_READ` or `SERIALIZABLE`, PostgreSQL may fail a statement, or the `COMMIT` itself, with SQL state `40001` (a serialization failure). With `attempts`, the whole callback runs again, including when the `COMMIT` failed with `40001`, because the server has already rolled the transaction back. Side effects outside the database, such as an HTTP call or a sent email, repeat.
+
+Not available:
+
+- Options on `beginTransaction()`.
+- A default isolation level for a whole connection.
+- `DEFERRABLE`.
+- `READ UNCOMMITTED`.
 
 ### afterCommit and afterRollback
 
@@ -680,3 +736,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `canDeferUntilCommit` | `Connection` | Tells whether `afterCommit(Runnable)` can wait for a commit on this connection. | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | Returns the name of the connection `connection()` uses on this thread. | `db.getDefaultConnection()` |
 | `seed` | `DatabaseManager` | Runs a seeder with the default connection, outside a transaction. See [Seeders](migrations.md#seeders). | `db.seed(UserSeeder::new)` |
+| `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | Sets the isolation level of the outermost transaction. `isolation(level)` starts new options; `withIsolation(level)` changes a copy. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |
+| `TransactionOptions.readOnly` `withReadOnly` | `TransactionOptions` | Marks the outermost transaction read-only. `readOnly()` starts new options; `withReadOnly()` changes a copy. | `TransactionOptions.readOnly()` |
+| `isolation` `isReadOnly` | `TransactionOptions` | Read the settings back: the level as an `Optional` (empty when none was set), and whether read-only was asked for. | `options.isolation()` |
+| `READ_COMMITTED` `REPEATABLE_READ` `SERIALIZABLE` | `TransactionIsolation` | The isolation levels a transaction can ask for. See [Isolation level and read-only](#isolation-level-and-read-only). | `TransactionIsolation.REPEATABLE_READ` |
