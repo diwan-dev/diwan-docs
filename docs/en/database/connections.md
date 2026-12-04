@@ -413,6 +413,25 @@ To keep going after an expected failure, run the risky statement in a nested `tx
 
 On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is never retried, because it may have landed. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`.
 
+### Lost connections
+
+When the connection is lost (a network failure, a server restart or a failover; SQL state class `08`, or PostgreSQL `57P01`, `57P02`, `57P03` and `57P05`), a root call outside a transaction runs once more on a fresh connection from the pool. This applies only to reads: `select`, `selectOne`, `scalar` and the opening of a `cursor`, and only when the SQL starts with `SELECT`. Comments, spaces and an opening parenthesis before it are fine. `WITH ...` and `INSERT ... RETURNING` run through `select` are not run again, and neither is a read whose text holds a `;` followed by another statement (for example `select 1; insert ...`). A single trailing `;` is fine. The retry takes a fresh connection from the pool. After a failover the pool may hold other dead connections, so use a pool that checks a connection when it lends it (HikariCP does this by default), or the retry can fail too.
+
+The `BEGIN` that starts a transaction (`transaction`, `beginTransaction`) also runs once more. The callback still runs once. This helps only when starting the transaction reaches the server (for example when a lock wait is set). With a plain JDBC connection a stale connection usually shows up at the first statement inside the transaction, and a statement inside a transaction is never run again, so the transaction fails and the caller decides what to repeat.
+
+These are never run again:
+
+- Writes: `insert`, `update`, `delete`, `statement`, `affectingStatement` and `unprepared`, because the database may already have applied them.
+- Anything inside a transaction, a transaction scope or a thread bound to a transaction.
+- Statements inside `session(...)`, and `pretend`.
+- A commit or a rollback.
+- A failure to get a connection from the pool.
+- A cursor that fails after it opened.
+
+There is one run again only. If it fails too, the `QueryException` is the second failure, with the first attached as suppressed. Listeners see one `QueryExecuted` or one `QueryFailed` per call, and the query log has one entry.
+
+**Note:** because a read runs again once, a `SELECT` that changes data, for example one that calls a function with side effects such as `nextval`, can run twice. Run such a statement with `statement` or inside a transaction.
+
 ### Lock wait per transaction
 
 === "Java"

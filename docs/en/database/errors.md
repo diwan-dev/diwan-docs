@@ -32,7 +32,7 @@ A `QueryException` means the database refused a statement. It carries:
 | `UniqueConstraintViolationException` | A unique or primary key was broken. | Report a duplicate to the user, or use `upsert`. |
 | `ForeignKeyViolationException` | A foreign key was broken. | Insert the parent first, or delete the children. |
 | `QueryException` with `isConcurrencyFailure()` | Deadlock, serialization failure or busy database. | Run the work again with `transaction(callback, attempts)`. |
-| `QueryException` | Anything else the database refused: bad SQL, a missing table, a lost connection. | Read `sqlState()` and `getCause()`. |
+| `QueryException` | Anything else the database refused: bad SQL, a missing table, a lost connection. A read outside a transaction is run once more first; see [Lost connections](connections.md#lost-connections). | Read `sqlState()` and `getCause()`. |
 
 The subclasses extend `QueryException`, so one `catch` covers all of them. Catch the specific type first:
 
@@ -59,7 +59,7 @@ The subclasses extend `QueryException`, so one `catch` covers all of them. Catch
     }
     ```
 
-The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
+The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
 
 The `getCause()` of a `QueryException` is a `DriverException`. Its message has a fixed form:
 
@@ -146,7 +146,7 @@ index name, and the columns involved. From a `QueryException`, reach the driver 
 | `DWN-TXN-0001` | `CONCURRENCY` | A deadlock, a serialization failure or a busy database. Run the work again. |
 | `DWN-TXN-0002` | none | Reserved for a lock wait failure. No failure reports it yet. |
 | `DWN-TXN-0003` | `COMMIT_OUTCOME_UNKNOWN` | A commit failed on a lost connection, so it may have landed. Check the database. |
-| `DWN-CNX-0001` | `CONNECTION_LOST` | The connection to the database was lost. |
+| `DWN-CNX-0001` | `CONNECTION_LOST` | The connection to the database was lost. A read outside a transaction is run once more and a write is not repeated; see [Lost connections](connections.md#lost-connections). |
 | `DWN-QRY-0001` | `CANCELLED` | The statement was cancelled. |
 | `DWN-UNK-0000` | none | The driver did not recognise the failure. |
 

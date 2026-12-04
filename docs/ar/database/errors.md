@@ -32,7 +32,7 @@
 | `UniqueConstraintViolationException` | انكسر مفتاح فريد أو أساسي. | أخبر المستخدم أن القيمة مكررة، أو استعمل `upsert`. |
 | `ForeignKeyViolationException` | انكسر مفتاح أجنبي. | أدخل الأب أولًا، أو احذف الأبناء. |
 | `QueryException` مع `isConcurrencyFailure()` | deadlock أو فشل serialization أو قاعدة مشغولة. | أعد العمل بـ `transaction(callback, attempts)`. |
-| `QueryException` | أي رفض آخر من القاعدة: SQL خاطئ أو جدول مفقود أو اتصال منقطع. | اقرأ `sqlState()` و`getCause()`. |
+| `QueryException` | أي رفض آخر من القاعدة: SQL خاطئ أو جدول مفقود أو اتصال منقطع. تُنفَّذ القراءة خارج المعاملة مرة أخرى أولًا؛ انظر [الاتصالات المفقودة](connections.md#lost-connections). | اقرأ `sqlState()` و`getCause()`. |
 
 الفئات الفرعية تمتد من `QueryException`، فـ `catch` واحدة تشملها كلها. التقط النوع المحدد أولًا:
 
@@ -59,7 +59,7 @@
     }
     ```
 
-المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN`. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
+المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN`. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
 
 الـ `getCause()` في `QueryException` هو `DriverException`. ورسالته بصيغة ثابتة:
 
@@ -140,7 +140,7 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 | `DWN-TXN-0001` | `CONCURRENCY` | deadlock أو فشل serialization أو قاعدة بيانات مشغولة. أعد تنفيذ العمل. |
 | `DWN-TXN-0002` | لا يوجد | محجوز لفشل انتظار القفل. لا يُبلّغ عنه أي فشل حتى الآن. |
 | `DWN-TXN-0003` | `COMMIT_OUTCOME_UNKNOWN` | فشل commit بسبب انقطاع الاتصال، فقد يكون تمّ. افحص قاعدة البيانات. |
-| `DWN-CNX-0001` | `CONNECTION_LOST` | انقطع الاتصال بقاعدة البيانات. |
+| `DWN-CNX-0001` | `CONNECTION_LOST` | انقطع الاتصال بقاعدة البيانات. تُنفَّذ القراءة خارج المعاملة مرة أخرى ولا تتكرر الكتابة؛ انظر [الاتصالات المفقودة](connections.md#lost-connections). |
 | `DWN-QRY-0001` | `CANCELLED` | أُلغيت الجملة. |
 | `DWN-UNK-0000` | لا يوجد | لم يتعرّف المشغّل على الفشل. |
 
