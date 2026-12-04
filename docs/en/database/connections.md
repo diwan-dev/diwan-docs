@@ -69,7 +69,8 @@ All keys: [Configuration](configuration.md)
 | `host`, `port`, `database` | `port` defaults to 5432 for `pgsql`. For `sqlite`, `database` is a file path or `:memory:`. |
 | `username`, `password` | The password is masked wherever the configuration prints. |
 | `prefix` | Table prefix, empty by default. |
-| `strict_transactions` | `true` by default. |
+| `thread_bound_transactions` | `true` by default. `false` stops root calls from joining a thread's transaction. See [Threads](#threads). |
+| `strict_transactions` | `true` by default. Matters only when `thread_bound_transactions` is `false`. |
 | `sqlite`: `foreign_keys`, `busy_timeout`, `transaction_mode` | Foreign keys on by default. `busy_timeout` is how long a session waits for a lock, in milliseconds. `transaction_mode` is `deferred` (the default), `immediate` or `exclusive`. See [SQLite options](#sqlite-options). |
 | `lock_wait` | How long a statement waits for a lock: `5s`, `500ms` or milliseconds as digits. See [Lock wait](#lock-wait). |
 | `pgsql`: `sslmode`, `search_path` (or `schema`) | Passed to the URL as `sslmode` and `currentSchema`. |
@@ -195,7 +196,8 @@ option, this configuration key, the database default.
 | `dataSource(DataSource)` | The JDBC source. Use `driver(Driver)` instead for Android, or `connectionProvider(...)` inside Spring. |
 | `tablePrefix(String)` | Letters, digits and underscores only. Raw SQL is never rewritten. |
 | `showBindingsInErrors(boolean)` | Off by default. See [Errors](errors.md). |
-| `strictTransactions(boolean)` | On by default. See below. |
+| `threadBoundTransactions(boolean)` | On by default: root calls from a thread inside a transaction join it. See [Threads](#threads). |
+| `strictTransactions(boolean)` | On by default. Matters only when thread-bound transactions are off. See [Strict transactions](#strict-transactions). |
 | `listener(ConnectionListener)` | Attaches a listener. |
 | `queryLogLimit(int)` | Size of the query log, 1000 by default. |
 | `onCleanupFailure(Consumer<Throwable>)` | Receives a failure to return a connection after the work succeeded. The default logs a warning. |
@@ -234,7 +236,72 @@ To get the factories from a `Connection` you built yourself, use the grammar mod
     }
     ```
 
-The transaction commits when the callback returns and rolls back when it throws. Use the connection you were handed (`tx`) for everything inside. Inside a transaction, call `db.on(tx)` so the work runs on the transaction.
+The transaction commits when the callback returns and rolls back when it throws.
+
+Inside the `transaction(...)` callback, every call the same thread makes on the root connection (`db`) runs in that transaction: a model save, a query, a relation write. You do not have to pass `tx` along. `tx` stays available when you want to be explicit.
+
+=== "Java"
+
+    ```java
+    try {
+        db.transaction(tx -> {
+            user.save();                       // a model bound to db: part of the transaction
+            db.update("update stats set users = users + 1");
+            throw new IllegalStateException("stop");
+        });
+    } catch (IllegalStateException e) {
+        // the saved user and the stats update are both rolled back
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    try {
+        db.transaction {
+            user.save()                        // a model bound to db: part of the transaction
+            db.update("update stats set users = users + 1")
+            error("stop")
+        }
+    } catch (e: IllegalStateException) {
+        // the saved user and the stats update are both rolled back
+    }
+    ```
+
+A `transaction(...)` call inside a transaction is a savepoint (see [Savepoints](#savepoints)). `afterCommit` callbacks run after the outermost commit (see [afterCommit and afterRollback](#aftercommit-and-afterrollback)).
+
+### Threads
+
+A transaction belongs to the thread that opened it. The sharp edges:
+
+- Other threads are not joined to the transaction and are not refused. Their calls on the root connection run on their own sessions, outside the transaction.
+- Work handed to an executor, a parallel stream, or a Kotlin coroutine that resumes on another thread runs outside the transaction. Pass `tx` explicitly there.
+- Keep suspension points out of a transaction block in Kotlin. A coroutine that suspends inside the block may resume on a different thread, and the code after the suspension is then outside the transaction.
+- A transaction opened on a connection you got from `session(...)` does not bind the thread.
+- A second connection (another name) is never joined. Its calls run in their own transactions.
+
+=== "Java"
+
+    ```java
+    db.transaction(tx -> {
+        executor.submit(() -> db.update("update stats set users = 0")).get();   // outside the transaction
+        executor.submit(() -> tx.update("update stats set users = 0")).get();   // inside it
+        return null;
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.transaction { tx ->
+        executor.submit { db.update("update stats set users = 0") }.get()   // outside the transaction
+        executor.submit { tx.update("update stats set users = 0") }.get()   // inside it
+    }
+    ```
+
+To turn the binding off for one connection, set `thread_bound_transactions=false` or call `threadBoundTransactions(false)` on the builder. See [Strict transactions](#strict-transactions).
+
+A `beginTransaction()` scope does not bind the thread. Pass the scope where you would pass `tx`: a scope left open cannot capture the thread's later work.
 
 With try-with-resources, a scope that rolls back on close unless `commit()` ran:
 
@@ -420,7 +487,31 @@ failure.
 
 ### Strict transactions
 
-By default the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is an `IllegalStateException` that tells you to use `tx`.
+Thread-bound transactions are on by default, so a root call from a thread inside a transaction joins it and strict transactions have nothing to refuse. They apply only when the connection turns the binding off:
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .threadBoundTransactions(false)   // for a connection that must write outside its own transaction
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .threadBoundTransactions(false)   // for a connection that must write outside its own transaction
+        .build()
+    ```
+
+In a configuration file, the key is `database.connections.<name>.thread_bound_transactions=false`.
+
+With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is an `IllegalStateException` that tells you to use `tx`; inside the transaction, `db.on(tx)` runs work on it. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
 
 === "Java"
 

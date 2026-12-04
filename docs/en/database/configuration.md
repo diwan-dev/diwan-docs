@@ -111,7 +111,8 @@ A connection is `database.connections.<name>.<key>`. The `<name>` is the segment
 | `username` | text | none | `sqlite`, `pgsql` | Login name, passed to the JDBC driver. |
 | `password` | text | none | `sqlite`, `pgsql` | Password, passed to the JDBC driver. Masked as `***` wherever the config prints. |
 | `prefix` | text | empty | all | Added in front of every table name. ASCII letters, digits and underscores only. |
-| `strict_transactions` | `true` or `false` (any case) | `true` | all | Refuses a call from a thread that is inside a transaction it opened but goes through the root connection. Switch it off only for code that writes outside the transaction on purpose. Any other value throws `must be true or false`. |
+| `strict_transactions` | `true` or `false` (any case) | `true` | all | Refuses a call from a thread that is inside a transaction it opened but goes through the root connection, when `thread_bound_transactions` is off (with binding on, the thread's root calls join the transaction instead). Switch it off only for code that writes outside the transaction on purpose. Any other value throws `must be true or false`. |
+| `thread_bound_transactions` | `true` or `false` (any case) | `true` | all | A root `transaction(...)` binds the thread that called it, so every other call that thread makes on the root (models, queries, relations) runs inside the transaction. Other threads are not joined. Switch it off to give the thread's root calls their own session again. Any other value throws `must be true or false`. |
 
 Any other key directly under a connection is kept as a text option for the connector; the sections below list the ones the connectors read. An unknown option is ignored.
 
@@ -187,13 +188,14 @@ database.connections.app.transaction_mode=immediate
 
 ## Settings in code
 
-These are not read from a file. You set them on the builder when you create a connection yourself with `Connection.builder()`; a connector built through `DatabaseManager` sets `name`, `prefix` and `strictTransactions` from the config for you.
+These are not read from a file. You set them on the builder when you create a connection yourself with `Connection.builder()`; a connector built through `DatabaseManager` sets `name`, `prefix`, `strictTransactions` and `threadBoundTransactions` from the config for you.
 
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
 | `name(...)` | text | none, required | The connection name shown in every `QueryException`. A blank name throws. |
 | `tablePrefix(...)` | text | empty | Same as the `prefix` key. Anything but ASCII letters, digits and underscores throws `IllegalArgumentException`. |
 | `strictTransactions(...)` | `boolean` | `true` | Same as the `strict_transactions` key. |
+| `threadBoundTransactions(...)` | `boolean` | `true` | Same as the `thread_bound_transactions` key. |
 | `showBindingsInErrors(...)` | `boolean` | `false` | Appends binding values to `QueryException` messages. Bindings can hold personal data, so it is off; the exception carries them in `getBindings()` either way. |
 | `onCleanupFailure(...)` | `Consumer<Throwable>` | logs a warning through `java.util.logging` | Receives a failure to give a session back after the work already succeeded. Such a failure never fails the call. May be called from any thread. |
 | `queryLogLimit(...)` | whole number, 1 or more | `1000` | How many statements the query log keeps once `enableQueryLog()` is on; the oldest entry is dropped when it is full. |
@@ -208,6 +210,7 @@ These are not read from a file. You set them on the builder when you create a co
             .dataSource(dataSource)
             .tablePrefix("app_")
             .strictTransactions(true)
+            .threadBoundTransactions(true)
             .showBindingsInErrors(false)
             .onCleanupFailure(e -> log.warn("cleanup failed", e))
             .queryLogLimit(500)
@@ -222,6 +225,7 @@ These are not read from a file. You set them on the builder when you create a co
         .dataSource(dataSource)
         .tablePrefix("app_")
         .strictTransactions(true)
+        .threadBoundTransactions(true)
         .showBindingsInErrors(false)
         .onCleanupFailure { e -> log.warn("cleanup failed", e) }
         .queryLogLimit(500)

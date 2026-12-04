@@ -69,7 +69,8 @@ database.connections.cache.database=/var/lib/shop/cache.db
 | `host` و`port` و`database` | `port` افتراضيه 5432 مع `pgsql`. ومع `sqlite` يكون `database` مسار ملف أو `:memory:`. |
 | `username` و`password` | كلمة المرور تُقنَّع (masked) أينما طُبعت الإعدادات. |
 | `prefix` | بادئة الجداول، فارغة افتراضيًا. |
-| `strict_transactions` | `true` افتراضيًا. |
+| `thread_bound_transactions` | `true` افتراضيًا. القيمة `false` تمنع استدعاءات الاتصال الجذر من الانضمام إلى معاملة الخيط. انظر [الخيوط](#threads). |
+| `strict_transactions` | `true` افتراضيًا. لا يهم إلا حين تكون `thread_bound_transactions` قيمتها `false`. |
 | `sqlite`: `foreign_keys` و`busy_timeout` و`transaction_mode` | المفاتيح الأجنبية مفعّلة افتراضيًا. و`busy_timeout` هو مدة انتظار الجلسة للقفل بالميلي ثانية. و`transaction_mode` قيمته `deferred` (الافتراضية) أو `immediate` أو `exclusive`. انظر [خيارات SQLite](#sqlite). |
 | `lock_wait` | مدة انتظار الجملة للقفل: `5s` أو `500ms` أو ميلي ثوانٍ بأرقام فقط. انظر [انتظار القفل](#lock-wait). |
 | `pgsql`: `sslmode` و`search_path` (أو `schema`) | تُمرَّر إلى العنوان باسم `sslmode` و`currentSchema`. |
@@ -177,7 +178,8 @@ database.connections.main.lock_wait=5s
 | `dataSource(DataSource)` | مصدر JDBC (واجهة Java للاتصال بقواعد البيانات). استعمل `driver(Driver)` بدلًا منه على Android، أو `connectionProvider(...)` داخل Spring. |
 | `tablePrefix(String)` | حروف وأرقام وشرطة سفلية فقط. لا يُعاد كتابة SQL الخام أبدًا. |
 | `showBindingsInErrors(boolean)` | مُطفأ افتراضيًا. انظر [الأخطاء](errors.md). |
-| `strictTransactions(boolean)` | مُفعّل افتراضيًا. انظر أدناه. |
+| `threadBoundTransactions(boolean)` | مُفعّل افتراضيًا: استدعاءات الاتصال الجذر من خيط داخل معاملة تنضم إليها. انظر [الخيوط](#threads). |
+| `strictTransactions(boolean)` | مُفعّل افتراضيًا. لا يهم إلا حين تكون المعاملات المرتبطة بالخيط مُطفأة. انظر [المعاملات الصارمة](#strict-transactions). |
 | `listener(ConnectionListener)` | يضيف مستمعًا (listener). |
 | `queryLogLimit(int)` | حجم سجل الاستعلامات، 1000 افتراضيًا. |
 | `onCleanupFailure(Consumer<Throwable>)` | يستلم فشل إرجاع الاتصال بعد نجاح العمل. الافتراضي يكتب تحذيرًا في السجل. |
@@ -216,7 +218,72 @@ database.connections.main.lock_wait=5s
     }
     ```
 
-تُثبَّت المعاملة (commit) حين يعود الـ callback (دالة يستدعيها النظام)، وتُلغى (rollback) حين يرمي. استعمل الاتصال الذي سُلّم إليك (`tx`) لكل شيء بالداخل. وداخل المعاملة استدعِ `db.on(tx)` حتى يعمل العمل على المعاملة.
+تُثبَّت المعاملة (commit) حين يعود الـ callback (دالة يستدعيها النظام)، وتُلغى (rollback) حين يرمي.
+
+داخل الـ callback الخاص بـ `transaction(...)`، كل استدعاء يجريه الخيط نفسه على الاتصال الجذر (`db`) يعمل ضمن تلك المعاملة: حفظ نموذج، أو استعلام، أو كتابة علاقة. لا حاجة إلى تمرير `tx`. ويبقى `tx` متاحًا إن أردت التصريح.
+
+=== "Java"
+
+    ```java
+    try {
+        db.transaction(tx -> {
+            user.save();                       // a model bound to db: part of the transaction
+            db.update("update stats set users = users + 1");
+            throw new IllegalStateException("stop");
+        });
+    } catch (IllegalStateException e) {
+        // the saved user and the stats update are both rolled back
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    try {
+        db.transaction {
+            user.save()                        // a model bound to db: part of the transaction
+            db.update("update stats set users = users + 1")
+            error("stop")
+        }
+    } catch (e: IllegalStateException) {
+        // the saved user and the stats update are both rolled back
+    }
+    ```
+
+استدعاء `transaction(...)` داخل معاملة هو savepoint (انظر [Savepoints](#savepoints)). وتعمل callbacks الـ `afterCommit` بعد commit المعاملة الخارجية (انظر [afterCommit و afterRollback](#aftercommit-and-afterrollback)).
+
+### الخيوط (threads)
+
+المعاملة تخص الخيط الذي فتحها. والحواف الحادة:
+
+- الخيوط الأخرى لا تنضم إلى المعاملة ولا تُرفض. استدعاءاتها على الاتصال الجذر تعمل على جلساتها الخاصة، خارج المعاملة.
+- العمل المسلَّم إلى executor أو إلى parallel stream أو إلى coroutine في Kotlin تستأنف على خيط آخر يعمل خارج المعاملة. مرّر `tx` صراحةً هناك.
+- أبقِ نقاط التعليق (suspension points) خارج كتلة المعاملة في Kotlin. فالـ coroutine التي تتعلّق داخل الكتلة قد تستأنف على خيط مختلف، فيصبح الكود الذي بعد التعليق خارج المعاملة.
+- المعاملة المفتوحة على اتصال حصلت عليه من `session(...)` لا تربط الخيط.
+- الاتصال الثاني (باسم آخر) لا يُنضَم إليه أبدًا. استدعاءاته تعمل في معاملاتها الخاصة.
+
+=== "Java"
+
+    ```java
+    db.transaction(tx -> {
+        executor.submit(() -> db.update("update stats set users = 0")).get();   // outside the transaction
+        executor.submit(() -> tx.update("update stats set users = 0")).get();   // inside it
+        return null;
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.transaction { tx ->
+        executor.submit { db.update("update stats set users = 0") }.get()   // outside the transaction
+        executor.submit { tx.update("update stats set users = 0") }.get()   // inside it
+    }
+    ```
+
+لإيقاف الربط على اتصال واحد، اضبط `thread_bound_transactions=false` أو استدعِ `threadBoundTransactions(false)` على الـ builder. انظر [المعاملات الصارمة](#strict-transactions).
+
+نطاق `beginTransaction()` لا يربط الخيط. مرّر النطاق حيث كنت ستمرّر `tx`: فالنطاق المتروك مفتوحًا لا يستطيع التقاط العمل اللاحق على الخيط.
 
 مع try-with-resources يلغي الـ scope المعاملة عند الإغلاق ما لم تُنفَّذ `commit()`:
 
@@ -396,7 +463,31 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 
 ### المعاملات الصارمة (strict transactions)
 
-افتراضيًا يرفض الاتصال الجذر الاستدعاءات القادمة من خيط داخل إحدى معاملاته. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. والفشل هو `IllegalStateException` يطلب منك استعمال `tx`.
+المعاملات المرتبطة بالخيط مفعّلة افتراضيًا، فاستدعاء الاتصال الجذر من خيط داخل معاملة ينضم إليها، ولا يبقى للمعاملات الصارمة ما ترفضه. وهي لا تنطبق إلا حين يُطفئ الاتصال الربط:
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .threadBoundTransactions(false)   // for a connection that must write outside its own transaction
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .threadBoundTransactions(false)   // for a connection that must write outside its own transaction
+        .build()
+    ```
+
+في ملف الإعداد يكون المفتاح `database.connections.<name>.thread_bound_transactions=false`.
+
+مع إطفاء الربط وتفعيل المعاملات الصارمة (الافتراضي) يرفض الاتصال الجذر الاستدعاءات القادمة من خيط داخل إحدى معاملاته. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. والفشل هو `IllegalStateException` يطلب منك استعمال `tx`؛ وداخل المعاملة يشغّل `db.on(tx)` العمل عليها. أطفئ المعاملات الصارمة أيضًا فقط للكتابة المقصودة خارج المعاملة، كسجل التدقيق:
 
 === "Java"
 

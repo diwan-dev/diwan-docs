@@ -5,6 +5,62 @@ Start from [Getting started](getting-started.md).
 
 ## 0.5.0 to 0.6.0
 
+### Root calls inside a transaction now join it (breaking)
+
+A root `transaction(...)` binds its thread by default. Root calls from that
+thread (models, queries and relations) now run inside the transaction. This changes documented
+behaviour, and no method is removed:
+
+1. With strict transactions on, such a call no longer throws. It joins the transaction.
+2. With `strict_transactions=false`, a root write inside a transaction no longer commits on its own
+   session. It rolls back with the transaction.
+3. After-commit listeners of such a write wait for the outermost commit.
+4. Query events from such calls report the transaction's level instead of 0.
+5. A root `transaction(cb, options)` called from inside a transaction on the same thread is now a
+   savepoint. A lock-wait option on that call throws `IllegalStateException`. Before, the call ran
+   on its own session. Values of `attempts` above 1 are ignored, so only the outermost transaction
+   retries.
+6. A root `session(cb)` called from inside a transaction runs on the transaction's session.
+7. A root `afterCommit(...)` called from inside a transaction waits for the outermost commit instead
+   of running at once.
+
+Migration steps:
+
+1. To keep the old behaviour, turn binding off with `thread_bound_transactions=false` under
+   `database.connections.<name>`, or on the builder:
+
+    === "Java"
+
+        ```java
+        Connection connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .threadBoundTransactions(false)
+            .build();
+        ```
+
+    === "Kotlin"
+
+        ```kotlin
+        val connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .threadBoundTransactions(false)
+            .build()
+        ```
+
+2. To keep an audit row outside the transaction, write it on a second connection, or in an
+   `afterRollback` or `afterCommit` callback.
+3. Delete `strict_transactions=false` workarounds that only existed to let models save inside a
+   transaction.
+4. Tests that expect the strict error build their connection with binding off.
+5. Work handed to an executor inside a transaction runs outside it. Pass `tx` to that work.
+6. In Kotlin, keep suspension points out of a transaction block.
+7. Root calls inside a `beginTransaction()` scope still follow the old rules: strict mode refuses
+   them, so pass the scope. Move such code to `transaction(cb)` if you want implicit joining.
+
+### Search overloads with a boolean flag are removed (breaking)
+
 Source and binary break. The `boolean caseSensitive` search overloads are removed, and so is
 `searchPattern(String, SearchWhere.Anchor, boolean)`. Use the `SearchOptions` overloads instead,
 which take the same column and value plus a `SearchOptions` argument. Code compiled against

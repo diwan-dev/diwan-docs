@@ -55,8 +55,7 @@
     val users: ModelQuery<User> = User.query.on(manager.query())
     ```
 
-تربط `on(...)` المدخل بـ query factory (مصنع الاستعلامات)، وعادةً `manager.query()`، فلا يذكر النموذج أي صنف driver. داخل transaction (معاملة) اربط النموذج عبر `User.query.on(db.on(tx))`
-حتى تعمل كل العبارات على المعاملة.
+تربط `on(...)` المدخل بـ query factory (مصنع الاستعلامات)، وعادةً `manager.query()`، فلا يذكر النموذج أي صنف driver. داخل المعاملة ينضم النموذج المربوط بالاتصال الجذر إلى المعاملة في الخيط نفسه؛ انظر [النماذج داخل المعاملة](#models-inside-a-transaction). وعند إيقاف المعاملات المرتبطة بالخيط، اربط النموذج عبر `User.query.on(db.on(tx))` حتى تعمل كل العبارات على المعاملة.
 
 ## ضبط النموذج
 
@@ -743,6 +742,36 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 
 الفهرس الفريد (unique index) يشمل الصفوف المحذوفة أيضًا، فيفشل `create` العادي الذي يعيد مفتاحًا يحمله صف محذوف.
 أمّا `restoreOrCreate` فتجد الصف المحذوف وتستعيده. و`forceDelete()` على الاستعلام تتخطى scope الحذف الناعم فقط، فيبقى tenant (مستأجر) scope مطبّقًا.
+
+## النماذج داخل المعاملة (models inside a transaction)
+
+ينضم النموذج المرتبط بالاتصال الجذر إلى معاملة فتحها الخيط نفسه عبر `db.transaction(...)`. ولا يحتاج النموذج إلى `tx` لذلك. نطاق `beginTransaction()` لا يربط الخيط، لذا مرّر النطاق.
+
+=== "Java"
+    ```java
+    db.transaction(tx -> {
+        User ada = users.create(Map.of("name", "Ada", "email", "ada@example.com"));
+        ada.increment("logins");
+        ada.touch();
+        throw new IllegalStateException("payment declined");   // the create and both updates roll back
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    db.transaction {
+        val ada = users.create(mapOf("name" to "Ada", "email" to "ada@example.com"))
+        ada.increment("logins")
+        ada.touch()
+        throw IllegalStateException("payment declined")   // the create and both updates roll back
+    }
+    ```
+
+تتراجع هذه الكتابات مع المعاملة: `save` و`update` و`delete` والحذف الناعم و`restore` و`forceDelete` و`increment` و`decrement` و`touch`، وكتابات العلاقات `create` و`save` و`attach` و`detach` و`sync` و`toggle` و`updateExistingPivot`.
+
+- `saveOrFail()` داخل المعاملة هو savepoint. عند فشله تتراجع هذه العملية وحدها.
+- تعمل الـ listeners الخاصة بـ `afterCommit` والـ observers مرة واحدة، بعد commit (تثبيت المعاملة) للمعاملة الخارجية. لا تعمل أبدًا إذا تراجعت المعاملة (rollback)، وsavepoint المتراجع يُسقط الـ listeners المسجَّلة داخله فقط.
+- الخيوط الأخرى لا تنضم إلى المعاملة. وللحدود انظر [الخيوط](connections.md#threads).
+- مع إيقاف المعاملات المرتبطة بالخيط (`threadBoundTransactions(false)`)، اربط كل نموذج بالمعاملة عبر `User.query.on(db.on(tx))`.
 
 ## الأحداث والـ observers
 

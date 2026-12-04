@@ -111,7 +111,8 @@ database.default=main
 | `username` | نص | لا يوجد | `sqlite` و`pgsql` | اسم الدخول، يُمرَّر إلى مشغّل JDBC. |
 | `password` | نص | لا يوجد | `sqlite` و`pgsql` | كلمة المرور، تُمرَّر إلى مشغّل JDBC. تُقنَّع بـ `***` أينما طُبعت الإعدادات. |
 | `prefix` | نص | فارغ | الكل | يُضاف أمام كل اسم جدول. أحرف ASCII وأرقام وشرطات سفلية فقط. |
-| `strict_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | يرفض استدعاء من خيط داخل معاملة فتحها لكنه يمر عبر الاتصال الجذر. أوقفه فقط لكود يكتب خارج المعاملة عمدًا. أي قيمة أخرى ترمي `must be true or false`. |
+| `strict_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | يرفض استدعاء من خيط داخل معاملة فتحها لكنه يمر عبر الاتصال الجذر، عندما يكون `thread_bound_transactions` مغلقًا (ومع تشغيله تنضم استدعاءات الخيط الجذرية إلى المعاملة بدلًا من ذلك). أوقفه فقط لكود يكتب خارج المعاملة عمدًا. أي قيمة أخرى ترمي `must be true or false`. |
+| `thread_bound_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | استدعاء `transaction(...)` على الجذر يربط الخيط الذي استدعاه، فتعمل كل استدعاء آخر يقوم به ذلك الخيط على الجذر (النماذج والاستعلامات والعلاقات) داخل المعاملة. الخيوط الأخرى لا تنضم إليها. أوقفه ليعود لاستدعاءات الخيط الجذرية جلستها الخاصة. أي قيمة أخرى ترمي `must be true or false`. |
 
 أي مفتاح آخر مباشرة تحت الاتصال يُحفظ كخيار نصي للـ connector؛ والأقسام التالية تسرد ما تقرؤه الـ connectors. الخيار غير المعروف يُتجاهل.
 
@@ -187,13 +188,14 @@ database.connections.app.transaction_mode=immediate
 
 ## الإعدادات في الكود
 
-هذه لا تُقرأ من ملف. تضبطها على الـ builder حين تنشئ الاتصال بنفسك بـ `Connection.builder()`؛ أما الـ connector المبني عبر `DatabaseManager` فيضبط `name` و`tablePrefix` و`strictTransactions` من الإعدادات عنك.
+هذه لا تُقرأ من ملف. تضبطها على الـ builder حين تنشئ الاتصال بنفسك بـ `Connection.builder()`؛ أما الـ connector المبني عبر `DatabaseManager` فيضبط `name` و`tablePrefix` و`strictTransactions` و`threadBoundTransactions` من الإعدادات عنك.
 
 | الإعداد | النوع | الافتراضي | المعنى |
 |---|---|---|---|
 | `name(...)` | نص | لا يوجد، مطلوب | اسم الاتصال الظاهر في كل `QueryException`. الاسم الفارغ يرمي خطأ. |
 | `tablePrefix(...)` | نص | فارغ | مثل المفتاح `prefix`. أي حرف غير ASCII أو رقم أو شرطة سفلية يرمي `IllegalArgumentException`. |
 | `strictTransactions(...)` | `boolean` | `true` | مثل المفتاح `strict_transactions`. |
+| `threadBoundTransactions(...)` | `boolean` | `true` | مثل المفتاح `thread_bound_transactions`. |
 | `showBindingsInErrors(...)` | `boolean` | `false` | يُلحق قيم الـ bindings برسائل `QueryException`. قد تحمل الـ bindings بيانات شخصية فلذلك هو مغلق؛ والاستثناء يحملها في `getBindings()` في الحالتين. |
 | `onCleanupFailure(...)` | `Consumer<Throwable>` | يسجّل تحذيرًا عبر `java.util.logging` | يستقبل فشل إعادة الجلسة بعد أن نجح العمل فعلًا. هذا الفشل لا يُفشل الاستدعاء أبدًا. وقد يُستدعى من أي خيط. |
 | `queryLogLimit(...)` | عدد صحيح، 1 أو أكثر | `1000` | عدد الجمل التي يحتفظ بها سجل الاستعلامات متى فُعّل `enableQueryLog()`؛ وعند امتلائه يُحذف الأقدم. |
@@ -208,6 +210,7 @@ database.connections.app.transaction_mode=immediate
             .dataSource(dataSource)
             .tablePrefix("app_")
             .strictTransactions(true)
+            .threadBoundTransactions(true)
             .showBindingsInErrors(false)
             .onCleanupFailure(e -> log.warn("cleanup failed", e))
             .queryLogLimit(500)
@@ -222,6 +225,7 @@ database.connections.app.transaction_mode=immediate
         .dataSource(dataSource)
         .tablePrefix("app_")
         .strictTransactions(true)
+        .threadBoundTransactions(true)
         .showBindingsInErrors(false)
         .onCleanupFailure { e -> log.warn("cleanup failed", e) }
         .queryLogLimit(500)

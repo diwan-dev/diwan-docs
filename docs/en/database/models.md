@@ -56,7 +56,7 @@ class runs on Android.
     val users: ModelQuery<User> = User.query.on(manager.query())
     ```
 
-`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction.
+`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, a model bound to the root connection joins the transaction on the same thread; see [Models inside a transaction](#models-inside-a-transaction). With thread-bound transactions switched off, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction.
 
 ## Configure a model
 
@@ -828,6 +828,42 @@ Turn them on with `softDeletes()` returning `true`. Then:
 A unique index also covers trashed rows, so a plain `create` that reuses a key held by a trashed
 row fails. `restoreOrCreate` finds the trashed row and restores it. `forceDelete()` on a query skips
 only the soft-delete scope, so a tenant scope still applies.
+
+## Models inside a transaction
+
+A model bound to the root connection joins a transaction that the same thread opened with
+`db.transaction(...)`. The model needs no `tx` for this. A `beginTransaction()` scope does not bind the thread, so pass the scope.
+
+=== "Java"
+    ```java
+    db.transaction(tx -> {
+        User ada = users.create(Map.of("name", "Ada", "email", "ada@example.com"));
+        ada.increment("logins");
+        ada.touch();
+        throw new IllegalStateException("payment declined");   // the create and both updates roll back
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    db.transaction {
+        val ada = users.create(mapOf("name" to "Ada", "email" to "ada@example.com"))
+        ada.increment("logins")
+        ada.touch()
+        throw IllegalStateException("payment declined")   // the create and both updates roll back
+    }
+    ```
+
+These writes roll back with the transaction: `save`, `update`, `delete`, soft delete, `restore`,
+`forceDelete`, `increment`, `decrement`, `touch`, and the relation writes `create`, `save`, `attach`,
+`detach`, `sync`, `toggle` and `updateExistingPivot`.
+
+- `saveOrFail()` inside the transaction is a savepoint. When it fails, only that save rolls back.
+- After-commit listeners and observers run once, after the outermost commit. They never run when the
+  transaction rolls back, and a rolled-back savepoint drops only the listeners registered inside it.
+- Other threads do not join the transaction. For the limits, see
+  [Threads](connections.md#threads).
+- With thread-bound transactions switched off (`threadBoundTransactions(false)`), bind each model to
+  the transaction with `User.query.on(db.on(tx))`.
 
 ## Events and observers
 
