@@ -139,6 +139,18 @@ Migration steps:
 2. To keep the old behaviour for one transaction, run it with a single attempt: `transaction(cb)`
    or `TransactionOptions.attempts(1)`, and handle the `40001` failure yourself.
 
+### `softDeleted` fires only when a row changed (breaking)
+
+A model soft delete now fires `softDeleted` only when its `UPDATE` changed a row. When the row is
+already gone, `deleting` and `deleted` still fire and `delete()` still returns `true`, but
+`softDeleted` does not fire. Before 0.6.0 it fired in that case too. This changes documented
+behaviour, and no method is removed.
+
+Migration steps:
+
+1. A listener that must run for a soft delete of a row that is already gone listens to `deleted`
+   instead.
+
 ## 0.3.0 to 0.4.0
 
 Source compatible. `index()` and `unique()` now return an `IndexDefinition` where they returned
