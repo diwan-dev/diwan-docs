@@ -170,7 +170,8 @@ Set only one read source. A second call to `readDriver` or `readDataSource` thro
 
 Driver notes:
 
-- SQLite: the read side is a second file. An in-memory read side is refused with an `IllegalArgumentException` that names the connection.
+- SQLite: the read side is a second file. An in-memory read side is refused with an `IllegalArgumentException` that names the connection. An in-memory write side cannot have a read side.
+- SQLite: the read side opens read-only, so a missing file fails instead of being created. A read `url` must be a `jdbc:sqlite:` url.
 - Android: a read side is refused with an `IllegalArgumentException` that names the connection.
 
 ### SQLite options

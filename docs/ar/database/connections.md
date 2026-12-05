@@ -211,7 +211,8 @@ database.connections.main.read.host=replica.internal
 
 #### SQLite وAndroid
 
-- SQLite: ملفان، واحد للكتابة وآخر للقراءة. وجانب القراءة في الذاكرة (in-memory) مرفوض بـ `IllegalArgumentException` يسمّي الاتصال.
+- SQLite: ملفان، واحد للكتابة وآخر للقراءة. وجانب القراءة في الذاكرة (in-memory) مرفوض بـ `IllegalArgumentException` يسمّي الاتصال. وجانب الكتابة في الذاكرة لا يمكن أن يكون له جانب قراءة.
+- SQLite: جانب القراءة يُفتح للقراءة فقط (read-only)، فالملف غير الموجود يفشل ولا يُنشأ. والـ `url` الخاص بالقراءة يجب أن يكون `jdbc:sqlite:` url.
 - Android: يرفض أي جانب قراءة بـ `IllegalArgumentException` يسمّي الاتصال.
 
 ### خيارات SQLite
