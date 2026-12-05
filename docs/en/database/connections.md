@@ -80,6 +80,99 @@ Any other key is kept as a string option for the connector. A value can read the
 
 Sources: `MapConfigSource`, `PropertiesConfigSource`, `EnvConfigSource` (`database.connections.main.password` reads `DATABASE_CONNECTIONS_MAIN_PASSWORD`) and `LayeredConfigSource` (the first source with the key wins). An environment layer overrides a key but cannot create a connection.
 
+### Read and write hosts
+
+A connection can send plain reads to a second database, such as a replica, while every write goes to the main one. Name the read side under `read.`:
+
+```properties
+database.connections.main.driver=pgsql
+database.connections.main.host=primary.internal
+database.connections.main.database=shop
+database.connections.main.username=shop
+database.connections.main.password=${DB_PASSWORD}
+database.connections.main.read.host=replica.internal
+```
+
+The keys are `read.host`, `read.port`, `read.database`, `read.username`, `read.password` and `read.url`. Any other key under `read.` is refused with a `DatabaseConfigException` that names the connection and the key. See [Configuration](configuration.md#read-side-keys).
+
+Each value you leave out is taken from the connection itself, so the example above reads with the same database, user and password. The base `url` is kept only when the read side sets none of `url`, `host`, `port` and `database`; if it sets any of them, the read side builds its own URL. `ConnectionConfig.readConfig()` returns the settings the read side ends up with.
+
+In code, use `ConnectionConfig.builder(...).read(side -> side.host("replica.internal"))`. An empty side means no read side, and a later `read(...)` call replaces the earlier one.
+
+A statement runs on the read side only when all of these hold:
+
+- It is `select`, `selectOne`, `scalar` or `cursor`, and its SQL starts with `select`.
+- It runs outside a transaction, a session or a thread-bound transaction.
+- It is not a locked builder query (one with a lock clause).
+- The thread is not inside a sticky scope that a write has marked (see below).
+
+Everything else runs on the write side. That includes schema reads (introspection) and `truncate`, even though they only read or look like reads. A write that fails to run does not mark the scope.
+
+A read that follows a write can miss it, because a replica lags behind. `stickyWrites` keeps the reads of one unit of work on the write side once that unit has written:
+
+=== "Java"
+
+    ```java
+    Connection db = ...;
+    Map<String, Object> saved = db.stickyWrites(scope -> {
+        scope.insert("insert into users (name) values (?)", "Ada");
+        return scope.selectOne("select * from users where name = ?", "Ada")
+                .orElseThrow();                    // reads the write side, sees the new row
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db: Connection = ...
+    val saved = db.stickyWrites { scope ->
+        scope.insert("insert into users (name) values (?)", "Ada")
+        scope.selectOne("select * from users where name = ?", "Ada")
+            .orElseThrow()                    // reads the write side, sees the new row
+    }
+    ```
+
+Before the first write in the scope, reads still go to the read side. Once any statement succeeds on the write side, every later read in that scope goes there too. A transaction or a session opened inside the scope marks it when it runs a successful statement other than a plain select. A rollback does not clear the mark. Scopes nest, and each thread has its own. On a connection without a read side, `stickyWrites` just runs the callback.
+
+Limits to know:
+
+- A raw `select nextval(...)` starts with `select`, so it goes to the read side. A sequence call on a replica fails or is wrong. Run it inside a transaction, or in a sticky scope after a write.
+- When the read database is down, every plain read fails. Diwan never falls back to the write side, because that could send read load to the primary without you knowing. A failed open is not retried. A connection lost while a read runs is retried once on the same side.
+- On SQLite, a `sqlite_version()` probe is a plain select, so it reads the read file.
+- A listener's event may name the write-side connection as its source, even for a statement that ran on the read side.
+- With `strictTransactions(false)`, or in a callback that runs on another thread, the thread is not bound to the transaction. Its reads follow the plain-read rule and can reach the read side.
+- A sticky scope belongs to the thread that called `stickyWrites`. Work handed to another thread does not carry the scope, so its reads follow the plain-read rule even after a write.
+- A transaction or a session opened before the scope does not mark it, even when it runs writes inside the scope. Only one opened inside the scope marks it.
+
+Without a manager, give `ConnectionBuilder` a second source. It can be pooled, like the main one:
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(primaryPool)
+            .readDataSource(replicaPool)     // or readDriver(driver)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(primaryPool)
+        .readDataSource(replicaPool)     // or readDriver(driver)
+        .build()
+    ```
+
+Set only one read source. A second call to `readDriver` or `readDataSource` throws `IllegalStateException` ("a read driver source is already set"). You close a pool you pass in yourself.
+
+Driver notes:
+
+- SQLite: the read side is a second file. An in-memory read side is refused with an `IllegalArgumentException` that names the connection.
+- Android: a read side is refused with an `IllegalArgumentException` that names the connection.
+
 ### SQLite options
 
 `transaction_mode` sets how a transaction begins: `deferred`, `immediate` or `exclusive`, in any
@@ -168,6 +261,7 @@ option, this configuration key, the database default.
 - `reconnect(name)` purges and returns a new `Connection`.
 - `close()` retires everything. Afterwards every call throws `IllegalStateException`. Use the manager in try-with-resources in tests.
 - Do not purge a connection that is running a statement.
+- `purge(name)` and `close()` also close the read side of a connection that has one.
 - An in-memory SQLite database uses one real connection, lent to one session at a time. A second session on the same thread waits the full `busy_timeout` and then fails.
 
 ## Without a manager
@@ -733,6 +827,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | Method | On | What it does | Example |
 |---|---|---|---|
 | `getName` `getTablePrefix` `getDriverInfo` | `Connection` | Connection facts: the name the connection was built with, the prefix added to table names, and a description of the database behind it. | `conn.getTablePrefix()` |
+| `stickyWrites` | `Connection` | Runs a callback in a scope where, after the first successful write, reads stay on the write side. See [Read and write hosts](#read-and-write-hosts). | `db.stickyWrites(c -> handle(request))` |
 | `canDeferUntilCommit` | `Connection` | Tells whether `afterCommit(Runnable)` can wait for a commit on this connection. | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | Returns the name of the connection `connection()` uses on this thread. | `db.getDefaultConnection()` |
 | `seed` | `DatabaseManager` | Runs a seeder with the default connection, outside a transaction. See [Seeders](migrations.md#seeders). | `db.seed(UserSeeder::new)` |

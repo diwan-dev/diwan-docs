@@ -114,6 +114,30 @@ A connection is `database.connections.<name>.<key>`. The `<name>` is the segment
 | `strict_transactions` | `true` or `false` (any case) | `true` | all | Refuses a call from a thread that is inside a transaction it opened but goes through the root connection, when `thread_bound_transactions` is off (with binding on, the thread's root calls join the transaction instead). Switch it off only for code that writes outside the transaction on purpose. Any other value throws `must be true or false`. |
 | `thread_bound_transactions` | `true` or `false` (any case) | `true` | all | A root `transaction(...)` binds the thread that called it, so every other call that thread makes on the root (models, queries, relations) runs inside the transaction. Other threads are not joined. Switch it off to give the thread's root calls their own session again. Any other value throws `must be true or false`. |
 
+### Read side keys
+
+A connection can name a second database for plain reads, under `database.connections.<name>.read.<key>`. See [Read and write hosts](connections.md#read-and-write-hosts).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `read.host` | text | the connection's `host` | Host of the read database. |
+| `read.port` | whole number, 1 to 65535 | the connection's `port` | Port of the read database. |
+| `read.database` | text | the connection's `database` | Database name, or the file path for `sqlite`. |
+| `read.username` | text | the connection's `username` | Login for the read database. |
+| `read.password` | text | the connection's `password` | Password for the read database. Masked as `***` wherever the config prints. |
+| `read.url` | JDBC URL | the connection's `url`, only when `read` sets none of `url`, `host`, `port` and `database` | A complete JDBC URL for the read database. Masked wherever the config prints. |
+
+Any other key under `read.` is refused with a `DatabaseConfigException` that names the connection and the key.
+
+```properties
+database.connections.main.driver=pgsql
+database.connections.main.host=primary.internal
+database.connections.main.database=shop
+database.connections.main.username=shop
+database.connections.main.password=${DB_PASSWORD}
+database.connections.main.read.host=replica.internal
+```
+
 Any other key directly under a connection is kept as a text option for the connector; the sections below list the ones the connectors read. An unknown option is ignored.
 
 ```properties

@@ -80,6 +80,140 @@ database.connections.cache.database=/var/lib/shop/cache.db
 
 المصادر: `MapConfigSource` و`PropertiesConfigSource` و`EnvConfigSource` (المفتاح `database.connections.main.password` يقرأ `DATABASE_CONNECTIONS_MAIN_PASSWORD`) و`LayeredConfigSource` (أول مصدر فيه المفتاح يفوز). طبقة البيئة تتجاوز مفتاحًا موجودًا لكنها لا تنشئ اتصالًا.
 
+### مضيفا القراءة والكتابة (read and write hosts)
+
+يمكن أن يقرأ اتصال واحد من قاعدة بيانات ويكتب إلى أخرى، مثل نسخة قراءة (replica) بجانب الخادم الرئيس. تصف مفاتيح `read.*` جانب القراءة، وكل ما لا تذكره يرثه من الاتصال نفسه.
+
+```properties
+database.connections.main.driver=pgsql
+database.connections.main.host=primary.internal
+database.connections.main.database=shop
+database.connections.main.username=shop
+database.connections.main.password=${DB_PASSWORD}
+database.connections.main.read.host=replica.internal
+```
+
+| المفتاح | المعنى |
+|---|---|
+| `read.host` و`read.port` و`read.database` | موقع جانب القراءة. |
+| `read.username` و`read.password` | بيانات دخول جانب القراءة. كلمة المرور تُقنَّع (masked) أينما طُبعت الإعدادات. |
+| `read.url` | عنوان JDBC كامل لجانب القراءة. |
+
+أي مفتاح آخر تحت `read.` يرمي `DatabaseConfigException` يسمّي الاتصال والمفتاح.
+
+الوراثة: كل مفتاح لم تضعه تحت `read.` يؤخذ من الاتصال الأساسي، ومنه `driver` و`prefix` والخيارات الأخرى. أما `url` فقاعدة خاصة: يبقى `url` الأساسي لجانب القراءة فقط إذا لم تضع تحت `read.` أيًّا من `url` و`host` و`port` و`database`. إن وضعت واحدًا منها فالموقع كله من جانب القراءة.
+
+الدالة `ConnectionConfig.read()` تعيد `Optional<ReadSide>` بما وُضع تحت `read.`، و`readConfig()` تعيد إعداد القراءة بعد وضع قيم القراءة فوق الأساسي. وفي الكود يضبطه `ConnectionConfig.Builder.read(...)`:
+
+=== "Java"
+
+    ```java
+    ConnectionConfig main = ConnectionConfig.builder("main")
+            .driver("pgsql")
+            .host("primary.internal")
+            .database("shop")
+            .read(side -> side.host("replica.internal"))   // an empty side means none
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val main = ConnectionConfig.builder("main")
+        .driver("pgsql")
+        .host("primary.internal")
+        .database("shop")
+        .read { side -> side.host("replica.internal") }   // an empty side means none
+        .build()
+    ```
+
+الجانب الفارغ يعني أنه لا يوجد جانب قراءة، والاستدعاء المتأخر يحل محل السابق.
+
+#### أي جملة تُقرأ من جانب القراءة
+
+تعمل الجملة على مصدر القراءة فقط عندما تتحقق الشروط كلها:
+
+- هي `select` أو `selectOne` أو `scalar` أو فتح `cursor`، ويبدأ الـ SQL بالكلمة `select` (التعليقات والمسافات وقوس الفتح قبلها لا تمنع ذلك).
+- هي خارج المعاملة والجلسة (`session`) والخيط المرتبط بمعاملة.
+- ليست استعلام builder مقفلًا (`locked`)، فهذا يعمل دائمًا على جانب الكتابة.
+- لم يُعلَّم نطاق الكتابة اللاصقة (sticky scope) للخيط، انظر أدناه.
+
+كل ما عدا ذلك يعمل على جانب الكتابة: `insert` و`update` و`delete` و`statement` و`unprepared`، وقراءات الـ schema، وقراءة `truncate`. وبدون جانب قراءة تعمل كل الجمل على مصدر واحد كما كانت.
+
+#### الكتابة اللاصقة (sticky writes)
+
+الجملة التي نجحت على جانب الكتابة من الاتصال الجذر تُعلّم نطاق الخيط الحالي، فتبقى القراءات اللاحقة في ذلك النطاق على جانب الكتابة. والسبب أن النسخة قد تتأخر عن الخادم الرئيس، فلا ترى قراءة تلي الكتابة مباشرة الصف الذي حُفظ للتو. تفتح `stickyWrites` ذلك النطاق، وهي مفيدة حول حفظ يليه تحديث (save then refresh):
+
+=== "Java"
+
+    ```java
+    Connection db = ...;
+    Map<String, Object> saved = db.stickyWrites(scope -> {
+        scope.insert("insert into users (name) values (?)", "Ada");
+        return scope.selectOne("select * from users where name = ?", "Ada")
+                .orElseThrow();                    // reads the write side, sees the new row
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db: Connection = ...
+    val saved = db.stickyWrites { scope ->
+        scope.insert("insert into users (name) values (?)", "Ada")
+        scope.selectOne("select * from users where name = ?", "Ada")
+            .orElseThrow()                    // reads the write side, sees the new row
+    }
+    ```
+
+- أي جملة جرت على جانب الكتابة تُعلّم النطاق، لا الإدراج والتحديث فقط.
+- المعاملة والجلسة المفتوحتان داخل النطاق تُعلّمانه عند أول جملة ناجحة ليست `select` عادية.
+- التراجع (rollback) لا يزيل العلامة.
+- النطاقات تتداخل: الاستدعاء الداخلي ينضم إلى الخارجي، وينتهي الأثر بنهاية الاستدعاء الخارجي.
+- لا أثر لها بلا جانب قراءة، ولا على معاملة أو جلسة أو اتصال pretend، فكلها تعمل أصلًا على اتصال واحد.
+
+#### محاذير
+
+- `select nextval(...)` الخام يبدأ بالكلمة `select`، فيعمل على جانب القراءة، وهو يكتب. نفّذه بـ `statement` أو داخل معاملة.
+- إذا سقطت النسخة فكل قراءة عادية تفشل، ولا تعود إلى جانب الكتابة تلقائيًا.
+- على SQLite يقرأ فحص `sqlite_version()` ملف القراءة.
+- مستمعو الأحداث (listeners) قد يستلمون اتصال جانب الكتابة مصدرًا للحدث.
+- الاتصال المفقود أثناء قراءة يُعاد مرة واحدة على الجانب نفسه. وفشل الفتح لا يُعاد أبدًا.
+- مع `strictTransactions(false)` ومع الخيوط التي يشغّلها callback الجلسة، كل خيط له نطاقه، فلا يرى خيط آخر علامات النطاق.
+- النطاق يخص الخيط المستدعي (calling thread)، فالعمل الذي يُسلَّم إلى خيط آخر (executor أو `CompletableFuture`) يفقده.
+- المعاملة أو الجلسة المفتوحة قبل النطاق لا تُعلّمه.
+
+#### الـ pool لجانب القراءة
+
+في الاتصال المبني بـ `Connection.builder()` أعطِ القراءة مصدرها بـ `readDataSource(DataSource)` أو `readDriver(Driver)`. والمصدر الثاني للقراءة يرمي `IllegalStateException`:
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(primaryPool)
+            .readDataSource(replicaPool)   // a second read source throws IllegalStateException
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(primaryPool)
+        .readDataSource(replicaPool)   // a second read source throws IllegalStateException
+        .build()
+    ```
+
+أغلق الـ pools بنفسك مع الاتصال المباشر.
+
+#### SQLite وAndroid
+
+- SQLite: ملفان، واحد للكتابة وآخر للقراءة. وجانب القراءة في الذاكرة (in-memory) مرفوض بـ `IllegalArgumentException` يسمّي الاتصال.
+- Android: يرفض أي جانب قراءة بـ `IllegalArgumentException` يسمّي الاتصال.
+
 ### خيارات SQLite
 
 يحدد `transaction_mode` طريقة بدء المعاملة: `deferred` أو `immediate` أو `exclusive`، بأي حالة أحرف. إن لم يُضبط فالافتراضي هو افتراضي المشغّل (driver)، أي `deferred`. يمرّر Diwan القيمة إلى المشغّل في العنوان، إلا إذا كان العنوان يذكرها.
@@ -150,6 +284,7 @@ database.connections.main.lock_wait=5s
 - `reconnect(name)` يفعل purge ثم يعيد `Connection` جديدًا.
 - `close()` يُنهي كل شيء. بعده يرمي كل استدعاء `IllegalStateException`. استعمل الـ manager داخل try-with-resources (بنية Java لإغلاق المورد تلقائيًا) في الاختبارات.
 - لا تفعل purge لاتصال يشغّل عبارة الآن.
+- مع جانب القراءة يغلق الاتصال المبني مباشرة جلساته للمصدرين، أما الـ pool الذي أعطيته لـ `readDataSource` فتغلقه أنت.
 - قاعدة SQLite في الذاكرة تستعمل اتصالًا حقيقيًا واحدًا يُعار لجلسة واحدة في كل مرة. والجلسة الثانية على الخيط نفسه تنتظر `busy_timeout` كاملًا ثم تفشل.
 
 ## بدون manager
@@ -714,3 +849,4 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 | `TransactionOptions.readOnly` `withReadOnly` | `TransactionOptions` | تجعل الـ transaction الخارجية للقراءة فقط. `readOnly()` تبدأ خيارات جديدة، و`withReadOnly()` تغيّر نسخة. | `TransactionOptions.readOnly()` |
 | `isolation` `isReadOnly` | `TransactionOptions` | تقرأ الإعدادات: المستوى كـ `Optional` (فارغ إن لم يُضبط)، وهل طُلبت القراءة فقط. | `options.isolation()` |
 | `READ_COMMITTED` `REPEATABLE_READ` `SERIALIZABLE` | `TransactionIsolation` | مستويات العزل التي يمكن للـ transaction أن تطلبها. انظر [مستوى العزل والقراءة فقط](#isolation-level-and-read-only). | `TransactionIsolation.REPEATABLE_READ` |
+| `stickyWrites` | `Connection` | تشغّل callback تبقى فيه القراءات التي تلي كتابة ناجحة على جانب الكتابة، فيرى الحفظ ثم التحديث الصف المحفوظ. بلا جانب قراءة تشغّل الـ callback فقط. انظر [مضيفا القراءة والكتابة](#read-and-write-hosts). | `db.stickyWrites(scope -> scope.selectOne(sql))` |

@@ -113,6 +113,12 @@ database.default=main
 | `prefix` | نص | فارغ | الكل | يُضاف أمام كل اسم جدول. أحرف ASCII وأرقام وشرطات سفلية فقط. |
 | `strict_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | يرفض استدعاء من خيط داخل معاملة فتحها لكنه يمر عبر الاتصال الجذر، عندما يكون `thread_bound_transactions` مغلقًا (ومع تشغيله تنضم استدعاءات الخيط الجذرية إلى المعاملة بدلًا من ذلك). أوقفه فقط لكود يكتب خارج المعاملة عمدًا. أي قيمة أخرى ترمي `must be true or false`. |
 | `thread_bound_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | استدعاء `transaction(...)` على الجذر يربط الخيط الذي استدعاه، فتعمل كل استدعاء آخر يقوم به ذلك الخيط على الجذر (النماذج والاستعلامات والعلاقات) داخل المعاملة. الخيوط الأخرى لا تنضم إليها. أوقفه ليعود لاستدعاءات الخيط الجذرية جلستها الخاصة. أي قيمة أخرى ترمي `must be true or false`. |
+| `read.host` | نص | يرثه من `host` | `pgsql` | مضيف جانب القراءة. |
+| `read.port` | عدد صحيح من 1 إلى 65535 | يرثه من `port` | `pgsql` | منفذ جانب القراءة. القيمة الخاطئة ترمي الخطأ نفسه الذي ترميه `port`. |
+| `read.database` | نص | يرثه من `database` | `sqlite` و`pgsql` | قاعدة بيانات جانب القراءة، أو ملف SQLite آخر. جانب القراءة في الذاكرة مرفوض على SQLite. |
+| `read.username` | نص | يرثه من `username` | `sqlite` و`pgsql` | اسم دخول جانب القراءة. |
+| `read.password` | نص | يرثه من `password` | `sqlite` و`pgsql` | كلمة مرور جانب القراءة. تُقنَّع أينما طُبعت الإعدادات. |
+| `read.url` | عنوان JDBC | يرثه من `url` بشرط | `sqlite` و`pgsql` | عنوان JDBC كامل لجانب القراءة. يبقى `url` الأساسي لجانب القراءة فقط إذا لم تضع تحت `read.` أيًّا من `url` و`host` و`port` و`database`. |
 
 أي مفتاح آخر مباشرة تحت الاتصال يُحفظ كخيار نصي للـ connector؛ والأقسام التالية تسرد ما تقرؤه الـ connectors. الخيار غير المعروف يُتجاهل.
 
@@ -124,6 +130,15 @@ database.connections.main.database=shop
 database.connections.main.username=shop
 database.connections.main.password=${DB_PASSWORD}
 database.connections.main.prefix=app_
+```
+
+أي مفتاح آخر تحت `read.` يرمي `DatabaseConfigException` يسمّي الاتصال والمفتاح. وما لم تضعه تحت `read.` يرثه جانب القراءة من الاتصال الأساسي، ومنه `driver` و`prefix`. على Android لا يُقبل جانب قراءة وترمي `IllegalArgumentException` تسمّي الاتصال. انظر [مضيفا القراءة والكتابة](connections.md#read-and-write-hosts).
+
+```properties
+database.connections.main.driver=pgsql
+database.connections.main.host=primary.internal
+database.connections.main.database=shop
+database.connections.main.read.host=replica.internal
 ```
 
 ## SQLite
