@@ -964,7 +964,7 @@ or Gson, implement `JsonCodec` and return it from `jsonCodec()`.
 
 `chunk` pages by offset, so use `chunkById` when rows change during the loop. Always close a
 `cursor()`: an open one keeps its connection. A cursor refuses eager loads; `lazy()` loads them per
-page. `simplePaginate` and `cursorPaginate` work as on the query builder. On a model with a
+page. `simplePaginate` and `cursorPaginate` work as on the query builder. `whereRowValues` and `orWhereRowValues` work as there too; see [Row values](query-builder.md#row-values). On a model with a
 composite key they page by every key column; see [Paging](#paging).
 
 ## Limits

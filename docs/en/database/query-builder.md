@@ -117,6 +117,26 @@ removes everything the other conditions select. Make sure an empty list really m
 Date wheres (`whereDate`, `whereMonth` and the others) are for text date columns. On an instant
 column use `whereInstantBetween(column, from, to)`.
 
+### Row values
+
+`whereRowValues(columns, operator, values)` compares a row of columns with a row of values, and
+`orWhereRowValues` joins with OR. It suits keyset comparisons. The model query builder has both too.
+
+=== "Java"
+
+    ```java
+    query.table("events").whereRowValues(List.of("year", "seq"), ">", List.of(2026, 41)).get();
+    // where (year, seq) > (?, ?)
+    posts.query().whereRowValues(List.of("year", "seq"), ">", List.of(2026, 41)).get();   // on a model
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    query.table("events").whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()
+    posts.query().whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()   // on a model
+    ```
+
 ## Searching user input
 
 `whereContains`, `whereStartsWith` and `whereEndsWith` find text that a user typed. They always
@@ -477,7 +497,7 @@ table, not a subquery or raw `from`.
     ```
 
 `cursorPaginate` needs an `orderBy` and should order by columns that are never null, since a null
-can make it skip rows. Cursor tokens are not signed. A forged token cannot inject SQL, but it can
+can make it skip rows. With two or more order columns and a cursor, a plain bound on the first column is added so the database can use an index on deep pages; it matches no extra rows. Cursor tokens are not signed. A forged token cannot inject SQL, but it can
 ask for any rows the query already allows.
 
 A cursor value can be `null`, a string, a number, a boolean, a `UUID`, an `Instant`, or a `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` or `OffsetTime`, so a PostgreSQL `timetz` column works as an order column.

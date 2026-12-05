@@ -867,7 +867,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
     ```
 
 تقسّم `chunk` الصفوف بالإزاحة (offset)، فاستعمل `chunkById` حين تتغيّر الصفوف أثناء الحلقة. أغلق `cursor()` دائمًا: المفتوح يحتفظ باتصاله.
-يرفض الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) الـ eager loads؛ أمّا `lazy()` فتحمّلها لكل صفحة. و`simplePaginate` و`cursorPaginate` تعملان كما في query builder (باني الاستعلامات). وعلى نموذج بمفتاح مركّب تقسّم الصفحات بكل أعمدة المفتاح؛ انظر [التصفح بالصفحات](#التصفح-بالصفحات).
+يرفض الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) الـ eager loads؛ أمّا `lazy()` فتحمّلها لكل صفحة. و`simplePaginate` و`cursorPaginate` تعملان كما في query builder (باني الاستعلامات). وكذلك `whereRowValues` و`orWhereRowValues`؛ انظر [قيم الصف](query-builder.md#قيم-الصف-row-values). وعلى نموذج بمفتاح مركّب تقسّم الصفحات بكل أعمدة المفتاح؛ انظر [التصفح بالصفحات](#التصفح-بالصفحات).
 
 ## الحدود
 

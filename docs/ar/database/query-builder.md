@@ -108,6 +108,25 @@
 
 دوال التاريخ (`whereDate` و`whereMonth` وغيرهما) مخصصة لأعمدة التاريخ النصية. مع أعمدة الـ instant (لحظة زمنية) استخدم `whereInstantBetween(column, from, to)`.
 
+### قيم الصف (Row values)
+
+`whereRowValues(columns, operator, values)` تقارن صفًا من الأعمدة بصف من القيم، و`orWhereRowValues` تربطها بـ OR. وهي مناسبة لمقارنات keyset (الترقيم بمفتاح الموضع). والـ builder الخاص بالنماذج فيه الدالتان أيضًا.
+
+=== "Java"
+
+    ```java
+    query.table("events").whereRowValues(List.of("year", "seq"), ">", List.of(2026, 41)).get();
+    // where (year, seq) > (?, ?)
+    posts.query().whereRowValues(List.of("year", "seq"), ">", List.of(2026, 41)).get();   // on a model
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    query.table("events").whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()
+    posts.query().whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()   // on a model
+    ```
+
 ## البحث في مدخلات المستخدم
 
 الدوال `whereContains` و`whereStartsWith` و`whereEndsWith` تجد نصًا كتبه المستخدم. وهي تعامل النص دائمًا كما هو حرفيًا: الرموز `%` و`_` و`!` تطابق نفسها، ولا تعمل أبدًا كرموز بدل (wildcards).
@@ -434,7 +453,7 @@
         .cursorPaginate(20, Cursor.decode(token))
     ```
 
-`cursorPaginate` تحتاج `orderBy`، ويفضل أن ترتب بأعمدة لا تحمل null أبدًا، لأن null قد يجعلها تتخطى صفوفًا. رموز الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) غير موقّعة. الرمز المزوّر لا يستطيع حقن SQL، لكنه يستطيع طلب أي صفوف يسمح بها الاستعلام أصلًا.
+`cursorPaginate` تحتاج `orderBy`، ويفضل أن ترتب بأعمدة لا تحمل null أبدًا، لأن null قد يجعلها تتخطى صفوفًا. مع عمودي ترتيب أو أكثر ومع وجود cursor، يُضاف قيد بسيط على العمود الأول ليستطيع قاعدة البيانات استخدام فهرس في الصفحات العميقة؛ ولا يطابق صفوفًا إضافية. رموز الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) غير موقّعة. الرمز المزوّر لا يستطيع حقن SQL، لكنه يستطيع طلب أي صفوف يسمح بها الاستعلام أصلًا.
 
 قيمة الـ cursor قد تكون `null` أو نصًا أو عددًا أو قيمة منطقية أو `UUID` أو `Instant` أو `LocalDate` أو `LocalTime` أو `LocalDateTime` أو `OffsetDateTime` أو `OffsetTime`، فيصلح عمود `timetz` في PostgreSQL عمودَ ترتيب.
 
