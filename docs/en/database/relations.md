@@ -92,6 +92,11 @@ relation.
     val recent: ModelCollection<Post> = user.posts().where("published", true).latest().get()
     ```
 
+A constraint on the relation in its definition, such as `.where("published", true).orWhere("pinned", true)`,
+adds the relation's own wheres as one group after the parent condition whenever they contain an `or`.
+That holds on lazy reads, eager loads, `has` and `whereHas`, and the `withCount` family, so the query
+is `... and ("published" = ? or "pinned" = ?)` and stays inside the parent's rows.
+
 `withDefault()` on a `hasOne` or `belongsTo` returns an empty model when nothing is found.
 
 ## Eager loading

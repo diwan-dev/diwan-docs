@@ -90,6 +90,8 @@
     val recent: ModelCollection<Post> = user.posts().where("published", true).latest().get()
     ```
 
+القيد على العلاقة في تعريفها، مثل `.where("published", true).orWhere("pinned", true)`، تُضاف شروط العلاقة نفسها فيه كمجموعة واحدة بعد شرط الأب كلما احتوت على `or`. وهذا ينطبق على القراءة الكسولة والتحميل المسبق و`has` و`whereHas` ودوال عائلة `withCount`، فيكون الاستعلام `... and ("published" = ? or "pinned" = ?)` ويبقى داخل صفوف الأب.
+
 تعيد `withDefault()` على `hasOne` أو `belongsTo` نموذجًا فارغًا حين لا يوجد شيء.
 
 ## التحميل المسبق (Eager loading)

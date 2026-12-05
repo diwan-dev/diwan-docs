@@ -151,6 +151,23 @@ Migration steps:
 1. A listener that must run for a soft delete of a row that is already gone listens to `deleted`
    instead.
 
+### A relation's own `or` is grouped (breaking)
+
+Wheres declared on a relation (`where`, `orWhere`, `wherePivot`, `orWherePivot`) are added as one
+group after the parent condition whenever they contain an `or`. A relation declared with
+`.where("published", true).orWhere("pinned", true)` runs `... and ("published" = ? or "pinned" = ?)`.
+Lazy reads, eager loads, `has`, `whereHas` and the `withCount` family all follow this, so their
+results and counts no longer include other parents' rows. This changes documented behaviour, and no
+method is removed.
+
+Who is hit: relations declared with `orWhere` or `orWherePivot` that relied on the wide match. This
+is rare and usually a bug.
+
+Migration steps:
+
+1. Correct code needs none.
+2. To keep a wide match, put the condition on the outer query instead of in the relation.
+
 ## 0.3.0 to 0.4.0
 
 Source compatible. `index()` and `unique()` now return an `IndexDefinition` where they returned
