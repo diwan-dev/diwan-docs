@@ -767,17 +767,30 @@ R8 or other renaming, pass the relation name:
 The methods refuse an empty collection, a parent of the wrong class and a parent without a key
 value.
 
-`pluck(column, key)` returns a map from the key column to the column, with raw values as
-`pluck(column)` gives them:
+### Plucked values read through casts
+
+`pluck(column)`, `pluck(column, key)` and `value(column)` return values the way `get()` reads them:
+through the model's accessor, else its cast (including casts added with `withCasts`), looked up by
+the column's result name (the alias in `col as alias`, else the part after the last dot).
+`pluck(column, key)` returns a map from the key column to the column; the key is read the same way,
+so an enum cast on the key gives enum keys, and a repeated key keeps the last value.
 
 === "Java"
     ```java
     Map<Object, Object> ids = Member.query.on(db).query().pluck("id", "code");   // code -> id
+    List<Object> statuses = Member.query.on(db).query().pluck("status");        // Status values, given an enum cast on status
     ```
 === "Kotlin"
     ```kotlin
     val ids = Member.query.on(db).query().pluck("id", "code")   // code -> id
+    val statuses = Member.query.on(db).query().pluck("status")  // Status values, given an enum cast on status
     ```
+
+When the result name has an accessor or a cast, one model is built per row, so the model's
+`retrieved` hook runs for each row. That model holds only the plucked column (and the key
+column), so an accessor that reads other attributes sees them as absent. With neither, the raw
+values come back and no model is built.
+For raw driver values use `toBase().pluck(...)` or `toBase().value(...)`.
 
 ## Scopes
 
@@ -1039,7 +1052,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `withoutTrashed` | `EloquentBuilder` | Excludes soft-deleted rows, also after `withTrashed()`. | `Post.query().withoutTrashed()` |
 | `withOnly` `without` `getEagerLoads` | `EloquentBuilder` | Eager loads: `withOnly` replaces every eager load, `without` removes eager loads by exact path (`without("posts")` keeps `posts.comments`), `getEagerLoads` returns the current set. | `Post.query().withOnly("user")` |
 | `toBase` `getBindings` `toSql` `lock` `lockForUpdate` `sharedLock` | `EloquentBuilder` | Reach the SQL layer: a copy of the wrapped query builder with global scopes applied (`toBase`), the select's bindings and SQL (`getBindings`, `toSql`), and row locks (`lock`, `lockForUpdate`, `sharedLock`). | `Post.query().lockForUpdate()` |
-| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | Query builder methods that `EloquentBuilder` forwards, with the same meaning as on the query builder: paging (`forPage`, `skip`, `take`), ordering (`reorder`, `inRandomOrder`, `oldest`, `orderByDesc`, `orderByRaw`), reads (`pluck`, which also takes a key column as `pluck(column, key)` and returns a map, and `value`), `selectRaw` and `leftJoin`. | See [Query builder](query-builder.md) |
+| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | Query builder methods that `EloquentBuilder` forwards, with the same meaning as on the query builder: paging (`forPage`, `skip`, `take`), ordering (`reorder`, `inRandomOrder`, `oldest`, `orderByDesc`, `orderByRaw`), `selectRaw` and `leftJoin`. `pluck` (also `pluck(column, key)`, which returns a map) and `value` read through casts and accessors, see [Plucked values read through casts](#plucked-values-read-through-casts). | See [Query builder](query-builder.md) |
 | `whereBelongsTo` `orWhereBelongsTo` | `EloquentBuilder` | Filters children by a parent through the `belongsTo` relation: by default the parent's class name in camel case, or the relation name given second. A collection gives one `in` clause. The `or` form joins with OR. | `posts.query().whereBelongsTo(ada, "author")` |
 | `fillAndInsert` `fillAndInsertOrIgnore` `fillAndInsertGetId` | `EloquentBuilder` | Fill each row as `fill` does, without the fillable guard, then insert the rows in one statement (`fillAndInsertGetId` inserts one row and returns its key). | `Member.query.on(db).query().fillAndInsert(rows)` |
 | `whereKey` `whereKeyNot` | `EloquentBuilder` | Constrain the qualified primary key: `users.id = ?`, or `in` for a collection (`whereKeyNot` excludes). | `Post.query().whereKey(ids)` |

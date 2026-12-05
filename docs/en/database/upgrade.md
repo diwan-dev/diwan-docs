@@ -168,6 +168,21 @@ Migration steps:
 1. Correct code needs none.
 2. To keep a wide match, put the condition on the outer query instead of in the relation.
 
+### Model `pluck` and `value` read through casts (breaking)
+
+On the model query builder, `pluck(column)`, `pluck(column, key)` and `value(column)` now return
+values as `get()` reads them: through the accessor, else the cast, of the column's result name. See
+[Plucked values read through casts](models.md#plucked-values-read-through-casts). The query builder
+is unchanged: its `pluck` and `value` stay raw.
+
+Who is hit: code that expected raw strings or numbers from a model `pluck` or `value`, for example
+comparing an enum-cast column to a string.
+
+Migration steps:
+
+1. Compare against the cast type (the enum, for an enum-cast column).
+2. For raw driver values, call `toBase().pluck(...)` or `toBase().value(...)`.
+
 ## 0.3.0 to 0.4.0
 
 Source compatible. `index()` and `unique()` now return an `IndexDefinition` where they returned

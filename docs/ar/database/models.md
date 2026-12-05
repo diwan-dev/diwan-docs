@@ -685,16 +685,22 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 
 ترفض هاتان الدالتان مجموعة فارغة، وأبًا من صنف خاطئ، وأبًا بلا قيمة مفتاح.
 
-تعيد `pluck(column, key)` خريطة من عمود المفتاح إلى العمود، بالقيم الخام كما تعطيها `pluck(column)`:
+### القيم المسحوبة تُقرأ عبر الـ casts
+
+تعيد `pluck(column)` و`pluck(column, key)` و`value(column)` القيم كما يقرؤها `get()`: عبر accessor الموديل، وإلا عبر الـ cast الخاص به (بما فيه ما أُضيف بـ `withCasts`)، ويُبحث عنهما باسم العمود في النتيجة (الاسم المستعار في `col as alias`، وإلا الجزء بعد آخر نقطة). تعيد `pluck(column, key)` خريطة من عمود المفتاح إلى العمود؛ ويُقرأ المفتاح بالطريقة نفسها، فيعطي enum cast على المفتاح مفاتيح enum، والمفتاح المكرر يحتفظ بآخر قيمة.
 
 === "Java"
     ```java
     Map<Object, Object> ids = Member.query.on(db).query().pluck("id", "code");   // code -> id
+    List<Object> statuses = Member.query.on(db).query().pluck("status");        // Status values, given an enum cast on status
     ```
 === "Kotlin"
     ```kotlin
     val ids = Member.query.on(db).query().pluck("id", "code")   // code -> id
+    val statuses = Member.query.on(db).query().pluck("status")  // Status values, given an enum cast on status
     ```
+
+إذا كان لاسم العمود في النتيجة accessor أو cast يُبنى موديل واحد لكل صف، فيعمل hook اسمه `retrieved` لكل صف. ولا يحمل هذا الموديل إلا العمود المسحوب (وعمود المفتاح)، فالـ accessor الذي يقرأ خصائص أخرى يجدها غائبة. وإن لم يكن له أيٌّ منهما تعود القيم الخام ولا يُبنى موديل. للحصول على قيم الـ driver الخام استخدم `toBase().pluck(...)` أو `toBase().value(...)`.
 
 ## النطاقات (Scopes)
 
@@ -933,7 +939,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 | `withoutTrashed` | `EloquentBuilder` | تستبعد الصفوف المحذوفة ناعمًا، حتى بعد `withTrashed()`. | `Post.query().withoutTrashed()` |
 | `withOnly` `without` `getEagerLoads` | `EloquentBuilder` | التحميل المسبق: `withOnly` تستبدل كل تحميل مسبق، و`without` تزيل التحميلات بالمسار الدقيق (`without("posts")` تُبقي `posts.comments`)، و`getEagerLoads` تعيد المجموعة الحالية. | `Post.query().withOnly("user")` |
 | `toBase` `getBindings` `toSql` `lock` `lockForUpdate` `sharedLock` | `EloquentBuilder` | الوصول لطبقة SQL: نسخة من الـ builder المغلَّف مع تطبيق الـ global scopes (`toBase`)، وقيم select المربوطة والـ SQL (`getBindings` و`toSql`)، وأقفال الصفوف (`lock` و`lockForUpdate` و`sharedLock`). | `Post.query().lockForUpdate()` |
-| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | دوال الـ query builder التي يمرّرها `EloquentBuilder` بنفس المعنى: الصفحات (`forPage` و`skip` و`take`)، والترتيب (`reorder` و`inRandomOrder` و`oldest` و`orderByDesc` و`orderByRaw`)، والقراءة (`pluck`، وتقبل أيضًا عمود مفتاح على هيئة `pluck(column, key)` وتعيد خريطة، و`value`)، و`selectRaw` و`leftJoin`. | انظر [Query builder](query-builder.md) |
+| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | دوال الـ query builder التي يمرّرها `EloquentBuilder` بنفس المعنى: الصفحات (`forPage` و`skip` و`take`)، والترتيب (`reorder` و`inRandomOrder` و`oldest` و`orderByDesc` و`orderByRaw`)، و`selectRaw` و`leftJoin`. أما `pluck` (وتقبل أيضًا `pluck(column, key)` وتعيد خريطة) و`value` فتقرآن عبر الـ casts والـ accessors، انظر [القيم المسحوبة تُقرأ عبر الـ casts](#القيم-المسحوبة-تقرأ-عبر-الـ-casts). | انظر [Query builder](query-builder.md) |
 | `whereBelongsTo` `orWhereBelongsTo` | `EloquentBuilder` | تصفّي الأبناء بحسب أب عبر علاقة `belongsTo`: افتراضيًا باسم صنف الأب بصيغة camel case، أو باسم العلاقة إن أُعطي ثانيًا. وتعطي المجموعة جملة `in` واحدة. وصيغة `or` تربط بـ OR. | `posts.query().whereBelongsTo(ada, "author")` |
 | `fillAndInsert` `fillAndInsertOrIgnore` `fillAndInsertGetId` | `EloquentBuilder` | تملأ كل صف كما تفعل `fill` دون حماية `fillable`، ثم تدرج الصفوف بعبارة واحدة (`fillAndInsertGetId` تدرج صفًا واحدًا وتعيد مفتاحه). | `Member.query.on(db).query().fillAndInsert(rows)` |
 | `whereKey` `whereKeyNot` | `EloquentBuilder` | تقيّد المفتاح الأساسي مسبوقًا بالجدول: `users.id = ?`، أو `in` لمجموعة (و`whereKeyNot` تستبعد). | `Post.query().whereKey(ids)` |
