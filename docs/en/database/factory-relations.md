@@ -340,6 +340,10 @@ guard stops a call that nests more than 32 levels deep and throws `IllegalStateE
 There is no transaction around a tree. Rows written before the error stay in the database. When you
 need all or nothing, run the terminal call inside your own transaction.
 
+A nested factory or model value whose model has a composite key cannot store one key, so it is
+refused before any nested row for that model row is created. A `forParent` parent is created before
+that check, and with `count` the rows made before the refused one stay.
+
 ## Load relations
 
 A factory needs no method to load relations after create. Use a hook:
