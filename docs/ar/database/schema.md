@@ -133,6 +133,8 @@
 العمود `instant` يخزن microseconds كاملة على SQLite و`timestamptz` على PostgreSQL، وتحوّل بـ `Instants.toMicros` و`Instants.read`. SQLite ليس فيها ما يشبه `set`، فترفض هذا النوع.
 في النموذج اكتب العمود `instant` عبر `Casts.instant()`. أما أعمدة الطوابع (`created_at` و`updated_at` و`deleted_at`) فاضبط `TimestampFormat.INSTANT` على النموذج بدلًا من ذلك. انظر [النماذج](models.md#accessors-casts).
 
+على SQLite يحصل العمود المنطقي (boolean) الذي تنشئه، أو تضيفه إلى جدول موجود، على القيد `"c" in (0, 1)`، فيقبل العمود القيمتين 0 و1 وNULL فقط. الأعمدة المنطقية الموجودة لا تتغير، وإعادة بناء الجدول تُبقي كل عمود كما كان. وPostgreSQL له نوع `boolean` أصلي، فلا يُضاف إليه قيد. والقيد الذي تكتبه بيدك بالشرط نفسه على عمود منطقي يعامله Diwan على أنه القيد المدمج. ومثل القيد المدمج، يُحذف حين يغيّر `change()` نوع العمود.
+
 ### التواريخ والقيم على PostgreSQL
 
 - تحتفظ PostgreSQL بالـ microseconds. الكسر الأدق يُقرَّب إلى أقرب microsecond، فتبعد النتيجة عن القيمة التي كتبتها بأقل من أو بمقدار microsecond واحدة.
@@ -355,6 +357,62 @@
 
 ## قيود check والأعمدة المولَّدة وSQL الخام
 
+`table.check(name)` يسمّي قيد CHECK. و`.column(c)` يختار العمود، ثم تكتب قاعدة واحدة الشرط:
+
+| القاعدة | الشرط المكتوب | نوع العمود |
+|---|---|---|
+| `greaterThan(Number)` | `"c" > 0` | عدد |
+| `in(String...)` | `"c" in ('A', 'B')` | نص |
+| `notBlank()` | `trim("c") <> ''` | نص |
+| `between(Number, Number)` | `"c" between 0 and 100` | عدد |
+| `length(int min, int max)` | `length("c") between 1 and 64` | نص |
+
+- الاستدعاء نفسه يكتب الـ SQL نفسه على SQLite وPostgreSQL، وتُكتب القيم كحروف مُهرَّبة.
+- القيمة NULL تجتاز القيد، كما في أي CHECK في SQL.
+- `notBlank()` يحذف المسافات فقط. والقيمة المكوَّنة من tabs أو أسطر جديدة تجتاز.
+- `notBlank()` و`length()` يحتاجان عمودًا نصيًا. وترفضهما PostgreSQL على عمود رقمي حين يُنشأ الجدول.
+- `in` تأخذ قيمة واحدة على الأقل. و`between` و`length` ترفضان حدًا أدنى أكبر من الحد الأعلى.
+
+=== "Java"
+
+    ```java
+    schema.create("entries", table -> {
+        table.id();
+        table.string("side", 6);
+        table.string("code", 16);
+        table.string("note");
+        table.decimal("amount", 12, 2);
+        table.integer("pct");
+        table.check("entries_side_check").column("side").in("debit", "credit");
+        table.check("entries_code_check").column("code").length(1, 16);
+        table.check("entries_note_check").column("note").notBlank();
+        table.check("entries_amount_check").column("amount").greaterThan(0);
+        table.check("entries_pct_check").column("pct").between(0, 100);
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    schema.create("entries") { table ->
+        table.id()
+        table.string("side", 6)
+        table.string("code", 16)
+        table.string("note")
+        table.decimal("amount", 12, 2)
+        table.integer("pct")
+        table.check("entries_side_check").column("side").`in`("debit", "credit")
+        table.check("entries_code_check").column("code").length(1, 16)
+        table.check("entries_note_check").column("note").notBlank()
+        table.check("entries_amount_check").column("amount").greaterThan(0)
+        table.check("entries_pct_check").column("pct").between(0, 100)
+    }
+    ```
+
+في Kotlin كلمة `in` محجوزة، فاكتبها بين علامتي backtick: `` `in` ``.
+
+القيود التي لا تغطيها القواعد تأخذ SQL خامًا: `table.check(name, sql)` على مستوى الجدول، أو `.check(sql)` على العمود. المثال التالي يستخدمها.
+
 === "Java"
 
     ```java
@@ -381,7 +439,7 @@
     schema.statement("create index lines_total on lines (total)")
     ```
 
-الـ SQL الذي تعطيه لـ `check` و`storedAs` و`virtualAs` و`rawColumn` و`rawIndex` و`statement` يدخل الجملة كما كُتب. ابنِه من ثوابت، لا من مدخلات المستخدم. أسماء الجداول والأعمدة حالة مختلفة: علامات الاقتباس داخل الاسم تُهرَّب، ولا يُرفض إلا الاسم الفارغ والاسم الذي فيه محارف تحكم. استخدم `schema.driverName()` (تعيد `"sqlite"` أو `"pgsql"`) حين يختلف الـ SQL الخام بين القواعد.
+الـ SQL الذي تعطيه لـ `check` و`storedAs` و`virtualAs` و`rawColumn` و`rawIndex` و`statement` يدخل الجملة كما كُتب. ابنِه من ثوابت، لا من مدخلات المستخدم. أسماء الجداول والأعمدة حالة مختلفة: علامات الاقتباس داخل الاسم تُهرَّب، ولا يُرفض إلا الاسم الفارغ والاسم الذي فيه محارف تحكم. القواعد المكتوبة أعلاه لا تحتاج تفرّعًا حسب القاعدة. وحين يختلف الـ SQL الخام بين القواعد، استخدم `schema.driverName()` (تعيد `"sqlite"` أو `"pgsql"`).
 
 ## إعادة بناء الجدول على SQLite
 

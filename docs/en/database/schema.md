@@ -140,6 +140,8 @@ On a model, write an `instant` column through `Casts.instant()`. For timestamp c
 (`created_at`, `updated_at`, `deleted_at`), set `TimestampFormat.INSTANT` on the model instead. See
 [Models](models.md#attributes-accessors-and-casts).
 
+On SQLite a boolean column that you create, or add to an existing table, gets the check `"c" in (0, 1)`, so the column accepts only 0, 1 and NULL. Boolean columns that already exist are not changed, and a table rebuild keeps each column as it was. PostgreSQL has a native `boolean` type and gets no extra check. A check you write by hand with the same condition on a boolean column is treated as the built-in one. Like the built-in check, it is dropped when `change()` gives the column another type.
+
 ### Dates and values on PostgreSQL
 
 - PostgreSQL keeps microseconds. A finer fraction is rounded to the nearest microsecond. The result is within one microsecond of the value you wrote.
@@ -385,6 +387,62 @@ Name the key yourself with the third argument of `constrained`, or with the seco
 
 ## Check constraints, generated columns and raw SQL
 
+`table.check(name)` names a CHECK constraint. `.column(c)` picks the column, and one rule then writes the condition:
+
+| Rule | Condition written | Column type |
+|---|---|---|
+| `greaterThan(Number)` | `"c" > 0` | number |
+| `in(String...)` | `"c" in ('A', 'B')` | text |
+| `notBlank()` | `trim("c") <> ''` | text |
+| `between(Number, Number)` | `"c" between 0 and 100` | number |
+| `length(int min, int max)` | `length("c") between 1 and 64` | text |
+
+- The same call writes the same SQL on SQLite and PostgreSQL. Values are written as escaped literals.
+- A NULL value passes the check, as in any SQL CHECK.
+- `notBlank()` strips spaces only. A value made of tabs or newlines passes.
+- `notBlank()` and `length()` need a text column. PostgreSQL refuses them on a number column when the table is created.
+- `in` takes at least one value. `between` and `length` refuse a minimum above the maximum.
+
+=== "Java"
+
+    ```java
+    schema.create("entries", table -> {
+        table.id();
+        table.string("side", 6);
+        table.string("code", 16);
+        table.string("note");
+        table.decimal("amount", 12, 2);
+        table.integer("pct");
+        table.check("entries_side_check").column("side").in("debit", "credit");
+        table.check("entries_code_check").column("code").length(1, 16);
+        table.check("entries_note_check").column("note").notBlank();
+        table.check("entries_amount_check").column("amount").greaterThan(0);
+        table.check("entries_pct_check").column("pct").between(0, 100);
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    schema.create("entries") { table ->
+        table.id()
+        table.string("side", 6)
+        table.string("code", 16)
+        table.string("note")
+        table.decimal("amount", 12, 2)
+        table.integer("pct")
+        table.check("entries_side_check").column("side").`in`("debit", "credit")
+        table.check("entries_code_check").column("code").length(1, 16)
+        table.check("entries_note_check").column("note").notBlank()
+        table.check("entries_amount_check").column("amount").greaterThan(0)
+        table.check("entries_pct_check").column("pct").between(0, 100)
+    }
+    ```
+
+In Kotlin `in` is a keyword, so write it between backticks: `` `in` ``.
+
+Checks that no rule covers take raw SQL: `table.check(name, sql)` on the table, or `.check(sql)` on a column. The next example uses them.
+
 === "Java"
 
     ```java
@@ -414,7 +472,7 @@ Name the key yourself with the third argument of `constrained`, or with the seco
 The SQL you give to `check`, `storedAs`, `virtualAs`, `rawColumn`, `rawIndex` and `statement` goes
 into the statement as written. Build it from constants, never from user input. Table and column names are
 different: quotes inside a name are escaped, and only empty names and names with control characters
-are refused. Use `schema.driverName()` (`"sqlite"` or `"pgsql"`) when raw SQL differs by database.
+are refused. The typed rules need no driver branch. For raw SQL that differs by database, use `schema.driverName()` (`"sqlite"` or `"pgsql"`).
 
 ## SQLite table rebuilds
 
