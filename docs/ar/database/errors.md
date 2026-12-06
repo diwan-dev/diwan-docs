@@ -59,7 +59,7 @@
     }
     ```
 
-المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN`. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
+المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN`. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). واضبط [سياسة إعادة المحاولة](connections.md#retry-policy) لإيقاف إعادة المحاولة أو تضييقها. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
 
 الـ `getCause()` في `QueryException` هو `DriverException`. ورسالته بصيغة ثابتة:
 

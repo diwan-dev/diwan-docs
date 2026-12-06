@@ -296,6 +296,7 @@ option, this configuration key, the database default.
 | `listener(ConnectionListener)` | Attaches a listener. |
 | `queryLogLimit(int)` | Size of the query log, 1000 by default. |
 | `onCleanupFailure(Consumer<Throwable>)` | Receives a failure to return a connection after the work succeeded. The default logs a warning. |
+| `retryPolicy(RetryPolicy)` | Decides whether a failed call runs again. `RetryPolicy.DEFAULT` unless set; `null` throws. See [Retry policy](#retry-policy). |
 
 The methods you call on it:
 
@@ -506,11 +507,11 @@ To keep going after an expected failure, run the risky statement in a nested `tx
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`.
+On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`. `attempts` stays the cap: a [retry policy](#retry-policy) can stop a retry, but it cannot add one.
 
 ### Lost connections
 
-When the connection is lost (a network failure, a server restart or a failover; SQL state class `08`, or PostgreSQL `57P01`, `57P02`, `57P03` and `57P05`), a root call outside a transaction runs once more on a fresh connection from the pool. This applies only to reads: `select`, `selectOne`, `scalar` and the opening of a `cursor`, and only when the SQL starts with `SELECT`. Comments, spaces and an opening parenthesis before it are fine. `WITH ...` and `INSERT ... RETURNING` run through `select` are not run again, and neither is a read whose text holds a `;` followed by another statement (for example `select 1; insert ...`). A single trailing `;` is fine. The retry takes a fresh connection from the pool. After a failover the pool may hold other dead connections, so use a pool that checks a connection when it lends it (HikariCP does this by default), or the retry can fail too.
+When the connection is lost (a network failure, a server restart or a failover; SQL state class `08`, or PostgreSQL `57P01`, `57P02`, `57P03` and `57P05`), a root call outside a transaction runs once more on a fresh connection from the pool, unless the SQL state is `08P01` or `08004`, which the default [retry policy](#retry-policy) does not retry. This applies only to reads: `select`, `selectOne`, `scalar` and the opening of a `cursor`, and only when the SQL starts with `SELECT`. Comments, spaces and an opening parenthesis before it are fine. `WITH ...` and `INSERT ... RETURNING` run through `select` are not run again, and neither is a read whose text holds a `;` followed by another statement (for example `select 1; insert ...`). A single trailing `;` is fine. The retry takes a fresh connection from the pool. After a failover the pool may hold other dead connections, so use a pool that checks a connection when it lends it (HikariCP does this by default), or the retry can fail too.
 
 The `BEGIN` that starts a transaction (`transaction`, `beginTransaction`) also runs once more. The callback still runs once. This helps only when starting the transaction reaches the server (for example when a lock wait is set). With a plain JDBC connection a stale connection usually shows up at the first statement inside the transaction, and a statement inside a transaction is never run again, so the transaction fails and the caller decides what to repeat.
 
@@ -526,6 +527,113 @@ These are never run again:
 There is one run again only. If it fails too, the `QueryException` is the second failure, with the first attached as suppressed. Listeners see one `QueryExecuted` or one `QueryFailed` per call, and the query log has one entry.
 
 **Note:** because a read runs again once, a `SELECT` that changes data, for example one that calls a function with side effects such as `nextval`, can run twice. Run such a statement with `statement` or inside a transaction.
+
+### Retry policy
+
+A retry policy decides one thing: whether Diwan runs a failed call again. Diwan still decides what kind of failure it is, because a lost connection also discards the session it ran on. A policy never turns a failure into a retry that the rules above forbid. It is asked last, only after Diwan has classified the failure and every guard has passed: reads only and one retry for a lost connection, no retry inside a transaction you own, none after the commit was sent (except `40001` at commit), and never past `attempts`. The policy can only say no to a retry that Diwan would otherwise make.
+
+```java
+@FunctionalInterface
+public interface RetryPolicy {
+    boolean shouldRetry(RetryAttempt attempt);
+}
+```
+
+`RetryAttempt` describes the failure that just happened:
+
+| Method | Returns |
+|---|---|
+| `kind()` | `RetryKind.LOST_CONNECTION` or `RetryKind.CONCURRENCY` (a deadlock, a serialization failure or a lock wait that ran out). |
+| `failure()` | The `DriverException`, so `failure().sqlState()` gives the SQL state as an `Optional<String>`. |
+| `attempt()` | The run that just failed, counted from 1. For a lost connection it is always 1. |
+| `maxAttempts()` | The most runs this call may make. For a lost connection it is 2. For a transaction it is the `attempts` given to `transaction(callback, attempts)`. |
+
+Two policies are ready to use:
+
+- `RetryPolicy.DEFAULT` retries what Diwan retries, except a lost connection with SQL state `08P01` or `08004`. Those two are a protocol error and a refused connection, which a fresh connection usually hits again, so Diwan does not retry them. It is the policy a connection has when you set none.
+- `RetryPolicy.NEVER` never retries.
+
+Set the policy on the connection builder. A `null` policy throws `NullPointerException`.
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .retryPolicy(RetryPolicy.NEVER)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .retryPolicy(RetryPolicy.NEVER)
+        .build()
+    ```
+
+Keep the default, but do not retry when the server says it is starting up (`57P03`):
+
+=== "Java"
+
+    ```java
+    RetryPolicy policy = attempt ->
+            !attempt.failure().sqlState().map("57P03"::equals).orElse(false)
+                    && RetryPolicy.DEFAULT.shouldRetry(attempt);
+
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .retryPolicy(policy)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val policy = RetryPolicy { attempt ->
+        attempt.failure().sqlState().map { it == "57P03" }.orElse(false).not()
+            && RetryPolicy.DEFAULT.shouldRetry(attempt)
+    }
+
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .retryPolicy(policy)
+        .build()
+    ```
+
+Branch on `kind()` to treat the two kinds differently. This policy does not run a transaction again after a lock wait that ran out (`55P03`), and leaves every other case to the default:
+
+=== "Java"
+
+    ```java
+    RetryPolicy policy = attempt -> {
+        boolean isLockTimeout = attempt.kind() == RetryKind.CONCURRENCY
+                && attempt.failure().sqlState().map("55P03"::equals).orElse(false);
+        return !isLockTimeout && RetryPolicy.DEFAULT.shouldRetry(attempt);
+    };
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val policy = RetryPolicy { attempt ->
+        val isLockTimeout = attempt.kind() == RetryKind.CONCURRENCY &&
+            attempt.failure().sqlState().map { it == "55P03" }.orElse(false)
+        !isLockTimeout && RetryPolicy.DEFAULT.shouldRetry(attempt)
+    }
+    ```
+
+Rules for a policy:
+
+- A policy that throws means no retry. The original failure is thrown, with the policy's exception added to it as suppressed.
+- With `sanitizeDriverCause(true)`, the `DriverException` the policy sees carries the sanitized cause. See [Errors](errors.md).
+- Do not use the connection inside the policy, and keep it fast. For a pooled call the policy runs after the connection was given back. Inside `session(...)` the session is still held while the policy runs.
+- On Android a lost connection never occurs, so the policy is only asked about `RetryKind.CONCURRENCY`.
 
 ### Lock wait per transaction
 

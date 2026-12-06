@@ -59,7 +59,7 @@ The subclasses extend `QueryException`, so one `catch` covers all of them. Catch
     }
     ```
 
-The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
+The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). Set a [retry policy](connections.md#retry-policy) to stop or narrow a retry. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
 
 The `getCause()` of a `QueryException` is a `DriverException`. Its message has a fixed form:
 

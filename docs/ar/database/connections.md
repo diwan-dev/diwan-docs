@@ -319,6 +319,7 @@ database.connections.main.lock_wait=5s
 | `listener(ConnectionListener)` | يضيف مستمعًا (listener). |
 | `queryLogLimit(int)` | حجم سجل الاستعلامات، 1000 افتراضيًا. |
 | `onCleanupFailure(Consumer<Throwable>)` | يستلم فشل إرجاع الاتصال بعد نجاح العمل. الافتراضي يكتب تحذيرًا في السجل. |
+| `retryPolicy(RetryPolicy)` | يقرر هل يُعاد الاستدعاء الفاشل. `RetryPolicy.DEFAULT` إن لم تضبطها؛ و`null` ترمي استثناء. انظر [سياسة إعادة المحاولة](#retry-policy). |
 
 الدوال التي تستدعيها عليه:
 
@@ -529,11 +530,11 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-عند deadlock (تعانق) أو فشل serialization (تحويل النموذج إلى map أو JSON) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد لأنه قد يكون نجح، إلا فشل serialization (حالة SQL ‏`40001`): فالخادم ألغى المعاملة بالفعل، فيُعاد تشغيل الـ callback. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `IllegalArgumentException`.
+عند deadlock (تعانق) أو فشل serialization (تحويل النموذج إلى map أو JSON) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد لأنه قد يكون نجح، إلا فشل serialization (حالة SQL ‏`40001`): فالخادم ألغى المعاملة بالفعل، فيُعاد تشغيل الـ callback. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `IllegalArgumentException`. وتبقى `attempts` هي الحد الأعلى: [سياسة إعادة المحاولة](#retry-policy) تستطيع إيقاف إعادة، لكنها لا تضيف واحدة.
 
 ### الاتصالات المفقودة (lost connections)
 
-عند فقدان الاتصال (فشل في الشبكة أو إعادة تشغيل الخادم أو failover؛ أي SQL state من الفئة `08`، أو `57P01` و`57P02` و`57P03` و`57P05` في PostgreSQL)، يُنفَّذ استدعاء جذري خارج المعاملة مرة أخرى على اتصال جديد من الـ pool. وهذا يخص القراءات فقط: `select` و`selectOne` و`scalar` وفتح `cursor`، وفقط حين يبدأ الـ SQL بالكلمة `SELECT`. التعليقات والمسافات وقوس الفتح قبلها لا تمنع ذلك. أما `WITH ...` و`INSERT ... RETURNING` المنفَّذان عبر `select` فلا يُعاد تنفيذهما، وكذلك القراءة التي يحوي نصها `;` يليه statement آخر (مثل `select 1; insert ...`). أما `;` واحدة في النهاية فلا بأس بها. ويأخذ إعادة التنفيذ اتصالًا جديدًا من الـ pool. وبعد failover قد يحوي الـ pool اتصالات ميتة أخرى، فاستعمل pool يفحص الاتصال عند إعارته (HikariCP يفعل ذلك افتراضيًا)، وإلا فقد تفشل إعادة التنفيذ هي أيضًا.
+عند فقدان الاتصال (فشل في الشبكة أو إعادة تشغيل الخادم أو failover؛ أي SQL state من الفئة `08`، أو `57P01` و`57P02` و`57P03` و`57P05` في PostgreSQL)، يُنفَّذ استدعاء جذري خارج المعاملة مرة أخرى على اتصال جديد من الـ pool، إلا إذا كانت حالة SQL هي `08P01` أو `08004`، فلا تعيدهما [سياسة إعادة المحاولة](#retry-policy) الافتراضية. وهذا يخص القراءات فقط: `select` و`selectOne` و`scalar` وفتح `cursor`، وفقط حين يبدأ الـ SQL بالكلمة `SELECT`. التعليقات والمسافات وقوس الفتح قبلها لا تمنع ذلك. أما `WITH ...` و`INSERT ... RETURNING` المنفَّذان عبر `select` فلا يُعاد تنفيذهما، وكذلك القراءة التي يحوي نصها `;` يليه statement آخر (مثل `select 1; insert ...`). أما `;` واحدة في النهاية فلا بأس بها. ويأخذ إعادة التنفيذ اتصالًا جديدًا من الـ pool. وبعد failover قد يحوي الـ pool اتصالات ميتة أخرى، فاستعمل pool يفحص الاتصال عند إعارته (HikariCP يفعل ذلك افتراضيًا)، وإلا فقد تفشل إعادة التنفيذ هي أيضًا.
 
 والـ `BEGIN` الذي يبدأ المعاملة (`transaction` و`beginTransaction`) يُعاد تنفيذه مرة واحدة أيضًا. أما الـ callback فيعمل مرة واحدة. وهذا ينفع فقط حين يصل بدء الـ transaction إلى الخادم (مثلًا حين يُضبط انتظار القفل). ومع اتصال JDBC عادي يظهر الاتصال القديم (stale) غالبًا عند أول جملة داخل الـ transaction، والجملة داخل transaction لا يُعاد تنفيذها أبدًا، فتفشل الـ transaction ويقرر المستدعي ما يُعاد.
 
@@ -549,6 +550,113 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 إعادة التنفيذ مرة واحدة فقط. فإذا فشلت هي أيضًا، فإن `QueryException` هو الفشل الثاني، ويُرفق الأول به كاستثناء مكبوت (suppressed). يرى المستمعون `QueryExecuted` واحدًا أو `QueryFailed` واحدًا لكل استدعاء، ويحمل سجل الاستعلامات (query log) إدخالًا واحدًا.
 
 **ملاحظة:** لأن القراءة تُعاد مرة واحدة، فإن `SELECT` يغيّر البيانات، مثل استدعاء دالة لها أثر جانبي كـ `nextval`، قد يعمل مرتين. نفّذ مثل هذه الجملة بـ `statement` أو داخل معاملة.
+
+### سياسة إعادة المحاولة (retry policy)
+
+سياسة إعادة المحاولة تقرر شيئًا واحدًا: هل يشغّل Diwan الاستدعاء الفاشل مرة أخرى. أما تصنيف الفشل فيبقى لـ Diwan، لأن فقدان الاتصال يعني أيضًا التخلص من الجلسة (session) التي عملت عليه. والسياسة لا تحوّل فشلًا إلى إعادة محاولة تمنعها القواعد أعلاه. تُسأل السياسة أخيرًا، بعد أن يصنّف Diwan الفشل وتمرّ كل الحواجز: القراءات فقط ومحاولة واحدة لفقدان الاتصال، ولا إعادة داخل معاملة تملكها أنت، ولا بعد إرسال الـ commit (إلا `40001` عند الـ commit)، ولا تجاوز لـ `attempts`. فكل ما تستطيعه السياسة هو أن ترفض إعادة محاولة كان Diwan سيجريها.
+
+```java
+@FunctionalInterface
+public interface RetryPolicy {
+    boolean shouldRetry(RetryAttempt attempt);
+}
+```
+
+والـ `RetryAttempt` يصف الفشل الذي حدث للتو:
+
+| الدالة | ما ترجعه |
+|---|---|
+| `kind()` | `RetryKind.LOST_CONNECTION` أو `RetryKind.CONCURRENCY` (deadlock أو فشل serialization أو انتهاء انتظار القفل). |
+| `failure()` | الـ `DriverException`، فـ `failure().sqlState()` يعطي حالة SQL على هيئة `Optional<String>`. |
+| `attempt()` | التشغيل الذي فشل للتو، يُعدّ من 1. وفي فقدان الاتصال يكون 1 دائمًا. |
+| `maxAttempts()` | أكثر عدد من التشغيلات يجريه هذا الاستدعاء. في فقدان الاتصال يكون 2. وفي المعاملة هو قيمة `attempts` الممررة إلى `transaction(callback, attempts)`. |
+
+وتوجد سياستان جاهزتان:
+
+- `RetryPolicy.DEFAULT` يعيد ما يعيده Diwan، إلا فقدان اتصال حالته `08P01` أو `08004`. هاتان الحالتان خطأ في البروتوكول واتصال مرفوض، وغالبًا ما يصطدم بهما الاتصال الجديد أيضًا، فلا يعيد Diwan المحاولة فيهما. وهي السياسة التي يملكها الاتصال إن لم تضبط غيرها.
+- `RetryPolicy.NEVER` لا تعيد المحاولة أبدًا.
+
+اضبط السياسة في الـ builder. السياسة `null` ترمي `NullPointerException`.
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .retryPolicy(RetryPolicy.NEVER)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .retryPolicy(RetryPolicy.NEVER)
+        .build()
+    ```
+
+احتفظ بالافتراضية، لكن لا تعد المحاولة حين يقول الخادم إنه يبدأ التشغيل (`57P03`):
+
+=== "Java"
+
+    ```java
+    RetryPolicy policy = attempt ->
+            !attempt.failure().sqlState().map("57P03"::equals).orElse(false)
+                    && RetryPolicy.DEFAULT.shouldRetry(attempt);
+
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .retryPolicy(policy)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val policy = RetryPolicy { attempt ->
+        attempt.failure().sqlState().map { it == "57P03" }.orElse(false).not()
+            && RetryPolicy.DEFAULT.shouldRetry(attempt)
+    }
+
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .retryPolicy(policy)
+        .build()
+    ```
+
+وتفرّع على `kind()` لتعامل النوعين بشكل مختلف. هذه السياسة لا تعيد تشغيل معاملة بعد انتهاء انتظار القفل (`55P03`)، وتترك كل حالة أخرى للافتراضية:
+
+=== "Java"
+
+    ```java
+    RetryPolicy policy = attempt -> {
+        boolean isLockTimeout = attempt.kind() == RetryKind.CONCURRENCY
+                && attempt.failure().sqlState().map("55P03"::equals).orElse(false);
+        return !isLockTimeout && RetryPolicy.DEFAULT.shouldRetry(attempt);
+    };
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val policy = RetryPolicy { attempt ->
+        val isLockTimeout = attempt.kind() == RetryKind.CONCURRENCY &&
+            attempt.failure().sqlState().map { it == "55P03" }.orElse(false)
+        !isLockTimeout && RetryPolicy.DEFAULT.shouldRetry(attempt)
+    }
+    ```
+
+قواعد السياسة:
+
+- السياسة التي ترمي استثناء تعني عدم إعادة المحاولة. يُرمى الفشل الأصلي، ويُضاف إليه استثناء السياسة كاستثناء مكبوت (suppressed).
+- مع `sanitizeDriverCause(true)` يحمل `DriverException` الذي تراه السياسة السبب بعد تنقيته. انظر [الأخطاء](errors.md).
+- لا تستعمل الاتصال داخل السياسة، واجعلها سريعة. في الاستدعاء عبر الـ pool تعمل السياسة بعد إرجاع الاتصال. وداخل `session(...)` تبقى الجلسة محجوزة أثناء عمل السياسة.
+- على Android لا يحدث فقدان الاتصال أبدًا، فلا تُسأل السياسة إلا عن `RetryKind.CONCURRENCY`.
 
 ### انتظار القفل لكل transaction (lock wait per transaction)
 
