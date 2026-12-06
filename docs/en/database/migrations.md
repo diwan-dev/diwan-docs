@@ -175,8 +175,7 @@ database there, so its SQL can differ from a real run.
 
 Rollback and reset stop with `MissingMigrationsException` when a recorded migration is not in your
 list, which usually means older code against a newer database. Nothing is undone. Add
-`allowMissingOnRollback()` to the builder to undo the known ones and keep the unknown records, as
-Laravel does.
+`allowMissingOnRollback()` to the builder to undo the known ones and keep the unknown records.
 
 ### Other connections and the table name
 
@@ -203,6 +202,55 @@ Laravel does.
 The migrations table has the columns `id`, `migration` (the name, up to 191 characters, unique),
 `batch`, and `checksum` (up to 64 characters, nullable). To read the applied names, use
 `migrator.status()` or `migrator.repository().getRan()`, not SQL.
+
+## Migration groups
+
+Several modules can share one database and one migrations table. A group keeps a module's
+migrations apart: a migrator built with a group name runs, rolls back and reports only the rows of
+that group.
+
+=== "Java"
+
+    ```java
+    Migrator billing = manager.migrator("main")
+            .group("billing")                 // Migrator.Builder.group(String)
+            .add(new CreateInvoicesTable())
+            .build();
+
+    billing.run();        // pending billing migrations, one batch
+    billing.rollback();   // the last billing batch; other groups are untouched
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val billing = manager.migrator("main")
+        .group("billing")                 // Migrator.Builder.group(String)
+        .add(CreateInvoicesTable())
+        .build()
+
+    billing.run()        // pending billing migrations, one batch
+    billing.rollback()   // the last billing batch; other groups are untouched
+    ```
+
+- A group name holds lowercase letters, digits and underscores, up to 63 characters.
+- The migrations table gets a nullable column `group_name`. Batches are counted per group, so
+  `billing` starts its own batch 1 whatever the other groups have run.
+- A migrator with no group sees only the rows with no group, so it never rolls back a grouped
+  migration.
+- An older migrations table gets the column and an index on `(group_name, batch)` the first time
+  a grouped migrator runs. Diwan adds both itself, under the migration lock, and never in pretend
+  mode. A migrator with no group never changes the table.
+- A migration name stays unique across all groups. A name that two groups use fails before
+  anything runs, and the error names the clash.
+- There is one migration lock per database, so the groups migrate one after another, not at the
+  same time.
+- `fresh()` is refused on a grouped migrator, because it drops every table, including those of the
+  other groups.
+
+Upgrade every process that uses the database, not only the one that adds a group. Once the table
+has the column, an older Diwan process reads the rows of every group, and it refuses to roll back a
+name it does not know.
 
 ## Events
 
@@ -258,8 +306,7 @@ A `MigrationListener` watches a migrator work. Every method is optional.
 registration order on the calling thread. An exception from `migrationsStarted` or
 `migrationStarted` stops the call before that work. From the other "ended" events it propagates after
 the work is recorded. From `migrationFailed` it is added as suppressed to the
-`MigrationFailedException`. Laravel sends these events through the application's dispatcher and has
-none for failures; here you register on the builder.
+`MigrationFailedException`. Register listeners on the builder.
 
 ## Migration lock
 
@@ -416,6 +463,84 @@ A seeder fills tables with starting data. Extend `Seeder` and use the `SeedConte
 `SeedOptions` can pick a named connection, wrap the whole run in one transaction and add a
 `SeederListener`. A seeder that calls itself, directly or through others, throws
 `IllegalStateException` that names the chain.
+
+### Seed data that runs once
+
+A seeder runs when you call it. For rows that should be written once, when the database is first
+set up, write a plain migration instead. The migration keeps a `QueryFactory` from the app, passed
+in its constructor, and its `up` step writes the rows with `insertOrIgnore`. The rows come from the
+app's own reader, such as a CSV file or Android assets, so Diwan reads no file format.
+
+The migrations table records the migration once, with its group, and later runs skip it. Its rows
+commit or roll back with its record, because transactions are bound to the thread by default and
+the writes join the migration's transaction.
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.database.migrations.Migration;
+    import org.aristonis.diwan.database.query.QueryFactory;
+    import org.aristonis.diwan.database.schema.Schema;
+
+    final class SeedCountries extends Migration {
+        private final QueryFactory query;        // kept from manager.query()
+        private final CountryCsv countries;     // the app's own reader
+
+        SeedCountries(QueryFactory query, CountryCsv countries) {
+            this.query = query;
+            this.countries = countries;
+        }
+
+        @Override
+        public String name() {
+            return "2026_11_02_000000_seed_countries";
+        }
+
+        @Override
+        public void up(Schema schema) {
+            query.table("countries").insertOrIgnore(countries.rows());   // existing rows are left as they are
+        }
+    }
+
+    Migrator migrator = manager.migrator("main")
+            .add(new CreateCountriesTable())                    // name sorts before the seed
+            .add(new SeedCountries(manager.query(), countries))
+            .build();
+    migrator.run();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.database.migrations.Migration
+    import org.aristonis.diwan.database.query.QueryFactory
+    import org.aristonis.diwan.database.schema.Schema
+
+    class SeedCountries(
+        private val query: QueryFactory,        // kept from manager.query()
+        private val countries: CountryCsv,      // the app's own reader
+    ) : Migration() {
+        override fun name() = "2026_11_02_000000_seed_countries"
+
+        override fun up(schema: Schema) {
+            query.table("countries").insertOrIgnore(countries.rows())   // existing rows are left as they are
+        }
+    }
+
+    val migrator = manager.migrator("main")
+        .add(CreateCountriesTable())                    // name sorts before the seed
+        .add(SeedCountries(manager.query(), countries))
+        .build()
+    migrator.run()
+    ```
+
+Two caveats apply:
+
+- `pretendRun()` does not capture the writes made through a kept `QueryFactory`. Those writes run
+  for real, even in a pretend run, so do not pretend-run a migration that writes this way.
+- The pattern needs thread-bound transactions, which are the default. With
+  `threadBoundTransactions(false)` the writes leave the migration's transaction, so they no longer
+  commit or roll back with its record.
 
 Next: [Models](models.md), [Errors and exceptions](errors.md).
 
