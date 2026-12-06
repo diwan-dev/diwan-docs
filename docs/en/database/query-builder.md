@@ -190,6 +190,40 @@ row with typed getters:
 - `Rows` is also an `Enumerable<Row>`: `toList()`, `toSet()`, `toMap(key)`, `groupBy(key)`, `stream()` and
   `count()`. The results are unmodifiable.
 - `Row.of(map)` and `Rows.of(list)` build them from plain maps, which suits tests.
+- `Rows` is an `EnumerableList<Row>`: a read-only `List` that is also an `Enumerable`. `pluck(column)` and
+  `Rows.values(column)` return an `EnumerableList<Object>`.
+- `Enumerable.findFirst()` returns the first element as an `Optional`. It is empty when there is no element, and
+  also when the first element is `null`.
+- In Kotlin, `Rows`, `ModelCollection` and the `pluck`, `values` and `modelKeys` lists have their own `count()`,
+  which returns a `Long` (a class's own method is used before the standard one). Use `size` for an `Int`.
+  Kotlin's `first()` and `firstOrNull()` on these lists work as before.
+- `lazy*` and `lazyById*` return an `Enumerable<Row>`. Each loop or conversion runs the query again from the
+  first page.
+- `cursor()` returns a `QueryCursor`, an `Enumerable` that is read once. Any one method (`toList`, `count`,
+  `isEmpty`, `findFirst`, and so on) is that single read, and `isEmpty()` and `findFirst()` close the cursor. So
+  `if (!cursor.isEmpty()) cursor.toList()` throws.
+
+=== "Java"
+
+    ```java
+    Map<Long, Row> byId = query.table("users").orderBy("id").lazy(1000)
+        .toMap(r -> r.getLong("id"));
+
+    try (QueryCursor<Row> cursor = query.table("users").orderBy("id").cursor()) {
+        List<Row> all = cursor.toList();   // the single read
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val byId = query.table("users").orderBy("id").lazy(1000)
+        .toMap { it.getLong("id") }
+
+    query.table("users").orderBy("id").cursor().use { cursor ->
+        val all = cursor.toList()   // the single read
+    }
+    ```
 
 ## Searching user input
 

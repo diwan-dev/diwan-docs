@@ -15,7 +15,7 @@
 | الـ callback في `chunk` و`chunkById` و`chunkByIdDesc` | `Predicate<List<Map<String, Object>>>` | `Predicate<Rows>` |
 | الـ callback في `each` و`eachById` | `Predicate<Map<String, Object>>` | `Predicate<Row>` |
 | المحوّل في `chunkMap` | `Function<Map<String, Object>, T>` | `Function<Row, T>` |
-| `lazy` و`lazyById` و`lazyByIdDesc` | `Iterable<Map<String, Object>>` | `Iterable<Row>` |
+| `lazy` و`lazyById` و`lazyByIdDesc` | `Iterable<Map<String, Object>>` | `Enumerable<Row>` |
 | `cursor()` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
 | `items()` في `SimplePage` و`LengthAwarePage` و`CursorPage` | `List<Map<String, Object>>` | `Rows` |
 | `Connection.select(...)` | `List<Map<String, Object>>` | `Rows` |
@@ -41,6 +41,22 @@
 4. الكود الذي كان يعدّل قائمة أو خريطة معادة يرمي الآن `UnsupportedOperationException`. انسخها أولًا
    بـ `rows.toList()` أو `new LinkedHashMap<>(row.toMap())`.
 5. الكود الذي كان يعتمد على `null` لعمود غير موجود يتحقق بـ `row.has(column)`.
+
+### القراءة الكسولة والـ cursor و`pluck` تعيد أنواع `Enumerable` (كسر)
+
+- تعيد `lazy` و`lazyById` و`lazyByIdDesc` كائن `Enumerable` (وكانت تعيد `Iterable`). كل حلقة أو تحويل يشغّل
+  الاستعلام من جديد.
+- الـ `QueryCursor` هو `Enumerable` يُقرأ مرة واحدة. أي دالة واحدة هي القراءة، وتغلقه `isEmpty()` و`findFirst()`،
+  لذلك `if (!cursor.isEmpty()) cursor.toList()` ترمي استثناءً.
+- تعيد `pluck(column)` و`Rows.values(column)` و`modelKeys()` كائن `EnumerableList<Object>` (وكانت تعيد
+  `List<Object>`).
+
+صار `ModelCollection` يرفض الآن كل استدعاء تعديل، حتى لو لم يغيّر شيئًا (مثل `clear()` على نتيجة فارغة، أو `addAll` بقائمة فارغة، أو `removeIf` لا تطابق شيئًا).
+
+كود Java الذي يكتفي بالتكرار على هذه القيم أو قراءتها يُترجم دون تغيير. أعد ترجمة (recompile) كودك على 0.6.0.
+انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة).
+
+في Kotlin: لـ `Rows` و`ModelCollection` وقوائم `pluck` و`values` و`modelKeys` دالة `count()` خاصة بها تعيد `Long` (في Kotlin تُستعمل دالة الصنف نفسه قبل الدالة القياسية). استعمل `size` للحصول على `Int`. أما `first()` و`firstOrNull()` في Kotlin على هذه القوائم فتعملان كما كانتا.
 
 ### استدعاءات الجذر داخل المعاملة تنضم إليها الآن (كسر)
 

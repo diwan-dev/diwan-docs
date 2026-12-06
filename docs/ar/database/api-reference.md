@@ -22,7 +22,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | الحزمة | المحتوى |
 |---|---|
 | `org.aristonis.diwan.database` | `Connection` و`ConnectionBuilder` و`TransactionScope` و`LoggedQuery` و`QueryException` و`Row` و`Rows` |
-| `org.aristonis.diwan.collection` | `Enumerable` |
+| `org.aristonis.diwan.collection` | `Enumerable` و`EnumerableList` و`AbstractEnumerableList` |
 | `...database.driver` و`...database.jdbc` | واجهة الـ driver (مشغّل) ومحوّل JDBC (واجهة Java للاتصال بقواعد البيانات) |
 | `...database.schema` | `Schema` و`Blueprint` و`ColumnDefinition` و`ForeignKeyDefinition` |
 | `...database.migrations` | `Migration` و`Migrator` و`MigrationChecksum` و`MigrationResult` |
@@ -41,7 +41,9 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 |---|---|---|
 | `Row` | `org.aristonis.diwan.database` | صف نتيجة واحد للقراءة فقط: `get` و`get(column, Class)` و`getString` و`getInt` و`getLong` و`getDouble` و`getBigDecimal` و`getBoolean` و`has` و`columns` و`toMap`، و`Row.of(map)`. العمود غير الموجود يرمي `IllegalArgumentException`، والقيمة `NULL` في SQL تُقرأ `null`. |
 | `Rows` | `org.aristonis.diwan.database` | قائمة `List<Row>` للقراءة فقط وهي أيضًا `Enumerable<Row>`: `values(column)` و`keyed(keyColumn, valueColumn)` و`toMaps()`، و`Rows.of(list)`. تعيدها `get()` و`Connection.select` و`items()` في الصفحات. |
-| `Enumerable<T>` | `org.aristonis.diwan.collection` | تسلسل نتائج للقراءة فقط: `stream` و`toList` و`toSet` و`toMap(key)` و`toMap(key, value)` و`groupBy(key)` و`count` و`isEmpty`. الدالة `iterator()` وحدها مجردة. |
+| `Enumerable<T>` | `org.aristonis.diwan.collection` | تسلسل نتائج للقراءة فقط: `stream` و`toList` و`toSet` و`toMap(key)` و`toMap(key, value)` و`groupBy(key)` و`first` و`count` و`isEmpty`. الدالة `iterator()` وحدها مجردة. |
+| `EnumerableList<T>` | `org.aristonis.diwan.collection` | قائمة `List<T>` للقراءة فقط وهي أيضًا `Enumerable<T>`؛ كل تعديل يرمي `UnsupportedOperationException`. تصنع `EnumerableList.of(list)` نسخة للقراءة فقط. تعيدها `pluck(column)` و`Rows.values(column)` و`modelKeys()`. |
+| `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection` | الصنف الأساس للقوائم القابلة للتعداد للقراءة فقط؛ دوال التعديل فيه `final`، ويوفّر الصنف الفرعي `get(int)` و`size()` (ويعلن `RandomAccess` بنفسه حين تكون `get` ثابتة الزمن). يبني عليه `Rows` و`ModelCollection`. |
 
 انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة).
 

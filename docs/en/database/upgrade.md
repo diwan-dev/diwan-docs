@@ -16,7 +16,7 @@ Methods that returned rows as maps now return read-only result types.
 | `chunk`, `chunkById`, `chunkByIdDesc` callback | `Predicate<List<Map<String, Object>>>` | `Predicate<Rows>` |
 | `each`, `eachById` callback | `Predicate<Map<String, Object>>` | `Predicate<Row>` |
 | `chunkMap` mapper | `Function<Map<String, Object>, T>` | `Function<Row, T>` |
-| `lazy`, `lazyById`, `lazyByIdDesc` | `Iterable<Map<String, Object>>` | `Iterable<Row>` |
+| `lazy`, `lazyById`, `lazyByIdDesc` | `Iterable<Map<String, Object>>` | `Enumerable<Row>` |
 | `cursor()` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
 | `items()` of `SimplePage`, `LengthAwarePage` and `CursorPage` | `List<Map<String, Object>>` | `Rows` |
 | `Connection.select(...)` | `List<Map<String, Object>>` | `Rows` |
@@ -42,6 +42,25 @@ Migration steps:
 4. Code that changed a returned list or map now throws `UnsupportedOperationException`. Copy it first
    with `rows.toList()` or `new LinkedHashMap<>(row.toMap())`.
 5. Code that relied on `null` for a missing column checks `row.has(column)`.
+
+### Lazy reads, cursors and `pluck` return `Enumerable` types (breaking)
+
+- `lazy`, `lazyById` and `lazyByIdDesc` return `Enumerable` (they returned `Iterable`). Each loop or
+  conversion runs the query again.
+- `QueryCursor` is an `Enumerable` that is read once. Any one method is the read, and `isEmpty()` and
+  `findFirst()` close it, so `if (!cursor.isEmpty()) cursor.toList()` throws.
+- `pluck(column)`, `Rows.values(column)` and `modelKeys()` return `EnumerableList<Object>` (they returned
+  `List<Object>`).
+
+`ModelCollection` now refuses every change call, even one that would change nothing (for example `clear()`
+on an empty result, `addAll` of an empty list, or `removeIf` that matches nothing).
+
+Java source that only loops over or reads these values compiles unchanged. Recompile your code against
+0.6.0.
+
+Kotlin: `Rows`, `ModelCollection` and the `pluck`, `values` and `modelKeys` lists have their own `count()`,
+which returns a `Long` (in Kotlin a class's own method is used before the standard one). Use `size` for an
+`Int`. Kotlin's `first()` and `firstOrNull()` on these lists work as before. See [Result rows](query-builder.md#result-rows).
 
 ### Root calls inside a transaction now join it (breaking)
 

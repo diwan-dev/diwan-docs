@@ -173,6 +173,38 @@
   `NUMERIC` بلا كسر، أيًّا كان الصنف الذي أعاده الـ driver. القيمة التي لا تتسع ترمي `ArithmeticException`،
   والقيمة من نوع آخر (نص يُقرأ بـ `getLong`) ترمي `IllegalArgumentException`. تذكر الرسائل اسم العمود وأنواع Java، ولا تذكر القيمة أبدًا.
 - `get(column)` تعيد القيمة الخام، و`get(column, Class)` تقرؤها بذلك النوع.
+- الـ `Rows` هي `EnumerableList<Row>`: قائمة `List` للقراءة فقط وهي أيضًا `Enumerable`. تعيد `pluck(column)` و`Rows.values(column)`
+  كائن `EnumerableList<Object>`.
+- تعيد `Enumerable.findFirst()` أول عنصر داخل `Optional`. وتكون فارغة حين لا يوجد عنصر، وكذلك حين يكون العنصر الأول `null`.
+- في Kotlin، لـ `Rows` و`ModelCollection` وقوائم `pluck` و`values` و`modelKeys` دالة `count()` خاصة بها تعيد `Long`
+  (دالة الصنف نفسه تُستعمل قبل الدالة القياسية). استعمل `size` للحصول على `Int`.
+  أما `first()` و`firstOrNull()` في Kotlin على هذه القوائم فتعملان كما كانتا.
+- تعيد `lazy*` و`lazyById*` كائن `Enumerable<Row>`. كل حلقة أو تحويل يشغّل الاستعلام من جديد من الصفحة الأولى.
+- تعيد `cursor()` كائن `QueryCursor`، وهو `Enumerable` يُقرأ مرة واحدة. أي دالة واحدة (`toList` أو `count` أو
+  `isEmpty` أو `findFirst` وغيرها) هي تلك القراءة الوحيدة، وتغلق `isEmpty()` و`findFirst()` الـ cursor. لذلك
+  `if (!cursor.isEmpty()) cursor.toList()` ترمي استثناءً.
+
+=== "Java"
+
+    ```java
+    Map<Long, Row> byId = query.table("users").orderBy("id").lazy(1000)
+        .toMap(r -> r.getLong("id"));
+
+    try (QueryCursor<Row> cursor = query.table("users").orderBy("id").cursor()) {
+        List<Row> all = cursor.toList();   // the single read
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val byId = query.table("users").orderBy("id").lazy(1000)
+        .toMap { it.getLong("id") }
+
+    query.table("users").orderBy("id").cursor().use { cursor ->
+        val all = cursor.toList()   // the single read
+    }
+    ```
 - `Rows` قائمة `List<Row>` للقراءة فقط مع ثلاث دوال مساعدة: `values(column)` (عمود واحد من كل الصفوف)
   و`keyed(keyColumn, valueColumn)` (خريطة من عمود إلى آخر) و`toMaps()`. أي تغيير عبر القائمة يرمي `UnsupportedOperationException`.
 - `Rows` أيضًا `Enumerable<Row>`: فيها `toList()` و`toSet()` و`toMap(key)` و`groupBy(key)` و`stream()` و`count()`.
