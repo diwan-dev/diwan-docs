@@ -428,11 +428,11 @@ own database.
 | `assertSoftDeleted(model)` | The row exists with its deleted-at column set. |
 | `assertNotSoftDeleted(model)` | The row exists with its deleted-at column null. |
 
-All of them throw `AssertionError`. The failure names the table and the columns compared, and shows up to three similar rows out of the total, or says the table is empty. Values of hidden model columns are never printed.
+All of them throw `AssertionError`. The failure names the table and the columns compared, and shows up to three similar rows out of the total, or says the table is empty. Values of hidden model columns are never printed. Each similar row shows only the compared columns; model assertions also show the model's key columns.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.
-Similar rows (first 2 of 2): {id=1, name=ann, active=true}, {id=2, name=cy, active=false}
+Similar rows (first 2 of 2): {name=ann, active=true}, {name=cy, active=false}
 ```
 
 ## Limits

@@ -382,11 +382,11 @@ PostgreSQL:
 | `assertSoftDeleted(model)` | الصف موجود وعمود الحذف (deleted-at) معبّأ. |
 | `assertNotSoftDeleted(model)` | الصف موجود وعمود الحذف null. |
 
-كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة، وتعرض حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. قيم أعمدة الـ model المخفية لا تُطبع أبدًا.
+كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة، وتعرض حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. قيم أعمدة الـ model المخفية لا تُطبع أبدًا. كل صف مشابه يعرض الأعمدة المقارَنة فقط، وتعرض assertions الـ model أعمدة مفتاحه معها.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.
-Similar rows (first 2 of 2): {id=1, name=ann, active=true}, {id=2, name=cy, active=false}
+Similar rows (first 2 of 2): {name=ann, active=true}, {name=cy, active=false}
 ```
 
 ## الحدود
