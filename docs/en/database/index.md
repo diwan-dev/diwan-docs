@@ -12,7 +12,7 @@ Your code asks a `DatabaseManager` for what it needs. The driver is a configurat
     ```java
     QueryFactory db = manager.query();      // from the connection's configuration, no driver class in your code
     db.table("users").insert(Map.of("email", "ada@example.com"));
-    List<Map<String, Object>> rows = db.table("users").orderByDesc("id").limit(10).get();
+    Rows rows = db.table("users").orderByDesc("id").limit(10).get();
     ```
 === "Kotlin"
     ```kotlin

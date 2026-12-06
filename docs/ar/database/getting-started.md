@@ -104,7 +104,7 @@
     Connection conn = manager.connection();
     conn.statement("create table notes (id integer primary key, body text not null)");
     conn.insert("insert into notes (body) values (?)", "hello");
-    List<Map<String, Object>> rows = conn.select("select id, body from notes");
+    Rows rows = conn.select("select id, body from notes");
     ```
 
 === "Kotlin"
@@ -116,7 +116,7 @@
     val rows = conn.select("select id, body from notes")
     ```
 
-تعود الصفوف خرائط (maps) للقراءة فقط بأعمدة بترتيب الـ select. وبقية هذه الصفحة تستعمل `manager` و`db` من أعلاه. مفاتيح الإعداد وتعدد الاتصالات المُسمّاة والـ pool في [الاتصالات والمعاملات](connections.md).
+تعود الصفوف قائمة `Rows` للقراءة فقط من قيم `Row`، بأعمدة بترتيب الـ select. اقرأ العمود بدالة جلب مُنمَّطة مثل `row.getLong("id")` أو `row.getString("body")`؛ انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة). وبقية هذه الصفحة تستعمل `manager` و`db` من أعلاه. مفاتيح الإعداد وتعدد الاتصالات المُسمّاة والـ pool في [الاتصالات والمعاملات](connections.md).
 
 ### بدون manager
 
@@ -235,7 +235,7 @@
     Object id = db.table("users").insertGetId(Map.of(
             "name", "Ada", "email", "ada@example.com"));
 
-    List<Map<String, Object>> found = db.table("users")
+    Rows found = db.table("users")
             .where("email", "like", "%@example.com")
             .orderByDesc("id")
             .limit(10)

@@ -5,6 +5,44 @@ Start from [Getting started](getting-started.md).
 
 ## 0.5.0 to 0.6.0
 
+### Query results are `Rows` and `Row` (breaking)
+
+Methods that returned rows as maps now return read-only result types.
+
+| Where | Before | After |
+|---|---|---|
+| `get()` | `List<Map<String, Object>>` | `Rows` |
+| `first()`, `find(id)` | `Optional<Map<String, Object>>` | `Optional<Row>` |
+| `chunk`, `chunkById`, `chunkByIdDesc` callback | `Predicate<List<Map<String, Object>>>` | `Predicate<Rows>` |
+| `each`, `eachById` callback | `Predicate<Map<String, Object>>` | `Predicate<Row>` |
+| `chunkMap` mapper | `Function<Map<String, Object>, T>` | `Function<Row, T>` |
+| `lazy`, `lazyById`, `lazyByIdDesc` | `Iterable<Map<String, Object>>` | `Iterable<Row>` |
+| `cursor()` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
+| `items()` of `SimplePage`, `LengthAwarePage` and `CursorPage` | `List<Map<String, Object>>` | `Rows` |
+| `Connection.select(...)` | `List<Map<String, Object>>` | `Rows` |
+| `Connection.selectOne(...)` | `Optional<Map<String, Object>>` | `Optional<Row>` |
+| `Connection.cursor(...)` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
+
+Two behaviours differ:
+
+1. Reading a column that is not in the row throws `IllegalArgumentException`. A map returned `null`.
+   `row.has(column)` checks first.
+2. Cursor rows are read-only. Rows that come from a cursor are not maps you can change.
+
+Unchanged: `value`, `scalar`, `pluck`, every write method (insert, update and upsert still take maps),
+factory attribute maps and model `toMap()`.
+
+Migration steps:
+
+1. Change the declared type to `Rows` or `Row`, or use `var`. A `Rows` is a read-only `List<Row>`, so
+   iteration, `size()`, `get(i)` and `stream()` work as before.
+2. Replace `row.get("id")` casts with typed getters such as `row.getLong("id")` and
+   `row.getString("name")`. See [Result rows](query-builder.md#result-rows).
+3. Where code needs a plain map, call `row.toMap()` for one row or `rows.toMaps()` for all of them.
+4. Code that changed a returned list or map now throws `UnsupportedOperationException`. Copy it first
+   with `rows.toList()` or `new LinkedHashMap<>(row.toMap())`.
+5. Code that relied on `null` for a missing column checks `row.has(column)`.
+
 ### Root calls inside a transaction now join it (breaking)
 
 A root `transaction(...)` binds its thread by default. Root calls from that

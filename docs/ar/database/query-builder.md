@@ -49,7 +49,7 @@
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("orders")
+    Rows rows = query.table("orders")
             .select("id", "total")
             .where("status", "open")
             .where("total", ">", 1000)
@@ -60,7 +60,7 @@
             .limit(10)
             .get();
 
-    Optional<Map<String, Object>> one = query.table("users").find(7);
+    Optional<Row> one = query.table("users").find(7);
     Optional<Object> email = query.table("users").where("id", 7).value("email");
     boolean any = query.table("orders").where("status", "open").exists();
     ```
@@ -84,7 +84,7 @@
     val any = query.table("orders").where("status", "open").exists()
     ```
 
-الصفوف من نوع `Map<String, Object>`. من المرشحات الأخرى `whereBetween` و`whereLike` و`whereContains` (انظر أدناه) و`whereColumn` و`whereAny` و`whereAll` و`whereNone`، والشروط المجمعة بـ `where(q -> ...)`، و`groupBy` مع `having`. الدالتان `toSql()` و`getBindings()` تعرضان ما سينفذه الـ builder.
+`get()` تعيد [`Rows`](#صفوف-النتيجة). من المرشحات الأخرى `whereBetween` و`whereLike` و`whereContains` (انظر أدناه) و`whereColumn` و`whereAny` و`whereAll` و`whereNone`، والشروط المجمعة بـ `where(q -> ...)`، و`groupBy` مع `having`. الدالتان `toSql()` و`getBindings()` تعرضان ما سينفذه الـ builder.
 
 الدالة `where(column, operator, value)` تقبل عوامل المقارنة (operators) في الـ builder (`=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`ilike` وغيرها) وعوامل الـ grammar (قواعد توليد SQL) الخاصة بها. العامل المجهول يُعامل كأنه القيمة، فـ `where("total", "=>", 10)` يقارن `total` بالنص `=>`، كما في Laravel.
 
@@ -127,6 +127,58 @@
     posts.query().whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()   // on a model
     ```
 
+## صفوف النتيجة
+
+تعيد `get()` كائن `Rows`، وتعيد `first()` و`find(id)` كائن `Optional<Row>`. الـ `Row` صف نتيجة واحد للقراءة فقط
+بدوال جلب مُنمَّطة (typed getters):
+
+=== "Java"
+
+    ```java
+    Rows rows = query.table("users").select("id", "name").get();
+    for (Row row : rows) {
+        long id = row.getLong("id");
+        String name = row.getString("name");
+    }
+
+    Map<String, Object> plain = rows.get(0).toMap();     // one row as a plain map
+    List<Map<String, Object>> plainRows = rows.toMaps(); // every row as a plain map
+    List<Object> names = rows.values("name");
+
+    Map<Long, Row> byId = rows.toMap(r -> r.getLong("id"));
+    Map<Object, List<Row>> byRole = rows.groupBy(r -> r.get("role"));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val rows = query.table("users").select("id", "name").get()
+    for (row in rows) {
+        val id = row.getLong("id")
+        val name = row.getString("name")
+    }
+
+    val plain = rows[0].toMap()          // one row as a plain map
+    val plainRows = rows.toMaps()        // every row as a plain map
+    val names = rows.values("name")
+
+    val byId = rows.toMap { it.getLong("id") }
+    val byRole = rows.groupBy { it.get("role") }
+    ```
+
+- الـ `Row` للقراءة فقط. تحتفظ أعمدته بترتيب الـ select، وتسردها `columns()`.
+- العمود غير الموجود في الصف يرمي `IllegalArgumentException`؛ استعمل `has(column)` للتحقق أولًا.
+- القيمة `NULL` في SQL تُقرأ `null` من كل دوال الجلب.
+- دوال الجلب الرقمية توسّع النوع عبر أصناف الأعداد الصحيحة، فتقرأ `getLong` عمودًا من نوع `INTEGER` أو `BIGINT` أو
+  `NUMERIC` بلا كسر، أيًّا كان الصنف الذي أعاده الـ driver. القيمة التي لا تتسع ترمي `ArithmeticException`،
+  والقيمة من نوع آخر (نص يُقرأ بـ `getLong`) ترمي `IllegalArgumentException`. تذكر الرسائل اسم العمود وأنواع Java، ولا تذكر القيمة أبدًا.
+- `get(column)` تعيد القيمة الخام، و`get(column, Class)` تقرؤها بذلك النوع.
+- `Rows` قائمة `List<Row>` للقراءة فقط مع ثلاث دوال مساعدة: `values(column)` (عمود واحد من كل الصفوف)
+  و`keyed(keyColumn, valueColumn)` (خريطة من عمود إلى آخر) و`toMaps()`. أي تغيير عبر القائمة يرمي `UnsupportedOperationException`.
+- `Rows` أيضًا `Enumerable<Row>`: فيها `toList()` و`toSet()` و`toMap(key)` و`groupBy(key)` و`stream()` و`count()`.
+  والنتائج غير قابلة للتعديل.
+- `Row.of(map)` و`Rows.of(list)` تبنيانهما من خرائط عادية، وهذا يناسب الاختبارات.
+
 ## البحث في مدخلات المستخدم
 
 الدوال `whereContains` و`whereStartsWith` و`whereEndsWith` تجد نصًا كتبه المستخدم. وهي تعامل النص دائمًا كما هو حرفيًا: الرموز `%` و`_` و`!` تطابق نفسها، ولا تعمل أبدًا كرموز بدل (wildcards).
@@ -134,7 +186,7 @@
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("users")
+    Rows rows = query.table("users")
             .whereContains("name", userInput)            // the name holds the input, as typed
             .orWhereStartsWith("email", prefix)
             .whereNotEndsWith("email", ".test", SearchOptions.caseSensitive())    // case-sensitive
@@ -192,7 +244,7 @@
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("orders")
+    Rows rows = query.table("orders")
             .join("customers", "customers.id", "=", "orders.customer_id")
             .leftJoinSub(query.table("payments").selectRaw("order_id, sum(amount) as paid")
                     .groupBy("order_id"), "p", "p.order_id", "=", "orders.id")
@@ -491,13 +543,13 @@
     query.table("orders").where("status", "open").chunkById(500, rows -> { /* ... */ return true; });
 
     // One page per step, no connection held between pages.
-    for (Map<String, Object> row : query.table("orders").orderBy("id").lazy(1000)) {
+    for (Row row : query.table("orders").orderBy("id").lazy(1000)) {
         export(row);
     }
 
     // Streams rows from one open statement.
-    try (QueryCursor<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor()) {
-        for (Map<String, Object> row : rows) {
+    try (QueryCursor<Row> rows = query.table("orders").orderBy("id").cursor()) {
+        for (Row row : rows) {
             export(row);
         }
     }
@@ -534,7 +586,7 @@
 === "Java"
 
     ```java
-    try (Stream<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor().stream()) {
+    try (Stream<Row> rows = query.table("orders").orderBy("id").cursor().stream()) {
         rows.limit(10).forEach(this::export);
     }
     ```

@@ -50,7 +50,7 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("orders")
+    Rows rows = query.table("orders")
             .select("id", "total")
             .where("status", "open")
             .where("total", ">", 1000)
@@ -61,7 +61,7 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
             .limit(10)
             .get();
 
-    Optional<Map<String, Object>> one = query.table("users").find(7);
+    Optional<Row> one = query.table("users").find(7);
     Optional<Object> email = query.table("users").where("id", 7).value("email");
     boolean any = query.table("orders").where("status", "open").exists();
     ```
@@ -85,7 +85,7 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
     val any = query.table("orders").where("status", "open").exists()
     ```
 
-Rows are `Map<String, Object>`. Other filters include `whereBetween`, `whereLike`,
+`get()` returns [`Rows`](#result-rows). Other filters include `whereBetween`, `whereLike`,
 `whereContains` (see below), `whereColumn`, `whereAny`, `whereAll`, `whereNone`, grouped conditions
 with `where(q -> ...)`, and `groupBy` with `having`. `toSql()` and `getBindings()` show what a builder will run.
 
@@ -137,6 +137,60 @@ column use `whereInstantBetween(column, from, to)`.
     posts.query().whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()   // on a model
     ```
 
+## Result rows
+
+`get()` returns `Rows`; `first()` and `find(id)` return `Optional<Row>`. A `Row` is one read-only result
+row with typed getters:
+
+=== "Java"
+
+    ```java
+    Rows rows = query.table("users").select("id", "name").get();
+    for (Row row : rows) {
+        long id = row.getLong("id");
+        String name = row.getString("name");
+    }
+
+    Map<String, Object> plain = rows.get(0).toMap();     // one row as a plain map
+    List<Map<String, Object>> plainRows = rows.toMaps(); // every row as a plain map
+    List<Object> names = rows.values("name");
+
+    Map<Long, Row> byId = rows.toMap(r -> r.getLong("id"));
+    Map<Object, List<Row>> byRole = rows.groupBy(r -> r.get("role"));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val rows = query.table("users").select("id", "name").get()
+    for (row in rows) {
+        val id = row.getLong("id")
+        val name = row.getString("name")
+    }
+
+    val plain = rows[0].toMap()          // one row as a plain map
+    val plainRows = rows.toMaps()        // every row as a plain map
+    val names = rows.values("name")
+
+    val byId = rows.toMap { it.getLong("id") }
+    val byRole = rows.groupBy { it.get("role") }
+    ```
+
+- A `Row` is read-only. Its columns keep the select order, and `columns()` lists them.
+- A column that is not in the row throws `IllegalArgumentException`; `has(column)` checks first.
+- An SQL `NULL` reads as `null` from every getter.
+- The numeric getters widen across the integer classes, so `getLong` reads an `INTEGER`, a `BIGINT` or a
+  `NUMERIC` without a fraction, whatever class the driver returned. A value that does not fit throws
+  `ArithmeticException`, and a value of another kind (a text read with `getLong`) throws
+  `IllegalArgumentException`. The messages name the column and the Java types, never the value.
+- `get(column)` returns the raw value, and `get(column, Class)` reads it as that type.
+- `Rows` is a read-only `List<Row>` with three helpers: `values(column)` (one column of every row),
+  `keyed(keyColumn, valueColumn)` (a map from one column to another) and `toMaps()`. Any change through the
+  list throws `UnsupportedOperationException`.
+- `Rows` is also an `Enumerable<Row>`: `toList()`, `toSet()`, `toMap(key)`, `groupBy(key)`, `stream()` and
+  `count()`. The results are unmodifiable.
+- `Row.of(map)` and `Rows.of(list)` build them from plain maps, which suits tests.
+
 ## Searching user input
 
 `whereContains`, `whereStartsWith` and `whereEndsWith` find text that a user typed. They always
@@ -145,7 +199,7 @@ treat the text as literal: `%`, `_` and `!` match themselves, never as wildcards
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("users")
+    Rows rows = query.table("users")
             .whereContains("name", userInput)            // the name holds the input, as typed
             .orWhereStartsWith("email", prefix)
             .whereNotEndsWith("email", ".test", SearchOptions.caseSensitive())    // case-sensitive
@@ -218,7 +272,7 @@ nothing is escaped. Use it for patterns that you write yourself. Do not pass use
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("orders")
+    Rows rows = query.table("orders")
             .join("customers", "customers.id", "=", "orders.customer_id")
             .leftJoinSub(query.table("payments").selectRaw("order_id, sum(amount) as paid")
                     .groupBy("order_id"), "p", "p.order_id", "=", "orders.id")
@@ -537,13 +591,13 @@ job.
     query.table("orders").where("status", "open").chunkById(500, rows -> { /* ... */ return true; });
 
     // One page per step, no connection held between pages.
-    for (Map<String, Object> row : query.table("orders").orderBy("id").lazy(1000)) {
+    for (Row row : query.table("orders").orderBy("id").lazy(1000)) {
         export(row);
     }
 
     // Streams rows from one open statement.
-    try (QueryCursor<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor()) {
-        for (Map<String, Object> row : rows) {
+    try (QueryCursor<Row> rows = query.table("orders").orderBy("id").cursor()) {
+        for (Row row : rows) {
             export(row);
         }
     }
@@ -587,7 +641,7 @@ statement runs on the connection until the cursor closes.
 === "Java"
 
     ```java
-    try (Stream<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor().stream()) {
+    try (Stream<Row> rows = query.table("orders").orderBy("id").cursor().stream()) {
         rows.limit(10).forEach(this::export);
     }
     ```

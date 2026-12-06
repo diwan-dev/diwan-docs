@@ -23,7 +23,8 @@ All modules use the group `org.aristonis` and the version `0.5.0`. The packages 
 
 | Package | Contents |
 |---|---|
-| `org.aristonis.diwan.database` | `Connection`, `ConnectionBuilder`, `TransactionScope`, `LoggedQuery`, `QueryException` |
+| `org.aristonis.diwan.database` | `Connection`, `ConnectionBuilder`, `TransactionScope`, `LoggedQuery`, `QueryException`, `Row`, `Rows` |
+| `org.aristonis.diwan.collection` | `Enumerable` |
 | `...database.driver` and `...database.jdbc` | the driver interface and the JDBC adapter |
 | `...database.schema` | `Schema`, `Blueprint`, `ColumnDefinition`, `ForeignKeyDefinition` |
 | `...database.migrations` | `Migration`, `Migrator`, `MigrationChecksum`, `MigrationResult` |
@@ -35,6 +36,16 @@ All modules use the group `org.aristonis` and the version `0.5.0`. The packages 
 | `...database.eloquent.relations` | `HasOne`, `HasMany`, `BelongsTo`, `BelongsToMany`, `HasManyThrough`, `MorphTo`, `Pivot`, `MorphMap` |
 
 Classes in packages named `internal` are not part of the public API.
+
+## Result types
+
+| Type | Package | Contents |
+|---|---|---|
+| `Row` | `org.aristonis.diwan.database` | One read-only result row: `get`, `get(column, Class)`, `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getBoolean`, `has`, `columns`, `toMap`, and `Row.of(map)`. A missing column throws `IllegalArgumentException`; SQL `NULL` reads as `null`. |
+| `Rows` | `org.aristonis.diwan.database` | A read-only `List<Row>` and an `Enumerable<Row>`: `values(column)`, `keyed(keyColumn, valueColumn)`, `toMaps()`, and `Rows.of(list)`. Returned by `get()`, `Connection.select` and the page `items()`. |
+| `Enumerable<T>` | `org.aristonis.diwan.collection` | A read-only sequence of results: `stream`, `toList`, `toSet`, `toMap(key)`, `toMap(key, value)`, `groupBy(key)`, `count`, `isEmpty`. Only `iterator()` is abstract. |
+
+See [Result rows](query-builder.md#result-rows).
 
 ## Where each topic is documented
 

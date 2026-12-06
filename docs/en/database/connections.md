@@ -114,7 +114,7 @@ A read that follows a write can miss it, because a replica lags behind. `stickyW
 
     ```java
     Connection db = ...;
-    Map<String, Object> saved = db.stickyWrites(scope -> {
+    Row saved = db.stickyWrites(scope -> {
         scope.insert("insert into users (name) values (?)", "Ada");
         return scope.selectOne("select * from users where name = ?", "Ada")
                 .orElseThrow();                    // reads the write side, sees the new row
@@ -303,7 +303,7 @@ The methods you call on it:
 |---|---|
 | Run any statement | `statement`, `unprepared` (raw SQL, no bindings) |
 | Change rows and get a count | `insert`, `update`, `delete`, `affectingStatement` |
-| Read rows | `select` (all rows), `selectOne` (first row or empty), `scalar` (one value or empty), `cursor` (stream rows) |
+| Read rows | `select` (all rows as `Rows`), `selectOne` (first `Row` or empty), `scalar` (one value or empty), `cursor` (stream `Row` values) |
 | Group work | `transaction(callback)`, `beginTransaction()` |
 | See SQL without running it | `pretend(callback)` |
 

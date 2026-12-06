@@ -104,7 +104,7 @@ Run raw SQL through the connection, with values bound and never pasted into the 
     Connection conn = manager.connection();
     conn.statement("create table notes (id integer primary key, body text not null)");
     conn.insert("insert into notes (body) values (?)", "hello");
-    List<Map<String, Object>> rows = conn.select("select id, body from notes");
+    Rows rows = conn.select("select id, body from notes");
     ```
 
 === "Kotlin"
@@ -116,7 +116,7 @@ Run raw SQL through the connection, with values bound and never pasted into the 
     val rows = conn.select("select id, body from notes")
     ```
 
-Rows come back as read-only maps with columns in select order. The rest of this page uses `manager` and `db` from above. Configuration keys, several named connections and pools are in [Connections and transactions](connections.md).
+Rows come back as a read-only `Rows` list of `Row` values, with columns in select order. Read a column with a typed getter such as `row.getLong("id")` or `row.getString("body")`; see [Result rows](query-builder.md#result-rows). The rest of this page uses `manager` and `db` from above. Configuration keys, several named connections and pools are in [Connections and transactions](connections.md).
 
 ### Without a manager
 
@@ -235,7 +235,7 @@ The migrator records each run in a `migrations` table, so `run()` a second time 
     Object id = db.table("users").insertGetId(Map.of(
             "name", "Ada", "email", "ada@example.com"));
 
-    List<Map<String, Object>> found = db.table("users")
+    Rows found = db.table("users")
             .where("email", "like", "%@example.com")
             .orderByDesc("id")
             .limit(10)

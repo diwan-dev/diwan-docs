@@ -4,6 +4,44 @@
 
 ## من 0.5.0 إلى 0.6.0
 
+### نتائج الاستعلام صارت `Rows` و`Row` (كسر)
+
+الدوال التي كانت تعيد الصفوف خرائط (maps) تعيد الآن أنواع نتائج للقراءة فقط.
+
+| أين | قبل | بعد |
+|---|---|---|
+| `get()` | `List<Map<String, Object>>` | `Rows` |
+| `first()` و`find(id)` | `Optional<Map<String, Object>>` | `Optional<Row>` |
+| الـ callback في `chunk` و`chunkById` و`chunkByIdDesc` | `Predicate<List<Map<String, Object>>>` | `Predicate<Rows>` |
+| الـ callback في `each` و`eachById` | `Predicate<Map<String, Object>>` | `Predicate<Row>` |
+| المحوّل في `chunkMap` | `Function<Map<String, Object>, T>` | `Function<Row, T>` |
+| `lazy` و`lazyById` و`lazyByIdDesc` | `Iterable<Map<String, Object>>` | `Iterable<Row>` |
+| `cursor()` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
+| `items()` في `SimplePage` و`LengthAwarePage` و`CursorPage` | `List<Map<String, Object>>` | `Rows` |
+| `Connection.select(...)` | `List<Map<String, Object>>` | `Rows` |
+| `Connection.selectOne(...)` | `Optional<Map<String, Object>>` | `Optional<Row>` |
+| `Connection.cursor(...)` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
+
+سلوكان يختلفان:
+
+1. قراءة عمود غير موجود في الصف ترمي `IllegalArgumentException`. وكانت الخريطة تعيد `null`.
+   تحقق أولًا بـ `row.has(column)`.
+2. صفوف الـ cursor للقراءة فقط. الصفوف القادمة من cursor ليست خرائط يمكنك تعديلها.
+
+دون تغيير: `value` و`scalar` و`pluck` وكل دوال الكتابة (يظل الإدراج والتحديث والـ upsert يأخذ خرائط)
+وخرائط خصائص الـ factory و`toMap()` في النموذج.
+
+خطوات الترحيل:
+
+1. غيّر النوع المعلن إلى `Rows` أو `Row`، أو استعمل `var`. الـ `Rows` قائمة `List<Row>` للقراءة فقط، فيعمل
+   التكرار و`size()` و`get(i)` و`stream()` كما كان.
+2. استبدل تحويلات النوع في `row.get("id")` بدوال جلب مُنمَّطة مثل `row.getLong("id")` و`row.getString("name")`.
+   انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة).
+3. حيث يحتاج الكود خريطة عادية، استعمل `row.toMap()` لصف واحد أو `rows.toMaps()` لكلها.
+4. الكود الذي كان يعدّل قائمة أو خريطة معادة يرمي الآن `UnsupportedOperationException`. انسخها أولًا
+   بـ `rows.toList()` أو `new LinkedHashMap<>(row.toMap())`.
+5. الكود الذي كان يعتمد على `null` لعمود غير موجود يتحقق بـ `row.has(column)`.
+
 ### استدعاءات الجذر داخل المعاملة تنضم إليها الآن (كسر)
 
 استدعاء `transaction(...)` على اتصال الجذر (root connection) يربط الخيط (thread) الذي استدعاه افتراضيًا.

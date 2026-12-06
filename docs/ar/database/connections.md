@@ -148,7 +148,7 @@ database.connections.main.read.host=replica.internal
 
     ```java
     Connection db = ...;
-    Map<String, Object> saved = db.stickyWrites(scope -> {
+    Row saved = db.stickyWrites(scope -> {
         scope.insert("insert into users (name) values (?)", "Ada");
         return scope.selectOne("select * from users where name = ?", "Ada")
                 .orElseThrow();                    // reads the write side, sees the new row
@@ -326,7 +326,7 @@ database.connections.main.lock_wait=5s
 |---|---|
 | تشغّل أي عبارة | `statement` و`unprepared` (SQL خام بلا bindings) |
 | تغيّر صفوفًا وتأخذ العدد | `insert` و`update` و`delete` و`affectingStatement` |
-| تقرأ صفوفًا | `select` (كل الصفوف) و`selectOne` (أول صف أو فارغ) و`scalar` (قيمة واحدة أو فارغ) و`cursor` (بث الصفوف) |
+| تقرأ صفوفًا | `select` (كل الصفوف كـ `Rows`) و`selectOne` (أول `Row` أو فارغ) و`scalar` (قيمة واحدة أو فارغ) و`cursor` (بث قيم `Row`) |
 | تجمّع عملًا | `transaction(callback)` و`beginTransaction()` |
 | ترى SQL دون تشغيله | `pretend(callback)` |
 
