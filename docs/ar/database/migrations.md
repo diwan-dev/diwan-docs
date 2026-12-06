@@ -239,7 +239,7 @@
 
 | قاعدة البيانات | القفل | أين يعيش القفل |
 |---|---|---|
-| PostgreSQL | `PostgresMigrationLock`، وهو advisory lock (قفل استشاري في PostgreSQL) على مستوى الجلسة (session) | جلسة على الخادم. إذا مات التطبيق أنهى الخادم الجلسة وحرّر القفل. |
+| PostgreSQL | `PostgresMigrationLock`، وهو advisory lock (قفل استشاري في PostgreSQL) على مستوى الجلسة (session)، ويسمّيه الخيار `migration_lock` للاتصال عندما يبنيه الـ manager | جلسة على الخادم. إذا مات التطبيق أنهى الخادم الجلسة وحرّر القفل. |
 | SQLite أو Android مع ملف قاعدة بيانات | `FileMigrationLock` | ملف بجانب قاعدة البيانات اسمه `<database>.migrate.lock`. يحرره نظام التشغيل إذا مات التطبيق. يبقى الملف في مكانه بعد كل تشغيل. |
 | SQLite أو Android في الذاكرة | لا قفل | لا شيء يُشارَك مع عملية أخرى، فلا يوجد ما يُقفل. |
 
@@ -290,7 +290,7 @@
 - على Android، يفتح القفل قاعدة البيانات أولًا، فيعمل `onCreate` أو `onUpgrade` الخاص بالـ helper قبل أن يُؤخذ القفل. ضع تغييرات المخطط في الـ migrations، لا في الـ helper.
 - الـ `DataSource` الذي تزوّده يأخذ قفل الملف فقط إذا ذكر الإعداد `database` أو `url` الملف. من دون أيّ منهما لا يكون لذلك الاتصال قفل.
 - يمسك قفل PostgreSQL جلسة واحدة من الـ pool طوال التشغيل، والـ migrator يحتاج جلسة أخرى، لذلك يجب أن يسمح الـ pool بجلستين على الأقل. مع pool من جلسة واحدة ينتظر الـ migrator مهلة الـ pool نفسها ثم يفشل، ويحمل الخطأ ملاحظة (suppressed exception) تقول إن الـ pool يحتاج جلستين.
-- على PostgreSQL استخدم اسم قفل واحدًا لكل جدول migrations. الـ migrators على الجدول نفسه تشترك في الاسم، والجداول المختلفة يُفضَّل أن تختلف أسماؤها، وإلا انتظرت بعضها. عبر الـ manager يستخدم كل اتصال الاسم الافتراضي `diwan-migrations`، فابنِ القفل بنفسك بـ `new PostgresMigrationLock(dataSource, name)` لإعطاء جدول اسمه الخاص.
+- على PostgreSQL استخدم اسم قفل واحدًا لكل جدول migrations. الـ migrators على الجدول نفسه تشترك في الاسم، والجداول المختلفة يُفضَّل أن تختلف أسماؤها، وإلا انتظرت بعضها. عبر الـ manager يستخدم كل اتصال الاسم الافتراضي `diwan-migrations` ما لم يسمِّه خيار `migration_lock` بغيره، كما في `database.connections.main.migration_lock=billing`. والاسم الفارغ مرفوض. وبدون manager ابنِ القفل بنفسك بـ `new PostgresMigrationLock(dataSource, name)` لإعطاء جدول اسمه الخاص.
 
 لقاعدة أخرى، نفّذ الواجهة `MigrationLock` (الدالتان `acquire()` و`release()`). وأضف `explain(RuntimeException)` إذا كان القفل قادرًا على تفسير سبب فشل التشغيل؛ والافتراضي لا يفعل شيئًا.
 

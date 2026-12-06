@@ -707,6 +707,10 @@ With the binding off and strict transactions on (the default), the root connecti
 
 `session(callback)` holds one physical connection for a block, so a session setting such as SQLite's `PRAGMA foreign_keys` stays in force even with a pool. It starts no transaction.
 
+When the callback returns normally, a session that still holds a transaction the library did not begin, such as a raw `BEGIN` sent inside the session, is dropped instead of going back to the pool. On PostgreSQL the connection is aborted, so the server rolls the transaction back. On Android the transaction is ended without a commit. A transaction that was open before the session started is never touched. SQLite over JDBC cannot see a raw `BEGIN`, so there the session is handed back as usual.
+
+This rule covers `session(...)` only. A raw `BEGIN` sent through a plain root statement is not caught, and its connection goes back to the pool with the transaction still open. Do not send `BEGIN` as raw SQL; use `transaction(...)`.
+
 ## Events and the query log
 
 Register listeners on the connection's `events()`:

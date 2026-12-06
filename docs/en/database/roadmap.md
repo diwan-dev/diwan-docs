@@ -80,7 +80,7 @@ The command is `diwan-database`, with the short alias `diwan-db`.
 | Retry backoff | A configurable, jittered wait between transaction retry attempts. | 0.7 |
 | Statement and busy events | Statement-prepared and database-busy events, and queued listeners. | 0.7 |
 | Change events | Events after commit for inserted, updated and deleted rows and tables. | 0.7 |
-| Migration lock name | A connection option for the PostgreSQL migration lock name. | 0.7 |
+| Migration lock name | A connection option for the PostgreSQL migration lock name. | 0.6 |
 | Read and write connections | Separate read and write hosts, with sticky writes. | 0.6 |
 
 ## Schema and migrations

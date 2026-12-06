@@ -101,6 +101,28 @@ By default it holds no binding values and no database error text, because both c
 - Events carry raw values. Call `redacted()` on a `QueryExecuted` or `QueryFailed` before you log it.
 - A serialized `QueryException` leaves out hidden bindings.
 
+## Sanitized driver causes
+
+The text of a driver's exception can echo the values it was given, and a log line that prints the
+cause chain shows that text. `sanitizeDriverCause(true)` on the connection builder replaces each
+driver exception with a safe copy before it reaches you. The copy is used in the cause chain, in the
+suppressed failures, and in what `onCleanupFailure` receives. It keeps the driver's class name as its
+message, the SQL state, the vendor code and the stack trace. It drops the driver's own text and its
+suppressed exceptions.
+
+`databaseMessage()` on the `DriverException` still returns the database text on purpose, because
+reading it is a deliberate call. The option is off by default, which keeps the
+driver's exception as the cause.
+
+=== "Java"
+    ```java
+    Connection connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .sanitizeDriverCause(true)
+            .build();
+    ```
+
 ## Diwan error codes
 
 `DriverException.error()` gives the unified error of a failure: a stable code, the constraint or

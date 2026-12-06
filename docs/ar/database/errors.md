@@ -97,6 +97,21 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 - الأحداث تحمل القيم الخام. استدعِ `redacted()` على `QueryExecuted` أو `QueryFailed` قبل أن تسجّله.
 - `QueryException` المُسلسلة (serialized) تحذف الـ bindings المخفية.
 
+## أسباب المشغّل المُعقَّمة (sanitized driver causes)
+
+قد تُعيد نصوص استثناءات المشغّل ذكر القيم التي أُعطيها، وأي سطر سجل يطبع سلسلة الأسباب يُظهر هذا النص. يستبدل `sanitizeDriverCause(true)` على builder (باني) الاتصال كل استثناء من المشغّل بنسخة آمنة قبل أن تصلك. تُستعمل النسخة في سلسلة الأسباب، وفي الفشل المكبوت (suppressed)، وفيما يتلقاه `onCleanupFailure`. تحتفظ النسخة باسم صنف المشغّل كرسالة لها، وبحالة SQL ورمز المورّد (vendor code) وأثر المكدس (stack trace). وتُسقط نص المشغّل نفسه واستثناءاته المكبوتة.
+
+تبقى `databaseMessage()` على `DriverException` تعيد نص قاعدة البيانات عمدًا، لأن قراءته استدعاء مقصود. والخيار معطّل افتراضيًا، فيبقى استثناء المشغّل هو السبب.
+
+=== "Java"
+    ```java
+    Connection connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .sanitizeDriverCause(true)
+            .build();
+    ```
+
 ## رموز أخطاء Diwan
 
 تعطي `DriverException.error()` الخطأ الموحّد للفشل: رمزًا ثابتًا، واسم القيد (constraint) أو الفهرس، والأعمدة المعنية. من `QueryException` تصل إلى استثناء المشغّل بـ `getCause()`:

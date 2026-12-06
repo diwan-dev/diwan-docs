@@ -269,7 +269,7 @@ Status and pretend calls take no lock. The lock depends on the database:
 
 | Database | Lock | Where the lock lives |
 |---|---|---|
-| PostgreSQL | `PostgresMigrationLock`, a session advisory lock | A session on the server. If the process dies, the server ends the session and frees the lock. |
+| PostgreSQL | `PostgresMigrationLock`, a session advisory lock, named by the connection's `migration_lock` option when the manager builds it | A session on the server. If the process dies, the server ends the session and frees the lock. |
 | SQLite or Android, file database | `FileMigrationLock` | A file beside the database named `<database>.migrate.lock`. The operating system frees the lock if the process dies. The file is left in place after each run. |
 | SQLite or Android, in-memory database | None | Nothing is shared with another process, so there is nothing to lock. |
 
@@ -331,8 +331,10 @@ Some details that apply to the locks above:
   sessions.
 - On PostgreSQL, use one lock name per migrations table. Migrators on the same table share the name.
   Migrators on different tables should use different names, or they wait for each other. Through
-  the manager, every connection uses the default name `diwan-migrations`, so build the lock yourself
-  with `new PostgresMigrationLock(dataSource, name)` to give a table its own name.
+  the manager, every connection uses the default name `diwan-migrations` unless its `migration_lock`
+  option names another, as in `database.connections.main.migration_lock=billing`. A blank name is
+  refused. Without a manager, build the lock yourself with `new PostgresMigrationLock(dataSource, name)`
+  to give a table its own name.
 
 For another database, implement `MigrationLock`: `acquire()` and `release()`. Override
 `explain(RuntimeException)` when the lock can say why a failed run failed. The default adds nothing.
