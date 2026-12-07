@@ -1,7 +1,3 @@
----
-description: See what Diwan Database plans after version 0.6.0, how to request a feature, and how user requests can move an item up the list.
----
-
 # Roadmap
 
 What is planned after 0.6.0. Order and scope can change; an item a user asks for moves up. To ask

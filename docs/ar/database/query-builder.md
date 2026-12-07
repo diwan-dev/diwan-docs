@@ -1,7 +1,3 @@
----
-description: "قراءة الصفوف وكتابتها في Diwan Database بسلسلة دوال في query builder، مع ربط كل قيمة كـ parameter لحماية الاستعلامات."
----
-
 # Query builder
 
 الـ query builder (باني الاستعلامات) يقرأ الصفوف ويكتبها عبر سلسلة من استدعاءات الدوال. كل قيمة تمررها تُربط كـ parameter، فلا يضع الـ builder بياناتك داخل نص SQL أبدًا.

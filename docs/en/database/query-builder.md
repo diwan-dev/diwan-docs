@@ -1,7 +1,3 @@
----
-description: Read and write rows in Diwan Database with the query builder, a chain of method calls that binds every value as a parameter instead of putting it into SQL.
----
-
 # Query builder
 
 The query builder reads and writes rows through a chain of method calls. Every value you pass is

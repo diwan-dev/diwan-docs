@@ -1,7 +1,3 @@
----
-description: Create and change tables with the Diwan Database schema builder on the default or a named connection, and see the SQL each database grammar produces.
----
-
 # Schema builder
 
 `Schema` creates and changes tables. You describe the table in a callback on a `Blueprint`, and the

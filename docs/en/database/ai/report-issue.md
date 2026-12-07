@@ -1,7 +1,3 @@
----
-description: Report a Diwan Database library bug on GitHub, and learn why security problems go to the private advisory form instead of a public issue.
----
-
 # Report an issue
 
 File a library bug at https://github.com/aristonis/diwan-database/issues.

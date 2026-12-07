@@ -1,7 +1,3 @@
----
-description: Set up Diwan Database in a new Java project and go from an empty SQLite database to a migrated table, a query and a model in a few steps.
----
-
 # Getting started
 
 This page takes you from an empty project to a migrated table, a query and a model, on SQLite.

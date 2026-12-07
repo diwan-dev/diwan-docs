@@ -1,7 +1,3 @@
----
-description: Overview of Diwan Database, a Java database layer with a query builder, schema builder, migrations and models for SQLite and PostgreSQL on servers and Android.
----
-
 # Diwan Database
 
 Diwan Database is a database layer for Java: a query builder, a schema builder, migrations and models. Its method names read like plain English: `where`, `orderBy`, `firstOrCreate`, `migrate`. It uses Java's own tools: `Optional`, `java.time`, try-with-resources and unchecked exceptions.

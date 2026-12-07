@@ -1,7 +1,3 @@
----
-description: "استعمال وحدة diwan-database-testing لإعطاء كل اختبار JUnit 5 قاعدة بيانات نظيفة بعد الـ migrations، مع assertions لقراءة النتائج."
----
-
 # الاختبار (Testing)
 
 تعطي وحدة `diwan-database-testing` كل اختبار JUnit 5 قاعدة بيانات فارغة طُبّقت عليها الـ migrations، مع مجموعة assertions لقراءة النتيجة.

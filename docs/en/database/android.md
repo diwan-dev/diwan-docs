@@ -1,7 +1,3 @@
----
-description: Run Diwan Database on Android 9 and later through the diwan-database-android driver, with the modules to add and how it differs from the desktop setup.
----
-
 # Android
 
 Diwan runs on Android 9 (API 28) and later through `diwan-database-android`. It is a driver over

@@ -1,7 +1,3 @@
----
-description: "مرجع كل مفتاح إعداد يقرؤه Diwan Database من ملف properties أو متغيرات البيئة أو map، مع أمثلة تعمل في Maven وGradle."
----
-
 # مرجع الإعدادات { #configuration-reference }
 
 كل مفتاح إعداد يقرؤه Diwan في مكان واحد. المفاتيح نفسها مع Maven وGradle: يقرؤها Diwan وقت التشغيل من ملف properties أو من متغيرات البيئة أو من map، فلا يعتمد شيء هنا على أداة البناء.

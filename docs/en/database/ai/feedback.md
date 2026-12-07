@@ -1,7 +1,3 @@
----
-description: Send feedback on Diwan Database docs and agent skills through the public repositories, so unclear or wrong pages and skills get fixed.
----
-
 # Feedback
 
 Docs and skills are written by hand and checked against the source, and they can still be wrong or unclear. Feedback from users and from their agents is how they get fixed.

@@ -1,7 +1,3 @@
----
-description: "كيف تبلّغ عن خلل في مكتبة Diwan Database على GitHub، وكيف تُرسل المشكلات الأمنية بالطريقة المناسبة."
----
-
 # الإبلاغ عن مشكلة
 
 بلّغ عن خلل في المكتبة على https://github.com/aristonis/diwan-database/issues.

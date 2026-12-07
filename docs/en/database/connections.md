@@ -1,7 +1,3 @@
----
-description: Open SQLite, PostgreSQL and Android connections with Diwan Database, run transactions and savepoints, and set up pools, retries and listeners.
----
-
 # Connections and transactions
 
 A `Connection` sends SQL to one database. A `DatabaseManager` builds named connections from configuration. Both are safe to share between threads.

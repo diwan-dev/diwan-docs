@@ -1,7 +1,3 @@
----
-description: "كيف يبني DatabaseManager الاتصالات المُسمّاة من الإعدادات، وكيف يرسل Connection الاستعلامات ويدير الـ transaction بأمان بين الخيوط."
----
-
 # الاتصالات والمعاملات { #connections-and-transactions }
 
 `Connection` يرسل SQL إلى قاعدة بيانات واحدة. و`DatabaseManager` يبني اتصالات مُسمّاة من الإعدادات. وكلاهما آمن للمشاركة بين الخيوط (threads).

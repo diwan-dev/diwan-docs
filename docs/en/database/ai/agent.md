@@ -1,7 +1,3 @@
----
-description: Add a Diwan Database rules block to your AGENTS.md or CLAUDE.md file so coding agents write correct Diwan code and follow the project conventions.
----
-
 # Agent rules file
 
 Your project's coding agent reads one rules file at the start of a session: `AGENTS.md` for most agents, `CLAUDE.md` for Claude Code. Add the block below to it. It is a copy of `ai/AGENTS.md` from the code repository, so take the newest copy from there when you upgrade Diwan.
