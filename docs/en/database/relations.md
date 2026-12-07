@@ -1,7 +1,3 @@
----
-description: Declare Diwan Database model relations as typed methods listed in relations(), so names resolve without reflection and survive R8 shrinking.
----
-
 # Relations
 
 A relation is a typed method on the model plus a name in `relations()`. The map is how a name such

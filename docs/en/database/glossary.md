@@ -1,7 +1,3 @@
----
-description: Read the meanings of the terms Diwan Database uses, including the ones the Arabic pages keep in English, so the rest of the docs read the same way.
----
-
 # Glossary
 
 Terms the Arabic pages keep in English, with their meaning. The English pages use them as written.

@@ -1,7 +1,3 @@
----
-description: Build whole graphs of related models with Diwan Database factories, such as an author with posts or a post with tags, by naming each relation.
----
-
 # Factory relations
 
 A factory can build a whole graph of models: an author with posts, a post with an author, a post

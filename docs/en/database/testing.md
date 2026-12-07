@@ -1,7 +1,3 @@
----
-description: Test code that uses Diwan Database with the diwan-database-testing module, which gives each JUnit 5 test an empty database with your migrations applied.
----
-
 # Testing
 
 The `diwan-database-testing` module gives every JUnit 5 test an empty database with your migrations applied, and a set of assertions for reading the result.

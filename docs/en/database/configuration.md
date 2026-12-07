@@ -1,7 +1,3 @@
----
-description: Look up every configuration key Diwan Database reads at run time, and learn where to put the properties file and how to load it from the classpath.
----
-
 # Configuration reference
 
 Every configuration key Diwan reads, in one place. The keys are the same for Maven and Gradle: Diwan reads them at run time from a properties file, environment variables or a map, so nothing here depends on the build tool.

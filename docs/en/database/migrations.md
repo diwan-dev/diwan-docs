@@ -1,7 +1,3 @@
----
-description: Write schema changes as Java migration classes with up and optional down steps, and learn how Diwan Database tracks which migrations ran and in which batch.
----
-
 # Migrations
 
 A migration is one schema change, written as a Java class with an `up` step and an optional `down`

@@ -1,7 +1,3 @@
----
-description: Find the changelog and release list for Diwan Database, with a link to every tagged version, to check what changed before you upgrade.
----
-
 # Releases
 
 The full list of changes in each version is in the

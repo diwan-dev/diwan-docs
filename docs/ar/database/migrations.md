@@ -1,7 +1,3 @@
----
-description: "كتابة migration في Diwan Database بخطوتي up وdown، وتشغيلها والتراجع عنها، وكيف يسجل جدول migrations الدفعات (batches)."
----
-
 # Migrations
 
 الـ migration (تهجير قاعدة البيانات) هي تغيير واحد في المخطط، مكتوب كصنف Java له خطوة `up` وخطوة `down` اختيارية. يسجل جدول migrations أيّها نُفذ وفي أي batch (دفعة). فالتشغيل التالي يتخطاها، والـ rollback (تراجع) يلغي آخر دفعة.

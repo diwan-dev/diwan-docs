@@ -1,7 +1,3 @@
----
-description: Read the deliberate behaviours of Diwan Database that you should know before you build, so none of them looks like a missing feature.
----
-
 # Design choices
 
 This page lists behaviours a reader should know up front. Each one is a deliberate choice, not a missing feature.

@@ -1,7 +1,3 @@
----
-description: Check what changed between Diwan Database releases and the steps to take when you upgrade, newest release first.
----
-
 # Upgrade guide
 
 This page lists the changes between releases, with the steps to take.

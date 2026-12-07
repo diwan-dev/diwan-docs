@@ -1,7 +1,3 @@
----
-description: Overview of the AI agent files for Diwan Database, kept in the ai folder of the code repository so tools like Claude Code and Cursor match your version.
----
-
 # AI agents overview
 
 This section covers the files that coding agents such as Claude Code, Codex and Cursor read to write correct Diwan Database code in your project. They live in the `ai/` folder of the code repository, next to the source, so they match the version you use.

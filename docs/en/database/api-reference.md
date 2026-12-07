@@ -1,7 +1,3 @@
----
-description: Find the Javadoc links for each Diwan Database module at version 0.5.0 and learn how to build one combined API site with search across all modules.
----
-
 # API reference
 
 The Javadoc of each module, version 0.5.0, on javadoc.io:

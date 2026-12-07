@@ -1,7 +1,3 @@
----
-description: Build test and seed models with Diwan Database factories, using one definition, named states, and one or many models that are saved or left unsaved.
----
-
 # Factories
 
 A factory builds models for tests and seeding. You write one definition, the attributes of a

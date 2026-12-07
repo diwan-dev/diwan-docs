@@ -1,7 +1,3 @@
----
-description: "تشغيل Diwan Database على Android 9 وما بعده عبر وحدة diwan-database-android، مع الاعتماديات وطريقة الإعداد فوق SQLiteDatabase."
----
-
 # Android
 
 تعمل Diwan على Android 9 (API 28) وما بعده عبر `diwan-database-android`. هو driver (مشغّل) فوق `SQLiteDatabase` الخاصة بـ Android،

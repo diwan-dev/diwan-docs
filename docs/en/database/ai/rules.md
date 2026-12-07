@@ -1,7 +1,3 @@
----
-description: Read the Diwan Database rules that coding agents follow, each with its reason and the docs page that explains it, taken from ai/AGENTS.md.
----
-
 # Rules
 
 These are the rules in `ai/AGENTS.md`, each with its reason and the page that explains it.

@@ -1,7 +1,3 @@
----
-description: "تعريف بـ Diwan Database، طبقة قواعد بيانات لـ Java فيها query builder وschema builder وmigrations ونماذج، وأين تبدأ منها."
----
-
 # Diwan Database
 
 Diwan Database هي طبقة قواعد بيانات لـ Java: باني استعلامات وباني مخطط و`migration` ونماذج. أسماء دوالها تُقرأ كالإنجليزية العادية: `where` و`orderBy` و`firstOrCreate` و`migrate`. وتستعمل أدوات Java نفسها: `Optional` و`java.time` وtry-with-resources (بنية Java لإغلاق المورد تلقائيًا) والاستثناءات غير المفحوصة (unchecked exceptions).

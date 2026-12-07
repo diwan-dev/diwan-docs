@@ -1,7 +1,3 @@
----
-description: Define Diwan Database models as one Java class per table, with tracked attributes, saves that write only changed fields, and relations declared on the model.
----
-
 # Models
 
 A model is a class per table, with plain, familiar method names. It keeps its attributes, knows which

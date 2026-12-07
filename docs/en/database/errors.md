@@ -1,7 +1,3 @@
----
-description: Find every exception type Diwan Database throws, learn which ones extend DatabaseException, and see how to catch most database failures in one place.
----
-
 # Errors
 
 Every exception in Diwan Database is unchecked. Database failures arrive as `QueryException` or one of its subclasses. The other areas throw their own types, listed below.
