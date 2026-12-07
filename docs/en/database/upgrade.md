@@ -81,39 +81,39 @@ behaviour, and no method is removed:
 7. A root `afterCommit(...)` called from inside a transaction waits for the outermost commit instead
    of running at once.
 
-Migration steps:
+To keep the old behaviour, turn binding off with `thread_bound_transactions=false` under
+`database.connections.<name>`, or on the builder:
 
-1. To keep the old behaviour, turn binding off with `thread_bound_transactions=false` under
-   `database.connections.<name>`, or on the builder:
+=== "Java"
 
-    === "Java"
+    ```java
+    Connection connection = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .threadBoundTransactions(false)
+        .build();
+    ```
 
-        ```java
-        Connection connection = Connection.builder()
-            .name("main")
-            .dataSource(dataSource)
-            .threadBoundTransactions(false)
-            .build();
-        ```
+=== "Kotlin"
 
-    === "Kotlin"
+    ```kotlin
+    val connection = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .threadBoundTransactions(false)
+        .build()
+    ```
 
-        ```kotlin
-        val connection = Connection.builder()
-            .name("main")
-            .dataSource(dataSource)
-            .threadBoundTransactions(false)
-            .build()
-        ```
+Migration steps when you keep binding on:
 
-2. To keep an audit row outside the transaction, write it on a second connection, or in an
+1. To keep an audit row outside the transaction, write it on a second connection, or in an
    `afterRollback` or `afterCommit` callback.
-3. Delete `strict_transactions=false` workarounds that only existed to let models save inside a
+2. Delete `strict_transactions=false` workarounds that only existed to let models save inside a
    transaction.
-4. Tests that expect the strict error build their connection with binding off.
-5. Work handed to an executor inside a transaction runs outside it. Pass `tx` to that work.
-6. In Kotlin, keep suspension points out of a transaction block.
-7. Root calls inside a `beginTransaction()` scope still follow the old rules: strict mode refuses
+3. Tests that expect the strict error build their connection with binding off.
+4. Work handed to an executor inside a transaction runs outside it. Pass `tx` to that work.
+5. In Kotlin, keep suspension points out of a transaction block.
+6. Root calls inside a `beginTransaction()` scope still follow the old rules: strict mode refuses
    them, so pass the scope. Move such code to `transaction(cb)` if you want implicit joining.
 
 ### Search overloads with a boolean flag are removed (breaking)

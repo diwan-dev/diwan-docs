@@ -111,6 +111,14 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
             .sanitizeDriverCause(true)
             .build();
     ```
+=== "Kotlin"
+    ```kotlin
+    val connection = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .sanitizeDriverCause(true)
+        .build()
+    ```
 
 ## رموز أخطاء Diwan { #diwan-error-codes }
 
