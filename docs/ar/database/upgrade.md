@@ -76,38 +76,38 @@
 7. استدعاء `afterCommit(...)` على الجذر من داخل معاملة ينتظر تثبيت المعاملة الخارجية الأخيرة بدلًا من
    التنفيذ فورًا.
 
-خطوات الترحيل:
+للإبقاء على السلوك القديم، أوقف الربط بـ `thread_bound_transactions=false` تحت
+`database.connections.<name>`، أو على الـ builder:
 
-1. للإبقاء على السلوك القديم، أوقف الربط بـ `thread_bound_transactions=false` تحت
-   `database.connections.<name>`، أو على الـ builder:
+=== "Java"
 
-    === "Java"
+    ```java
+    Connection connection = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .threadBoundTransactions(false)
+        .build();
+    ```
 
-        ```java
-        Connection connection = Connection.builder()
-            .name("main")
-            .dataSource(dataSource)
-            .threadBoundTransactions(false)
-            .build();
-        ```
+=== "Kotlin"
 
-    === "Kotlin"
+    ```kotlin
+    val connection = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .threadBoundTransactions(false)
+        .build()
+    ```
 
-        ```kotlin
-        val connection = Connection.builder()
-            .name("main")
-            .dataSource(dataSource)
-            .threadBoundTransactions(false)
-            .build()
-        ```
+خطوات الترحيل إذا أبقيت الربط مفعّلًا:
 
-2. للإبقاء على سجل تدقيق (audit row) خارج المعاملة، اكتبه على اتصال ثانٍ، أو في دالة رد
+1. للإبقاء على سجل تدقيق (audit row) خارج المعاملة، اكتبه على اتصال ثانٍ، أو في دالة رد
    `afterRollback` أو `afterCommit`.
-3. احذف حلول `strict_transactions=false` التي وُجدت فقط للسماح للنماذج بالحفظ داخل المعاملة.
-4. الاختبارات التي تتوقع خطأ الوضع الصارم تبني اتصالها مع إيقاف الربط.
-5. العمل المُسلَّم إلى executor داخل المعاملة يعمل خارجها. مرّر `tx` إلى ذلك العمل.
-6. في Kotlin، أبقِ نقاط التعليق (suspension points) خارج كتلة المعاملة.
-7. استدعاءات الجذر داخل نطاق `beginTransaction()` ما زالت تتبع القواعد القديمة: الوضع الصارم يرفضها،
+2. احذف حلول `strict_transactions=false` التي وُجدت فقط للسماح للنماذج بالحفظ داخل المعاملة.
+3. الاختبارات التي تتوقع خطأ الوضع الصارم تبني اتصالها مع إيقاف الربط.
+4. العمل المُسلَّم إلى executor داخل المعاملة يعمل خارجها. مرّر `tx` إلى ذلك العمل.
+5. في Kotlin، أبقِ نقاط التعليق (suspension points) خارج كتلة المعاملة.
+6. استدعاءات الجذر داخل نطاق `beginTransaction()` ما زالت تتبع القواعد القديمة: الوضع الصارم يرفضها،
    لذا مرّر النطاق. انقل هذا الكود إلى `transaction(cb)` إن أردت الانضمام الضمني.
 
 ### إزالة دوال البحث التي تأخذ علَم boolean (كسر) { #search-overloads-with-a-boolean-flag-are-removed-breaking }

@@ -143,12 +143,18 @@
             .put("options", "json")                         // Map or List
             .put("tags", "collection")                      // List
             .put("settings", "object")                      // Map
+            .put("secret", "encrypted")                     // String, encrypted
+            .put("payload", "encrypted:json")               // Map or List, encrypted
+            .put("password", "hashed")                      // String, hashed
+            .put("token", "binary:uuid")                    // UUID, 16 bytes
             .put("born_on", "date")                         // LocalDate
             .put("paid_at", Casts.datetime("dd/MM/yyyy"))   // Instant
-            .put("status", Casts.enumOf(Status::class.java))      // the enum constant
+            .put("status", Casts.enumOf(Status::class.java)) // the enum constant
             .build()
     }
     ```
+
+قراءة الـ attribute تمرّ عبر الـ cast الخاص به، أما خريطة الـ attributes فتحفظ الشكل المخزَّن:
 
 === "Java"
     ```java
