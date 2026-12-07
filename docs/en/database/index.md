@@ -1,6 +1,10 @@
+---
+description: Overview of Diwan Database, a Java database layer with a query builder, schema builder, migrations and models for SQLite and PostgreSQL on servers and Android.
+---
+
 # Diwan Database
 
-Diwan Database is a Java port of Laravel's database layer (`illuminate/database`). It keeps Laravel's method names where they read well in Java: `where`, `orderBy`, `firstOrCreate`, `migrate`. Where PHP shaped Laravel's choices, it uses Java instead: `Optional`, `java.time`, try-with-resources and unchecked exceptions.
+Diwan Database is a database layer for Java: a query builder, a schema builder, migrations and models. Its method names read like plain English: `where`, `orderBy`, `firstOrCreate`, `migrate`. It uses Java's own tools: `Optional`, `java.time`, try-with-resources and unchecked exceptions.
 
 You write SQL, query builder calls, migrations and models. The library sends them to SQLite or PostgreSQL, on a server, on the desktop or on Android.
 
@@ -27,11 +31,12 @@ Your code asks a `DatabaseManager` for what it needs. The driver is a configurat
 
 | Module | Coordinates | What it gives you |
 |---|---|---|
-| Core | `org.aristonis:diwan-database:0.2.0` | `Connection`, transactions, `DatabaseManager`, the query builder, the schema builder, migrations. No runtime dependency. |
-| SQLite | `org.aristonis:diwan-database-sqlite:0.2.0` | The SQLite query and schema grammars. |
-| PostgreSQL | `org.aristonis:diwan-database-pgsql:0.2.0` | The PostgreSQL grammars and a migration lock. You add the PostgreSQL JDBC driver yourself. |
-| Eloquent | `org.aristonis:diwan-database-eloquent:0.2.0` | Models, relations, eager loading, casts, scopes, soft deletes, model events. |
-| Android | `org.aristonis:diwan-database-android:0.2.0` | A driver over Android's own `SQLiteDatabase`. |
+| Core | `org.aristonis:diwan-database:0.5.0` | `Connection`, transactions, `DatabaseManager`, the query builder, the schema builder, migrations. No runtime dependency. |
+| SQLite | `org.aristonis:diwan-database-sqlite:0.5.0` | The SQLite query and schema grammars. |
+| PostgreSQL | `org.aristonis:diwan-database-pgsql:0.5.0` | The PostgreSQL grammars and a migration lock. You add the PostgreSQL JDBC driver yourself. |
+| Eloquent | `org.aristonis:diwan-database-eloquent:0.5.0` | Models, relations, eager loading, casts, scopes, soft deletes, model events. |
+| Android | `org.aristonis:diwan-database-android:0.5.0` | A driver over Android's own `SQLiteDatabase`. |
+| Testing | `org.aristonis:diwan-database-testing:0.5.0` | Test helpers, such as `RefreshDatabase`. |
 
 ## Platforms and databases
 
@@ -40,6 +45,10 @@ Your code asks a `DatabaseManager` for what it needs. The driver is a configurat
 - Spring and other containers, through a connection provider that reports the container's transaction. Diwan then nests inside it with savepoints and never commits it.
 - Databases: SQLite and PostgreSQL. MySQL and SQL Server are not supported.
 
+
+## AI agents
+
+Diwan ships an agent rules file and skills in the `ai/` folder of the code repository, so coding agents write correct Diwan code. Start with the [AI agents overview](ai/index.md), then read the [Agent rules file](ai/agent.md) and the [Skills](ai/skills.md).
 
 ## Security
 
@@ -56,8 +65,9 @@ Report a vulnerability privately, through [GitHub private vulnerability reportin
 | Version your schema | [Migrations](migrations.md) |
 | Work with classes instead of rows | [Models](models.md) and [Relations](relations.md) |
 | Run on a phone | [Android](android.md) |
-| Know where Diwan differs from Laravel | [Differences from Laravel](differences.md) |
+| Know the behaviours to expect up front | [Design choices](differences.md) |
 | Catch and understand failures | [Errors](errors.md) |
 | Look up a class or method | [API reference](api-reference.md) |
 | Move between versions | [Upgrade](upgrade.md) |
+| Help an AI coding agent write Diwan code | [AI agents overview](ai/index.md) |
 | Decode a term | [Glossary](glossary.md) |

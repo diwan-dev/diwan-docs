@@ -1,3 +1,7 @@
+---
+description: Find every exception type Diwan Database throws, learn which ones extend DatabaseException, and see how to catch most database failures in one place.
+---
+
 # Errors
 
 Every exception in Diwan Database is unchecked. Database failures arrive as `QueryException` or one of its subclasses. The other areas throw their own types, listed below.
@@ -9,7 +13,7 @@ Every exception in Diwan Database is unchecked. Database failures arrive as `Que
 | `org.aristonis.diwan.database.exception` | Every core exception, and their parent `DatabaseException`. |
 | `org.aristonis.diwan.database.eloquent.exception` | Every model exception, and their parent `EloquentException` (which extends `DatabaseException`). |
 
-Catch `DatabaseException` to handle any failure from the database, a driver, a migration or a model in one place. Mistakes in your own code, such as a wrong argument or a call in the wrong state, are reported with the JDK's `IllegalArgumentException` and `IllegalStateException` instead, so `DatabaseException` does not catch them.
+Catch `DatabaseException` to handle most failures from the database, a driver, a migration or a model in one place. Some exceptions do not extend it. `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` extend `IllegalStateException`. `DatabaseConfigException` and `InvalidCastException` extend `IllegalArgumentException`. Mistakes in your own code, such as a wrong argument or a call in the wrong state, are reported with the JDK's `IllegalArgumentException` and `IllegalStateException` instead, so `DatabaseException` does not catch them.
 
 ## QueryException
 
@@ -216,7 +220,7 @@ unchanged.
 
 | Exception | Meaning |
 |---|---|
-| `IllegalStateException` (strict transactions) | The root connection was used from inside its own transaction. Use `tx`, or build with `strictTransactions(false)`. |
+| `IllegalStateException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | `scalar` read a row with several columns. |
 | `ListenerFailedException` | A listener threw after the statement succeeded. The statement is not undone. The cause is the first listener failure. |
 | `DatabaseConfigException` | A bad configuration. Extends `IllegalArgumentException`. |
@@ -237,11 +241,13 @@ unchanged.
 
 | Exception | Meaning |
 |---|---|
-| `ModelNotFoundException` | `findOrFail` and similar found no row. Laravel's message: `No query results for model [app.User] 1`. |
+| `ModelNotFoundException` | `findOrFail` and similar found no row. Message: `No query results for model [app.User] 1`. |
 | `MultipleRecordsFoundException` | `sole()` matched more than one row. |
 | `MassAssignmentException` | `fill` named a key the model does not allow. |
 | `RelationNotFoundException` | A relation name the class does not have. The message lists known names. |
 | `LazyLoadingViolationException` | A relation was lazy loaded while `preventLazyLoading(true)` is set. |
+| `ClassMorphViolationException` | A polymorphic relation met a class with no alias, or a stored type string that names no alias, a missing class or a class that is not a `Model`, while the morph map is required. Add it to the map. |
+| `UnregisteredModelException` | A relation names a model class with no `ModelQuery.of(...)` entry. It extends `IllegalStateException`. |
 | `InvalidCastException`, `InvalidRelationException`, `JsonException` | A cast, a relation definition or JSON handling failed. |
 
 The messages of the model exceptions name the class and the relation, never an attribute value.

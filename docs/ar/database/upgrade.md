@@ -1,10 +1,14 @@
+---
+description: "دليل الترقية بين إصدارات Diwan Database، مع ما تغيّر والخطوات المطلوبة عند كل ترقية، بدءًا بأحدث إصدار."
+---
+
 # دليل الترقية
 
 تسرد هذه الصفحة التغييرات بين الإصدارات مع الخطوات المطلوبة. ابدأ من [البدء](getting-started.md).
 
-## من 0.5.0 إلى 0.6.0
+## من 0.5.0 إلى 0.6.0 { #050-to-060 }
 
-### نتائج الاستعلام صارت `Rows` و`Row` (كسر)
+### نتائج الاستعلام صارت `Rows` و`Row` (كسر) { #query-results-are-rows-and-row-breaking }
 
 الدوال التي كانت تعيد الصفوف خرائط (maps) تعيد الآن أنواع نتائج للقراءة فقط.
 
@@ -36,13 +40,13 @@
 1. غيّر النوع المعلن إلى `Rows` أو `Row`، أو استعمل `var`. الـ `Rows` قائمة `List<Row>` للقراءة فقط، فيعمل
    التكرار و`size()` و`get(i)` و`stream()` كما كان.
 2. استبدل تحويلات النوع في `row.get("id")` بدوال جلب مُنمَّطة مثل `row.getLong("id")` و`row.getString("name")`.
-   انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة).
+   انظر [صفوف النتيجة](query-builder.md#result-rows).
 3. حيث يحتاج الكود خريطة عادية، استعمل `row.toMap()` لصف واحد أو `rows.toMaps()` لكلها.
 4. الكود الذي كان يعدّل قائمة أو خريطة معادة يرمي الآن `UnsupportedOperationException`. انسخها أولًا
    بـ `rows.toList()` أو `new LinkedHashMap<>(row.toMap())`.
 5. الكود الذي كان يعتمد على `null` لعمود غير موجود يتحقق بـ `row.has(column)`.
 
-### القراءة الكسولة والـ cursor و`pluck` تعيد أنواع `Enumerable` (كسر)
+### القراءة الكسولة والـ cursor و`pluck` تعيد أنواع `Enumerable` (كسر) { #lazy-reads-cursors-and-pluck-return-enumerable-types-breaking }
 
 - تعيد `lazy` و`lazyById` و`lazyByIdDesc` كائن `Enumerable` (وكانت تعيد `Iterable`). كل حلقة أو تحويل يشغّل
   الاستعلام من جديد.
@@ -54,11 +58,11 @@
 صار `ModelCollection` يرفض الآن كل استدعاء تعديل، حتى لو لم يغيّر شيئًا (مثل `clear()` على نتيجة فارغة، أو `addAll` بقائمة فارغة، أو `removeIf` لا تطابق شيئًا).
 
 كود Java الذي يكتفي بالتكرار على هذه القيم أو قراءتها يُترجم دون تغيير. أعد ترجمة (recompile) كودك على 0.6.0.
-انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة).
+انظر [صفوف النتيجة](query-builder.md#result-rows).
 
 في Kotlin: لـ `Rows` و`ModelCollection` وقوائم `pluck` و`values` و`modelKeys` دالة `count()` خاصة بها تعيد `Long` (في Kotlin تُستعمل دالة الصنف نفسه قبل الدالة القياسية). استعمل `size` للحصول على `Int`. أما `first()` و`firstOrNull()` في Kotlin على هذه القوائم فتعملان كما كانتا.
 
-### استدعاءات الجذر داخل المعاملة تنضم إليها الآن (كسر)
+### استدعاءات الجذر داخل المعاملة تنضم إليها الآن (كسر) { #root-calls-inside-a-transaction-now-join-it-breaking }
 
 استدعاء `transaction(...)` على اتصال الجذر (root connection) يربط الخيط (thread) الذي استدعاه افتراضيًا.
 استدعاءات الجذر من ذلك الخيط (النماذج والاستعلامات والعلاقات) تعمل الآن داخل المعاملة. هذا يغيّر
@@ -110,7 +114,7 @@
 7. استدعاءات الجذر داخل نطاق `beginTransaction()` ما زالت تتبع القواعد القديمة: الوضع الصارم يرفضها،
    لذا مرّر النطاق. انقل هذا الكود إلى `transaction(cb)` إن أردت الانضمام الضمني.
 
-### إزالة دوال البحث التي تأخذ علَم boolean (كسر)
+### إزالة دوال البحث التي تأخذ علَم boolean (كسر) { #search-overloads-with-a-boolean-flag-are-removed-breaking }
 
 كسر في المصدر وفي الـ binary. أُزيلت دوال البحث التي تأخذ `boolean caseSensitive`، وأُزيلت معها
 `searchPattern(String, SearchWhere.Anchor, boolean)`. استخدم بدلًا منها الدوال التي تأخذ `SearchOptions`،
@@ -173,7 +177,7 @@ public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptio
 فيمر البحث عبر الدالة الموروثة. احذف دالة `boolean`، وأعلن صيغة `SearchOptions` مع `@Override`
 ليفحصها المترجم مقابل توقيع الأساس.
 
-### إعادة محاولة فشل التسلسل عند الـ commit (كسر)
+### إعادة محاولة فشل التسلسل عند الـ commit (كسر) { #a-serialization-failure-at-commit-is-retried-breaking }
 
 مع `attempts` أكبر من 1، صار الـ `COMMIT` الذي يفشل بحالة SQL `40001` (فشل التسلسل) يعيد تشغيل
 الـ callback كله، كما يحدث مع العبارة الفاشلة. يرفعه PostgreSQL عند الـ commit تحت `SERIALIZABLE`،
@@ -188,7 +192,7 @@ public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptio
 2. للإبقاء على السلوك القديم في معاملة واحدة، شغّلها بمحاولة واحدة: `transaction(cb)` أو
    `TransactionOptions.attempts(1)`، وعالج فشل `40001` بنفسك.
 
-### يُطلق `softDeleted` فقط عندما يتغيّر صف (كسر)
+### يُطلق `softDeleted` فقط عندما يتغيّر صف (كسر) { #softdeleted-fires-only-when-a-row-changed-breaking }
 
 الحذف المؤقت للنموذج يُطلق الحدث `softDeleted` الآن فقط عندما يغيّر الـ `UPDATE` صفًا. إذا كان الصف
 غير موجود أصلًا، تستمر `deleting` و`deleted` في الإطلاق، ويبقى `delete()` يعيد `true`، لكن
@@ -199,7 +203,7 @@ public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptio
 
 1. أي listener يجب أن يعمل عند الحذف المؤقت لصف غير موجود أصلًا يستمع إلى `deleted` بدلًا من ذلك.
 
-### `or` المعلن في العلاقة يُجمَّع (كسر)
+### `or` المعلن في العلاقة يُجمَّع (كسر) { #a-relations-own-or-is-grouped-breaking }
 
 شروط `where` المعلنة على العلاقة (`where` و`orWhere` و`wherePivot` و`orWherePivot`) تُضاف كمجموعة واحدة بعد شرط الأب كلما احتوت على `or`. العلاقة المعلنة بـ `.where("published", true).orWhere("pinned", true)` تنفذ `... and ("published" = ? or "pinned" = ?)`. القراءة الكسولة والتحميل المسبق و`has` و`whereHas` وعائلة `withCount` كلها تتبع ذلك، فلا تشمل نتائجها وأعدادها صفوف آباء آخرين. هذا يغيّر سلوكًا موثقًا، ولم تُزل أي دالة.
 
@@ -210,9 +214,9 @@ public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptio
 1. الشيفرة الصحيحة لا تحتاج شيئًا.
 2. للإبقاء على مطابقة واسعة، ضع الشرط على الاستعلام الخارجي بدل العلاقة.
 
-### `pluck` و`value` في الموديل تقرآن عبر الـ casts (كسر)
+### `pluck` و`value` في الموديل تقرآن عبر الـ casts (كسر) { #model-pluck-and-value-read-through-casts-breaking }
 
-في الـ query builder الخاص بالموديل، تعيد `pluck(column)` و`pluck(column, key)` و`value(column)` الآن القيم كما يقرؤها `get()`: عبر الـ accessor، وإلا الـ cast، لاسم العمود في النتيجة. انظر [القيم المسحوبة تُقرأ عبر الـ casts](models.md#القيم-المسحوبة-تقرأ-عبر-الـ-casts). الـ query builder نفسه لم يتغيّر: تبقى `pluck` و`value` فيه خامًا.
+في الـ query builder الخاص بالموديل، تعيد `pluck(column)` و`pluck(column, key)` و`value(column)` الآن القيم كما يقرؤها `get()`: عبر الـ accessor، وإلا الـ cast، لاسم العمود في النتيجة. انظر [القيم المسحوبة تُقرأ عبر الـ casts](models.md#plucked-values-read-through-casts). الـ query builder نفسه لم يتغيّر: تبقى `pluck` و`value` فيه خامًا.
 
 من يتأثر: الكود الذي توقّع نصوصًا أو أرقامًا خامًا من `pluck` أو `value` في الموديل، مثل مقارنة عمود enum cast بنص.
 
@@ -221,18 +225,26 @@ public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptio
 1. قارن مع نوع الـ cast (الـ enum لعمود enum cast).
 2. للحصول على قيم الـ driver الخام استدعِ `toBase().pluck(...)` أو `toBase().value(...)`.
 
-## من 0.3.0 إلى 0.4.0
+### تغييرات سلوك أصغر { #smaller-behaviour-changes }
+
+- على SQLite، يحصل عمود boolean جديد على check يسمح بـ 0 و1 فقط. أعمدة boolean الموجودة، حتى عند إعادة بناء الجدول، تبقى كما كانت. الكود الذي يخزّن قيمًا أخرى في عمود boolean جديد يفشل الآن.
+- لم يعد انقطاع الاتصال ذو SQL state `08P01` أو `08004` يُعاد محاولته افتراضيًا (`RetryPolicy.DEFAULT`). اضبط `RetryPolicy` عبر `ConnectionBuilder.retryPolicy` لتغيير ذلك.
+- على اتصال له جهة قراءة، تعيد `Schema.connection()` جهة الكتابة، فترى قراءات المخطط الكتابات فورًا. بلا جهة قراءة لا يتغيّر شيء.
+- تُسقط `Connection.session(callback)` الـ session بدل إعادتها حين تبقى معاملة لم تبدأها المكتبة (`BEGIN` خام عبر `statement` أو `unprepared`) مفتوحة بعد عودة الـ callback.
+- تغيّرت أسماء الـ aliases التي يولّدها Diwan في SQL. الجدول المرتبط في استعلام الوجود لعلاقة ذاتية (`has` و`whereHas` و`withCount` وربط `belongsToMany` الذاتي) صار اسمه المستعار `diwan_self_N` بدل `laravel_reserved_N`، و`N` يبدأ من 0 لكل استعلام خارجي. وعمود المفتاح الأول المخفي في `hasOneThrough` و`hasManyThrough` صار `diwan_through_key` بدل `laravel_through_key`؛ ولا يظهر في الموديلات كـ attribute. التأثير على الـ SQL الخام فقط: قيد خام يذكر الاسم القديم، أو اختبار يقارن الـ SQL المولَّد، يجب أن يستعمل الاسم الجديد.
+
+## من 0.3.0 إلى 0.4.0 { #030-to-040 }
 
 متوافق في المصدر. تعيد `index()` و`unique()` الآن `IndexDefinition` بدل `void`، فالشيفرة التي تتجاهل القيمة المُرجعة تُترجم كما هي. أما الشيفرة المترجمة على 0.3.0 فيجب إعادة ترجمتها، لأن توقيع الدالة تغيّر في الـ bytecode.
 
-## من 0.2.0 إلى 0.3.0
+## من 0.2.0 إلى 0.3.0 { #020-to-030 }
 
 لا حاجة لتغيير الشيفرة: الإصدار 0.3.0 يضيف واجهات فقط. تغيّر سلوك واحد قد يلاحظه اختبار:
 
 - كل رسالة خطأ من المشغّل أو الاستعلام تنتهي الآن بخطأ Diwan، مثل
   `[DWN-CST-0001 unique violation: users_email_unique (email)]`. لا شيء يُستبدل: النص الأصلي و`sqlState()` و`vendorCode()` و`kinds()` و`databaseMessage()` كما هي. الاختبار الذي يقارن الرسالة كاملة يفشل؛ طابِق بدايتها، أو اقرأ `error().code()` بدلًا من ذلك.
 
-## من 0.1.0 إلى 0.2.0
+## من 0.1.0 إلى 0.2.0 { #010-to-020 }
 
 لا يلزم أي تغيير في الكود: الإصدار 0.2.0 يضيف واجهات فقط. تغيّر سلوك أربعة أشياء بطريقة قد يلاحظها اختبار:
 

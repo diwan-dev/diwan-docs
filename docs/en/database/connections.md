@@ -1,3 +1,7 @@
+---
+description: Open SQLite, PostgreSQL and Android connections with Diwan Database, run transactions and savepoints, and set up pools, retries and listeners.
+---
+
 # Connections and transactions
 
 A `Connection` sends SQL to one database. A `DatabaseManager` builds named connections from configuration. Both are safe to share between threads.
@@ -93,20 +97,42 @@ database.connections.main.password=${DB_PASSWORD}
 database.connections.main.read.host=replica.internal
 ```
 
-The keys are `read.host`, `read.port`, `read.database`, `read.username`, `read.password` and `read.url`. Any other key under `read.` is refused with a `DatabaseConfigException` that names the connection and the key. See [Configuration](configuration.md#read-side-keys).
+The keys are `read.host`, `read.port`, `read.database`, `read.username`, `read.password` and `read.url`. Any other key under `read.` is refused with a `DatabaseConfigException` that names the connection and the key. `read.password` is masked wherever the configuration prints. See [Configuration](configuration.md#read-side-keys).
 
-Each value you leave out is taken from the connection itself, so the example above reads with the same database, user and password. The base `url` is kept only when the read side sets none of `url`, `host`, `port` and `database`; if it sets any of them, the read side builds its own URL. `ConnectionConfig.readConfig()` returns the settings the read side ends up with.
+Each value you leave out is taken from the connection itself, so the example above reads with the same database, user and password. The base `url` is kept only when the read side sets none of `url`, `host`, `port` and `database`; if it sets any of them, the read side builds its own URL. `ConnectionConfig.read()` returns an `Optional<ReadSide>` holding only what was set under `read.`, and `ConnectionConfig.readConfig()` returns the settings the read side ends up with, as an `Optional<ConnectionConfig>` (empty when there is no read side).
 
 In code, use `ConnectionConfig.builder(...).read(side -> side.host("replica.internal"))`. An empty side means no read side, and a later `read(...)` call replaces the earlier one.
 
+=== "Java"
+
+    ```java
+    ConnectionConfig main = ConnectionConfig.builder("main")
+            .driver("pgsql")
+            .host("primary.internal")
+            .database("shop")
+            .read(side -> side.host("replica.internal"))   // an empty side means none
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val main = ConnectionConfig.builder("main")
+        .driver("pgsql")
+        .host("primary.internal")
+        .database("shop")
+        .read { side -> side.host("replica.internal") }   // an empty side means none
+        .build()
+    ```
+
 A statement runs on the read side only when all of these hold:
 
-- It is `select`, `selectOne`, `scalar` or `cursor`, and its SQL starts with `select`.
+- It is `select`, `selectOne`, `scalar` or `cursor`, and its SQL starts with `select` (comments, spaces and an opening parenthesis before it are fine).
 - It runs outside a transaction, a session or a thread-bound transaction.
 - It is not a locked builder query (one with a lock clause).
 - The thread is not inside a sticky scope that a write has marked (see below).
 
-Everything else runs on the write side. That includes schema reads (introspection) and `truncate`, even though they only read or look like reads. A write that fails to run does not mark the scope.
+Everything else runs on the write side: `insert`, `update`, `delete`, `affectingStatement`, `statement` and `unprepared`, and also schema reads (introspection) and `truncate`, even though they only read or look like reads. Without a read side, every statement runs on the one source. A write that fails to run does not mark the scope.
 
 A read that follows a write can miss it, because a replica lags behind. `stickyWrites` keeps the reads of one unit of work on the write side once that unit has written:
 
@@ -140,7 +166,7 @@ Limits to know:
 - When the read database is down, every plain read fails. Diwan never falls back to the write side, because that could send read load to the primary without you knowing. A failed open is not retried. A connection lost while a read runs is retried once on the same side.
 - On SQLite, a `sqlite_version()` probe is a plain select, so it reads the read file.
 - A listener's event may name the write-side connection as its source, even for a statement that ran on the read side.
-- With `strictTransactions(false)`, or in a callback that runs on another thread, the thread is not bound to the transaction. Its reads follow the plain-read rule and can reach the read side.
+- With `threadBoundTransactions(false)` and `strictTransactions(false)`, or in a callback that runs on another thread, the thread is not bound to the transaction. Its reads follow the plain-read rule and can reach the read side.
 - A sticky scope belongs to the thread that called `stickyWrites`. Work handed to another thread does not carry the scope, so its reads follow the plain-read rule even after a write.
 - A transaction or a session opened before the scope does not mark it, even when it runs writes inside the scope. Only one opened inside the scope marks it.
 
@@ -198,7 +224,7 @@ refused when the connection opens, because Android cannot begin a deferred trans
 mode, `immediate` and `exclusive` behave alike. Android already queues writers inside one app, so
 `immediate` there mostly matches the JDBC behaviour.
 
-On Android, build the configuration in code:
+On Android, add `diwan-database-android` and `diwan-database-sqlite` (see [Android](android.md)), then build the configuration in code:
 
 === "Java"
 
@@ -258,11 +284,14 @@ option, this configuration key, the database default.
 
 ### Lifecycle
 
+!!! warning "Build the manager once"
+    Build the `DatabaseManager` once at application startup, share it, close it at shutdown (it is `AutoCloseable`). If you use models, call `ConnectionResolver.setDefault(...)` once as well; it belongs to the eloquent module (see [Models](models.md)). Each manager keeps its own cache of built connections per name. With a data source supplier each manager builds its own pool, and without one every session opens its own physical connection. A manager built per request or per loop step and never closed keeps its connections open, memory grows, and the database eventually reaches its connection limit.
+
 - `purge(name)` and `disconnect(name)` drop the built connection and close what it owns. The next call builds a new one.
 - `reconnect(name)` purges and returns a new `Connection`.
 - `close()` retires everything. Afterwards every call throws `IllegalStateException`. Use the manager in try-with-resources in tests.
 - Do not purge a connection that is running a statement.
-- `purge(name)` and `close()` also close the read side of a connection that has one.
+- A connection the manager built holds no read connection between calls, so `purge(name)` and `close()` have nothing more to close on its read side. A pool you passed to `readDataSource` on a `Connection` you built yourself is yours to close.
 - An in-memory SQLite database uses one real connection, lent to one session at a time. A second session on the same thread waits the full `busy_timeout` and then fails.
 
 ## Without a manager
@@ -284,6 +313,9 @@ option, this configuration key, the database default.
         .dataSource(dataSource)        // any javax.sql.DataSource, pooled or not
         .build()
     ```
+
+!!! warning "Build the connection once"
+    Build the root connection once at startup and share it; it is safe to share between threads. Every `build()` call returns a new connection. `Connection` has no `close()`, so close the data source you gave it at shutdown. A connection built per request or per loop step on its own data source leaves that source open and the database eventually reaches its connection limit.
 
 | Builder method | Effect |
 |---|---|
@@ -515,6 +547,8 @@ When the connection is lost (a network failure, a server restart or a failover; 
 
 The `BEGIN` that starts a transaction (`transaction`, `beginTransaction`) also runs once more. The callback still runs once. This helps only when starting the transaction reaches the server (for example when a lock wait is set). With a plain JDBC connection a stale connection usually shows up at the first statement inside the transaction, and a statement inside a transaction is never run again, so the transaction fails and the caller decides what to repeat.
 
+A lost connection with SQL state `08007` (the outcome of a commit is unknown) is never run again, and no retry policy can change that.
+
 These are never run again:
 
 - Writes: `insert`, `update`, `delete`, `statement`, `affectingStatement` and `unprepared`, because the database may already have applied them.
@@ -526,7 +560,7 @@ These are never run again:
 
 There is one run again only. If it fails too, the `QueryException` is the second failure, with the first attached as suppressed. Listeners see one `QueryExecuted` or one `QueryFailed` per call, and the query log has one entry.
 
-**Note:** because a read runs again once, a `SELECT` that changes data, for example one that calls a function with side effects such as `nextval`, can run twice. Run such a statement with `statement` or inside a transaction.
+**Note:** because a read runs again once, a `SELECT` that changes data, for example one that calls a function with side effects such as `nextval`, can run twice. Run such a statement inside a transaction, where it is never run again.
 
 ### Retry policy
 
@@ -668,7 +702,7 @@ failure.
 
 - A wait that runs out throws `QueryException` with `isConcurrencyFailure()` true, so `attempts`
   runs the callback again.
-- `TransactionOptions.attempts(n)` is the same as `transaction(callback, n)`. `Connection.transaction(callback, int)` is now a default method that calls it.
+- `TransactionOptions.attempts(n)` is the same as `transaction(callback, n)`. `Connection.transaction(callback, int)` is a default method that calls it.
 - Only the outermost transaction takes a lock wait. A nested `transaction(...)` with `lockWait`
   throws `IllegalStateException`.
 - A transaction opened outside Diwan (a container transaction) gets no lock wait.
@@ -789,7 +823,7 @@ Thread-bound transactions are on by default, so a root call from a thread inside
 
 In a configuration file, the key is `database.connections.<name>.thread_bound_transactions=false`.
 
-With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is an `IllegalStateException` that tells you to use `tx`; inside the transaction, `db.on(tx)` runs work on it. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
+With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is an `IllegalStateException` that tells you to use the connection passed to the transaction callback, or the transaction scope, instead of the root connection, or to build the connection with `strictTransactions(false)`. Inside the transaction, use `tx`; to run a query factory or a schema on it, bind it with `queryFactory.on(tx)` or `schema.on(tx)`. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
 
 === "Java"
 
@@ -848,7 +882,7 @@ Register listeners on the connection's `events()`:
 | `whenQueryTakesLongerThan(Duration, handler)` | Fires for each slow statement. |
 | `whenQueryingForLongerThan(Duration, handler)` | Fires once when the total passes the limit. Call `resetTotalQueryDuration()` to re-arm. |
 
-Every registration returns a `Registration`; `remove()` undoes it. To attach a listener to every connection a manager builds, use `DatabaseManager.builder().listener(...)`. A `ManagerListener` hears `connectionEstablished` each time a connection is built, including after `purge`.
+Every registration returns a `Registration`; `remove()` undoes it. To attach a listener to every connection a manager builds, use `DatabaseManager.builder().listener(...)`. To hear when the manager builds a connection, register a `ManagerListener` with `DatabaseManager.builder().managerListener(...)`; it hears `connectionEstablished` each time a connection is built, including after `purge`.
 
 A `QueryExecuted` event holds the SQL, the bindings, the `Duration`, the connection name, the `QueryKind` and the transaction level. Bindings can hold passwords and names. Call `event.redacted()` before you send an event anywhere.
 

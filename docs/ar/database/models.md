@@ -1,6 +1,10 @@
+---
+description: "استعمال النموذج (model) في Diwan Database: صنف لكل جدول يتتبع الخصائص المتغيّرة ويكتبها، ويعتمد على query builder."
+---
+
 # النماذج
 
-النموذج (model) هو صنف واحد لكل جدول، بأسماء دوال Eloquent (طبقة النماذج والعلاقات المنقولة من Laravel). يحتفظ بخصائصه، ويعرف أيّها تغيّر،
+النموذج (model) هو صنف واحد لكل جدول، بأسماء دوال مألوفة وواضحة. يحتفظ بخصائصه، ويعرف أيّها تغيّر،
 ويكتب المتغيّر فقط. كل استعلام يمرّ عبر [query builder](query-builder.md) (منشئ الاستعلامات)، فتحصل على
 الـ SQL نفسه الذي تحصل عليه من `table(...)`.
 
@@ -23,7 +27,7 @@
     </dependency>
     ```
 
-## تعريف نموذج
+## تعريف نموذج { #define-a-model }
 
 يحتاج النموذج إلى مدخل `static` واحد. لا يستعمل reflection (الانعكاس في Java) ولا annotations ولا build plugin، ولذلك يعمل الصنف نفسه على Android.
 
@@ -57,7 +61,7 @@
 
 تربط `on(...)` المدخل بـ query factory (مصنع الاستعلامات)، وعادةً `manager.query()`، فلا يذكر النموذج أي صنف driver. داخل المعاملة ينضم النموذج المربوط بالاتصال الجذر إلى المعاملة في الخيط نفسه؛ انظر [النماذج داخل المعاملة](#models-inside-a-transaction). وعند إيقاف المعاملات المرتبطة بالخيط، اربط النموذج عبر `User.query.on(db.on(tx))` حتى تعمل كل العبارات على المعاملة.
 
-## ضبط النموذج
+## ضبط النموذج { #configure-a-model }
 
 تجاوز (override) هذه الدوال لتغيير القيم الافتراضية:
 
@@ -65,19 +69,19 @@
 |---|---|
 | `table()` | الجمع بصيغة snake-case لاسم الصنف (`BlogPost` تعطي `blog_posts`) |
 | `primaryKey()` و`keyType()` و`incrementing()` | `id` و`int` و`true` |
-| `compositeKey()` | فارغة؛ قائمة غير فارغة تجعل المفتاح مركّبًا، انظر [المفاتيح المركبة](#المفاتيح-المركبة) |
 | `connectionName()` | الاتصال الافتراضي |
 | `timestamps()` و`createdAtColumn()` و`updatedAtColumn()` | مفعّلة، `created_at`، `updated_at` |
 | `timestampFormat()` و`dateFormat()` | نص UTC بصيغة `yyyy-MM-dd HH:mm:ss`؛ و`TimestampFormat.INSTANT` لأعمدة instant (لحظة زمنية محددة) |
 | `uniqueIdKind()` | `UniqueIdKind.NONE`؛ و`UUID` (الإصدار 7) أو `ULID` يولّد المفتاح عند الإدراج |
 | `perPage()` | حجم الصفحة في `paginate()` بلا وسيط |
 | `softDeletes()` و`deletedAtColumn()` | معطّل، `deleted_at` |
+| `compositeKey()` | فارغة؛ قائمة غير فارغة تجعل المفتاح مركّبًا، انظر [المفاتيح المركبة](#composite-keys) |
 | `attributeEncrypter()` | لا encrypter (فيفشل cast من نوع `encrypted` على قيمة غير null) |
 | `attributeHasher()` | لا hasher (فيفشل cast من نوع `hashed` على قيمة غير null) |
 
 يأتي الجمع من مجموعة قصيرة من القواعد الإنجليزية. تجاوز `table()` حين يخطئ التخمين.
 
-## الإسناد الجماعي
+## الإسناد الجماعي { #mass-assignment }
 
 تضبط `fill` المفاتيح الموجودة في `fillable()` فقط وتتجاهل الباقي. مع الحماية الافتراضية (`guarded()` تساوي `*` و`fillable()` فارغة)
 ترمي `fill` الاستثناء `MassAssignmentException`. أمّا `forceFill` و`Model.unguarded(...)` فتتجاوزان الحماية.
@@ -93,7 +97,7 @@
     user.save()
     ```
 
-## الخصائص والـ accessors والـ casts
+## الخصائص والـ accessors والـ casts { #attributes-accessors-and-casts }
 
 === "Java"
     ```java
@@ -112,7 +116,7 @@
     found.save()               // clean: runs nothing
     ```
 
-صرّح بالـ casts (تحويل نوع القيمة المخزَّنة) في `casts()` بصيغة Laravel النصية أو بالدوال الجاهزة في `Casts`:
+صرّح بالـ casts (تحويل نوع القيمة المخزَّنة) في `casts()` بالصيغة النصية أو بالدوال الجاهزة في `Casts`:
 
 === "Java"
     ```java
@@ -163,7 +167,7 @@
     order.attributes["price"]   // the stored form, "12.50"
     ```
 
-البيانات المخزَّنة التالفة، مثل JSON مكسور أو `"abc"` تحت `int`، ترمي `InvalidCastException`. أمّا Laravel فتقرأ `null` أو `0` هنا.
+البيانات المخزَّنة التالفة، مثل JSON مكسور أو `"abc"` تحت `int`، ترمي `InvalidCastException`. ولا تُقرأ القيمة التالفة أبدًا على أنها `null` أو `0`.
 يقارن فحص التغيّر (dirty check) بالمعنى: JSON بالبنية، واللحظات كـ instants، والتواريخ كتواريخ. قراءة قيمة cast (تحويل نوع قيمة الـ attribute عند القراءة والكتابة) لا تجعل النموذج dirty أبدًا،
 لكن تعديل map أعادها cast من نوع `json` يفعل ذلك. ولكتابة cast خاص بك نفّذ `Cast<T>` (الدالتان `get` و`set`).
 
@@ -314,7 +318,7 @@
 - القيمة المخزَّنة التي ليست 16 بايت بالضبط تصلك على هيئة `InvalidCastException`.
 - مفتاح النموذج ذي المفتاح الثنائي لا يُولَّد بايتات. هذا غير مدعوم.
 
-صيغ التواريخ هي أنماط `DateTimeFormatter` في Java. اكتب `yyyy-MM-dd` لا `Y-m-d` الخاصة بـ PHP: تُترجَم صيغة PHP في Java
+صيغ التواريخ هي أنماط `DateTimeFormatter` في Java. اكتب `yyyy-MM-dd` لا `Y-m-d`: تُترجَم هذه الصيغة في Java
 لكنها تعني شيئًا آخر.
 
 يخزّن `Casts.instant()` قيمة `Instant` مهما كان `timestampFormat()` في النموذج. استعمله لأعمدة `Blueprint.instant`. والأعمدة `created_at` و`updated_at` و`deleted_at` تكتبها مباشرةً عمليات soft delete والتحديث الجماعي و`touch`، وبصيغة النموذج دائمًا. لذلك إذا كانت هذه الأعمدة من نوع `instant` فالنموذج يحتاج `TimestampFormat.INSTANT`. أما نموذج بصيغة TEXT يضع cast الـ instant على أحدها فيفشل عند أول استعمال، والرسالة تسمّي العمود.
@@ -362,9 +366,9 @@
 
 تُقرأ `casts()` و`accessors()` مرة واحدة لكل صنف، فلا يجوز أن تعتمدا على حالة النسخة.
 
-### decimal صارم للمال
+### decimal صارم { #strict-decimals }
 
-يقرأ `decimal:2` ويكتب أي رقم بخانتين عشريتين ويقرّب الخانات الزائدة half up، كما يفعل Laravel. للمال، صرّح بالعمود بنفس أرقام الـ migration الخاصة به، فيفحص الـ cast ما يتّسع له العمود:
+يقرأ `decimal:2` ويكتب أي رقم بخانتين عشريتين ويقرّب الخانات الزائدة half up. وحين يجب أن تحتفظ القيمة بدقتها كاملة، صرّح بالعمود بنفس أرقام الـ migration الخاصة به، فيفحص الـ cast ما يتّسع له العمود:
 
 === "Java"
     ```java
@@ -388,7 +392,7 @@
     }
     ```
 
-وتعمل نصوص المواصفة (spec) أيضًا: `decimal:6,2` و`decimal:6,2,HALF_EVEN` (اسم الوضع بأي حالة أحرف). الرقم الأول هو إجمالي الخانات والثاني عدد الخانات بعد الفاصلة. يجب أن يحقق كلاهما `0 <= scale <= precision`، والتصريح الخاطئ يرمي `IllegalArgumentException`.
+وتعمل نصوص المواصفة (spec) أيضًا: `decimal:6,2` و`decimal:6,2,HALF_EVEN` (اسم الوضع بأي حالة أحرف). الرقم الأول هو إجمالي الخانات والثاني عدد الخانات بعد الفاصلة. يجب أن يحقق كلاهما `0 <= scale <= precision`؛ والـ precision من 1 إلى 1000 والـ scale لا يزيد على 30. والتصريح الخاطئ يرمي `IllegalArgumentException`.
 
 عند تعيين قيمة:
 
@@ -408,7 +412,7 @@
 | `FLOOR` | يقرّب نحو سالب اللانهاية. | `-10.121` | `-10.13` |
 | `CEILING` | يقرّب نحو موجب اللانهاية. | `-10.129` | `-10.12` |
 
-### قاعدة الـ 15 رقمًا على SQLite
+### قاعدة الـ 15 رقمًا على SQLite { #the-15-digit-rule-on-sqlite }
 
 تحتفظ SQLite بعمود decimal كعدد double، يتسع لنحو 15 رقمًا معنويًا. لذلك يرفض الـ cast الصارم على SQLite أي قيمة فيها أكثر من 15 رقمًا معنويًا. ويسمّي `InvalidCastException` العمود ولا يذكر القيمة أبدًا. أما PostgreSQL فتخزّن decimal دقيقًا ولم تتغيّر.
 
@@ -425,9 +429,9 @@
     .put("rate", Casts.decimalText(30, 15))
     ```
 
-`Casts.decimal(scale)` (`decimal:2`) لم تتغيّر: لا حدّ لها على الـ precision وتقرّب half up. استعمل الصيغة الصارمة للمال، ليتّسع العمود دائمًا للقيمة المخزّنة.
+`Casts.decimal(scale)` (`decimal:2`) لم تتغيّر: لا حدّ لها على الـ precision وتقرّب half up. استعمل الصيغة الصارمة ليتّسع العمود دائمًا للقيمة المخزّنة.
 
-## الحفظ والإنشاء والبحث
+## الحفظ والإنشاء والبحث { #save-create-and-find }
 
 === "Java"
     ```java
@@ -453,7 +457,7 @@
     ```
 
 تحفظ `saveOrFail()` وتنفّذ touches الخاصة بها داخل transaction واحدة. وترمي `IllegalStateException` حين يكون لنموذج مفتاحه غير تلقائي
-الزيادة لا شيء ليُدرَج. أمّا `save()` العادية فتعيد `true` هناك، كما في Laravel.
+الزيادة لا شيء ليُدرَج. أمّا `save()` العادية فتعيد `true` هناك.
 
 البحث عن صف أو إنشاؤه:
 
@@ -507,13 +511,16 @@
 
 لبناء نماذج للاختبارات وتعبئة البيانات راجع [المصانع](factories.md): يبني `Factory` النماذج أو ينشئها أو يدرجها من تعريف تكتبه أنت.
 
-## المفاتيح المركبة
+## المفاتيح المركبة { #composite-keys }
 
 استعمل مفتاحًا مركّبًا حين يُعرَّف الجدول بعمودين أو أكثر معًا، مثل صف سعر مفتاحه المنتج والمستوى. تجاوز `compositeKey()` وأعد الأعمدة:
 
 === "Java"
     ```java
     public class ProductLevelPrice extends Model {
+        public static final ModelQuery<ProductLevelPrice> query =
+            ModelQuery.of(ProductLevelPrice.class, ProductLevelPrice::new);
+
         @Override
         protected List<String> compositeKey() { return List.of("product_id", "level_id"); }
     }
@@ -526,6 +533,11 @@
 === "Kotlin"
     ```kotlin
     class ProductLevelPrice : Model() {
+        companion object {
+            val query: ModelQuery<ProductLevelPrice> =
+                ModelQuery.of(ProductLevelPrice::class.java, ::ProductLevelPrice)
+        }
+
         override fun compositeKey(): List<String> = listOf("product_id", "level_id")
     }
 
@@ -537,11 +549,11 @@
 
 تحتاج القائمة إلى اسمي عمودين مختلفين على الأقل وغير فارغين، وإلا رمى النموذج `IllegalArgumentException` عند أول استعمال. صرّح بـ `compositeKey()` وحدها: النموذج الذي يتجاوز أيضًا `primaryKey()` إلى غير `id` يرمي `IllegalStateException`. تعيد `getKeyNames()` أعمدة مفتاح أي نموذج (قائمة فارغة إن لم يكن له مفتاح)، وتخبر `isCompositeKey()` هل يمتد المفتاح على عدة أعمدة.
 
-### قيمة المفتاح
+### قيمة المفتاح { #the-key-value }
 
 تعيد `getKey()` كائن `CompositeKey`. ابنِ واحدًا بـ `CompositeKey.of(7, 3)`؛ وتتبع القيم ترتيب `compositeKey()`. يتساوى مفتاحان حين يحملان قيمًا متساوية بالترتيب نفسه، فيصلح `CompositeKey` داخل `Set` أو مفتاحًا في `Map`. وتقرأ `size()` و`get(int)` و`values()` أجزاءه.
 
-### القراءة
+### القراءة { #read }
 
 تأخذ `find` و`findOrFail` و`findMany` و`whereKey` و`whereKeyNot` و`destroy` كائن `CompositeKey`، أو مجموعة منها، حيث يأخذ نموذج المفتاح المفرد معرّفًا. وقيمة عادية أو مفتاح بحجم خاطئ أو `null` يرمي `IllegalArgumentException`.
 
@@ -562,18 +574,18 @@
 
 تقسّم `findMany` و`destroy` و`fresh` على مجموعة قائمة مفاتيح كبيرة إلى عدة استعلامات تبقى تحت حد الربط. أما `whereKey` و`whereKeyNot` فترسلان استعلامًا واحدًا، فقائمة تحتاج ربطًا أكثر من الحد ترمي `IllegalArgumentException` وتذكر الحد؛ استعمل `findMany` أو `destroy` لمثل هذه القائمة.
 
-### الكتابة
+### الكتابة { #write }
 
 يدرج `save()` نموذجًا جديدًا بلا مفتاح مولَّد، فيجب أن تحمل كل أعمدة المفتاح قيمة. عمود مفتاح null يرمي `IllegalStateException` ويذكر اسم العمود لا قيمته. أما التحديث و`delete()` والحذف الناعم و`refresh()` و`fresh()` و`increment` و`touch` فتطابق كل عمود مفتاح بالقيمة التي كانت له عند تحميل النموذج. لذلك يحدّث عمود المفتاح المتغيّر الصف الذي حمّلته، لا صفًّا غير موجود بعد. وتعيد `delete()` القيمة `false` لنموذج غير مخزَّن.
 
-### المصانع
+### المصانع { #factories }
 
 يبني المصنع نموذجًا مركّبًا من صف يحمل كل أعمدة المفتاح. تعيد `make()` النموذج غير محفوظ، وتخزّنه `create()`، وبعدها تعيد `getKey()` كائن `CompositeKey`.
 
 === "Java"
     ```java
-    Factory<ProductLevelPrice> factory = Factory.of(ProductLevelPrice.QUERY.on(db),
-        () -> row("product_id", 7, "level_id", 3, "price", 1200));
+    Factory<ProductLevelPrice> factory = Factory.of(ProductLevelPrice.query.on(db),
+        () -> Map.of("product_id", 7, "level_id", 3, "price", 1200));
 
     ProductLevelPrice draft = factory.make();    // not stored
     ProductLevelPrice price = factory.create();  // stored
@@ -581,8 +593,8 @@
     ```
 === "Kotlin"
     ```kotlin
-    val factory = Factory.of(ProductLevelPrice.QUERY.on(db)) {
-        row("product_id", 7, "level_id", 3, "price", 1200)
+    val factory = Factory.of(ProductLevelPrice.query.on(db)) {
+        mapOf<String, Any>("product_id" to 7, "level_id" to 3, "price" to 1200)
     }
 
     val draft = factory.make()      // not stored
@@ -592,7 +604,7 @@
 
 صف ينقصه عمود مفتاح يفشل عند الحفظ برسالة `Cannot insert model`. وتعيد `raw()` الصف كما هو ولا تبني نموذجًا.
 
-### التصفح بالصفحات
+### التصفح بالصفحات { #paging }
 
 تقسّم `chunkById` و`lazyById` على نموذج مركّب الصفحات بكل أعمدة المفتاح بالترتيب. وتفعل `cursorPaginate` الشيء نفسه حين لا يحمل الاستعلام ترتيبًا، فترتّب بكل أعمدة المفتاح المؤهَّلة. وعلى الباني الأساسي تقبل `chunkById` و`chunkByIdDesc` و`eachById` و`lazyById` و`lazyByIdDesc` أيضًا `List<String>` من الأعمدة:
 
@@ -621,7 +633,7 @@ select * from "product_level_prices" where "product_id" >= ? and ("product_id" >
 
 يجب أن تكون أعمدة المفتاح الممرَّرة إلى صيغ القائمة فريدة لكل صف مجتمعةً، فاجعل المفتاح الأساسي آخر القائمة. ويحتاج `cursorPaginate` المركّب إلى أعمدة مفتاح NOT NULL.
 
-### التجميعات
+### التجميعات { #aggregates }
 
 تعمل `loadCount` و`loadSum` و`loadMax` و`loadAggregate` على نموذج مركّب وعلى مجموعة منها. ويجب أن تسمّي العلاقة أعمدة صريحة. تُقرأ المفاتيح على دفعات، باستعلام لكل دفعة، ويُتخطّى النموذج الذي فيه جزء مفتاح null.
 
@@ -636,18 +648,18 @@ select * from "product_level_prices" where "product_id" >= ? and ("product_id" >
     collection.loadSum("items", "quantity")
     ```
 
-### غير المتاح
+### غير المتاح { #not-available }
 
 لا يعمل المفتاح المركّب مع:
 
-- العلاقات التي تستعمل المفتاح المركّب مفتاحًا محليًا أو للمالك أو للأب، إلا `hasOne` و`hasMany` و`belongsTo` المعرّفة بقوائم مفاتيح، فهي تعمل؛ انظر [المفاتيح المركبة](relations.md#المفاتيح-المركبة)؛
+- العلاقات التي تستعمل المفتاح المركّب مفتاحًا محليًا أو للمالك أو للأب، إلا `hasOne` و`hasMany` و`belongsTo` المعرّفة بقوائم مفاتيح، فهي تعمل؛ انظر [المفاتيح المركبة](relations.md#composite-keys)؛
 - سمة من نوع نموذج أو مصنع في مصنع، و`for` و`has` في المصنع؛
 - `ModelKeys` و`foreignIdFor`؛
 - `getForeignKey()`.
 
 ترمي `getKeyName()` استثناء `IllegalStateException` على نموذج مركّب؛ استعمل `getKeyNames()`. والعلاقات التي تسمّي أعمدة صريحة ليست مفاتيح تبقى تعمل.
 
-### مثال
+### مثال { #example }
 
 نموذج `ProductLevelPrice` أعلاه، على SQLite أو PostgreSQL:
 
@@ -662,7 +674,7 @@ select * from "product_level_prices" where (("product_level_prices"."product_id"
 update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_id" = ? and "level_id" = ?
 ```
 
-## اختصارات الاستعلام
+## اختصارات الاستعلام { #query-shortcuts }
 
 تصفّي `whereBelongsTo` أبناء أب عبر علاقة `belongsTo` التي يعلنها الابن. من دون اسم تستعمل اسم صنف الأب بصيغة camel case، فيكون `user` للصنف `User`. مع R8 أو أي إعادة تسمية أخرى، مرّر اسم العلاقة:
 
@@ -685,9 +697,9 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 
 ترفض هاتان الدالتان مجموعة فارغة، وأبًا من صنف خاطئ، وأبًا بلا قيمة مفتاح.
 
-### القيم المسحوبة تُقرأ عبر الـ casts
+### القيم المسحوبة تُقرأ عبر الـ casts { #plucked-values-read-through-casts }
 
-تعيد `pluck(column)` و`pluck(column, key)` و`value(column)` القيم كما يقرؤها `get()`: عبر accessor الموديل، وإلا عبر الـ cast الخاص به (بما فيه ما أُضيف بـ `withCasts`)، ويُبحث عنهما باسم العمود في النتيجة (الاسم المستعار في `col as alias`، وإلا الجزء بعد آخر نقطة). تعيد `pluck(column, key)` خريطة من عمود المفتاح إلى العمود؛ ويُقرأ المفتاح بالطريقة نفسها، فيعطي enum cast على المفتاح مفاتيح enum، والمفتاح المكرر يحتفظ بآخر قيمة.
+تعيد `pluck(column)` و`pluck(column, key)` و`value(column)` القيم كما يقرؤها `get()`: عبر accessor النموذج، وإلا عبر الـ cast الخاص به (بما فيه ما أُضيف بـ `withCasts`)، ويُبحث عنهما باسم العمود في النتيجة (الاسم المستعار في `col as alias`، وإلا الجزء بعد آخر نقطة). تعيد `pluck(column, key)` خريطة من عمود المفتاح إلى العمود؛ ويُقرأ المفتاح بالطريقة نفسها، فيعطي enum cast على المفتاح مفاتيح enum، والمفتاح المكرر يحتفظ بآخر قيمة.
 
 === "Java"
     ```java
@@ -700,9 +712,9 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
     val statuses = Member.query.on(db).query().pluck("status")  // Status values, given an enum cast on status
     ```
 
-إذا كان لاسم العمود في النتيجة accessor أو cast يُبنى موديل واحد لكل صف، فيعمل hook اسمه `retrieved` لكل صف. ولا يحمل هذا الموديل إلا العمود المسحوب (وعمود المفتاح)، فالـ accessor الذي يقرأ خصائص أخرى يجدها غائبة. وإن لم يكن له أيٌّ منهما تعود القيم الخام ولا يُبنى موديل. للحصول على قيم الـ driver الخام استخدم `toBase().pluck(...)` أو `toBase().value(...)`.
+إذا كان لاسم العمود في النتيجة accessor أو cast يُبنى موديل واحد لكل صف، فيعمل hook اسمه `retrieved` لكل صف. ولا يحمل هذا النموذج إلا العمود المسحوب (وعمود المفتاح)، فالـ accessor الذي يقرأ خصائص أخرى يجدها غائبة. وإن لم يكن له أيٌّ منهما تعود القيم الخام ولا يُبنى موديل. للحصول على قيم الـ driver الخام استخدم `toBase().pluck(...)` أو `toBase().value(...)`.
 
-## النطاقات (Scopes)
+## النطاقات (Scopes) { #scopes }
 
 يضيف global scope (نطاق عام) قيدًا إلى كل استعلام للنموذج، بما فيه eager loads و`whereHas`. سجّله مرة واحدة عند بدء التشغيل، باسم:
 
@@ -733,7 +745,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
     posts.query().scope { q -> q.where("published", true) }.get()
     ```
 
-## الحذف الناعم (Soft deletes)
+## الحذف الناعم (Soft deletes) { #soft-deletes }
 
 فعّله بجعل `softDeletes()` تعيد `true`. بعدها:
 
@@ -749,7 +761,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 الفهرس الفريد (unique index) يشمل الصفوف المحذوفة أيضًا، فيفشل `create` العادي الذي يعيد مفتاحًا يحمله صف محذوف.
 أمّا `restoreOrCreate` فتجد الصف المحذوف وتستعيده. و`forceDelete()` على الاستعلام تتخطى scope الحذف الناعم فقط، فيبقى tenant (مستأجر) scope مطبّقًا.
 
-## النماذج داخل المعاملة (models inside a transaction)
+## النماذج داخل المعاملة (models inside a transaction) { #models-inside-a-transaction }
 
 ينضم النموذج المرتبط بالاتصال الجذر إلى معاملة فتحها الخيط نفسه عبر `db.transaction(...)`. ولا يحتاج النموذج إلى `tx` لذلك. نطاق `beginTransaction()` لا يربط الخيط، لذا مرّر النطاق.
 
@@ -779,7 +791,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 - الخيوط الأخرى لا تنضم إلى المعاملة. وللحدود انظر [الخيوط](connections.md#threads).
 - مع إيقاف المعاملات المرتبطة بالخيط (`threadBoundTransactions(false)`)، اربط كل نموذج بالمعاملة عبر `User.query.on(db.on(tx))`.
 
-## الأحداث والـ observers
+## الأحداث والـ observers { #events-and-observers }
 
 سجّل الـ listeners (المستمعين) مرة واحدة عند بدء التشغيل على `ModelQuery` الخاص بالنموذج:
 
@@ -818,7 +830,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 لتخطي الأحداث استعمل `Model.withoutEvents(() -> ...)` (على هذا thread (خيط تنفيذ) فقط) أو `saveQuietly()` و`deleteQuietly()`. الـ listener الذي يحفظ
 نموذجه نفسه يجب أن يستعمل `saveQuietly()` وإلا استدعى نفسه من جديد. وكتابات الـ builder مثل `query().update(...)` لا تحمّل نموذجًا ولا تُطلق حدثًا.
 
-## التسلسل (Serialization)
+## التسلسل (Serialization) { #serialization }
 
 تطبّق `toMap()` و`toJson()` الدالة `visible()` ثم `hidden()` ثم `appends()`. تخرج اللحظات بصيغة ISO-8601 UTC بدقة الميكروثانية.
 وتأتي العلاقات المحمّلة بعد الخصائص، وتنتهي الدورة (cycle) عند تكرارها.
@@ -839,7 +851,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 
 الـ codec (مُرمِّز JSON) المدمج صارم وفق RFC 8259، والمكتبة لا تضيف أي اعتماد JSON. لاستعمال Jackson أو Gson نفّذ `JsonCodec` وأعده من `jsonCodec()`.
 
-## الـ chunks والقراءة الكسولة والـ cursors والصفحات
+## الـ chunks والقراءة الكسولة والـ cursors والصفحات { #chunks-lazy-reads-cursors-and-pages }
 
 === "Java"
     ```java
@@ -873,9 +885,9 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
     ```
 
 تقسّم `chunk` الصفوف بالإزاحة (offset)، فاستعمل `chunkById` حين تتغيّر الصفوف أثناء الحلقة. أغلق `cursor()` دائمًا: المفتوح يحتفظ باتصاله.
-يرفض الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) الـ eager loads؛ أمّا `lazy()` فتحمّلها لكل صفحة. و`simplePaginate` و`cursorPaginate` تعملان كما في query builder (باني الاستعلامات). وكذلك `whereRowValues` و`orWhereRowValues`؛ انظر [قيم الصف](query-builder.md#قيم-الصف-row-values). وعلى نموذج بمفتاح مركّب تقسّم الصفحات بكل أعمدة المفتاح؛ انظر [التصفح بالصفحات](#التصفح-بالصفحات).
+يرفض الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) الـ eager loads؛ أمّا `lazy()` فتحمّلها لكل صفحة. و`simplePaginate` و`cursorPaginate` تعملان كما في query builder (باني الاستعلامات). وكذلك `whereRowValues` و`orWhereRowValues`؛ انظر [قيم الصف](query-builder.md#row-values). وعلى نموذج بمفتاح مركّب تقسّم الصفحات بكل أعمدة المفتاح؛ انظر [التصفح بالصفحات](#paging).
 
-## الحدود
+## الحدود { #limits }
 
 - النماذج ليست آمنة للاستعمال من عدة threads. شارك `ModelQuery`، وأعطِ كل thread نسخه الخاصة.
 - من دون cast من نوع `bool`، قيمة `Boolean` تُضبط على عمود SQLite تُقرأ `1` وتبقى dirty مقابل `true`.
@@ -883,11 +895,11 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 - لا تقوم Diwan بأي تجزئة. العمود المجزَّأ يجب أن يكون نصيًّا، وcast من نوع `hashed` يقبل `String` فقط، وفشل الـ hasher يظهر على هيئة `InvalidCastException`.
 - عمود `binary:uuid` أو `binary:ulid` يجب أن يكون `binary()`، وجملة `where` عليه تأخذ البايتات من `BinaryIds`، والقيمة المخزَّنة التي ليست 16 بايت تظهر على هيئة `InvalidCastException`.
 - تنتمي الـ listeners والـ scopes إلى الصنف المسجَّل عبر `ModelQuery.of`؛ والصنف الفرعي المسجَّل منفصلًا له قائمته الخاصة.
-- لا يعمل المفتاح المركّب مع العلاقات المبنية عليه، إلا `hasOne` و`hasMany` و`belongsTo` المعرّفة بقوائم مفاتيح، فهي تعمل؛ انظر [المفاتيح المركبة](relations.md#المفاتيح-المركبة). ولا يعمل مع `ModelKeys` و`foreignIdFor` و`getForeignKey()`، ولا مع `for` و`has` في المصنع، ولا مع سمة مصنع من نوع نموذج.
+- لا يعمل المفتاح المركّب مع العلاقات المبنية عليه، إلا `hasOne` و`hasMany` و`belongsTo` المعرّفة بقوائم مفاتيح، فهي تعمل؛ انظر [المفاتيح المركبة](relations.md#composite-keys). ولا يعمل مع `ModelKeys` و`foreignIdFor` و`getForeignKey()`، ولا مع `for` و`has` في المصنع، ولا مع سمة مصنع من نوع نموذج.
 
-انظر [العلاقات](relations.md) و[الفروق عن Laravel](differences.md) و[الأخطاء](errors.md).
+انظر [العلاقات](relations.md) و[الأخطاء](errors.md).
 
-## مرجع الدوال
+## مرجع الدوال { #method-reference }
 
 الدوال العامة التي لا تغطيها الأقسام السابقة، بصف واحد لكل اسم دالة (الـ overloads في صف واحد).
 
@@ -924,32 +936,32 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 | `getMorphClass` | `Model` | تعيد الاسم المخزَّن في عمود نوع morph لهذا النموذج. | `post.getMorphClass()` |
 | `relation` `getRelation` `getRelationValue` `getRelations` `relationLoaded` `setRelation` `setRelations` `unsetRelation` | `Model` | حالة العلاقات: بناء علاقة بالاسم (`relation`)، وقراءة علاقة محمّلة دون تحميل (`getRelation`)، وقراءتها أو تحميلها كسولًا (`getRelationValue`)، وقراءة كل العلاقات المحمّلة، وفحص هل علاقة محمّلة، وضبط العلاقات المحمّلة أو استبدالها أو نسيانها. | `post.relationLoaded("user")` |
 | `loadAggregate` `loadAvg` `loadMax` `loadMin` `loadSum` `loadMorph` `loadMorphCount` | `Model`, `ModelCollection` | تحمّل تجميعات لعمود مرتبط على النموذج (`loadSum` و`loadAvg` و`loadMax` و`loadMin` و`loadAggregate`)، وتحمّل علاقات أو أعدادًا على المالك الذي حمّلته علاقة morph-to، بحسب صنف المالك (`loadMorph` و`loadMorphCount`). وهي موجودة أيضًا على `ModelCollection`. | `post.loadSum("comments", "votes")` |
-| `count` | `EloquentBuilder` | تعدّ الصفوف المطابقة (وصيغ التجميع `sum` و`avg` و`min` و`max` تعمل بالطريقة نفسها). | `Post.query().where("published", true).count()` |
-| `all` | `ModelQuery` | تعيد كل نماذج الجدول. | `Post.query().all()` |
-| `destroy` `forceDestroy` | `ModelQuery` | تحمّل النماذج بالمفاتيح المعطاة وتحذف كلًا منها فتعمل hooks كل نموذج (و`forceDestroy` تشمل المحذوفة ناعمًا وتحذفها نهائيًا). | `Post.query().destroy(1, 2)` |
-| `forceCreate` | `EloquentBuilder`, `ModelQuery` | تملأ نموذجًا جديدًا من map متجاهلةً الحماية، وتحفظه. | `Post.query().forceCreate(attrs)` |
-| `createOrFirst` | `EloquentBuilder` | تنشئ نموذجًا؛ وإن رفضه فهرس unique تعيد النموذج الموجود المطابق. | `Post.query().createOrFirst(attrs)` |
-| `findMany` `findOr` `findOrNew` `firstOr` `firstOrFail` `firstWhere` `sole` | `EloquentBuilder`, `ModelQuery` | دوال بحث إضافية: `findMany` (عدة مفاتيح، ولا استعلام للقائمة الفارغة)، و`findOr`/`firstOr` (نتيجة callback إن لم يوجد)، و`findOrNew` (نموذج جديد غير محفوظ)، و`firstOrFail`، و`firstWhere` (عمود يساوي قيمة)، و`sole` (النتيجة الوحيدة، بقراءة صفين على الأكثر). | `Post.query().firstWhere("slug", s)` |
+| `count` | `EloquentBuilder` | تعدّ الصفوف المطابقة (وصيغ التجميع `sum` و`avg` و`min` و`max` تعمل بالطريقة نفسها). | `Post.query.on(db).query().where("published", true).count()` |
+| `all` | `ModelQuery` | تعيد كل نماذج الجدول. | `Post.query.on(db).all()` |
+| `destroy` `forceDestroy` | `ModelQuery` | تحمّل النماذج بالمفاتيح المعطاة وتحذف كلًا منها فتعمل hooks كل نموذج (و`forceDestroy` تشمل المحذوفة ناعمًا وتحذفها نهائيًا). | `Post.query.on(db).destroy(1, 2)` |
+| `forceCreate` | `EloquentBuilder`, `ModelQuery` | تملأ نموذجًا جديدًا من map متجاهلةً الحماية، وتحفظه. | `Post.query.on(db).forceCreate(attrs)` |
+| `createOrFirst` | `EloquentBuilder` | تنشئ نموذجًا؛ وإن رفضه فهرس unique تعيد النموذج الموجود المطابق. | `Post.query.on(db).query().createOrFirst(attrs)` |
+| `findMany` `findOr` `findOrNew` `firstOr` `firstOrFail` `firstWhere` `sole` | `EloquentBuilder` (و`findMany` موجودة أيضًا على `ModelQuery`) | دوال بحث إضافية: `findMany` (عدة مفاتيح، ولا استعلام للقائمة الفارغة)، و`findOr`/`firstOr` (نتيجة callback إن لم يوجد)، و`findOrNew` (نموذج جديد غير محفوظ)، و`firstOrFail`، و`firstWhere` (عمود يساوي قيمة)، و`sole` (النتيجة الوحيدة، بقراءة صفين على الأكثر). | `Post.query.on(db).query().firstWhere("slug", s)` |
 | `each` `lazyById` | `EloquentBuilder` | قراءة بالجملة: `each` تمرّر كل نموذج إلى predicate (حتى يعيد false)؛ و`lazyById` تعيد النماذج كتسلسل كسول يُقرأ على دفعات بالمفتاح الأساسي. | انظر «الـ chunks والقراءة الكسولة والـ cursors والصفحات» |
-| `hydrate` | `EloquentBuilder`, `ModelQuery` | تبني نماذج من صفوف خام دون تنفيذ استعلام. | `Post.query().hydrate(rows)` |
-| `getModel` `getModelClass` `newModel` | `EloquentBuilder`, `ModelQuery` | النموذج الذي يُبنى عليه الاستعلام: نسخة منه (`getModel`)، أو صنفه (`getModelClass`)، أو نموذج جديد فارغ مرتبط باتصال المدخل وساعته (`newModel`). | `Post.query().newModel()` |
-| `using` `withClock` | `ModelQuery` | تعيدان مدخلًا تجد نماذجه الـ factory باسم الاتصال في resolver (`using`)، أو تقرأ الطوابع من ساعة معطاة (`withClock`). | `Post.query().withClock(clock)` |
-| `preventsLazyLoading` | `ModelQuery` | تعيد هل التحميل الكسول ممنوع، كما ضبطته `preventLazyLoading(boolean)`. | `Post.query().preventsLazyLoading()` |
-| `addGlobalScopes` `clearGlobalScopes` `getGlobalScope` `getGlobalScopes` `hasGlobalScope` `removeGlobalScope` `withGlobalScope` `withoutGlobalScopesExcept` `removedScopes` `scopes` | `ModelQuery`, `EloquentBuilder` | سجل الـ scopes: إضافة عدة global scopes دفعة واحدة، ومسحها أو جلبها أو سردها أو فحصها أو إزالتها بالاسم، وإضافة واحد إلى استعلام واحد، وإسقاط كل scope ما عدا المسمّاة، وسرد الأسماء المُزالة، وتطبيق عدة local scopes بالترتيب (`scopes`). | `Post.query().withoutGlobalScopesExcept("tenant")` |
-| `withoutTrashed` | `EloquentBuilder` | تستبعد الصفوف المحذوفة ناعمًا، حتى بعد `withTrashed()`. | `Post.query().withoutTrashed()` |
-| `withOnly` `without` `getEagerLoads` | `EloquentBuilder` | التحميل المسبق: `withOnly` تستبدل كل تحميل مسبق، و`without` تزيل التحميلات بالمسار الدقيق (`without("posts")` تُبقي `posts.comments`)، و`getEagerLoads` تعيد المجموعة الحالية. | `Post.query().withOnly("user")` |
-| `toBase` `getBindings` `toSql` `lock` `lockForUpdate` `sharedLock` | `EloquentBuilder` | الوصول لطبقة SQL: نسخة من الـ builder المغلَّف مع تطبيق الـ global scopes (`toBase`)، وقيم select المربوطة والـ SQL (`getBindings` و`toSql`)، وأقفال الصفوف (`lock` و`lockForUpdate` و`sharedLock`). | `Post.query().lockForUpdate()` |
-| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | دوال الـ query builder التي يمرّرها `EloquentBuilder` بنفس المعنى: الصفحات (`forPage` و`skip` و`take`)، والترتيب (`reorder` و`inRandomOrder` و`oldest` و`orderByDesc` و`orderByRaw`)، و`selectRaw` و`leftJoin`. أما `pluck` (وتقبل أيضًا `pluck(column, key)` وتعيد خريطة) و`value` فتقرآن عبر الـ casts والـ accessors، انظر [القيم المسحوبة تُقرأ عبر الـ casts](#القيم-المسحوبة-تقرأ-عبر-الـ-casts). | انظر [Query builder](query-builder.md) |
-| `whereBelongsTo` `orWhereBelongsTo` | `EloquentBuilder` | تصفّي الأبناء بحسب أب عبر علاقة `belongsTo`: افتراضيًا باسم صنف الأب بصيغة camel case، أو باسم العلاقة إن أُعطي ثانيًا. وتعطي المجموعة جملة `in` واحدة. وصيغة `or` تربط بـ OR. | `posts.query().whereBelongsTo(ada, "author")` |
+| `hydrate` | `EloquentBuilder`, `ModelQuery` | تبني نماذج من صفوف خام دون تنفيذ استعلام. | `Post.query.on(db).hydrate(rows)` |
+| `getModel` `getModelClass` `newModel` | `EloquentBuilder`, `ModelQuery` | النموذج الذي يُبنى عليه الاستعلام: نسخة منه (`getModel`)، أو صنفه (`getModelClass`)، أو نموذج جديد فارغ مرتبط باتصال المدخل وساعته (`newModel`). | `Post.query.on(db).newModel()` |
+| `using` `withClock` | `ModelQuery` | تعيدان مدخلًا تجد نماذجه الـ factory باسم الاتصال في resolver (`using`)، أو تقرأ الطوابع من ساعة معطاة (`withClock`). | `Post.query.on(db).withClock(clock)` |
+| `preventsLazyLoading` | `ModelQuery` | تعيد هل التحميل الكسول ممنوع، كما ضبطته `preventLazyLoading(boolean)`. | `ModelQuery.preventsLazyLoading()` |
+| `addGlobalScopes` `clearGlobalScopes` `getGlobalScope` `getGlobalScopes` `hasGlobalScope` `removeGlobalScope` `withGlobalScope` `withoutGlobalScopesExcept` `removedScopes` `scopes` | `ModelQuery`, `EloquentBuilder` | سجل الـ scopes: إضافة عدة global scopes دفعة واحدة، ومسحها أو جلبها أو سردها أو فحصها أو إزالتها بالاسم، وإضافة واحد إلى استعلام واحد، وإسقاط كل scope ما عدا المسمّاة، وسرد الأسماء المُزالة، وتطبيق عدة local scopes بالترتيب (`scopes`). | `Post.query.on(db).query().withoutGlobalScopesExcept("tenant")` |
+| `withoutTrashed` | `EloquentBuilder` | تستبعد الصفوف المحذوفة ناعمًا، حتى بعد `withTrashed()`. | `Post.query.on(db).query().withoutTrashed()` |
+| `withOnly` `without` `getEagerLoads` | `EloquentBuilder` | التحميل المسبق: `withOnly` تستبدل كل تحميل مسبق، و`without` تزيل التحميلات بالمسار الدقيق (`without("posts")` تُبقي `posts.comments`)، و`getEagerLoads` تعيد المجموعة الحالية. | `Post.query.on(db).query().withOnly("user")` |
+| `toBase` `getBindings` `toSql` `lock` `lockForUpdate` `sharedLock` | `EloquentBuilder` | الوصول لطبقة SQL: نسخة من الـ builder المغلَّف مع تطبيق الـ global scopes (`toBase`)، وقيم select المربوطة والـ SQL (`getBindings` و`toSql`)، وأقفال الصفوف (`lock` و`lockForUpdate` و`sharedLock`). | `Post.query.on(db).query().lockForUpdate()` |
+| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | دوال الـ query builder التي يمرّرها `EloquentBuilder` بنفس المعنى: الصفحات (`forPage` و`skip` و`take`)، والترتيب (`reorder` و`inRandomOrder` و`oldest` و`orderByDesc` و`orderByRaw`)، و`selectRaw` و`leftJoin`. أما `pluck` (وتقبل أيضًا `pluck(column, key)` وتعيد خريطة) و`value` فتقرآن عبر الـ casts والـ accessors، انظر [القيم المسحوبة تُقرأ عبر الـ casts](#plucked-values-read-through-casts). | انظر [Query builder](query-builder.md) |
+| `whereBelongsTo` `orWhereBelongsTo` | `EloquentBuilder` | تصفّي الأبناء بحسب أب عبر علاقة `belongsTo`: افتراضيًا باسم صنف الأب بصيغة camel case، أو باسم العلاقة إن أُعطي ثانيًا. وتعطي المجموعة جملة `in` واحدة. وصيغة `or` تربط بـ OR. | `Post.query.on(db).query().whereBelongsTo(ada, "author")` |
 | `fillAndInsert` `fillAndInsertOrIgnore` `fillAndInsertGetId` | `EloquentBuilder` | تملأ كل صف كما تفعل `fill` دون حماية `fillable`، ثم تدرج الصفوف بعبارة واحدة (`fillAndInsertGetId` تدرج صفًا واحدًا وتعيد مفتاحه). | `Member.query.on(db).query().fillAndInsert(rows)` |
-| `whereKey` `whereKeyNot` | `EloquentBuilder` | تقيّد المفتاح الأساسي مسبوقًا بالجدول: `users.id = ?`، أو `in` لمجموعة (و`whereKeyNot` تستبعد). | `Post.query().whereKey(ids)` |
-| `whereGroup` `orWhereGroup` | `EloquentBuilder` | تضيف مجموعة شروط بين أقواس تُبنى على Eloquent builder لنفس النموذج (`orWhereGroup` تربطها بـ OR)، مثل `where(Closure)` في Laravel. | `q.whereGroup(g -> g.where("a", 1).orWhere("b", 2))` |
+| `whereKey` `whereKeyNot` | `EloquentBuilder` | تقيّد المفتاح الأساسي مسبوقًا بالجدول: `users.id = ?`، أو `in` لمجموعة (و`whereKeyNot` تستبعد). | `Post.query.on(db).query().whereKey(ids)` |
+| `whereGroup` `orWhereGroup` | `EloquentBuilder` | تضيف مجموعة شروط بين أقواس تُبنى على `EloquentBuilder` لنفس النموذج (`orWhereGroup` تربطها بـ OR). | `q.whereGroup(g -> g.where("a", 1).orWhere("b", 2))` |
 | `whereInstantBetween` | `EloquentBuilder` | تضيف شرطًا للحظات في مدى نصف مفتوح. | `q.whereInstantBetween("created_at", from, to)` |
 | `whereBetween` `whereNotBetween` `orWhereBetween` `whereColumn` `orWhereColumn` `whereDate` `whereDay` `whereMonth` `whereYear` `whereTime` `whereExists` `whereNotExists` `whereIn` `whereNotIn` `orWhereIn` `orWhereNotIn` `whereLike` `whereNotLike` `orWhereLike` `whereNot` `orWhereNot` `whereNull` `orWhereNull` `whereNotNull` `orWhereNotNull` `whereRaw` `orWhereRaw` | `EloquentBuilder` | عائلة `where` من الـ query builder، متاحة أيضًا على `EloquentBuilder` بنفس المعنى (صيغ `or...` تربط بـ OR). | انظر [Query builder](query-builder.md) |
-| `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | شروط وجود العلاقة مع `OR` والنفي: لا نموذج مرتبط يطابق قيدًا (`whereDoesntHave`)، وصيغ `or`، وشرط or على عمود نموذج مرتبط (`orWhereRelation`). | `Post.query().whereDoesntHave("comments")` |
+| `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | شروط وجود العلاقة مع `OR` والنفي: لا نموذج مرتبط يطابق قيدًا (`whereDoesntHave`)، وصيغ `or`، وشرط or على عمود نموذج مرتبط (`orWhereRelation`). | `Post.query.on(db).query().whereDoesntHave("comments")` |
 | `whereDoesntHaveMorph` `doesntHaveMorph` `orDoesntHaveMorph` `orHasMorph` `orWhereDoesntHaveMorph` `orWhereHasMorph` `whereMorphRelation` `whereMorphDoesntHaveRelation` `orWhereMorphRelation` `orWhereMorphDoesntHaveRelation` `whereNotMorphedTo` `orWhereMorphedTo` `orWhereNotMorphedTo` | `EloquentBuilder` | استعلامات وجود morph-to: مالك من أحد الأنواع المعطاة (أو بلا مالك)، بقيد أو بمقارنة عمود، وهل تشير morph-to إلى هدف. صيغ `or` تربط بـ OR. | `q.orHasMorph("imageable", Post.class)` |
 | `contains` `modelKeys` `size` | `ModelCollection` | أساسيات الـ collection: هل تحوي القائمة نموذجًا (نفس الصف، أو نموذجًا بمفتاح أساسي)، والمفاتيح الأساسية بترتيب القائمة، وعدد النماذج. | `posts.modelKeys()` |
-| `toMap` `groupBy` `toSet` `findFirst` `stream` | `ModelCollection` | الـ `ModelCollection` هي `EnumerableList`: قائمة `List` للقراءة فقط وهي أيضًا `Enumerable`، فتوفّر `toMap` و`groupBy` و`toSet` و`findFirst` و`stream`. وترفض كل تعديل حتى لو لم يغيّر شيئًا، وتعيد `modelKeys()` كائن `EnumerableList<Object>`. دالتا `lazy` و`cursor` في النموذج تتبعان قواعد منشئ الاستعلام نفسها، انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة). | `posts.toMap(Model::getKey)` |
+| `toMap` `groupBy` `toSet` `findFirst` `stream` | `ModelCollection` | الـ `ModelCollection` هي `EnumerableList`: قائمة `List` للقراءة فقط وهي أيضًا `Enumerable`، فتوفّر `toMap` و`groupBy` و`toSet` و`findFirst` و`stream`. وترفض كل تعديل حتى لو لم يغيّر شيئًا، وتعيد `modelKeys()` كائن `EnumerableList<Object>`. دالتا `lazy` و`cursor` في النموذج تتبعان قواعد منشئ الاستعلام نفسها، انظر [صفوف النتيجة](query-builder.md#result-rows). | `posts.toMap(Model::getKey)` |
 | `hasMorePages` | `ModelPage`, `SimpleModelPage` | تعيد هل تليها صفحة. | `page.hasMorePages()` |
 | `currentPage` `lastPage` | `ModelPage`, `SimpleModelPage` | أرقام الصفحات في كائن الصفحة: الصفحة الحالية بدءًا من 1، والصفحة الأخيرة. | `page.lastPage()` |
 | `nextCursor` `previousCursor` | `CursorModelPage` | تعيدان cursor الصفحة التالية أو السابقة. | `page.nextCursor()` |

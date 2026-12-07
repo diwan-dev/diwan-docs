@@ -1,3 +1,7 @@
+---
+description: "تعريف العلاقات بين النماذج في Diwan Database بدوال مكتوبة النوع وخريطة relations()، دون reflection ومتوافقة مع R8."
+---
+
 # العلاقات
 
 العلاقة (relation) هي دالة مكتوبة النوع في النموذج، مع اسم في `relations()`. تصل هذه الخريطة باسم مثل `"posts"` إلى الدالة
@@ -63,7 +67,7 @@
     }
     ```
 
-## أنواع العلاقات
+## أنواع العلاقات { #relation-types }
 
 | النوع | يُصرَّح بـ |
 |---|---|
@@ -73,7 +77,7 @@
 | متعددة الأشكال (polymorphic) | `morphOne` و`morphMany` و`morphTo` و`morphToMany` و`morphedByMany` |
 | صف واحد يُختار من متعدد | `latestOfMany` و`oldestOfMany` و`ofMany` و`one()` |
 
-## قراءة علاقة
+## قراءة علاقة { #read-a-relation }
 
 القراءة الكسولة (lazy loading) تعمل مرة واحدة وتبقي النتيجة في النموذج. و`getAttribute("posts")` لا تحمّل علاقة أبدًا.
 
@@ -90,11 +94,11 @@
     val recent: ModelCollection<Post> = user.posts().where("published", true).latest().get()
     ```
 
-القيد على العلاقة في تعريفها، مثل `.where("published", true).orWhere("pinned", true)`، تُضاف شروط العلاقة نفسها فيه كمجموعة واحدة بعد شرط الأب كلما احتوت على `or`. وهذا ينطبق على القراءة الكسولة والتحميل المسبق و`has` و`whereHas` ودوال عائلة `withCount`، فيكون الاستعلام `... and ("published" = ? or "pinned" = ?)` ويبقى داخل صفوف الأب.
+عندما يحتوي القيد المضاف إلى العلاقة في تعريفها على `or`، مثل `.where("published", true).orWhere("pinned", true)`، تُضاف شروط العلاقة نفسها كمجموعة واحدة بعد شرط الأب. وهذا ينطبق على القراءة الكسولة والتحميل المسبق و`has` و`whereHas` ودوال عائلة `withCount`، فيكون الاستعلام `... and ("published" = ? or "pinned" = ?)` ويبقى داخل صفوف الأب.
 
 تعيد `withDefault()` على `hasOne` أو `belongsTo` نموذجًا فارغًا حين لا يوجد شيء.
 
-## التحميل المسبق (Eager loading)
+## التحميل المسبق (Eager loading) { #eager-loading }
 
 حمّل مسبقًا لتتجنب استعلامًا لكل نموذج. تتداخل المسارات بالنقاط، و`name:col,...` تختار أعمدة (يُضاف المفتاح المطابق)،
 والقيد يضيّق استعلام العلاقة:
@@ -136,7 +140,7 @@
     users.query().get()[0].relatedMany<Post>("posts")   // LazyLoadingViolationException
     ```
 
-## has وwhereHas والتجميعات
+## has وwhereHas والتجميعات { #has-wherehas-and-aggregates }
 
 === "Java"
     ```java
@@ -195,7 +199,7 @@
 - في `withCount` وبقية التجميعات تعمل الـ joins وشروط `where`. وتُمسح `select` و`orderBy` و`limit` و`offset`. أمّا `groupBy` و`having`
   و`distinct` والاتحادات (unions) فترمي `IllegalArgumentException`.
 
-## عبر وسيط، وmorph، وواحد من متعدد
+## عبر وسيط، وmorph، وواحد من متعدد { #through-morph-and-one-of-many }
 
 === "Java"
     ```java
@@ -245,7 +249,7 @@
 تختار `latestOfMany` و`oldestOfMany` و`ofMany(column, "min" | "max")` صفًا واحدًا لكل أب. و`hasMany(...).one()` تحوّل علاقة متعددة إلى واحدة.
 الشروط المضافة على العلاقة ترشّح الصف المختار بعد اختياره. ضع الشرط في قيد `ofMany` لاختيار أحدث طلب مدفوع.
 
-## الكتابة عبر علاقة
+## الكتابة عبر علاقة { #write-through-a-relation }
 
 يُضبط المفتاح الأجنبي (foreign key) عنك. الأب الذي لا مفتاح له بعد يرمي `IllegalStateException` قبل أي SQL.
 
@@ -264,7 +268,7 @@
     post.author().dissociate()
     ```
 
-## الكتابة في جدول الربط (pivot)
+## الكتابة في جدول الربط (pivot) { #pivot-writes }
 
 تقرأ `belongsToMany` عبر جدول ربط، افتراضيًا `role_user` بالمفتاحين `user_id` و`role_id`. يحمل كل صف مرتبط صفَّ الربط الخاص به باسم `pivot`.
 
@@ -310,7 +314,7 @@
 `where(q -> ...)` الخاصة بالعلاقة. العمود المرتبط المسمّى `pivot_x` ينتقل إلى صف الربط. وpivot الخاص بـ `morphToMany` يحمل نوع العلاقة دائمًا؛
 وقيمة نوع مختلفة في الخصائص ترمي `IllegalArgumentException`.
 
-## تحديث الطوابع الزمنية للأب (touch)
+## تحديث الطوابع الزمنية للأب (touch) { #touch-parent-timestamps }
 
 سمِّ العلاقات في `touches()` لتحديث `updated_at` للأب حين يتغيّر الابن:
 
@@ -337,12 +341,12 @@
 الحفظ الذي غيّر شيئًا، والحذف، ينفّذ كلٌّ منهما `UPDATE` خامًا واحدًا لكل مالك يُلمَس، بلا أحداث وبلا `SELECT`. يحتفظ كائن المالك في الذاكرة
 بـ `updated_at` القديم؛ استدعِ `refresh()` لإعادة تحميله. غلّف الاستيراد الكبير بـ `withoutTouching`.
 
-## حفظ شبكة نماذج وربط الأبناء
+## حفظ شبكة نماذج وربط الأبناء { #save-a-graph-and-link-children }
 
 تحفظ `push()` النموذج ثم كل علاقة محمّلة تحته، بالعمق أولًا. تعيد `false` عند أول حفظ فاشل ولا تفتح transaction (معاملة). وتضبط `chaperone("post")`
 على `hasMany` الأب في كل ابن بلا استعلام.
 
-## المفاتيح المركبة
+## المفاتيح المركبة { #composite-keys }
 
 تقبل `hasOne` و`hasMany` و`belongsTo` قائمة أعمدة مفاتيح بدل اسم عمود واحد. استعملها حين يُعرَّف الأب أو الجدول المرتبط بأكثر من عمود:
 
@@ -392,7 +396,7 @@
 
 الصيغ التي تُسقط مفتاحًا (`hasOne(Class)` و`hasMany(Class)` وصيغ `hasOne` و`hasMany` و`belongsTo` ذات الوسيطين) تأخذ المفتاح الناقص من عمود مفتاح واحد: عمود الأب في `hasOne` و`hasMany`، وعمود المالك في `belongsTo`. وتُرفض عندما يكون لذلك النموذج مفتاح مركّب: مرّر القوائم أو سمِّ كل عمود. و`belongsToMany` والعلاقات عبر وسيط وmorph لا تأخذ قوائم مفاتيح.
 
-## الأداء وR8
+## الأداء وR8 { #performance-and-r8 }
 
 - أنشئ فهرسًا (index) لكل مفتاح أجنبي في الأبناء تستعمله `has` و`whereHas` و`withCount` و`load*`. كل واحدة تنفّذ استعلامًا فرعيًا مترابطًا لكل صف خارجي.
 - لمس أب ساخن (hot) من أبناء كثيرين يسبّب انتظار أقفال (`SQLITE_BUSY` في SQLite).
@@ -400,7 +404,7 @@
 - يعيد R8 تسمية الأصناف، وتشتق Diwan المفتاح الأجنبي الافتراضي والجدول وجدول pivot وتخمين `chaperone` من اسم الصنف. على Android مرّر المفاتيح والجداول
   والأسماء صراحةً كما في أمثلة هذه الصفحة. انظر [Android](android.md).
 
-## مرجع الدوال
+## مرجع الدوال { #method-reference }
 
 الدوال العامة التي لا تغطيها الأقسام السابقة، بصف واحد لكل اسم دالة (الـ overloads في صف واحد).
 

@@ -1,8 +1,12 @@
-# الاتصالات والمعاملات
+---
+description: "كيف يبني DatabaseManager الاتصالات المُسمّاة من الإعدادات، وكيف يرسل Connection الاستعلامات ويدير الـ transaction بأمان بين الخيوط."
+---
+
+# الاتصالات والمعاملات { #connections-and-transactions }
 
 `Connection` يرسل SQL إلى قاعدة بيانات واحدة. و`DatabaseManager` يبني اتصالات مُسمّاة من الإعدادات. وكلاهما آمن للمشاركة بين الخيوط (threads).
 
-## DatabaseManager
+## DatabaseManager { #databasemanager }
 
 يقرأ الـ manager الإعدادات عبر `ConfigSource` ويبني كل اتصال عند أول طلب، مرة واحدة لكل اسم حتى مع الاستدعاءات المتزامنة.
 
@@ -55,7 +59,7 @@ database.connections.cache.database=/var/lib/shop/cache.db
 
 دوال وصول أخرى: `connection(name)` و`migrator(name)` (يعيد `Migrator.Builder`) و`usingConnection(name, work)` و`getConnections()` و`hasConnection(name)` و`setDefaultConnection(name)`. اسم غير معروف أو driver (مشغّل) بلا connector (موصّل) يرمي `IllegalArgumentException` يسرد الأسماء المعروفة.
 
-### مفاتيح الإعداد
+### مفاتيح الإعداد { #configuration-keys }
 
 كل المفاتيح تبدأ بـ `database.`. والاتصال هو `database.connections.<name>.<key>`.
 
@@ -71,7 +75,7 @@ database.connections.cache.database=/var/lib/shop/cache.db
 | `prefix` | بادئة الجداول، فارغة افتراضيًا. |
 | `thread_bound_transactions` | `true` افتراضيًا. القيمة `false` تمنع استدعاءات الاتصال الجذر من الانضمام إلى معاملة الخيط. انظر [الخيوط](#threads). |
 | `strict_transactions` | `true` افتراضيًا. لا يهم إلا حين تكون `thread_bound_transactions` قيمتها `false`. |
-| `sqlite`: `foreign_keys` و`busy_timeout` و`transaction_mode` | المفاتيح الأجنبية مفعّلة افتراضيًا. و`busy_timeout` هو مدة انتظار الجلسة للقفل بالميلي ثانية. و`transaction_mode` قيمته `deferred` (الافتراضية) أو `immediate` أو `exclusive`. انظر [خيارات SQLite](#sqlite). |
+| `sqlite`: `foreign_keys` و`busy_timeout` و`transaction_mode` | المفاتيح الأجنبية مفعّلة افتراضيًا. و`busy_timeout` هو مدة انتظار الجلسة للقفل بالميلي ثانية. و`transaction_mode` قيمته `deferred` (الافتراضية) أو `immediate` أو `exclusive`. انظر [خيارات SQLite](#sqlite-options). |
 | `lock_wait` | مدة انتظار الجملة للقفل: `5s` أو `500ms` أو ميلي ثوانٍ بأرقام فقط. انظر [انتظار القفل](#lock-wait). |
 | `pgsql`: `sslmode` و`search_path` (أو `schema`) | تُمرَّر إلى العنوان باسم `sslmode` و`currentSchema`. |
 | `pgsql`: `timezone` | منطقة زمنية اختيارية للجلسة، مثل `UTC`. معطّلة افتراضيًا. انظر [الإعدادات](configuration.md#postgresql). |
@@ -80,9 +84,9 @@ database.connections.cache.database=/var/lib/shop/cache.db
 
 المصادر: `MapConfigSource` و`PropertiesConfigSource` و`EnvConfigSource` (المفتاح `database.connections.main.password` يقرأ `DATABASE_CONNECTIONS_MAIN_PASSWORD`) و`LayeredConfigSource` (أول مصدر فيه المفتاح يفوز). طبقة البيئة تتجاوز مفتاحًا موجودًا لكنها لا تنشئ اتصالًا.
 
-### مضيفا القراءة والكتابة (read and write hosts)
+### مضيفا القراءة والكتابة (read and write hosts) { #read-and-write-hosts }
 
-يمكن أن يقرأ اتصال واحد من قاعدة بيانات ويكتب إلى أخرى، مثل نسخة قراءة (replica) بجانب الخادم الرئيس. تصف مفاتيح `read.*` جانب القراءة، وكل ما لا تذكره يرثه من الاتصال نفسه.
+يمكن أن يرسل الاتصال القراءات العادية إلى قاعدة بيانات ثانية، مثل نسخة قراءة (replica)، بينما تذهب كل كتابة إلى القاعدة الرئيسة. سمِّ جانب القراءة تحت `read.`:
 
 ```properties
 database.connections.main.driver=pgsql
@@ -93,17 +97,11 @@ database.connections.main.password=${DB_PASSWORD}
 database.connections.main.read.host=replica.internal
 ```
 
-| المفتاح | المعنى |
-|---|---|
-| `read.host` و`read.port` و`read.database` | موقع جانب القراءة. |
-| `read.username` و`read.password` | بيانات دخول جانب القراءة. كلمة المرور تُقنَّع (masked) أينما طُبعت الإعدادات. |
-| `read.url` | عنوان JDBC كامل لجانب القراءة. |
+المفاتيح هي `read.host` و`read.port` و`read.database` و`read.username` و`read.password` و`read.url`. وكلمة مرور القراءة تُقنَّع (masked) أينما طُبعت الإعدادات. أي مفتاح آخر تحت `read.` يُرفض بـ `DatabaseConfigException` يسمّي الاتصال والمفتاح. انظر [الإعدادات](configuration.md#read-side-keys).
 
-أي مفتاح آخر تحت `read.` يرمي `DatabaseConfigException` يسمّي الاتصال والمفتاح.
+كل قيمة لا تذكرها تؤخذ من الاتصال نفسه، فالمثال أعلاه يقرأ بالقاعدة والمستخدم وكلمة المرور نفسها. ويبقى `url` الأساسي فقط إذا لم يضع جانب القراءة أيًّا من `url` و`host` و`port` و`database`؛ فإن وضع واحدًا منها بنى جانب القراءة عنوانه بنفسه. `ConnectionConfig.read()` تعيد `Optional<ReadSide>` فيه ما وُضع تحت `read.` فقط، و`ConnectionConfig.readConfig()` تعيد الإعداد الذي ينتهي إليه جانب القراءة على هيئة `Optional<ConnectionConfig>` (فارغ إن لم يوجد جانب قراءة).
 
-الوراثة: كل مفتاح لم تضعه تحت `read.` يؤخذ من الاتصال الأساسي، ومنه `driver` و`prefix` والخيارات الأخرى. أما `url` فقاعدة خاصة: يبقى `url` الأساسي لجانب القراءة فقط إذا لم تضع تحت `read.` أيًّا من `url` و`host` و`port` و`database`. إن وضعت واحدًا منها فالموقع كله من جانب القراءة.
-
-الدالة `ConnectionConfig.read()` تعيد `Optional<ReadSide>` بما وُضع تحت `read.`، و`readConfig()` تعيد إعداد القراءة بعد وضع قيم القراءة فوق الأساسي. وفي الكود يضبطه `ConnectionConfig.Builder.read(...)`:
+وفي الكود استعمل `ConnectionConfig.builder(...).read(side -> side.host("replica.internal"))`. الجانب الفارغ يعني أنه لا يوجد جانب قراءة، والاستدعاء المتأخر لـ `read(...)` يحل محل السابق.
 
 === "Java"
 
@@ -127,22 +125,16 @@ database.connections.main.read.host=replica.internal
         .build()
     ```
 
-الجانب الفارغ يعني أنه لا يوجد جانب قراءة، والاستدعاء المتأخر يحل محل السابق.
+تعمل الجملة على جانب القراءة فقط عندما تتحقق الشروط كلها:
 
-#### أي جملة تُقرأ من جانب القراءة
-
-تعمل الجملة على مصدر القراءة فقط عندما تتحقق الشروط كلها:
-
-- هي `select` أو `selectOne` أو `scalar` أو فتح `cursor`، ويبدأ الـ SQL بالكلمة `select` (التعليقات والمسافات وقوس الفتح قبلها لا تمنع ذلك).
+- هي `select` أو `selectOne` أو `scalar` أو `cursor`، ويبدأ الـ SQL بالكلمة `select` (التعليقات والمسافات وقوس الفتح قبلها لا تمنع ذلك).
 - هي خارج المعاملة والجلسة (`session`) والخيط المرتبط بمعاملة.
-- ليست استعلام builder مقفلًا (`locked`)، فهذا يعمل دائمًا على جانب الكتابة.
+- ليست استعلام builder مقفلًا (فيه جملة قفل).
 - لم يُعلَّم نطاق الكتابة اللاصقة (sticky scope) للخيط، انظر أدناه.
 
-كل ما عدا ذلك يعمل على جانب الكتابة: `insert` و`update` و`delete` و`statement` و`unprepared`، وقراءات الـ schema، وقراءة `truncate`. وبدون جانب قراءة تعمل كل الجمل على مصدر واحد كما كانت.
+كل ما عدا ذلك يعمل على جانب الكتابة: `insert` و`update` و`delete` و`affectingStatement` و`statement` و`unprepared`، وكذلك قراءات الـ schema (introspection) و`truncate`، مع أنها تقرأ فقط أو تبدو قراءات. والجملة التي تفشل في التنفيذ لا تُعلّم النطاق. وبدون جانب قراءة تعمل كل الجمل على المصدر الواحد.
 
-#### الكتابة اللاصقة (sticky writes)
-
-الجملة التي نجحت على جانب الكتابة من الاتصال الجذر تُعلّم نطاق الخيط الحالي، فتبقى القراءات اللاحقة في ذلك النطاق على جانب الكتابة. والسبب أن النسخة قد تتأخر عن الخادم الرئيس، فلا ترى قراءة تلي الكتابة مباشرة الصف الذي حُفظ للتو. تفتح `stickyWrites` ذلك النطاق، وهي مفيدة حول حفظ يليه تحديث (save then refresh):
+القراءة التي تلي كتابة قد لا ترى أثرها، لأن النسخة تتأخر عن القاعدة الرئيسة. تُبقي `stickyWrites` قراءات وحدة عمل واحدة على جانب الكتابة بعد أن تكتب تلك الوحدة:
 
 === "Java"
 
@@ -166,26 +158,19 @@ database.connections.main.read.host=replica.internal
     }
     ```
 
-- أي جملة جرت على جانب الكتابة تُعلّم النطاق، لا الإدراج والتحديث فقط.
-- المعاملة والجلسة المفتوحتان داخل النطاق تُعلّمانه عند أول جملة ناجحة ليست `select` عادية.
-- التراجع (rollback) لا يزيل العلامة.
-- النطاقات تتداخل: الاستدعاء الداخلي ينضم إلى الخارجي، وينتهي الأثر بنهاية الاستدعاء الخارجي.
-- لا أثر لها بلا جانب قراءة، ولا على معاملة أو جلسة أو اتصال pretend، فكلها تعمل أصلًا على اتصال واحد.
+قبل أول كتابة في النطاق تبقى القراءات على جانب القراءة. وبمجرد أن تنجح أي جملة على جانب الكتابة تذهب كل قراءة لاحقة في ذلك النطاق إلى هناك أيضًا. والمعاملة أو الجلسة المفتوحة داخل النطاق تُعلّمه عند تنفيذ جملة ناجحة ليست `select` عادية. والتراجع (rollback) لا يزيل العلامة. النطاقات تتداخل، ولكل خيط نطاقه. وعلى اتصال بلا جانب قراءة تكتفي `stickyWrites` بتشغيل الـ callback.
 
-#### محاذير
+محاذير:
 
-- `select nextval(...)` الخام يبدأ بالكلمة `select`، فيعمل على جانب القراءة، وهو يكتب. نفّذه بـ `statement` أو داخل معاملة.
-- إذا سقطت النسخة فكل قراءة عادية تفشل، ولا تعود إلى جانب الكتابة تلقائيًا.
-- على SQLite يقرأ فحص `sqlite_version()` ملف القراءة.
-- مستمعو الأحداث (listeners) قد يستلمون اتصال جانب الكتابة مصدرًا للحدث.
-- الاتصال المفقود أثناء قراءة يُعاد مرة واحدة على الجانب نفسه. وفشل الفتح لا يُعاد أبدًا.
-- مع `strictTransactions(false)` ومع الخيوط التي يشغّلها callback الجلسة، كل خيط له نطاقه، فلا يرى خيط آخر علامات النطاق.
-- النطاق يخص الخيط المستدعي (calling thread)، فالعمل الذي يُسلَّم إلى خيط آخر (executor أو `CompletableFuture`) يفقده.
-- المعاملة أو الجلسة المفتوحة قبل النطاق لا تُعلّمه.
+- `select nextval(...)` الخام يبدأ بالكلمة `select`، فيعمل على جانب القراءة. واستدعاء sequence على النسخة يفشل أو يعطي نتيجة خاطئة. نفّذه داخل معاملة، أو في نطاق لاصق بعد كتابة.
+- إذا سقطت قاعدة القراءة فكل قراءة عادية تفشل. لا يعود Diwan إلى جانب الكتابة أبدًا، لأن ذلك قد يرسل حمل القراءة إلى القاعدة الرئيسة دون علمك. وفشل الفتح لا يُعاد. أما الاتصال المفقود أثناء قراءة فيُعاد مرة واحدة على الجانب نفسه.
+- على SQLite فحص `sqlite_version()` هو `select` عادي، فيقرأ ملف القراءة.
+- حدث المستمع (listener) قد يسمّي اتصال جانب الكتابة مصدرًا له، حتى للجملة التي جرت على جانب القراءة.
+- مع `threadBoundTransactions(false)` و`strictTransactions(false)`، أو في callback يعمل على خيط آخر، لا يكون الخيط مرتبطًا بالمعاملة. وقراءاته تتبع قاعدة القراءة العادية وقد تصل إلى جانب القراءة.
+- النطاق اللاصق يخص الخيط الذي استدعى `stickyWrites`. والعمل المسلَّم إلى خيط آخر (executor أو `CompletableFuture`) لا يحمل النطاق، فتتبع قراءاته قاعدة القراءة العادية حتى بعد كتابة.
+- المعاملة أو الجلسة المفتوحة قبل النطاق لا تُعلّمه، حتى لو نفّذت كتابات داخله. وحدها المفتوحة داخل النطاق تُعلّمه.
 
-#### الـ pool لجانب القراءة
-
-في الاتصال المبني بـ `Connection.builder()` أعطِ القراءة مصدرها بـ `readDataSource(DataSource)` أو `readDriver(Driver)`. والمصدر الثاني للقراءة يرمي `IllegalStateException`:
+بدون manager أعطِ `ConnectionBuilder` مصدرًا ثانيًا. ويمكن أن يكون pool مثل الأساسي:
 
 === "Java"
 
@@ -193,7 +178,7 @@ database.connections.main.read.host=replica.internal
     Connection db = Connection.builder()
             .name("main")
             .dataSource(primaryPool)
-            .readDataSource(replicaPool)   // a second read source throws IllegalStateException
+            .readDataSource(replicaPool)     // or readDriver(driver)
             .build();
     ```
 
@@ -203,19 +188,19 @@ database.connections.main.read.host=replica.internal
     val db = Connection.builder()
         .name("main")
         .dataSource(primaryPool)
-        .readDataSource(replicaPool)   // a second read source throws IllegalStateException
+        .readDataSource(replicaPool)     // or readDriver(driver)
         .build()
     ```
 
-أغلق الـ pools بنفسك مع الاتصال المباشر.
+اضبط مصدر قراءة واحدًا فقط. الاستدعاء الثاني لـ `readDriver` أو `readDataSource` يرمي `IllegalStateException` ("a read driver source is already set"). والـ pool الذي تمرّره تغلقه أنت.
 
-#### SQLite وAndroid
+ملاحظات حسب الـ driver:
 
-- SQLite: ملفان، واحد للكتابة وآخر للقراءة. وجانب القراءة في الذاكرة (in-memory) مرفوض بـ `IllegalArgumentException` يسمّي الاتصال. وجانب الكتابة في الذاكرة لا يمكن أن يكون له جانب قراءة.
+- SQLite: جانب القراءة ملف ثانٍ. وجانب القراءة في الذاكرة (in-memory) مرفوض بـ `IllegalArgumentException` يسمّي الاتصال. وجانب الكتابة في الذاكرة لا يمكن أن يكون له جانب قراءة.
 - SQLite: جانب القراءة يُفتح للقراءة فقط (read-only)، فالملف غير الموجود يفشل ولا يُنشأ. والـ `url` الخاص بالقراءة يجب أن يكون `jdbc:sqlite:` url.
 - Android: يرفض أي جانب قراءة بـ `IllegalArgumentException` يسمّي الاتصال.
 
-### خيارات SQLite
+### خيارات SQLite { #sqlite-options }
 
 يحدد `transaction_mode` طريقة بدء المعاملة: `deferred` أو `immediate` أو `exclusive`، بأي حالة أحرف. إن لم يُضبط فالافتراضي هو افتراضي المشغّل (driver)، أي `deferred`. يمرّر Diwan القيمة إلى المشغّل في العنوان، إلا إذا كان العنوان يذكرها.
 
@@ -227,7 +212,7 @@ database.connections.main.read.host=replica.internal
 
 على Android يختار الخيار نفسه الاستدعاء الذي يبدأ المعاملة. بلا ضبط أو مع `exclusive` يُستعمل `beginTransaction()`. ومع `immediate` يُستعمل `beginTransactionNonExclusive()`. أما `deferred` فيُرفض عند فتح الاتصال، لأن Android لا يستطيع بدء معاملة deferred. في وضع WAL يتشابه `immediate` و`exclusive`. وAndroid يرتّب الكتّاب في طابور داخل التطبيق الواحد أصلًا، فـ`immediate` هناك يطابق في الغالب سلوك JDBC.
 
-على Android ابنِ الإعدادات في الكود:
+على Android أضف `diwan-database-android` و`diwan-database-sqlite` (انظر [Android](android.md))، ثم ابنِ الإعدادات في الكود:
 
 === "Java"
 
@@ -257,7 +242,7 @@ database.connections.main.read.host=replica.internal
         .build()
     ```
 
-### انتظار القفل (lock wait)
+### انتظار القفل (lock wait) { #lock-wait }
 
 يحدد `lock_wait` كم تنتظر الجلسة القفل قبل أن تستسلم. اكتبه `5s` أو `500ms` أو ميلي ثوانٍ بأرقام فقط (`5000`).
 
@@ -279,16 +264,19 @@ database.connections.main.lock_wait=5s
 
 ترتيب الأسبقية، من الأقوى: الجملة (`lock(strength, Duration)`)، ثم خيار الـ transaction، ثم مفتاح الإعداد هذا، ثم الافتراضي في قاعدة البيانات.
 
-### دورة الحياة
+### دورة الحياة { #lifecycle }
+
+!!! warning "ابنِ الـ manager مرة واحدة"
+    ابنِ `DatabaseManager` مرة واحدة عند بدء التطبيق، وشاركه، وأغلقه عند الإيقاف (هو `AutoCloseable`). وإن استعملت النماذج (models) فاستدعِ `ConnectionResolver.setDefault(...)` مرة واحدة أيضًا؛ فهو من وحدة eloquent (انظر [النماذج](models.md)). كل manager يحتفظ بذاكرة مؤقتة خاصة به للاتصالات المبنية لكل اسم. فمع data source supplier يبني كل manager pool خاصًا به، وبدونه تفتح كل جلسة اتصالًا فعليًا خاصًا بها. والـ manager الذي يُبنى لكل طلب أو لكل خطوة في حلقة ولا يُغلق يُبقي اتصالاته مفتوحة، فتنمو الذاكرة وتبلغ قاعدة البيانات حدّ الاتصالات.
 
 - `purge(name)` و`disconnect(name)` يُسقطان الاتصال المبني ويغلقان ما يملكه. الاستدعاء التالي يبني اتصالًا جديدًا.
 - `reconnect(name)` يفعل purge ثم يعيد `Connection` جديدًا.
 - `close()` يُنهي كل شيء. بعده يرمي كل استدعاء `IllegalStateException`. استعمل الـ manager داخل try-with-resources (بنية Java لإغلاق المورد تلقائيًا) في الاختبارات.
 - لا تفعل purge لاتصال يشغّل عبارة الآن.
-- مع جانب القراءة يغلق الاتصال المبني مباشرة جلساته للمصدرين، أما الـ pool الذي أعطيته لـ `readDataSource` فتغلقه أنت.
+- الاتصال الذي بناه الـ manager لا يمسك اتصال قراءة بين الاستدعاءات، فلا يبقى لـ `purge(name)` و`close()` ما يغلقانه في جانب القراءة. أما الـ pool الذي مرّرته إلى `readDataSource` في `Connection` بنيته بنفسك فتغلقه أنت.
 - قاعدة SQLite في الذاكرة تستعمل اتصالًا حقيقيًا واحدًا يُعار لجلسة واحدة في كل مرة. والجلسة الثانية على الخيط نفسه تنتظر `busy_timeout` كاملًا ثم تفشل.
 
-## بدون manager
+## بدون manager { #without-a-manager }
 
 === "Java"
 
@@ -307,6 +295,9 @@ database.connections.main.lock_wait=5s
         .dataSource(dataSource)        // any javax.sql.DataSource, pooled or not
         .build()
     ```
+
+!!! warning "ابنِ الاتصال مرة واحدة"
+    ابنِ الاتصال الجذر مرة واحدة عند البدء وشاركه، فهو آمن للمشاركة بين الخيوط. كل استدعاء لـ `build()` يعيد اتصالًا جديدًا. و`Connection` ليس فيه `close()`، فأغلق عند الإيقاف الـ data source الذي أعطيته له. والاتصال الذي يُبنى لكل طلب أو لكل خطوة في حلقة على data source خاص به يُبقي ذلك المصدر مفتوحًا، فتبلغ قاعدة البيانات حدّ الاتصالات.
 
 | دالة الـ builder (باني الكائن) | الأثر |
 |---|---|
@@ -335,7 +326,7 @@ database.connections.main.lock_wait=5s
 
 للحصول على الـ factories من `Connection` بنيته بنفسك، استعمل وحدة الـ grammar مباشرة: `SQLiteQuery.of(db)` و`SQLiteSchema.of(db)`، أو `PostgresQuery.of(db)` و`PostgresSchema.of(db)`.
 
-## المعاملات
+## المعاملات { #transactions }
 
 === "Java"
 
@@ -389,7 +380,7 @@ database.connections.main.lock_wait=5s
 
 استدعاء `transaction(...)` داخل معاملة هو savepoint (انظر [Savepoints](#savepoints)). وتعمل callbacks الـ `afterCommit` بعد commit المعاملة الخارجية (انظر [afterCommit و afterRollback](#aftercommit-and-afterrollback)).
 
-### الخيوط (threads)
+### الخيوط (threads) { #threads }
 
 المعاملة تخص الخيط الذي فتحها. والحواف الحادة:
 
@@ -442,7 +433,7 @@ database.connections.main.lock_wait=5s
     }
     ```
 
-### Savepoints
+### Savepoints { #savepoints }
 
 المعاملة داخل معاملة تستعمل savepoint (نقطة حفظ داخل المعاملة يمكن التراجع إليها وحدها). إذا رمى الـ callback الداخلي والخارجي التقط الاستثناء، يُلغى العمل الداخلي فقط:
 
@@ -476,7 +467,7 @@ database.connections.main.lock_wait=5s
 
 `transactionLevel()` يعيد 0 خارج المعاملة و1 للمعاملة الخارجية. وداخل معاملة تملكها حاوية (Spring) يكون أعلى مستوى لـ Diwan مجرد savepoint، وتحتفظ الحاوية بالـ commit والـ rollback.
 
-### جملة فاشلة على PostgreSQL
+### جملة فاشلة على PostgreSQL { #a-failed-statement-on-postgresql }
 
 تُلغي PostgreSQL المعاملة كلها حين تفشل جملة واحدة فيها، وترفض كل جملة بعدها حتى تتراجع. يتحقق Diwan من ذلك بنفسه. بعد جملة فاشلة، الجملة التالية أو الـ commit أو تحرير الـ savepoint يرمي `IllegalStateException` بهذه الرسالة، وسببه (cause) هو أول فشل:
 
@@ -516,7 +507,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 
 لتتابع بعد فشل متوقع، نفّذ الجملة المحفوفة بالخطر داخل `tx.transaction(...)` متداخلة، فيتراجع الـ savepoint الخاص بها وتبقى المعاملة الخارجية صالحة. لا تُعلَّم المعاملة ملغاة إلا بفشل يحمل SQL state من قاعدة البيانات؛ أما الفشل في جهة العميل، كقيمة لا يمكن قراءتها، فلا يلغيها. يعلن الـ driver ذلك عبر `DriverCapability.ERROR_ABORTS_TRANSACTION`، وهو ما يعلنه driver الخاص بـ PostgreSQL.
 
-### المحاولات (attempts)
+### المحاولات (attempts) { #attempts }
 
 === "Java"
 
@@ -530,13 +521,15 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-عند deadlock (تعانق) أو فشل serialization (تحويل النموذج إلى map أو JSON) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد لأنه قد يكون نجح، إلا فشل serialization (حالة SQL ‏`40001`): فالخادم ألغى المعاملة بالفعل، فيُعاد تشغيل الـ callback. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `IllegalArgumentException`. وتبقى `attempts` هي الحد الأعلى: [سياسة إعادة المحاولة](#retry-policy) تستطيع إيقاف إعادة، لكنها لا تضيف واحدة.
+عند deadlock (تعانق) أو فشل serialization (تعارض بين معاملات متزامنة، SQL state ‏`40001`) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد لأنه قد يكون نجح، إلا فشل serialization (حالة SQL ‏`40001`): فالخادم ألغى المعاملة بالفعل، فيُعاد تشغيل الـ callback. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `IllegalArgumentException`. وتبقى `attempts` هي الحد الأعلى: [سياسة إعادة المحاولة](#retry-policy) تستطيع إيقاف إعادة، لكنها لا تضيف واحدة.
 
-### الاتصالات المفقودة (lost connections)
+### الاتصالات المفقودة (lost connections) { #lost-connections }
 
 عند فقدان الاتصال (فشل في الشبكة أو إعادة تشغيل الخادم أو failover؛ أي SQL state من الفئة `08`، أو `57P01` و`57P02` و`57P03` و`57P05` في PostgreSQL)، يُنفَّذ استدعاء جذري خارج المعاملة مرة أخرى على اتصال جديد من الـ pool، إلا إذا كانت حالة SQL هي `08P01` أو `08004`، فلا تعيدهما [سياسة إعادة المحاولة](#retry-policy) الافتراضية. وهذا يخص القراءات فقط: `select` و`selectOne` و`scalar` وفتح `cursor`، وفقط حين يبدأ الـ SQL بالكلمة `SELECT`. التعليقات والمسافات وقوس الفتح قبلها لا تمنع ذلك. أما `WITH ...` و`INSERT ... RETURNING` المنفَّذان عبر `select` فلا يُعاد تنفيذهما، وكذلك القراءة التي يحوي نصها `;` يليه statement آخر (مثل `select 1; insert ...`). أما `;` واحدة في النهاية فلا بأس بها. ويأخذ إعادة التنفيذ اتصالًا جديدًا من الـ pool. وبعد failover قد يحوي الـ pool اتصالات ميتة أخرى، فاستعمل pool يفحص الاتصال عند إعارته (HikariCP يفعل ذلك افتراضيًا)، وإلا فقد تفشل إعادة التنفيذ هي أيضًا.
 
 والـ `BEGIN` الذي يبدأ المعاملة (`transaction` و`beginTransaction`) يُعاد تنفيذه مرة واحدة أيضًا. أما الـ callback فيعمل مرة واحدة. وهذا ينفع فقط حين يصل بدء الـ transaction إلى الخادم (مثلًا حين يُضبط انتظار القفل). ومع اتصال JDBC عادي يظهر الاتصال القديم (stale) غالبًا عند أول جملة داخل الـ transaction، والجملة داخل transaction لا يُعاد تنفيذها أبدًا، فتفشل الـ transaction ويقرر المستدعي ما يُعاد.
+
+والاتصال المفقود بحالة SQL ‏`08007` (نتيجة الـ commit مجهولة) لا يُعاد تنفيذه أبدًا، ولا تستطيع أي سياسة إعادة محاولة تغيير ذلك.
 
 لا يُعاد تنفيذ ما يلي أبدًا:
 
@@ -549,9 +542,9 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 
 إعادة التنفيذ مرة واحدة فقط. فإذا فشلت هي أيضًا، فإن `QueryException` هو الفشل الثاني، ويُرفق الأول به كاستثناء مكبوت (suppressed). يرى المستمعون `QueryExecuted` واحدًا أو `QueryFailed` واحدًا لكل استدعاء، ويحمل سجل الاستعلامات (query log) إدخالًا واحدًا.
 
-**ملاحظة:** لأن القراءة تُعاد مرة واحدة، فإن `SELECT` يغيّر البيانات، مثل استدعاء دالة لها أثر جانبي كـ `nextval`، قد يعمل مرتين. نفّذ مثل هذه الجملة بـ `statement` أو داخل معاملة.
+**ملاحظة:** لأن القراءة تُعاد مرة واحدة، فإن `SELECT` يغيّر البيانات، مثل استدعاء دالة لها أثر جانبي كـ `nextval`، قد يعمل مرتين. نفّذ مثل هذه الجملة داخل معاملة، فلا تُعاد فيها أبدًا.
 
-### سياسة إعادة المحاولة (retry policy)
+### سياسة إعادة المحاولة (retry policy) { #retry-policy }
 
 سياسة إعادة المحاولة تقرر شيئًا واحدًا: هل يشغّل Diwan الاستدعاء الفاشل مرة أخرى. أما تصنيف الفشل فيبقى لـ Diwan، لأن فقدان الاتصال يعني أيضًا التخلص من الجلسة (session) التي عملت عليه. والسياسة لا تحوّل فشلًا إلى إعادة محاولة تمنعها القواعد أعلاه. تُسأل السياسة أخيرًا، بعد أن يصنّف Diwan الفشل وتمرّ كل الحواجز: القراءات فقط ومحاولة واحدة لفقدان الاتصال، ولا إعادة داخل معاملة تملكها أنت، ولا بعد إرسال الـ commit (إلا `40001` عند الـ commit)، ولا تجاوز لـ `attempts`. فكل ما تستطيعه السياسة هو أن ترفض إعادة محاولة كان Diwan سيجريها.
 
@@ -658,7 +651,7 @@ public interface RetryPolicy {
 - لا تستعمل الاتصال داخل السياسة، واجعلها سريعة. في الاستدعاء عبر الـ pool تعمل السياسة بعد إرجاع الاتصال. وداخل `session(...)` تبقى الجلسة محجوزة أثناء عمل السياسة.
 - على Android لا يحدث فقدان الاتصال أبدًا، فلا تُسأل السياسة إلا عن `RetryKind.CONCURRENCY`.
 
-### انتظار القفل لكل transaction (lock wait per transaction)
+### انتظار القفل لكل transaction (lock wait per transaction) { #lock-wait-per-transaction }
 
 === "Java"
 
@@ -687,12 +680,12 @@ public interface RetryPolicy {
 تنتظر الـ transaction أي قفل هذه المدة كحد أقصى. على PostgreSQL ينفّذ Diwan ‏`SET LOCAL lock_timeout` بعد `BEGIN` مباشرة، فينتهي أثره بانتهاء الـ transaction. وعلى SQLite وAndroid يضبط `busy_timeout` قبل `BEGIN` ويعيد القيمة القديمة بعد الـ commit أو الفشل.
 
 - الانتظار الذي تنتهي مدته يرمي `QueryException` تعيد `isConcurrencyFailure()` فيه `true`، فتعيد `attempts` تشغيل الـ callback.
-- `TransactionOptions.attempts(n)` مثل `transaction(callback, n)`. و`Connection.transaction(callback, int)` أصبحت دالة افتراضية (default) تستدعيها.
+- `TransactionOptions.attempts(n)` مثل `transaction(callback, n)`. و`Connection.transaction(callback, int)` دالة افتراضية (default) تستدعيها.
 - الـ transaction الخارجية وحدها تأخذ مدة انتظار. و`transaction(...)` متداخلة مع `lockWait` ترمي `IllegalStateException`.
 - الـ transaction التي فُتحت خارج Diwan (transaction تملكها حاوية) لا تأخذ مدة انتظار.
 - يجب أن تكون المدة موجبة وبحدّ أقصى `Integer.MAX_VALUE` ميلي ثانية. والجزء الأصغر من ميلي ثانية يُقرَّب إلى 1 ms.
 
-### مستوى العزل والقراءة فقط (isolation level and read-only)
+### مستوى العزل والقراءة فقط (isolation level and read-only) { #isolation-level-and-read-only }
 
 === "Java"
 
@@ -746,7 +739,7 @@ public interface RetryPolicy {
 - `DEFERRABLE`.
 - `READ UNCOMMITTED`.
 
-### afterCommit و afterRollback
+### afterCommit و afterRollback { #aftercommit-and-afterrollback }
 
 === "Java"
 
@@ -778,7 +771,7 @@ public interface RetryPolicy {
 - إذا انقطع الاتصال أثناء `COMMIT` تصبح النتيجة مجهولة وتعمل `afterRollback` رغم ذلك. افحص قاعدة البيانات قبل أن تتراجع عن شيء كدفعة مالية.
 - داخل معاملة فُتحت خارج المكتبة ترمي `afterCommit` الاستثناء `IllegalStateException`.
 
-### المعاملات الصارمة (strict transactions)
+### المعاملات الصارمة (strict transactions) { #strict-transactions }
 
 المعاملات المرتبطة بالخيط مفعّلة افتراضيًا، فاستدعاء الاتصال الجذر من خيط داخل معاملة ينضم إليها، ولا يبقى للمعاملات الصارمة ما ترفضه. وهي لا تنطبق إلا حين يُطفئ الاتصال الربط:
 
@@ -804,7 +797,7 @@ public interface RetryPolicy {
 
 في ملف الإعداد يكون المفتاح `database.connections.<name>.thread_bound_transactions=false`.
 
-مع إطفاء الربط وتفعيل المعاملات الصارمة (الافتراضي) يرفض الاتصال الجذر الاستدعاءات القادمة من خيط داخل إحدى معاملاته. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. والفشل هو `IllegalStateException` يطلب منك استعمال `tx`؛ وداخل المعاملة يشغّل `db.on(tx)` العمل عليها. أطفئ المعاملات الصارمة أيضًا فقط للكتابة المقصودة خارج المعاملة، كسجل التدقيق:
+مع إطفاء الربط وتفعيل المعاملات الصارمة (الافتراضي) يرفض الاتصال الجذر الاستدعاءات القادمة من خيط داخل إحدى معاملاته. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. والفشل هو `IllegalStateException` يطلب منك استعمال الاتصال الممرَّر إلى callback المعاملة، أو نطاق المعاملة، بدل الاتصال الجذر، أو بناء الاتصال بـ `strictTransactions(false)`. وداخل المعاملة استعمل `tx`؛ ولتشغيل query factory أو schema عليها اربطها بـ `queryFactory.on(tx)` أو `schema.on(tx)`. أطفئ المعاملات الصارمة أيضًا فقط للكتابة المقصودة خارج المعاملة، كسجل التدقيق:
 
 === "Java"
 
@@ -826,7 +819,7 @@ public interface RetryPolicy {
         .build()
     ```
 
-### الجلسات (sessions)
+### الجلسات (sessions) { #sessions }
 
 `session(callback)` يمسك اتصالًا فيزيائيًا واحدًا طوال الكتلة، فيبقى إعداد الجلسة مثل `PRAGMA foreign_keys` في SQLite ساريًا حتى مع وجود pool. ولا تبدأ معاملة.
 
@@ -834,7 +827,7 @@ public interface RetryPolicy {
 
 تنطبق هذه القاعدة على `session(...)` وحدها. فـ`BEGIN` الخام المُرسل عبر جملة جذر عادية لا تُلتقط، ويعود اتصاله إلى الـ pool والمعاملة ما زالت مفتوحة. لا ترسل `BEGIN` كـ SQL خام، واستخدم `transaction(...)`.
 
-## الأحداث وسجل الاستعلامات
+## الأحداث وسجل الاستعلامات { #events-and-the-query-log }
 
 سجّل المستمعين على `events()` الخاصة بالاتصال:
 
@@ -863,13 +856,13 @@ public interface RetryPolicy {
 | `whenQueryTakesLongerThan(Duration, handler)` | يعمل لكل عبارة بطيئة. |
 | `whenQueryingForLongerThan(Duration, handler)` | يعمل مرة واحدة حين يتجاوز المجموع الحد. استدعِ `resetTotalQueryDuration()` لإعادة التسليح. |
 
-كل تسجيل يعيد `Registration`، و`remove()` يلغيه. ولإرفاق مستمع بكل اتصال يبنيه الـ manager استعمل `DatabaseManager.builder().listener(...)`. و`ManagerListener` يسمع `connectionEstablished` كلما بُني اتصال، بما في ذلك بعد `purge`.
+كل تسجيل يعيد `Registration`، و`remove()` يلغيه. ولإرفاق مستمع بكل اتصال يبنيه الـ manager استعمل `DatabaseManager.builder().listener(...)`. وللاستماع إلى بناء الـ manager للاتصالات سجّل `ManagerListener` بـ `DatabaseManager.builder().managerListener(...)`؛ وهو يسمع `connectionEstablished` كلما بُني اتصال، بما في ذلك بعد `purge`.
 
 يحمل حدث `QueryExecuted` نص SQL والـ bindings والمدة `Duration` واسم الاتصال و`QueryKind` ومستوى المعاملة. قد تحمل الـ bindings كلمات مرور وأسماء. استدعِ `event.redacted()` قبل أن ترسل الحدث إلى أي مكان.
 
 مستمع يرمي بعد عبارة ناجحة يسبب `ListenerFailedException`، ولا تُلغى العبارة. ومستمع `queryFailed` الذي يفشل يُضاف كاستثناء suppressed ولا يحجب `QueryException` أبدًا.
 
-### سجل الاستعلامات
+### سجل الاستعلامات { #query-log }
 
 === "Java"
 
@@ -891,7 +884,7 @@ public interface RetryPolicy {
 
 السجل مُطفأ افتراضيًا ومحدود الحجم. وعندما يكون `showBindingsInErrors` مُطفأ يخزّن السجل `?` بدل كل binding (معامل مربوط بالاستعلام). فعّله في نسخة debug فقط.
 
-## وضع pretend
+## وضع pretend { #pretend-mode }
 
 === "Java"
 
@@ -907,7 +900,7 @@ public interface RetryPolicy {
 
 لا شيء يصل إلى قاعدة البيانات. القراءات لا تعيد صفوفًا، والأعداد 0، و`statement` تعيد `true`. ويرى المستمعون العبارات بزمن صفر.
 
-## التجميع (pooling)
+## التجميع (pooling) { #pooling }
 
 اتصالات الـ manager الخاصة تستعمل `DriverManager` وتفتح اتصال JDBC جديدًا عند كل استعارة. هذا يناسب الاختبارات والأدوات الصغيرة. أما الخادم فيجب أن يعطي الـ manager `DataSource` مجمّعًا، كما في وصفة HikariCP (مكتبة pool شائعة لـ JDBC) هذه:
 
@@ -948,18 +941,18 @@ public interface RetryPolicy {
 
 اجعل حجم الـ pool يكفي على الأقل لعدد الخيوط التي تشغّل معاملات في الوقت نفسه. الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) يمسك اتصاله حتى يُغلق، فـ pool من اتصال واحد يتجمّد إذا كتبت داخل الحلقة.
 
-## مرجع الدوال
+## مرجع الدوال { #method-reference }
 
 الدوال العامة التي لا تغطيها الأقسام السابقة، بصف واحد لكل اسم دالة (الـ overloads في صف واحد).
 
 | الدالة | على | ماذا تفعل | مثال |
 |---|---|---|---|
 | `getName` `getTablePrefix` `getDriverInfo` | `Connection` | معلومات الاتصال: الاسم الذي بُني به، والبادئة المضافة لأسماء الجداول، ووصف قاعدة البيانات خلفه. | `conn.getTablePrefix()` |
+| `stickyWrites` | `Connection` | تشغّل callback تبقى فيه القراءات التي تلي كتابة ناجحة على جانب الكتابة، فيرى الحفظ ثم التحديث الصف المحفوظ. بلا جانب قراءة تشغّل الـ callback فقط. انظر [مضيفا القراءة والكتابة](#read-and-write-hosts). | `db.stickyWrites(scope -> scope.selectOne(sql))` |
 | `canDeferUntilCommit` | `Connection` | تخبر هل يمكن لـ `afterCommit(Runnable)` الانتظار حتى commit على هذا الاتصال. | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | تعيد اسم الاتصال الذي تستخدمه `connection()` في هذا الـ thread. | `db.getDefaultConnection()` |
-| `seed` | `DatabaseManager` | تشغّل seeder على الاتصال الافتراضي، خارج transaction. انظر [الـ Seeders](migrations.md). | `db.seed(UserSeeder::new)` |
+| `seed` | `DatabaseManager` | تشغّل seeder على الاتصال الافتراضي، خارج transaction. انظر [الـ Seeders](migrations.md#seeders). | `db.seed(UserSeeder::new)` |
 | `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | تضبط مستوى العزل للـ transaction الخارجية. `isolation(level)` تبدأ خيارات جديدة، و`withIsolation(level)` تغيّر نسخة. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |
 | `TransactionOptions.readOnly` `withReadOnly` | `TransactionOptions` | تجعل الـ transaction الخارجية للقراءة فقط. `readOnly()` تبدأ خيارات جديدة، و`withReadOnly()` تغيّر نسخة. | `TransactionOptions.readOnly()` |
 | `isolation` `isReadOnly` | `TransactionOptions` | تقرأ الإعدادات: المستوى كـ `Optional` (فارغ إن لم يُضبط)، وهل طُلبت القراءة فقط. | `options.isolation()` |
 | `READ_COMMITTED` `REPEATABLE_READ` `SERIALIZABLE` | `TransactionIsolation` | مستويات العزل التي يمكن للـ transaction أن تطلبها. انظر [مستوى العزل والقراءة فقط](#isolation-level-and-read-only). | `TransactionIsolation.REPEATABLE_READ` |
-| `stickyWrites` | `Connection` | تشغّل callback تبقى فيه القراءات التي تلي كتابة ناجحة على جانب الكتابة، فيرى الحفظ ثم التحديث الصف المحفوظ. بلا جانب قراءة تشغّل الـ callback فقط. انظر [مضيفا القراءة والكتابة](#read-and-write-hosts). | `db.stickyWrites(scope -> scope.selectOne(sql))` |

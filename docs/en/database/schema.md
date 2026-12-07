@@ -1,3 +1,7 @@
+---
+description: Create and change tables with the Diwan Database schema builder on the default or a named connection, and see the SQL each database grammar produces.
+---
+
 # Schema builder
 
 `Schema` creates and changes tables. You describe the table in a callback on a `Blueprint`, and the
@@ -122,7 +126,7 @@ PostgreSQL inspection does not see a temporary table. `hasTable` and `getTables`
 ## Column types
 
 Names that clash with Java keywords carry a suffix: `booleanColumn`, `floatColumn`, `doubleColumn`,
-`charColumn`, `enumColumn`. Laravel's `default` is `defaultValue`.
+`charColumn`, `enumColumn`. The default value is set with `defaultValue`.
 
 | Group | Methods |
 |---|---|
@@ -203,7 +207,7 @@ inside a table constraint, such as `unique (email collate nocase)`, is still ref
 
 ### Changing a column
 
-`change()` redefines a column. As in Laravel 11 and later, the new definition replaces the old one
+`change()` redefines a column. The new definition replaces the old one
 in full, so restate every modifier you want to keep.
 
 === "Java"
@@ -567,7 +571,7 @@ database's own, and PostgreSQL rewrites it, so compare it within one database.
 
 `getColumnListing` returns only the names. `hasColumns` is `true` only when every name exists, ignoring case; an empty list gives `true`.
 
-`getIndexListing` returns the index names in lower case, so a quoted mixed-case PostgreSQL index name is not returned as written. `hasIndex` takes an index name or a list of columns, and an optional `IndexType` (`PRIMARY` or `UNIQUE`). `UNIQUE` also matches the primary key, as in Laravel. For example:
+`getIndexListing` returns the index names in lower case, so a quoted mixed-case PostgreSQL index name is not returned as written. `hasIndex` takes an index name or a list of columns, and an optional `IndexType` (`PRIMARY` or `UNIQUE`). `UNIQUE` also matches the primary key. For example:
 
 - A name is compared ignoring case.
 - A column list must match the index's columns in the same order, ignoring case.
@@ -598,10 +602,10 @@ database's own, and PostgreSQL rewrites it, so compare it within one database.
     schema.dropAllTables()
     ```
 
-`TableInfo` and `ViewInfo` are immutable values with `name()` and `schema()`. Internal tables are not listed: `sqlite_` tables, `android_metadata` and FTS shadow tables on SQLite and Android, and `spatial_ref_sys` on PostgreSQL. The listing returns real table names, including the connection's table prefix, as Laravel does. On SQLite older than 3.37, FTS3-5 and R-Tree shadow tables are hidden too.
+`TableInfo` and `ViewInfo` are immutable values with `name()` and `schema()`. Internal tables are not listed: `sqlite_` tables, `android_metadata`, `room_master_table` and FTS shadow tables on SQLite and Android, and `spatial_ref_sys` on PostgreSQL. The listing returns real table names, including the connection's table prefix. On SQLite older than 3.37, FTS3-5 and R-Tree shadow tables are hidden too.
 
 - **PostgreSQL:** the tables of the schemas in `search_path`, dropped with one `drop table ... cascade` statement. `spatial_ref_sys` is kept. With nothing to drop, no statement runs. Types, sequences and functions are not dropped.
-- **SQLite and Android:** each table is dropped, children first, so foreign keys do not block the drop. FTS shadow tables are skipped, and `android_metadata` is kept.
+- **SQLite and Android:** each table is dropped, children first, so foreign keys do not block the drop. FTS shadow tables are skipped, and `android_metadata` and `room_master_table` are kept.
 
 `Migrator.fresh()` uses these calls: see [Migrations](migrations.md#start-from-scratch).
 

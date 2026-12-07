@@ -1,3 +1,7 @@
+---
+description: Write schema changes as Java migration classes with up and optional down steps, and learn how Diwan Database tracks which migrations ran and in which batch.
+---
+
 # Migrations
 
 A migration is one schema change, written as a Java class with an `up` step and an optional `down`
@@ -542,8 +546,6 @@ Two caveats apply:
   `threadBoundTransactions(false)` the writes leave the migration's transaction, so they no longer
   commit or roll back with its record.
 
-Next: [Models](models.md), [Errors and exceptions](errors.md).
-
 ## Method reference
 
 Public methods that the sections above do not cover, one row per method name (overloads share a row).
@@ -551,3 +553,5 @@ Public methods that the sections above do not cover, one row per method name (ov
 | Method | On | What it does | Example |
 |---|---|---|---|
 | `repository` | `Migrator` | Returns the repository of the migrations table on the default connection. | `migrator.repository()` |
+
+Next: [Models](models.md), [Errors and exceptions](errors.md).

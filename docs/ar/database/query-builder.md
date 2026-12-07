@@ -1,8 +1,12 @@
+---
+description: "قراءة الصفوف وكتابتها في Diwan Database بسلسلة دوال في query builder، مع ربط كل قيمة كـ parameter لحماية الاستعلامات."
+---
+
 # Query builder
 
 الـ query builder (باني الاستعلامات) يقرأ الصفوف ويكتبها عبر سلسلة من استدعاءات الدوال. كل قيمة تمررها تُربط كـ parameter، فلا يضع الـ builder بياناتك داخل نص SQL أبدًا.
 
-## الحصول على builder
+## الحصول على builder { #get-a-builder }
 
 اطلب `QueryFactory` من الـ `DatabaseManager`. يُبنى من إعداد الاتصال، فلا يذكر كودك أي صنف driver، وتغيير قاعدة البيانات تغيير في الإعداد فقط. استدعِ `table(...)` عليه لتبدأ استعلامًا.
 
@@ -44,7 +48,7 @@
 
 داخل transaction (معاملة) استدعِ `query.on(c)` حتى يعمل العمل على المعاملة، كما في مثال row locks أدناه. وعلى Android راجع [Android](android.md).
 
-## الاختيار والتصفية
+## الاختيار والتصفية { #select-and-filter }
 
 === "Java"
 
@@ -84,13 +88,13 @@
     val any = query.table("orders").where("status", "open").exists()
     ```
 
-`get()` تعيد [`Rows`](#صفوف-النتيجة). من المرشحات الأخرى `whereBetween` و`whereLike` و`whereContains` (انظر أدناه) و`whereColumn` و`whereAny` و`whereAll` و`whereNone`، والشروط المجمعة بـ `where(q -> ...)`، و`groupBy` مع `having`. الدالتان `toSql()` و`getBindings()` تعرضان ما سينفذه الـ builder.
+`get()` تعيد [`Rows`](#result-rows). من المرشحات الأخرى `whereBetween` و`whereLike` و`whereContains` (انظر أدناه) و`whereColumn` و`whereAny` و`whereAll` و`whereNone`، والشروط المجمعة بـ `where(q -> ...)`، و`groupBy` مع `having`. الدالتان `toSql()` و`getBindings()` تعرضان ما سينفذه الـ builder.
 
-الدالة `where(column, operator, value)` تقبل عوامل المقارنة (operators) في الـ builder (`=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`ilike` وغيرها) وعوامل الـ grammar (قواعد توليد SQL) الخاصة بها. العامل المجهول يُعامل كأنه القيمة، فـ `where("total", "=>", 10)` يقارن `total` بالنص `=>`، كما في Laravel.
+الدالة `where(column, operator, value)` تقبل عوامل المقارنة (operators) في الـ builder (`=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`ilike` وغيرها) وعوامل الـ grammar (قواعد توليد SQL) الخاصة بها. العامل المجهول يُعامل كأنه القيمة، فـ `where("total", "=>", 10)` يقارن `total` بالنص `=>`.
 
-### القوائم الفارغة
+### القوائم الفارغة { #empty-lists }
 
-قائمة `whereIn` الفارغة لا تطابق أي صف (`0 = 1`). وقائمة `whereNotIn` الفارغة تطابق كل الصفوف (`1 = 1`)، كما في Laravel. هذا هو الجواب الصحيح لـ «كل صف عدا لا شيء»، لكنه في delete يحذف كل ما تختاره الشروط الأخرى. تأكد أن القائمة الفارغة تعني «لا شيء» فعلًا وليس «لم تُحمَّل»:
+قائمة `whereIn` الفارغة لا تطابق أي صف (`0 = 1`). وقائمة `whereNotIn` الفارغة تطابق كل الصفوف (`1 = 1`). هذا هو الجواب الصحيح لـ «كل صف عدا لا شيء»، لكنه في delete يحذف كل ما تختاره الشروط الأخرى. تأكد أن القائمة الفارغة تعني «لا شيء» فعلًا وليس «لم تُحمَّل»:
 
 === "Java"
 
@@ -108,7 +112,7 @@
 
 دوال التاريخ (`whereDate` و`whereMonth` وغيرهما) مخصصة لأعمدة التاريخ النصية. مع أعمدة الـ instant (لحظة زمنية) استخدم `whereInstantBetween(column, from, to)`.
 
-### قيم الصف (Row values)
+### قيم الصف (Row values) { #row-values }
 
 `whereRowValues(columns, operator, values)` تقارن صفًا من الأعمدة بصف من القيم، و`orWhereRowValues` تربطها بـ OR. وهي مناسبة لمقارنات keyset (الترقيم بمفتاح الموضع). والـ builder الخاص بالنماذج فيه الدالتان أيضًا.
 
@@ -127,7 +131,7 @@
     posts.query().whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()   // on a model
     ```
 
-## صفوف النتيجة
+## صفوف النتيجة { #result-rows }
 
 تعيد `get()` كائن `Rows`، وتعيد `first()` و`find(id)` كائن `Optional<Row>`. الـ `Row` صف نتيجة واحد للقراءة فقط
 بدوال جلب مُنمَّطة (typed getters):
@@ -173,8 +177,11 @@
   `NUMERIC` بلا كسر، أيًّا كان الصنف الذي أعاده الـ driver. القيمة التي لا تتسع ترمي `ArithmeticException`،
   والقيمة من نوع آخر (نص يُقرأ بـ `getLong`) ترمي `IllegalArgumentException`. تذكر الرسائل اسم العمود وأنواع Java، ولا تذكر القيمة أبدًا.
 - `get(column)` تعيد القيمة الخام، و`get(column, Class)` تقرؤها بذلك النوع.
-- الـ `Rows` هي `EnumerableList<Row>`: قائمة `List` للقراءة فقط وهي أيضًا `Enumerable`. تعيد `pluck(column)` و`Rows.values(column)`
-  كائن `EnumerableList<Object>`.
+- الـ `Rows` هي `EnumerableList<Row>`: قائمة `List<Row>` للقراءة فقط وهي أيضًا `Enumerable<Row>`. دوالها المساعدة هي
+  `values(column)` (عمود واحد من كل الصفوف) و`keyed(keyColumn, valueColumn)` (خريطة من عمود إلى آخر)
+  و`toMaps()` و`toList()` و`toSet()` و`toMap(key)` و`groupBy(key)` و`stream()` و`count()`. تعيد `pluck(column)` و`values(column)`
+  كائن `EnumerableList<Object>`. النتائج غير قابلة للتعديل، وأي تغيير عبر القائمة يرمي `UnsupportedOperationException`.
+- `Row.of(map)` و`Rows.of(list)` تبنيانهما من خرائط عادية، وهذا يناسب الاختبارات.
 - تعيد `Enumerable.findFirst()` أول عنصر داخل `Optional`. وتكون فارغة حين لا يوجد عنصر، وكذلك حين يكون العنصر الأول `null`.
 - في Kotlin، لـ `Rows` و`ModelCollection` وقوائم `pluck` و`values` و`modelKeys` دالة `count()` خاصة بها تعيد `Long`
   (دالة الصنف نفسه تُستعمل قبل الدالة القياسية). استعمل `size` للحصول على `Int`.
@@ -205,13 +212,8 @@
         val all = cursor.toList()   // the single read
     }
     ```
-- `Rows` قائمة `List<Row>` للقراءة فقط مع ثلاث دوال مساعدة: `values(column)` (عمود واحد من كل الصفوف)
-  و`keyed(keyColumn, valueColumn)` (خريطة من عمود إلى آخر) و`toMaps()`. أي تغيير عبر القائمة يرمي `UnsupportedOperationException`.
-- `Rows` أيضًا `Enumerable<Row>`: فيها `toList()` و`toSet()` و`toMap(key)` و`groupBy(key)` و`stream()` و`count()`.
-  والنتائج غير قابلة للتعديل.
-- `Row.of(map)` و`Rows.of(list)` تبنيانهما من خرائط عادية، وهذا يناسب الاختبارات.
 
-## البحث في مدخلات المستخدم
+## البحث في مدخلات المستخدم { #searching-user-input }
 
 الدوال `whereContains` و`whereStartsWith` و`whereEndsWith` تجد نصًا كتبه المستخدم. وهي تعامل النص دائمًا كما هو حرفيًا: الرموز `%` و`_` و`!` تطابق نفسها، ولا تعمل أبدًا كرموز بدل (wildcards).
 
@@ -255,9 +257,9 @@
 - لا تستعمل SQLite فهرسًا مع `LIKE` ومعها جملة `ESCAPE`. أما `whereStartsWith` الحساسة لحالة الأحرف فتستعمل `GLOB` بدلها، ويمكنها استعمال فهرس على عمود بترتيب (collation) `BINARY`.
 - في PostgreSQL يمكن لـ `whereStartsWith` الحساسة لحالة الأحرف استعمال فهرس `text_pattern_ops` على عمود نصي. أما `ilike` فلا يمكنها استعمال فهرس B-tree عادي؛ وفي جدول كبير يخدم فهرس GIN من `pg_trgm` (`create index ... using gin (col gin_trgm_ops)`) البحث بالاحتواء والبداية والنهاية في الحالتين. ويُقارَن العمود بصيغة `col::text`، لذلك لا يطابق فهرسٌ على عمود غير نصي.
 
-### whereLike تبقى خامًا
+### whereLike تبقى خامًا { #wherelike-stays-raw }
 
-تعمل `whereLike` كما في Laravel: النمط صيغة LIKE خام، فـ `%` و`_` رموز بدل ولا يُهرَّب شيء. استعملها للأنماط التي تكتبها بنفسك. لا تمرّر مدخلات المستخدم إلى `whereLike`، حتى مع إضافة `%` حولها. استعمل لذلك `whereContains` أو `whereStartsWith` أو `whereEndsWith`.
+في `whereLike` النمط صيغة LIKE خام، فـ `%` و`_` رموز بدل ولا يُهرَّب شيء. استعملها للأنماط التي تكتبها بنفسك. لا تمرّر مدخلات المستخدم إلى `whereLike`، حتى مع إضافة `%` حولها. استعمل لذلك `whereContains` أو `whereStartsWith` أو `whereEndsWith`.
 
 === "Java"
 
@@ -271,7 +273,7 @@
     query.table("users").whereLike("name", "A%")   // names that start with A, as written
     ```
 
-## الربط والاستعلامات الفرعية والاتحاد
+## الربط والاستعلامات الفرعية والاتحاد { #joins-subqueries-and-unions }
 
 === "Java"
 
@@ -311,7 +313,7 @@
 
 يُنسخ الاستعلام الفرعي عند إرفاقه، فتغييره لاحقًا لا يغير الاستعلام الخارجي. الـ right join يحتاج SQLite بالإصدار 3.39 أو أحدث، وهو ما يأتي مع Android 14 (API 34) وما بعده. إصدارات SQLite الأقدم على Android تُرجع خطأها الخاص في صورة `QueryException`.
 
-## الدوال التجميعية
+## الدوال التجميعية { #aggregates }
 
 === "Java"
 
@@ -331,9 +333,9 @@
     val mean = query.table("orders").avg("total")
     ```
 
-### مجاميع decimal الدقيقة
+### مجاميع decimal الدقيقة { #exact-decimal-sums }
 
-ترجع `sum` قيمة `Number`. وللمال استعمل `sumDecimal` التي ترجع `BigDecimal` بالـ scale الذي تعطيه:
+ترجع `sum` قيمة `Number`. وحين يجب ألا يُقرَّب المجموع استعمل `sumDecimal` التي ترجع `BigDecimal` بالـ scale الذي تعطيه:
 
 === "Java"
 
@@ -354,7 +356,7 @@
 - غياب الصفوف يعطي صفرًا بالـ scale (`0.00`).
 - للـ Eloquent builder الدوال نفسها عبر `query()`.
 
-## الإدراج والتحديث والحذف
+## الإدراج والتحديث والحذف { #insert-update-and-delete }
 
 === "Java"
 
@@ -413,11 +415,11 @@
     query.restartIdentities(listOf("users", "posts"))
     ```
 
-يأخذ الإدراج التالي الـ id الذي يلي أعلى id مُثبَّت، أو قيمة البداية لجدول فارغ. لا يتراجع PostgreSQL عن تغيير العدّاد أبدًا، فيبقى الضبط حتى لو أُلغيت المعاملة المحيطة. القائمة الفارغة لا تنفذ شيئًا، والاسم null أو الفارغ يرمي استثناء. لا يُرسل شيئًا إلا PostgreSQL، ويحتاج إلى الإصدار 10 أو أحدث؛ أما SQLite وAndroid فلا تفعلان شيئًا، لأن عدّادهما يتراجع مع الصفوف. الـ sequence الذي لا يملكه أي عمود من الجداول يُترك كما هو. الصفوف لا تُمسّ. استدعِه فقط حين لا تكتب جلسة أخرى في الجداول: قد يتحرك العدّاد إلى ما دون id تحمله معاملة أخرى مفتوحة، فتفشل تلك المعاملة بتكرار المفتاح. للاختبارات انظر [الاختبار](testing.md).
+يأخذ الإدراج التالي الـ id الذي يلي أعلى id مُثبَّت، أو قيمة البداية لجدول فارغ. لا يتراجع PostgreSQL عن تغيير العدّاد أبدًا، فيبقى الضبط حتى لو أُلغيت المعاملة المحيطة. القائمة الفارغة لا تنفذ شيئًا، والاسم null أو الفارغ يرمي استثناء. لا يُرسل شيئًا إلا PostgreSQL، ويحتاج إلى الإصدار 10 أو أحدث؛ أما SQLite وAndroid فلا تفعلان شيئًا، لأن عدّادهما يتراجع مع الصفوف. الـ sequence الذي لا يملكه أي عمود من الجداول يُترك كما هو. الصفوف لا تُمسّ. استدعِه فقط حين لا تكتب جلسة أخرى في الجداول: قد يتحرك العدّاد إلى ما دون id تحمله معاملة أخرى مفتوحة، فتفشل تلك المعاملة بتكرار المفتاح. للاختبارات انظر [الاختبار](testing.md#restart-identities).
 
 يجوز أن يربط التحديث أو الحذف جداول أخرى. على SQLite هذا يتطلب جدولًا له rowid. الكتابة تحتاج جدولًا، لا استعلامًا فرعيًا ولا `from` خامًا.
 
-### insertOrIgnore وupsert وupdateOrInsert
+### insertOrIgnore وupsert وupdateOrInsert { #insertorignore-upsert-and-updateorinsert }
 
 === "Java"
 
@@ -444,11 +446,11 @@
 - `insertOrIgnore` تعيد عدد الصفوف التي أُدرجت. على SQLite تتخطى أيضًا الصف الذي يخالف قيد `not null` أو `check`، لا قيد الفرادة فقط.
 - `upsert` تحتاج unique index (فهرس فرادة) على الأعمدة الموجودة في `uniqueBy` تمامًا، وإلا ترفضها قاعدة البيانات. وتحتاج SQLite 3.24 أو أحدث (Android API 30 فما فوق). الإصدارات الأقدم ترمي `UnsupportedOperationException` قبل تنفيذ أي SQL.
 - إذا كان في الدفعة صفان بنفس مفتاح الفرادة، تطبقهما SQLite بالترتيب فيفوز الأخير. أما PostgreSQL فترفض الجملة. أزل التكرار قبل الإرسال.
-- قائمة تحديث فارغة تترك الصف المتعارض كما هو. Laravel تنفذ هنا insert عاديًا يفشل.
+- قائمة تحديث فارغة تترك الصف المتعارض كما هو.
 - `updateOrInsert` تقرأ ثم تكتب، فهي ليست atomic (ذرّي). قد يدرج مستدعيان معًا. استخدم `upsert` على unique index حين يهمك ذلك.
 - `insertOrIgnore` و`upsert` ترسلان كل الصفوف في جملة واحدة. حاصل ضرب الصفوف في الأعمدة يجب أن يبقى تحت حد الـ bindings في الـ driver (مشغّل): 999 على SQLite قبل 3.32، و32766 على SQLite من 3.32، و65535 على PostgreSQL. قسّم الدفعات الأكبر بنفسك، داخل transaction (معاملة) إذا كان يجب أن تنجح معًا.
 
-## Row locks (أقفال الصفوف)
+## Row locks (أقفال الصفوف) { #row-locks }
 
 === "Java"
 
@@ -472,13 +474,13 @@
     }
     ```
 
-`lockForUpdate()` و`sharedLock()` اختصاران لـ `lock(LockStrength.UPDATE)` و`lock(LockStrength.SHARE)`. لا يوجد قفل بنص خام كما في Laravel.
+`lockForUpdate()` و`sharedLock()` اختصاران لـ `lock(LockStrength.UPDATE)` و`lock(LockStrength.SHARE)`. لا يوجد قفل بنص خام.
 
 - يحتاج select المقفول على PostgreSQL إلى transaction، ويرمي `IllegalStateException` خارجها. نفّذ الاستعلام على الاتصال الذي يعطيك إياه callback (دالة يستدعيها النظام) الدالة `transaction(...)`.
 - SQLite لا تدعم أقفال الصفوف. كل قوة قفل (`UPDATE` و`SHARE` و`NO_KEY_UPDATE` و`KEY_SHARE`) لا تكتب شيئًا هناك: SQLite تقفل قاعدة البيانات كلها، وعند أول كتابة في الـ transaction فقط. و`NOWAIT` و`SKIP_LOCKED` ترميان `UnsupportedOperationException`. الكود الذي يعتمد على القفل للاستبعاد المتبادل آمن على PostgreSQL فقط.
 - الدوال التجميعية و`exists` وعدّاد `paginate` تهمل القفل. والـ union مع قفل مرفوض.
 
-### قفل بمدة (timed lock)
+### قفل بمدة (timed lock) { #timed-lock }
 
 === "Java"
 
@@ -507,7 +509,7 @@
 - على cursor مقفول يسري الحد أثناء فتح الـ cursor فقط. والجلبات اللاحقة بلا حد.
 - حد الجملة أقوى من `lockWait` للـ transaction ومن مفتاح الإعداد `lock_wait`. انظر [الاتصالات](connections.md#lock-wait).
 
-## Pagination (ترقيم الصفحات)
+## Pagination (ترقيم الصفحات) { #pagination }
 
 === "Java"
 
@@ -519,8 +521,10 @@
 
     CursorPage first = query.table("orders").orderByDesc("created_at").orderBy("id").cursorPaginate(20);
     String token = first.nextCursor().map(Cursor::encode).orElse(null);           // send to the client
-    CursorPage next = query.table("orders").orderByDesc("created_at").orderBy("id")
-            .cursorPaginate(20, Cursor.decode(token));
+    if (token != null) {                                                          // null on the last page
+        CursorPage next = query.table("orders").orderByDesc("created_at").orderBy("id")
+                .cursorPaginate(20, Cursor.decode(token));
+    }
     ```
 
 === "Kotlin"
@@ -533,11 +537,17 @@
 
     val first = query.table("orders").orderByDesc("created_at").orderBy("id").cursorPaginate(20)
     val token = first.nextCursor().map { it.encode() }.orElse(null)   // send to the client
-    val next = query.table("orders").orderByDesc("created_at").orderBy("id")
-        .cursorPaginate(20, Cursor.decode(token))
+    if (token != null) {   // null on the last page
+        val next = query.table("orders").orderByDesc("created_at").orderBy("id")
+            .cursorPaginate(20, Cursor.decode(token))
+    }
     ```
 
 `cursorPaginate` تحتاج `orderBy`، ويفضل أن ترتب بأعمدة لا تحمل null أبدًا، لأن null قد يجعلها تتخطى صفوفًا. مع عمودي ترتيب أو أكثر ومع وجود cursor، يُضاف قيد بسيط على العمود الأول ليستطيع قاعدة البيانات استخدام فهرس في الصفحات العميقة؛ ولا يطابق صفوفًا إضافية. رموز الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) غير موقّعة. الرمز المزوّر لا يستطيع حقن SQL، لكنه يستطيع طلب أي صفوف يسمح بها الاستعلام أصلًا.
+
+الرمز نص آمن للاستخدام في URL. تعامل معه كقيمة معتمة: أعده كما استلمته. سطره الأول يحدد الاتجاه (`d=next` أو `d=prev`)، ولا يوجد سطر للإصدار. الرمز التالف أو الطويل جدًا أو الذي بلا اتجاه يجعل `Cursor.decode` ترمي `IllegalArgumentException`.
+
+جلسة الـ cursor المحتجزة تعمل على thread واحد. ما دام cursor مفتوحًا على جلسة، يفشل أي statement آخر على تلك الجلسة بـ `IllegalStateException`، وفتح cursor ثانٍ عليها يفشل بالطريقة نفسها. لا تستعمل جلسة محتجزة واحدة من threads اثنين في وقت واحد؛ أعطِ كل thread جلسته.
 
 قيمة الـ cursor قد تكون `null` أو نصًا أو عددًا أو قيمة منطقية أو `UUID` أو `Instant` أو `LocalDate` أو `LocalTime` أو `LocalDateTime` أو `OffsetDateTime` أو `OffsetTime`، فيصلح عمود `timetz` في PostgreSQL عمودَ ترتيب.
 
@@ -563,7 +573,7 @@
 
 أسماء الأعمدة والاتجاه تُقتبس كمعرّفات ولا تُربط كقيم، فبناء allowlist (قائمة مسموحة) مسؤوليتك.
 
-## قراءة الجداول الكبيرة
+## قراءة الجداول الكبيرة { #reading-large-tables }
 
 === "Java"
 
@@ -633,7 +643,7 @@
 
 على Android يعمل الـ cursor على الـ thread (خيط تنفيذ) الذي فتحه فقط.
 
-## التعبيرات الخام (Raw expressions)
+## التعبيرات الخام (Raw expressions) { #raw-expressions }
 
 الدوال `selectRaw` و`whereRaw` و`orderByRaw` و`groupByRaw` و`havingRaw` و`fromRaw` و`Expression.raw` تكتب SQL كما تعطيها تمامًا. ضع القيم في قائمة الـ bindings، لا في النص.
 
@@ -653,16 +663,16 @@
 
 ابنِ الـ SQL الخام من ثوابت. نص الـ SQL نفسه يجب ألا يأتي من مدخلات المستخدم أبدًا.
 
-التالي: [Schema builder](schema.md)، [Models](models.md)، [الاختلافات عن Laravel](differences.md).
+التالي: [Schema builder](schema.md)، [Models](models.md).
 
-## مرجع الدوال
+## مرجع الدوال { #method-reference }
 
 الدوال العامة التي لا تغطيها الأقسام السابقة، بصف واحد لكل اسم دالة (الـ overloads في صف واحد).
 
 | الدالة | على | ماذا تفعل | مثال |
 |---|---|---|---|
-| `addBinding` `addBindings` `setBindings` `getRawBindings` | `Builder` | تقرأ القيم المربوطة (bindings) حسب الـ bucket (مثل `select` و`where` و`having`) أو تغيّرها. `addBinding` و`addBindings` تضيفان، و`setBindings` تستبدل bucket كاملًا، و`getRawBindings` تعيد كل الـ buckets. | `q.addBinding("where", 5)` |
-| `addSelect` `selectSub` | `Builder` | تضيف إلى قائمة الأعمدة المختارة: استعلامًا فرعيًا بـ alias (`addSelect` و`selectSub`) أو تعبيرًا خامًا (`selectRaw`). | `q.selectSub(sub, "post_count")` |
+| `addBinding` `addBindings` `setBindings` `getRawBindings` | `Builder` | تقرأ القيم المربوطة (bindings) حسب الـ bucket، وهو قيمة `BindingType` (`SELECT` و`FROM` و`JOIN` و`WHERE` و`GROUP_BY` و`HAVING` و`ORDER` و`UNION` و`UNION_ORDER`) أو تغيّرها. `addBinding` و`addBindings` تضيفان، و`setBindings` تستبدل bucket كاملًا، و`getRawBindings` تعيد `Map<BindingType, List<Object>>` بكل الـ buckets. | `q.addBinding(5, BindingType.WHERE)` |
+| `addSelect` `selectSub` | `Builder` | تضيف إلى قائمة الأعمدة المختارة: أعمدة عادية (`addSelect(columns...)`) أو استعلامًا فرعيًا بـ alias، والـ alias أولًا في `addSelect(as, query)` وأخيرًا في `selectSub(query, as)`. | `q.selectSub(sub, "post_count")` |
 | `distinct` | `Builder` | تجعل الاستعلام يعيد الصفوف المختلفة فقط. | `q.distinct().select("city")` |
 | `average` `min` | `Builder` | `average` اسم بديل لـ `avg`. و`min` تعيد أصغر قيمة في عمود. | `q.min("price")` |
 | `first` | `Builder` | تنفّذ الاستعلام بحد صف واحد على نسخة منه، وتعيد ذلك الصف. | `q.where("id", 1).first()` |
@@ -671,7 +681,7 @@
 | `chunkByIdDesc` `lazyByIdDesc` | `Builder` | تقرآن صفحات الـ id من الأعلى إلى الأدنى، بـ callback (`chunkByIdDesc`) أو بـ iterable كسول (`lazyByIdDesc`). | انظر «قراءة الجداول الكبيرة» |
 | `forPage` `forPageAfterId` `forPageBeforeId` | `Builder` | تختار صفحة من الصفوف. `forPage` بـ offset وlimit، و`forPageAfterId` تأخذ الـ ids الأكبر من آخر id (الأصغر أولًا)، و`forPageBeforeId` تأخذ الأصغر منه (الأكبر أولًا). | `q.forPage(2, 15)` |
 | `getCountForPagination` | `Builder` | تعدّ الصفوف التي تعرضها كل الصفحات معًا، على نسخة فلا يتغيّر الـ builder. | انظر «Pagination (ترقيم الصفحات)» |
-| `crossJoin` `crossJoinSub` `leftJoin` `leftJoinWhere` `rightJoin` `rightJoinSub` `rightJoinWhere` `joinSub` `joinWhere` | `Builder` | صيغ ربط إضافية: `crossJoin` بلا شروط، و`leftJoin` و`rightJoin` على عمودين، وصيغ `...Sub` على استعلام فرعي، وصيغ `...Where` تقارن عمودًا بقيمة مربوطة. | `q.leftJoin("posts", "users.id", "posts.user_id")` |
+| `crossJoin` `crossJoinSub` `leftJoin` `leftJoinWhere` `rightJoin` `rightJoinSub` `rightJoinWhere` `joinSub` `joinWhere` | `Builder` | صيغ ربط إضافية: `crossJoin` بلا شروط، و`leftJoin` و`rightJoin` على عمودين، وصيغ `...Sub` على استعلام فرعي، وصيغ `...Where` تقارن عمودًا بقيمة مربوطة. | `q.leftJoin("posts", "users.id", "=", "posts.user_id")` |
 | `fromSub` `getFrom` | `Builder` | `fromSub` تقرأ من استعلام فرعي بـ alias. و`getFrom` تعيد الجدول. | `q.fromSub(sub, "recent")` |
 | `unionAll` | `Builder` | تضم استعلامًا بـ `union all` الذي يُبقي الصفوف المكررة. | انظر «الربط والاستعلامات الفرعية والاتحاد» |
 | `hasJoins` `newQuery` | `Builder`, `JoinClause` | `hasJoins` تخبر هل في الاستعلام joins. و`newQuery` تعيد builder جديدًا فارغًا على نفس الاتصال والـ grammar والـ processor. | `q.newQuery().table("posts")` |
@@ -689,9 +699,9 @@
 | `whereNull` `orWhereNull` | `Builder`, `JoinClause` | شرط أن كل عمود قيمته null (`orWhereNull` تربطه بـ OR). | `q.whereNull("deleted_at")` |
 | `whereNotNull` `orWhereNotNull` | `Builder` | شرط أن كل عمود قيمته ليست null (`orWhereNotNull` تربطه بـ OR). | `q.whereNotNull("email")` |
 | `whereNotIn` `orWhereIn` `orWhereNotIn` | `Builder` | شروط IN وNOT IN، هنا على صفوف استعلام فرعي، مع صيغ `or`. | `q.orWhereIn("id", sub)` |
-| `whereNotBetween` `orWhereBetween` `orWhereNotBetween` | `Builder` | شروط BETWEEN وNOT BETWEEN لزوج من القيم، مع صيغ `or`. | `q.whereNotBetween("age", 18, 65)` |
-| `whereBetweenColumns` `whereNotBetweenColumns` `orWhereBetweenColumns` `orWhereNotBetweenColumns` | `Builder` | عمود يقع (أو لا يقع) بين عمودين آخرين، مع صيغ `or`. | `q.whereBetweenColumns("price", "min", "max")` |
-| `whereValueBetween` `whereValueNotBetween` `orWhereValueBetween` `orWhereValueNotBetween` | `Builder` | قيمة تقع (أو لا تقع) بين عمودين، مع صيغ `or`. | `q.whereValueBetween(5, "low", "high")` |
+| `whereNotBetween` `orWhereBetween` `orWhereNotBetween` | `Builder` | شروط BETWEEN وNOT BETWEEN لزوج من القيم، مع صيغ `or`. | `q.whereNotBetween("age", List.of(18, 65))` |
+| `whereBetweenColumns` `whereNotBetweenColumns` `orWhereBetweenColumns` `orWhereNotBetweenColumns` | `Builder` | عمود يقع (أو لا يقع) بين عمودين آخرين، مع صيغ `or`. | `q.whereBetweenColumns("price", List.of("min", "max"))` |
+| `whereValueBetween` `whereValueNotBetween` `orWhereValueBetween` `orWhereValueNotBetween` | `Builder` | قيمة تقع (أو لا تقع) بين عمودين، مع صيغ `or`. | `q.whereValueBetween(5, List.of("low", "high"))` |
 | `orWhereColumn` | `Builder` | تقارن عمودين بالمساواة (تربطها `orWhereColumn` بـ OR). | `q.orWhereColumn("a", "b")` |
 | `whereNotExists` `orWhereExists` `orWhereNotExists` | `Builder` | شروط EXISTS وNOT EXISTS على استعلام فرعي، مع صيغ `or`. | `q.whereNotExists(sub -> ...)` |
 | `whereNotLike` `orWhereLike` `orWhereNotLike` | `Builder` | شروط LIKE وNOT LIKE غير حساسة لحالة الأحرف، مع صيغ `or`. | `q.whereNotLike("name", "a%")` |
@@ -707,10 +717,14 @@
 | `on` `orOn` | `JoinClause` | داخل join، تضيف شرطًا يقارن عمودين بالمساواة (`orOn` تربطه بـ OR). | `join.on("a.id", "b.a_id")` |
 | `getTable` `getType` | `JoinClause` | على `JoinClause`، تعيدان الجدول المربوط ونوع الـ join. | `join.getType()` |
 | `close` `isClosed` | `QueryCursor` | `close` تحرّر الـ statement وكل ما يحمله الـ cursor (والاستدعاء الثاني لا يفعل شيئًا)، و`isClosed` تخبر هل أُغلق الـ cursor. | `try (var c = q.cursor()) { ... }` |
-| `currentPage` `lastPage` `perPage` `items` | `LengthAwarePage`, `SimplePage`, `CursorPage` | تقرأ كائن الصفحة: رقم الصفحة بدءًا من 1، ورقم الصفحة الأخيرة (1 إن لم يطابق صف)، وحجم الصفحة، والصفوف. | `page.items()` |
+| `items` `perPage` | `LengthAwarePage`, `SimplePage`, `CursorPage` | تقرأ كائن الصفحة: الصفوف وحجم الصفحة. | `page.items()` |
+| `currentPage` | `LengthAwarePage`, `SimplePage` | رقم الصفحة بدءًا من 1. | `page.currentPage()` |
+| `lastPage` `total` | `LengthAwarePage` | رقم الصفحة الأخيرة (1 إن لم يطابق صف)، والعدد الكلي للصفوف. | `page.lastPage()` |
+| `hasMorePages` | `LengthAwarePage`, `SimplePage` | تخبر هل تأتي صفحة بعد هذه. | `page.hasMorePages()` |
+| `nextCursor` | `CursorPage` | تعيد cursor الصفحة التي بعد هذه، داخل `Optional`. | `page.nextCursor()` |
 | `previousCursor` | `CursorPage` | تعيد cursor الصفحة التي قبل هذه. | `page.previousCursor()` |
 | `encode` | `Cursor` | تكتب الـ cursor نصًا صالحًا للـ URL (base64url بلا padding). | `cursor.encode()` |
 | `parameter` `parameters` | `Cursor` | تعيد قيمة عمود ترتيب واحد، أو كل قيم الترتيب في الـ cursor. | `cursor.parameter("id")` |
 | `pointsToNextItems` `pointsToPreviousItems` | `Cursor` | تخبران هل يقود الـ cursor إلى الصفوف بعد موضعه أو قبله. | `cursor.pointsToNextItems()` |
 | `toString` `equals` `hashCode` | `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` | نص ومساواة وhash قياسية لقيم الصفحات والـ cursors. | - |
-| `on` | `QueryFactory` | تعيد هذا الـ factory مربوطًا باتصال آخر لقاعدة البيانات نفسها، مثل الاتصال الذي تعطيك إياه المعاملة. وترمي `IllegalArgumentException` مع نوع آخر من قواعد البيانات. | `query.on(tx)` |
+| `on` | `QueryFactory` | تعيد هذا الـ factory مربوطًا باتصال آخر لقاعدة البيانات نفسها، مثل الاتصال الذي تعطيك إياه المعاملة. وترمي `IllegalArgumentException` مع نوع آخر من قواعد البيانات أو بادئة جداول مختلفة. | `query.on(tx)` |

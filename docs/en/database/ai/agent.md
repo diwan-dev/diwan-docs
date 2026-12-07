@@ -1,3 +1,7 @@
+---
+description: Add a Diwan Database rules block to your AGENTS.md or CLAUDE.md file so coding agents write correct Diwan code and follow the project conventions.
+---
+
 # Agent rules file
 
 Your project's coding agent reads one rules file at the start of a session: `AGENTS.md` for most agents, `CLAUDE.md` for Claude Code. Add the block below to it. It is a copy of `ai/AGENTS.md` from the code repository, so take the newest copy from there when you upgrade Diwan.
@@ -11,10 +15,10 @@ Paste the block into the file, under its own heading. Or keep a copy of `ai/AGEN
 ````markdown
 # Diwan Database rules
 
-Diwan Database (`org.aristonis:diwan-database`) is a Java port of Laravel's database layer:
-connections and transactions, query builder, schema builder, migrations, and Eloquent-style models.
+Diwan Database (`org.aristonis:diwan-database`) is a database layer for Java:
+connections and transactions, query builder, schema builder, migrations, and models with relations.
 It runs on Java 17 or later and on Android 9 (API 28) or later. Databases: SQLite and PostgreSQL.
-Method names follow Laravel (`where`, `orderBy`, `firstOrCreate`). Java idioms replace PHP ones:
+Method names include `where`, `orderBy` and `firstOrCreate`. The API uses Java idioms:
 `Optional`, `java.time`, try-with-resources, unchecked exceptions.
 
 ## Entry points
@@ -74,15 +78,17 @@ Never:
 - Call `upsert` on SQLite older than 3.24 (Android API 28 and 29). It throws
   `UnsupportedOperationException`.
 - Use reflection or annotations to register models, relations or migrations. Diwan scans nothing.
-- Call the root connection from inside
-  one of its own transactions. Strict transactions refuse it with `IllegalStateException`.
+- Call the root connection from inside one of its own transactions when thread binding is off
+  (`threadBoundTransactions(false)`) or inside a `beginTransaction()` scope. Strict transactions
+  refuse it with `IllegalStateException`; with thread binding on (the default) a call inside the
+  transaction joins it.
 - Put a connection string with a password, or binding values with personal data, in logs or issues.
 
 ## Docs
 
 - Guides: https://aristonis.org/open-source/diwan-database/docs/main/home (getting started, connections, query builder,
   schema, migrations, models, relations, Android, errors, API).
-- Source and issues: https://github.com/aristonis/diwan-database (public once released).
+- Source and issues: https://github.com/aristonis/diwan-database (public).
 - Skills: the `skills/` folder next to this file.
 ````
 

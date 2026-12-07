@@ -1,3 +1,7 @@
+---
+description: Run Diwan Database on Android 9 and later through the diwan-database-android driver, with the modules to add and how it differs from the desktop setup.
+---
+
 # Android
 
 Diwan runs on Android 9 (API 28) and later through `diwan-database-android`. It is a driver over
@@ -108,6 +112,92 @@ closes the database; your app owns it.
 Without a manager, build a `Connection` with `Connection.builder().name("app").driver(AndroidSqliteDriver.of(new AppDb(context))).build()` and use `SQLiteSchema.of(connection)` and `SQLiteQuery.of(connection)`.
 
 All keys: [Configuration](configuration.md)
+
+## Adopt an existing Room database file
+
+An app that already has a database file full of user data can let Diwan use that same file. Nothing
+is copied or converted: the helper opens the file, and Diwan runs on top of it.
+
+- **The helper owns `user_version`.** Diwan passes your `SQLiteOpenHelper` through and never reads
+  or writes `user_version`, so the version number stays yours.
+- **Open the file with the same name and a version at or above the last one the file was written
+  with.** Android calls `onDowngrade` for a lower version, and the default `onDowngrade` throws.
+- **Leave `onCreate` and `onUpgrade` empty.** From now on Diwan migrations own the schema.
+- **Make the first migration a baseline.** Guard each create with `hasTable`, so the tables that are
+  already in the file stay as they are. A fresh install has none, so the migration creates them. Later
+  migrations change the schema as usual.
+
+=== "Java"
+    ```java
+    public final class AppDb extends SQLiteOpenHelper {
+        // The old file name; 7 is the version the file was last opened with.
+        AppDb(Context context) { super(context, "app.db", null, 7); }
+
+        @Override public void onConfigure(SQLiteDatabase db) {
+            db.setForeignKeyConstraintsEnabled(true);
+            db.enableWriteAheadLogging();
+        }
+        @Override public void onCreate(SQLiteDatabase db) { }
+        @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
+    }
+
+    final class Baseline extends Migration {
+        @Override public String name() { return "2026_12_01_000000_baseline"; }
+
+        @Override public void up(Schema schema) {
+            if (!schema.hasTable("notes")) {
+                schema.create("notes", table -> {
+                    table.id();
+                    table.string("title");
+                });
+            }
+        }
+        @Override public void down(Schema schema) { }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class AppDb(context: Context) : SQLiteOpenHelper(context, "app.db", null, 7) {
+        override fun onConfigure(db: SQLiteDatabase) {
+            db.setForeignKeyConstraintsEnabled(true)
+            db.enableWriteAheadLogging()
+        }
+        override fun onCreate(db: SQLiteDatabase) { }
+        override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { }
+    }
+
+    class Baseline : Migration() {
+        override fun name() = "2026_12_01_000000_baseline"
+
+        override fun up(schema: Schema) {
+            if (!schema.hasTable("notes")) {
+                schema.create("notes") { table ->
+                    table.id()
+                    table.string("title")
+                }
+            }
+        }
+        override fun down(schema: Schema) { }
+    }
+    ```
+
+Build the manager as in [Set up the driver](#set-up-the-driver) and run the migrator with
+`Baseline` in the list.
+
+### The `room_master_table` table
+
+Room keeps a bookkeeping table named `room_master_table` in its files. Diwan treats it as an
+internal table:
+
+- Leave it alone while Room can still open the file.
+- Drop it once Room is gone from the app, in a later migration.
+- The schema inspection (`getTables`) does not list it. Like `android_metadata`, names starting with
+  `sqlite_` and the shadow tables of FTS and R-Tree virtual tables, it is treated as internal.
+- `dropAllTables`, `Migrator.fresh()` and `RefreshDatabase` (which runs `Migrator.fresh()` once per test
+  run) leave it in place and drop your other tables. Drop it by name (`schema.drop("room_master_table")`)
+  once Room no longer opens the file.
+- Diwan adds its own migrations table, named `migrations` by default, to the adopted file. A Room
+  table with that name would clash.
 
 ## Threading
 

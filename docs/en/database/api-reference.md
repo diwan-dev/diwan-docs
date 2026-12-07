@@ -1,3 +1,7 @@
+---
+description: Find the Javadoc links for each Diwan Database module at version 0.5.0 and learn how to build one combined API site with search across all modules.
+---
+
 # API reference
 
 The Javadoc of each module, version 0.5.0, on javadoc.io:
@@ -23,14 +27,17 @@ All modules use the group `org.aristonis` and the version `0.5.0`. The packages 
 
 | Package | Contents |
 |---|---|
-| `org.aristonis.diwan.database` | `Connection`, `ConnectionBuilder`, `TransactionScope`, `LoggedQuery`, `QueryException`, `Row`, `Rows` |
+| `org.aristonis.diwan.database` | `Connection`, `ConnectionBuilder`, `TransactionScope`, `LoggedQuery`, `Row`, `Rows` |
 | `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `AbstractEnumerableList` |
 | `...database.driver` and `...database.jdbc` | the driver interface and the JDBC adapter |
 | `...database.schema` | `Schema`, `Blueprint`, `ColumnDefinition`, `ForeignKeyDefinition` |
 | `...database.migrations` | `Migration`, `Migrator`, `MigrationChecksum`, `MigrationResult` |
 | `...database.query` | `QueryFactory`, `Builder`, `JoinClause`, `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` |
 | `...database.manager` and `...database.config` | `DatabaseManager`, `DatabaseConfig`, config sources |
-| `...database.eloquent` | `Model`, `ModelQuery`, `EloquentBuilder`, `ModelCollection`, `ModelPage` |
+| `...database.eloquent` | `Model`, `ModelQuery`, `EloquentBuilder`, `ModelCollection` |
+| `...database.exception` | `QueryException` |
+| `...database.eloquent.page` | `ModelPage` |
+| `...database.eloquent.scope` | `Scope` |
 | `...database.eloquent.casts` | `Cast`, `Casts`, `CastMap` |
 | `...database.eloquent.json` | `JsonCodec` |
 | `...database.eloquent.relations` | `HasOne`, `HasMany`, `BelongsTo`, `BelongsToMany`, `HasManyThrough`, `MorphTo`, `Pivot`, `MorphMap` |
@@ -43,7 +50,7 @@ Classes in packages named `internal` are not part of the public API.
 |---|---|---|
 | `Row` | `org.aristonis.diwan.database` | One read-only result row: `get`, `get(column, Class)`, `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getBoolean`, `has`, `columns`, `toMap`, and `Row.of(map)`. A missing column throws `IllegalArgumentException`; SQL `NULL` reads as `null`. |
 | `Rows` | `org.aristonis.diwan.database` | A read-only `List<Row>` and an `Enumerable<Row>`: `values(column)`, `keyed(keyColumn, valueColumn)`, `toMaps()`, and `Rows.of(list)`. Returned by `get()`, `Connection.select` and the page `items()`. |
-| `Enumerable<T>` | `org.aristonis.diwan.collection` | A read-only sequence of results: `stream`, `toList`, `toSet`, `toMap(key)`, `toMap(key, value)`, `groupBy(key)`, `first`, `count`, `isEmpty`. Only `iterator()` is abstract. |
+| `Enumerable<T>` | `org.aristonis.diwan.collection` | A read-only sequence of results: `stream`, `toList`, `toSet`, `toMap(key)`, `toMap(key, value)`, `groupBy(key)`, `findFirst`, `count`, `isEmpty`. Only `iterator()` is abstract. |
 | `EnumerableList<T>` | `org.aristonis.diwan.collection` | A read-only `List<T>` that is also an `Enumerable<T>`; every change throws `UnsupportedOperationException`. `EnumerableList.of(list)` makes a read-only copy. Returned by `pluck(column)`, `Rows.values(column)` and `modelKeys()`. |
 | `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection` | The base class of read-only enumerable lists; its change methods are final, and a subclass supplies `get(int)` and `size()` (and declares `RandomAccess` itself when `get` is constant-time). `Rows` and `ModelCollection` build on it. |
 

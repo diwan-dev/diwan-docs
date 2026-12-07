@@ -1,3 +1,7 @@
+---
+description: Read and write rows in Diwan Database with the query builder, a chain of method calls that binds every value as a parameter instead of putting it into SQL.
+---
+
 # Query builder
 
 The query builder reads and writes rows through a chain of method calls. Every value you pass is
@@ -91,12 +95,12 @@ with `where(q -> ...)`, and `groupBy` with `having`. `toSql()` and `getBindings(
 
 `where(column, operator, value)` accepts the builder's operators (`=`, `<`, `>`, `<=`, `>=`, `<>`,
 `!=`, `like`, `not like`, `ilike` and others) plus the grammar's own. An unknown operator is taken
-as the value, so `where("total", "=>", 10)` compares `total` with the text `=>`, as in Laravel.
+as the value, so `where("total", "=>", 10)` compares `total` with the text `=>`.
 
 ### Empty lists
 
 An empty `whereIn` list matches no row (`0 = 1`). An empty `whereNotIn` list matches every row
-(`1 = 1`), as in Laravel. That is the right answer for "every row except none", but in a delete it
+(`1 = 1`). That is the right answer for "every row except none", but in a delete it
 removes everything the other conditions select. Make sure an empty list really means "none" and not
 "not loaded":
 
@@ -184,14 +188,12 @@ row with typed getters:
   `ArithmeticException`, and a value of another kind (a text read with `getLong`) throws
   `IllegalArgumentException`. The messages name the column and the Java types, never the value.
 - `get(column)` returns the raw value, and `get(column, Class)` reads it as that type.
-- `Rows` is a read-only `List<Row>` with three helpers: `values(column)` (one column of every row),
-  `keyed(keyColumn, valueColumn)` (a map from one column to another) and `toMaps()`. Any change through the
+- `Rows` is an `EnumerableList<Row>`: a read-only `List<Row>` that is also an `Enumerable<Row>`. Its helpers are
+  `values(column)` (one column of every row), `keyed(keyColumn, valueColumn)` (a map from one column to another),
+  `toMaps()`, `toList()`, `toSet()`, `toMap(key)`, `groupBy(key)`, `stream()` and `count()`. `pluck(column)` and
+  `values(column)` return an `EnumerableList<Object>`. The results are unmodifiable, and any change through the
   list throws `UnsupportedOperationException`.
-- `Rows` is also an `Enumerable<Row>`: `toList()`, `toSet()`, `toMap(key)`, `groupBy(key)`, `stream()` and
-  `count()`. The results are unmodifiable.
 - `Row.of(map)` and `Rows.of(list)` build them from plain maps, which suits tests.
-- `Rows` is an `EnumerableList<Row>`: a read-only `List` that is also an `Enumerable`. `pluck(column)` and
-  `Rows.values(column)` return an `EnumerableList<Object>`.
 - `Enumerable.findFirst()` returns the first element as an `Optional`. It is empty when there is no element, and
   also when the first element is `null`.
 - In Kotlin, `Rows`, `ModelCollection` and the `pluck`, `values` and `modelKeys` lists have their own `count()`,
@@ -284,7 +286,7 @@ Notes:
 
 ### whereLike stays raw
 
-`whereLike` works as in Laravel: the pattern is raw LIKE syntax, so `%` and `_` are wildcards and
+With `whereLike` the pattern is raw LIKE syntax, so `%` and `_` are wildcards and
 nothing is escaped. Use it for patterns that you write yourself. Do not pass user input to
 `whereLike`, not even with `%` added around it. Use `whereContains`, `whereStartsWith` or
 `whereEndsWith` for that.
@@ -365,7 +367,7 @@ SQLite reports its own error as a `QueryException`.
 
 ### Exact decimal sums
 
-`sum` returns a `Number`. For money, use `sumDecimal`, which returns a `BigDecimal` at the scale you give:
+`sum` returns a `Number`. When the sum must not round, use `sumDecimal`, which returns a `BigDecimal` at the scale you give:
 
 === "Java"
 
@@ -481,8 +483,7 @@ table, not a subquery or raw `from`.
   `UnsupportedOperationException` before any SQL runs.
 - With two rows that share a unique key, SQLite applies them in order and the last wins. PostgreSQL
   refuses the statement. Remove duplicates first.
-- An empty update list leaves a conflicting row as it is. Laravel runs a plain insert there, which
-  fails.
+- An empty update list leaves a conflicting row as it is.
 - `updateOrInsert` reads, then writes, so it is not atomic. Two callers can both insert. Use
   `upsert` on a unique index when that matters.
 - `insertOrIgnore` and `upsert` send all rows in one statement. Rows times columns must stay under
@@ -514,7 +515,7 @@ table, not a subquery or raw `from`.
     ```
 
 `lockForUpdate()` and `sharedLock()` are shortcuts for `lock(LockStrength.UPDATE)` and
-`lock(LockStrength.SHARE)`. There is no raw string lock as in Laravel.
+`lock(LockStrength.SHARE)`. There is no raw string lock.
 
 - PostgreSQL needs a transaction for a locked select and throws `IllegalStateException` outside one.
   Run the query on the connection the `transaction(...)` callback gives you.
@@ -566,8 +567,10 @@ table, not a subquery or raw `from`.
 
     CursorPage first = query.table("orders").orderByDesc("created_at").orderBy("id").cursorPaginate(20);
     String token = first.nextCursor().map(Cursor::encode).orElse(null);           // send to the client
-    CursorPage next = query.table("orders").orderByDesc("created_at").orderBy("id")
-            .cursorPaginate(20, Cursor.decode(token));
+    if (token != null) {                                                          // null on the last page
+        CursorPage next = query.table("orders").orderByDesc("created_at").orderBy("id")
+                .cursorPaginate(20, Cursor.decode(token));
+    }
     ```
 
 === "Kotlin"
@@ -580,13 +583,23 @@ table, not a subquery or raw `from`.
 
     val first = query.table("orders").orderByDesc("created_at").orderBy("id").cursorPaginate(20)
     val token = first.nextCursor().map { it.encode() }.orElse(null)   // send to the client
-    val next = query.table("orders").orderByDesc("created_at").orderBy("id")
-        .cursorPaginate(20, Cursor.decode(token))
+    if (token != null) {   // null on the last page
+        val next = query.table("orders").orderByDesc("created_at").orderBy("id")
+            .cursorPaginate(20, Cursor.decode(token))
+    }
     ```
 
 `cursorPaginate` needs an `orderBy` and should order by columns that are never null, since a null
 can make it skip rows. With two or more order columns and a cursor, a plain bound on the first column is added so the database can use an index on deep pages; it matches no extra rows. Cursor tokens are not signed. A forged token cannot inject SQL, but it can
 ask for any rows the query already allows.
+
+A token is URL-safe text. Keep it opaque: pass it back as you received it. Its first line gives the
+direction (`d=next` or `d=prev`), and there is no version line. A token that is malformed, too long
+or has no direction makes `Cursor.decode` throw `IllegalArgumentException`.
+
+A held cursor session is single-threaded. While a cursor is open on a session, any other statement on
+that session fails with `IllegalStateException`, and opening a second cursor there fails the same
+way. Do not use one held session from two threads at once; give each thread its own session.
 
 A cursor value can be `null`, a string, a number, a boolean, a `UUID`, an `Instant`, or a `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` or `OffsetTime`, so a PostgreSQL `timetz` column works as an order column.
 
@@ -711,7 +724,7 @@ SQL exactly as you give it. Put values in the bindings list, never in the string
 
 Build raw SQL from constants. The SQL text itself must never come from user input.
 
-Next: [Schema builder](schema.md), [Models](models.md), [Differences from Laravel](differences.md).
+Next: [Schema builder](schema.md), [Models](models.md).
 
 ## Method reference
 
@@ -719,8 +732,8 @@ Public methods that the sections above do not cover, one row per method name (ov
 
 | Method | On | What it does | Example |
 |---|---|---|---|
-| `addBinding` `addBindings` `setBindings` `getRawBindings` | `Builder` | Reads or changes the bound values by bucket (`select`, `where`, `having`, and so on). `addBinding` and `addBindings` append, `setBindings` replaces a bucket, `getRawBindings` returns all buckets. | `q.addBinding("where", 5)` |
-| `addSelect` `selectSub` | `Builder` | Adds to the select list: a subquery under an alias (`addSelect`, `selectSub`). | `q.selectSub(sub, "post_count")` |
+| `addBinding` `addBindings` `setBindings` `getRawBindings` | `Builder` | Reads or changes the bound values by bucket, a `BindingType` (`SELECT`, `FROM`, `JOIN`, `WHERE`, `GROUP_BY`, `HAVING`, `ORDER`, `UNION`, `UNION_ORDER`). `addBinding` and `addBindings` append, `setBindings` replaces a bucket, `getRawBindings` returns a `Map<BindingType, List<Object>>` of all buckets. | `q.addBinding(5, BindingType.WHERE)` |
+| `addSelect` `selectSub` | `Builder` | Adds to the select list: plain columns (`addSelect(columns...)`) or a subquery under an alias, with the alias first in `addSelect(as, query)` and last in `selectSub(query, as)`. | `q.selectSub(sub, "post_count")` |
 | `distinct` | `Builder` | Makes the query return only distinct rows. | `q.distinct().select("city")` |
 | `average` `min` | `Builder` | `average` is an alias of `avg`. `min` returns the smallest value of a column. | `q.min("price")` |
 | `first` | `Builder` | Runs the query limited to one row, on a copy, and returns that row. | `q.where("id", 1).first()` |
@@ -729,7 +742,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `chunkByIdDesc` `lazyByIdDesc` | `Builder` | Read id pages from the highest id down, as a chunk callback (`chunkByIdDesc`) or a lazy iterable (`lazyByIdDesc`). | See [Reading large tables](#reading-large-tables) |
 | `forPage` `forPageAfterId` `forPageBeforeId` | `Builder` | Select one page of rows. `forPage` uses offset and limit, `forPageAfterId` takes ids above the last one (lowest first), `forPageBeforeId` takes ids below it (highest first). | `q.forPage(2, 15)` |
 | `getCountForPagination` | `Builder` | Counts the rows all pages would show together, on a copy so the builder is unchanged. | See [Pagination](#pagination) |
-| `crossJoin` `crossJoinSub` `leftJoin` `leftJoinWhere` `rightJoin` `rightJoinSub` `rightJoinWhere` `joinSub` `joinWhere` | `Builder` | More join forms: `crossJoin` without conditions, `leftJoin` and `rightJoin` on two columns, the `...Sub` forms on a subquery, and the `...Where` forms compare a column with a bound value. | `q.leftJoin("posts", "users.id", "posts.user_id")` |
+| `crossJoin` `crossJoinSub` `leftJoin` `leftJoinWhere` `rightJoin` `rightJoinSub` `rightJoinWhere` `joinSub` `joinWhere` | `Builder` | More join forms: `crossJoin` without conditions, `leftJoin` and `rightJoin` on two columns, the `...Sub` forms on a subquery, and the `...Where` forms compare a column with a bound value. | `q.leftJoin("posts", "users.id", "=", "posts.user_id")` |
 | `fromSub` `getFrom` | `Builder` | `fromSub` reads from a subquery under an alias. `getFrom` returns the table. | `q.fromSub(sub, "recent")` |
 | `unionAll` | `Builder` | Joins a query with `union all`, which keeps duplicate rows. | See [Joins, subqueries and unions](#joins-subqueries-and-unions) |
 | `hasJoins` `newQuery` | `Builder`, `JoinClause` | `hasJoins` tells whether the query has joins. `newQuery` returns a new empty builder on the same connection, grammar and processor. | `q.newQuery().table("posts")` |
@@ -747,9 +760,9 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `whereNull` `orWhereNull` | `Builder`, `JoinClause` | Condition that each column is null (`orWhereNull` joins with OR). | `q.whereNull("deleted_at")` |
 | `whereNotNull` `orWhereNotNull` | `Builder` | Condition that each column is not null (`orWhereNotNull` joins with OR). | `q.whereNotNull("email")` |
 | `whereNotIn` `orWhereIn` `orWhereNotIn` | `Builder` | IN and NOT IN conditions, here on the rows of a subquery, with the `or` forms. | `q.orWhereIn("id", sub)` |
-| `whereNotBetween` `orWhereBetween` `orWhereNotBetween` | `Builder` | BETWEEN and NOT BETWEEN a pair of values, with the `or` forms. | `q.whereNotBetween("age", 18, 65)` |
-| `whereBetweenColumns` `whereNotBetweenColumns` `orWhereBetweenColumns` `orWhereNotBetweenColumns` | `Builder` | A column is (or is not) between two other columns, with the `or` forms. | `q.whereBetweenColumns("price", "min", "max")` |
-| `whereValueBetween` `whereValueNotBetween` `orWhereValueBetween` `orWhereValueNotBetween` | `Builder` | A value is (or is not) between two columns, with the `or` forms. | `q.whereValueBetween(5, "low", "high")` |
+| `whereNotBetween` `orWhereBetween` `orWhereNotBetween` | `Builder` | BETWEEN and NOT BETWEEN a pair of values, with the `or` forms. | `q.whereNotBetween("age", List.of(18, 65))` |
+| `whereBetweenColumns` `whereNotBetweenColumns` `orWhereBetweenColumns` `orWhereNotBetweenColumns` | `Builder` | A column is (or is not) between two other columns, with the `or` forms. | `q.whereBetweenColumns("price", List.of("min", "max"))` |
+| `whereValueBetween` `whereValueNotBetween` `orWhereValueBetween` `orWhereValueNotBetween` | `Builder` | A value is (or is not) between two columns, with the `or` forms. | `q.whereValueBetween(5, List.of("low", "high"))` |
 | `orWhereColumn` | `Builder` | Compares two columns for equality (`orWhereColumn` joins with OR). | `q.orWhereColumn("a", "b")` |
 | `whereNotExists` `orWhereExists` `orWhereNotExists` | `Builder` | Subquery EXISTS and NOT EXISTS conditions, with the `or` forms. | `q.whereNotExists(sub -> ...)` |
 | `whereNotLike` `orWhereLike` `orWhereNotLike` | `Builder` | Case-insensitive LIKE and NOT LIKE conditions, with the `or` forms. | `q.whereNotLike("name", "a%")` |
@@ -765,10 +778,14 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `on` `orOn` | `JoinClause` | Inside a join, adds a condition comparing two columns with `=` (`orOn` joins with OR). | `join.on("a.id", "b.a_id")` |
 | `getTable` `getType` | `JoinClause` | On a `JoinClause`, return the joined table and the join type. | `join.getType()` |
 | `close` `isClosed` | `QueryCursor` | Release the statement and everything the cursor holds (a second call does nothing), and tell whether the cursor is closed. | `try (var c = q.cursor()) { ... }` |
-| `currentPage` `lastPage` `perPage` `items` | `LengthAwarePage`, `SimplePage`, `CursorPage` | Read a page object: the page number from 1, the last page number (1 when no row matches), the page size, and the rows. | `page.items()` |
+| `items` `perPage` | `LengthAwarePage`, `SimplePage`, `CursorPage` | Read a page object: the rows and the page size. | `page.items()` |
+| `currentPage` | `LengthAwarePage`, `SimplePage` | The page number, from 1. | `page.currentPage()` |
+| `lastPage` `total` | `LengthAwarePage` | The last page number (1 when no row matches), and the total row count. | `page.lastPage()` |
+| `hasMorePages` | `LengthAwarePage`, `SimplePage` | Tells whether a page follows this one. | `page.hasMorePages()` |
+| `nextCursor` | `CursorPage` | Returns the cursor of the page after this one, as an `Optional`. | `page.nextCursor()` |
 | `previousCursor` | `CursorPage` | Returns the cursor of the page before this one. | `page.previousCursor()` |
 | `encode` | `Cursor` | Writes a cursor as URL-safe text (base64url without padding). | `cursor.encode()` |
 | `parameter` `parameters` | `Cursor` | Return the value of one order column, or every order value of the cursor. | `cursor.parameter("id")` |
 | `pointsToNextItems` `pointsToPreviousItems` | `Cursor` | Tell whether the cursor leads to the rows after, or before, its position. | `cursor.pointsToNextItems()` |
 | `toString` `equals` `hashCode` | `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` | Standard text, equality and hash for page and cursor values. | - |
-| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `IllegalArgumentException` for another kind of database. | `query.on(tx)` |
+| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `IllegalArgumentException` for another kind of database or a different table prefix. | `query.on(tx)` |

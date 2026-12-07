@@ -1,3 +1,7 @@
+---
+description: "كتابة factory في Diwan Database لبناء نماذج الاختبارات وتعبئة البيانات، مع الحالات (states) والتسلسلات (sequences) والحفظ."
+---
+
 # المصانع (Factories)
 
 يبني المصنع (factory) نماذج للاختبارات وتعبئة البيانات. تكتب تعريفًا واحدًا هو خصائص صف نموذجي، ثم تطلب نموذجًا واحدًا أو عدة نماذج، محفوظة أو غير محفوظة. تغيّر الحالات (states) التعريف في استدعاء واحد، وتغيّره التسلسلات (sequences) من صف إلى آخر.
@@ -6,7 +10,7 @@
 
 ليس في Diwan بيانات وهمية أو عشوائية. التعريف هو دالة lambda تكتبها أنت: قيمة ثابتة، أو عدّاد، أو أي مكتبة بيانات تستعملها أصلًا. لا شيء في هذه الصفحة يحتاج مكتبة.
 
-## تعريف مصنع
+## تعريف مصنع { #define-a-factory }
 
 تأخذ `Factory.of` مدخل النموذج و`Supplier` يعيد الخصائص:
 
@@ -36,7 +40,7 @@
 
 ويملأ المصنع أيضًا خصائص لا يذكرها `fillable()` في النموذج، فيستطيع التعريف ضبط أي عمود.
 
-### صنف فرعي
+### صنف فرعي { #a-subclass }
 
 للنموذج الذي تبنيه كثيرًا، مدّد `Factory` وضع التعريف في `definition()`. سمِّ كل حالة بدالة تعيد `Factory<M>`:
 
@@ -76,7 +80,7 @@
 
 تعيد دالة الحالة `Factory<User>` وليس `UserFactory`، فتُستدعى حالات الصنف الفرعي المسمّاة أولًا ثم تتبعها الدوال المتسلسلة: `new UserFactory(db).admin().count(3)`.
 
-## الحالات و set
+## الحالات و set { #states-and-set }
 
 تغيّر الحالة الخصائص في الاستدعاءات التي تليها. تستبدل `state(Map)` المفاتيح التي تذكرها. وتستبدل `set(name, value)` مفتاحًا واحدًا. وتستقبل `state(UnaryOperator)` نسخة للقراءة فقط من الخصائص المبنية حتى الآن، وتعيد المفاتيح المراد استبدالها:
 
@@ -97,7 +101,7 @@
 
 تُطبَّق الحالات بترتيب إضافتها. تغلب الحالة اللاحقة السابقة والتعريف. ويحتفظ المفتاح بموضعه عند استبداله.
 
-## القيم
+## القيم { #values }
 
 كل قيمة في تعريف أو حالة أو `set` هي واحدة من ثلاث:
 
@@ -143,7 +147,7 @@
 
 إذا توقّعت `Function` نوع إدخال آخر، يُعاد رمي الـ `ClassCastException` الناتج على صورة `IllegalArgumentException` تسمّي الخاصية وصنف النموذج، ولا تذكر القيمة أبدًا. والاستثناء الأصلي هو السبب (cause).
 
-### بياناتك أنت
+### بياناتك أنت { #your-own-data }
 
 للحصول على أسماء أو عناوين أو أرقام عشوائية، مرّر lambda تستدعي المكتبة التي تفضّلها. هذا مثال بـ Datafaker تضيفها إلى بنائك أنت:
 
@@ -169,13 +173,13 @@
     }
     ```
 
-## العدد (count)
+## العدد (count) { #count }
 
 تحدّد `count(n)` عدد النماذج التي تبنيها الدوال الجمعية. تقرؤها `makeMany()` و`createMany()` و`createManyQuietly()` و`rawMany()` و`insert()`. تغلب آخر `count`. ومن دونها تبني هذه الدوال نموذجًا واحدًا.
 
 أما الدوال المفردة `make()` و`create()` و`createQuietly()` و`raw()` فتبني نموذجًا واحدًا دائمًا وتتجاهل `count`. والصيغ التي تأخذ رقمًا، مثل `makeMany(5)`، تستعمل ذلك الرقم وتتجاهل `count`. وعدد أقل من واحد لا يبني شيئًا ويعيد قائمة فارغة.
 
-## make و create
+## make و create { #make-and-create }
 
 تبني `make()` نموذجًا في الذاكرة ولا تحفظه. وتبني `makeMany()` قائمة.
 
@@ -207,7 +211,7 @@
 
 ترمي `create()` الاستثناء `IllegalStateException` حين يوقف hook حدث نموذج الحفظ أو حين لا يُخزَّن أي صف. تسمّي الرسالة صنف النموذج. وخطأ الحفظ نفسه يصلك كما هو، ولا تعمل hooks الـ `afterCreating` لذلك النموذج.
 
-## الخصائص الخام
+## الخصائص الخام { #raw-attributes }
 
 تعيد `raw()` الخصائص المحلولة على شكل map ولا تبني نموذجًا. وتعيد `rawMany()` قائمة من الـ maps. استعملها لأجسام الطلبات وبيانات الاختبار.
 
@@ -224,7 +228,7 @@
 
 كل map جديد وهو لك لتغيّره.
 
-## الإدراج (insert)
+## الإدراج (insert) { #insert }
 
 تكتب `insert()` كل الصفوف بعبارة واحدة ولا تعيد شيئًا:
 
@@ -241,9 +245,9 @@
 
 تمرّ العبارة عبر مسار الإدراج في النموذج، فتُطبَّق الـ casts والـ timestamps. ولا يُبنى أي نموذج، فلا تعمل hooks الـ `afterMaking` أو `afterCreating`، ولا يُطلق حدث نموذج، لكن `beforeWrite()` يعمل على كل صف. وإذا كان العدد أقل من واحد لا يُكتب شيء.
 
-للعبارة الواحدة حد ربط (999 على SQLite قبل 3.32)، فقسّم الإدراج الكبير جدًا إلى دفعات. ويجب أن تحمل الصفوف كلها المفاتيح نفسها. الحالة التي تضيف مفتاحًا إلى بعض الصفوف فقط (تسلسل تختلف مفاتيح مدخلاته) تفشل بـ `IllegalArgumentException`.
+للعبارة الواحدة حد ربط (الحد الافتراضي في SQLite هو 999 قبل الإصدار 3.32، وقد يكون SQLite المضمَّن في Android القديم أقدم من ذلك)، فقسّم الإدراج الكبير جدًا إلى دفعات. ويجب أن تحمل الصفوف كلها المفاتيح نفسها. الحالة التي تضيف مفتاحًا إلى بعض الصفوف فقط (تسلسل تختلف مفاتيح مدخلاته) تفشل بـ `IllegalArgumentException`.
 
-## الـ Hooks
+## الـ Hooks { #hooks }
 
 يعمل `afterMaking(hook)` لكل نموذج بعد بنائه، عبر `make` و`makeMany` و`create` و`createMany`. ويعمل `afterCreating(hook)` لكل نموذج بعد حفظه، عبر `create` و`createMany` وصيغ quiet. وتعمل الـ hooks بترتيب إضافتها.
 
@@ -251,18 +255,18 @@
     ```java
     Factory<User> withPosts = users
         .afterMaking(user -> user.setAttribute("name", "Ada Lovelace"))
-        .afterCreating(user -> posts.create(Map.of("user_id", user.getKey(), "title", "Hello")));
+        .afterCreating(user -> Post.query.on(manager.query()).create(Map.of("user_id", user.getKey(), "title", "Hello")));
     ```
 === "Kotlin"
     ```kotlin
     val withPosts: Factory<User> = users
         .afterMaking { user -> user.setAttribute("name", "Ada Lovelace") }
-        .afterCreating { user -> posts.create(mapOf("user_id" to user.key, "title" to "Hello")) }
+        .afterCreating { user -> Post.query.on(manager.query()).create(mapOf("user_id" to user.key, "title" to "Hello")) }
     ```
 
 تسقط `withoutAfterMaking()` و`withoutAfterCreating()` الـ hooks المضافة حتى الآن. وأي hook يُضاف بعدهما يعمل. ولا تشغّل `insert` و`raw` أي hook.
 
-## الاتصال (connection)
+## الاتصال (connection) { #connection }
 
 تبني `connection(connection)` وتحفظ على اتصال آخر. ومن دونها يستعمل المصنع الاتصال الذي رُبط به مدخل النموذج:
 
@@ -275,7 +279,7 @@
     val report: User = users.connection(reportingConnection).create()
     ```
 
-## المحذوف (trashed)
+## المحذوف (trashed) { #trashed }
 
 تعلّم `trashed()` النموذج محذوفًا حذفًا ناعمًا: تضبط عمود deleted-at، قبل يوم من الآن افتراضيًا. وتضبط `trashed(Instant)` تلك اللحظة. يُؤخذ العمود من النموذج، فيعمل النموذج الذي يغيّر اسمه أيضًا.
 
@@ -292,7 +296,7 @@
 
 على نموذج بلا soft deletes ترمي `trashed()` الاستثناء `IllegalStateException` عند بناء الصفوف (في `make` أو `create` أو `raw` أو `insert`)، ولا تفشل بصمت أبدًا. أما بناء المصنع نفسه فلا ينفّذ شيئًا.
 
-## التسلسلات (Sequences)
+## التسلسلات (Sequences) { #sequences }
 
 يعطي التسلسل كل نموذج مدخلته. تتكرر المدخلات حين تزيد النماذج عليها. تأخذ `sequence(...)` الـ maps، وتضبط `forEachSequence(...)` العدد أيضًا على عدد المدخلات:
 
@@ -321,7 +325,7 @@
 
 يبدأ التسلسل من جديد في كل استدعاء. استدعاءان لـ `createMany` على المصنع نفسه يبدآن معًا من المدخلة الأولى، لأن الموضع هو موضع الحلقة في الاستدعاء ولا يُحفظ شيء بين الاستدعاءات. وتستعمل `make()` و`create()` و`raw()` المدخلة الأولى دائمًا.
 
-### Sequence
+### Sequence { #sequence }
 
 لتحكّم أكبر ابنِ `Sequence` ومرّره إلى `sequence(Sequence)`:
 
@@ -357,7 +361,7 @@
     val all: List<User> = users.sequence(grid).count(4).createMany()
     ```
 
-## الأخطاء
+## الأخطاء { #errors }
 
 تسمّي الرسائل صنفًا أو موضعًا أو خاصية، ولا تذكر قيمة أبدًا.
 
@@ -371,6 +375,6 @@
 | `insert` بصفوف مفاتيحها مختلفة | `IllegalArgumentException` |
 | وسيط `null` أو مفتاح `null` أو مدخلة تسلسل `null` | `NullPointerException` |
 
-## النماذج المرتبطة
+## النماذج المرتبطة { #related-models }
 
 لبناء نماذج مرتبطة بـ `has` و`hasAttached` و`forParent`، أو لمشاركة الآباء بـ `recycle`، أو لاستعمال الأب في حالة أو hook، انظر [مصانع العلاقات](factory-relations.md).

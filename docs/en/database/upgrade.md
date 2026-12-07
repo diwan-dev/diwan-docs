@@ -1,3 +1,7 @@
+---
+description: Check what changed between Diwan Database releases and the steps to take when you upgrade, newest release first.
+---
+
 # Upgrade guide
 
 This page lists the changes between releases, with the steps to take.
@@ -239,6 +243,25 @@ Migration steps:
 
 1. Compare against the cast type (the enum, for an enum-cast column).
 2. For raw driver values, call `toBase().pluck(...)` or `toBase().value(...)`.
+
+### Smaller behaviour changes
+
+- On SQLite, a new boolean column gets a check that allows only 0 and 1. Existing boolean columns,
+  including when a table is rebuilt, are left as they were. Code that stores other values in a new
+  boolean column now fails.
+- A lost connection with SQL state `08P01` or `08004` is no longer retried by default
+  (`RetryPolicy.DEFAULT`). Set a `RetryPolicy` through `ConnectionBuilder.retryPolicy` to change this.
+- On a connection with a read side, `Schema.connection()` returns the write side, so schema reads see
+  writes at once. Without a read side nothing changes.
+- `Connection.session(callback)` drops the session instead of handing it back when a transaction the
+  library did not begin (a raw `BEGIN` sent through `statement` or `unprepared`) is still open after
+  the callback returns.
+- The SQL aliases Diwan generates have new names. The related table of a self-relation existence
+  subquery (`has`, `whereHas`, `withCount`, and a `belongsToMany` self-join) is aliased `diwan_self_N`
+  instead of `laravel_reserved_N`, with `N` counting from 0 per outer query. The hidden first-key
+  column of `hasOneThrough` and `hasManyThrough` is `diwan_through_key` instead of
+  `laravel_through_key`; models never carry it as an attribute. Only raw SQL is affected: a raw
+  constraint that names the old alias, or a test that compares generated SQL, must use the new name.
 
 ## 0.3.0 to 0.4.0
 

@@ -1,3 +1,7 @@
+---
+description: Send feedback on Diwan Database docs and agent skills through the public repositories, so unclear or wrong pages and skills get fixed.
+---
+
 # Feedback
 
 Docs and skills are written by hand and checked against the source, and they can still be wrong or unclear. Feedback from users and from their agents is how they get fixed.
@@ -11,7 +15,7 @@ Docs and skills are written by hand and checked against the source, and they can
 | A bug in the library | [Report an issue](report-issue.md) |
 | A security problem, in the library, a skill or this site | Privately, at https://github.com/aristonis/diwan-database/security/advisories/new. Never a public issue. |
 
-Repositories open to the public with the first release. Until then, send feedback to the maintainers directly.
+The repositories github.com/aristonis/diwan-database and github.com/aristonis/diwan-database-docs are public.
 
 ## What helps
 

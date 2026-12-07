@@ -1,8 +1,12 @@
+---
+description: "خطوات البدء مع Diwan Database على SQLite: التثبيت، ثم الـ migration وإنشاء جدول، ثم الاستعلام والنموذج الأول."
+---
+
 # البدء
 
 تأخذك هذه الصفحة من مشروع فارغ إلى جدول مُهجَّر (migrated) واستعلام ونموذج، على SQLite.
 
-## التثبيت
+## التثبيت { #install }
 
 === "Gradle (Kotlin)"
 
@@ -54,7 +58,7 @@
 
 مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. وعلى Android انظر [Android](android.md).
 
-## افتح اتصالًا
+## افتح اتصالًا { #open-a-connection }
 
 صِف قاعدة البيانات في الإعداد ودع `DatabaseManager` يبني الاتصال عند أول استعمال. لا يذكر كودك أي صنف driver، فالانتقال إلى PostgreSQL لاحقًا تغيير في الإعداد فقط (`driver` يصبح `pgsql` مع host)، ويبقى الكود أدناه كما هو.
 
@@ -116,9 +120,9 @@
     val rows = conn.select("select id, body from notes")
     ```
 
-تعود الصفوف قائمة `Rows` للقراءة فقط من قيم `Row`، بأعمدة بترتيب الـ select. اقرأ العمود بدالة جلب مُنمَّطة مثل `row.getLong("id")` أو `row.getString("body")`؛ انظر [صفوف النتيجة](query-builder.md#صفوف-النتيجة). وبقية هذه الصفحة تستعمل `manager` و`db` من أعلاه. مفاتيح الإعداد وتعدد الاتصالات المُسمّاة والـ pool في [الاتصالات والمعاملات](connections.md).
+تعود الصفوف قائمة `Rows` للقراءة فقط من قيم `Row`، بأعمدة بترتيب الـ select. اقرأ العمود بدالة جلب مُنمَّطة مثل `row.getLong("id")` أو `row.getString("body")`؛ انظر [صفوف النتيجة](query-builder.md#result-rows). وبقية هذه الصفحة تستعمل `manager` و`db` من أعلاه. مفاتيح الإعداد وتعدد الاتصالات المُسمّاة والـ pool في [الاتصالات والمعاملات](connections.md).
 
-### بدون manager
+### بدون manager { #without-a-manager }
 
 في سكربت أو اختبار يمكنك بناء `Connection` فوق أي `javax.sql.DataSource` وأخذ الـ factories من وحدة الـ grammar:
 
@@ -144,7 +148,7 @@
     val schema = SQLiteSchema.of(conn)
     ```
 
-## اكتب migration
+## اكتب migration { #write-a-migration }
 
 الـ `migration` صنف له اسم ودالتا `up` و`down`:
 
@@ -227,7 +231,7 @@
 
 يسجّل الـ migrator كل تشغيل في جدول `migrations`، فاستدعاء `run()` مرة ثانية لا يفعل شيئًا. انظر [Migrations](migrations.md).
 
-## شغّل استعلامًا
+## شغّل استعلامًا { #run-a-query }
 
 === "Java"
 
@@ -263,7 +267,7 @@
 
 المزيد في [Query builder](query-builder.md).
 
-## عرّف نموذجًا
+## عرّف نموذجًا { #define-a-model }
 
 النموذج (model) صنف لكل جدول. لا يحتاج annotations ولا reflection (الانعكاس في Java).
 
@@ -326,7 +330,7 @@
 
 لا شيء قابل للإسناد الجماعي (mass assignment) حتى تدرجه في `fillable()`. وبالإعدادات الافتراضية ترمي `fill` الاستثناء `MassAssignmentException`. انظر [Models](models.md) و[Relations](relations.md).
 
-## بعد ذلك
+## بعد ذلك { #next }
 
 - [الاتصالات والمعاملات](connections.md) للـ pool (مجمّع الاتصالات) والمعاملات والتسجيل.
 - [الأخطاء](errors.md) لمعرفة معنى كل فشل.

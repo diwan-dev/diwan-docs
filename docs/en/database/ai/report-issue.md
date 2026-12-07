@@ -1,6 +1,10 @@
+---
+description: Report a Diwan Database library bug on GitHub, and learn why security problems go to the private advisory form instead of a public issue.
+---
+
 # Report an issue
 
-File a library bug at https://github.com/aristonis/diwan-database/issues. The repository URL works once the project is public.
+File a library bug at https://github.com/aristonis/diwan-database/issues.
 
 ## Security problems
 
@@ -8,7 +12,7 @@ A security problem is not filed as a public issue. Report it privately at https:
 
 ## Before you file
 
-1. Check the guide for the feature. Some behavior is listed on [Differences from Laravel](../differences.md) or [Errors and exceptions](../errors.md).
+1. Check the guide for the feature. Some behavior is listed on [Errors and exceptions](../errors.md).
 2. Reduce the failure to the smallest code that still fails, on an empty database.
 
 ## Template

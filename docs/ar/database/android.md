@@ -1,3 +1,7 @@
+---
+description: "تشغيل Diwan Database على Android 9 وما بعده عبر وحدة diwan-database-android، مع الاعتماديات وطريقة الإعداد فوق SQLiteDatabase."
+---
+
 # Android
 
 تعمل Diwan على Android 9 (API 28) وما بعده عبر `diwan-database-android`. هو driver (مشغّل) فوق `SQLiteDatabase` الخاصة بـ Android،
@@ -42,7 +46,7 @@
     <!-- only if you use models -->
     ```
 
-## إعداد الـ driver
+## إعداد الـ driver { #set-up-the-driver }
 
 مرّر `SQLiteOpenHelper` ودع الـ driver يفتح قاعدة البيانات عند أول استعمال، أو مرّر `SQLiteDatabase` مفتوحة:
 
@@ -106,7 +110,83 @@
 
 كل المفاتيح: [Configuration](configuration.md)
 
-## الـ threads
+## تبنّي ملف قاعدة بيانات Room موجود { #adopt-an-existing-room-database-file }
+
+التطبيق الذي لديه أصلًا ملف قاعدة بيانات فيه بيانات المستخدمين يستطيع أن يدع Diwan تستعمل الملف نفسه. لا يُنسخ شيء ولا يُحوَّل:
+يفتح الـ helper الملف وتعمل Diwan فوقه.
+
+- **الـ helper يملك `user_version`.** تمرّر Diwan الـ `SQLiteOpenHelper` الخاص بك كما هو، ولا تقرأ `user_version` ولا تكتبه، فيبقى رقم الإصدار لك.
+- **افتح الملف بالاسم نفسه وبإصدار يساوي آخر إصدار كُتب به الملف أو يزيد عليه.** تستدعي Android الدالة `onDowngrade` عند إصدار أقل، و`onDowngrade` الافتراضية ترمي استثناء.
+- **اترك `onCreate` و`onUpgrade` فارغتين.** من الآن تملك الـ migrations الخاصة بـ Diwan المخطط.
+- **اجعل أول migration خط أساس (baseline).** احمِ كل إنشاء بـ `hasTable` كي تبقى الجداول الموجودة في الملف كما هي. التثبيت الجديد لا جداول فيه، فتنشئها الـ migration. الـ migrations اللاحقة تغيّر المخطط كالمعتاد.
+
+=== "Java"
+    ```java
+    public final class AppDb extends SQLiteOpenHelper {
+        // The old file name; 7 is the version the file was last opened with.
+        AppDb(Context context) { super(context, "app.db", null, 7); }
+
+        @Override public void onConfigure(SQLiteDatabase db) {
+            db.setForeignKeyConstraintsEnabled(true);
+            db.enableWriteAheadLogging();
+        }
+        @Override public void onCreate(SQLiteDatabase db) { }
+        @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
+    }
+
+    final class Baseline extends Migration {
+        @Override public String name() { return "2026_12_01_000000_baseline"; }
+
+        @Override public void up(Schema schema) {
+            if (!schema.hasTable("notes")) {
+                schema.create("notes", table -> {
+                    table.id();
+                    table.string("title");
+                });
+            }
+        }
+        @Override public void down(Schema schema) { }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class AppDb(context: Context) : SQLiteOpenHelper(context, "app.db", null, 7) {
+        override fun onConfigure(db: SQLiteDatabase) {
+            db.setForeignKeyConstraintsEnabled(true)
+            db.enableWriteAheadLogging()
+        }
+        override fun onCreate(db: SQLiteDatabase) { }
+        override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { }
+    }
+
+    class Baseline : Migration() {
+        override fun name() = "2026_12_01_000000_baseline"
+
+        override fun up(schema: Schema) {
+            if (!schema.hasTable("notes")) {
+                schema.create("notes") { table ->
+                    table.id()
+                    table.string("title")
+                }
+            }
+        }
+        override fun down(schema: Schema) { }
+    }
+    ```
+
+ابنِ الـ manager كما في [إعداد الـ driver](#set-up-the-driver) وشغّل الـ migrator مع `Baseline` في القائمة.
+
+### الجدول `room_master_table` { #the-room_master_table-table }
+
+يحتفظ Room بجدول للمحاسبة اسمه `room_master_table` في ملفاته. تعامله Diwan جدولًا داخليًا:
+
+- اتركه كما هو ما دام Room قادرًا على فتح الملف.
+- احذفه حين يغيب Room عن التطبيق، في migration لاحقة.
+- فحص المخطط (`getTables`) لا يسرده. يُعامل جدولًا داخليًا مثل `android_metadata` والأسماء التي تبدأ بـ `sqlite_` والجداول الظلّية (shadow tables) لجداول FTS وR-Tree الافتراضية.
+- الدالة `dropAllTables` والدالة `Migrator.fresh()` والـ `RefreshDatabase` (يشغّل `Migrator.fresh()` مرة واحدة في كل تشغيل للاختبارات) تتركه في مكانه وتحذف بقية جداولك. احذفه بالاسم (`schema.drop("room_master_table")`) حين لا يعود Room يفتح الملف.
+- تضيف Diwan جدول الـ migrations الخاص بها، واسمه `migrations` افتراضيًا، إلى الملف المعتمد. جدول Room بهذا الاسم سيتعارض معه.
+
+## الـ threads { #threading }
 
 يربط Android الـ transaction (معاملة) بالـ thread الذي بدأها. تسجّل Diwan ذلك الـ thread وترفض الـ commit (تثبيت المعاملة) أو الـ rollback (تراجع) أو الإغلاق من thread آخر،
 فأبقِ callback (دالة يستدعيها النظام) الـ `transaction(...)` كاملًا على thread واحد. لا تبدّل سياق coroutine ولا تسلّم العمل إلى executor داخله.
@@ -114,7 +194,7 @@
 
 شغّل عمل قاعدة البيانات خارج الـ main thread. لا تنقله Diwan عنك.
 
-## نوافذ الـ cursor والقراءات الكبيرة
+## نوافذ الـ cursor والقراءات الكبيرة { #cursor-windows-and-large-reads }
 
 يقرأ Android الصفوف عبر نوافذ (windows) بحجم 2 MB تقريبًا، وتقرأ Diwan النتائج كاملة في الذاكرة إلا عبر `cursor()`. للجداول الكبيرة:
 
@@ -122,12 +202,12 @@
 - تجنّب `cursor()` على جدول يتغيّر أثناء القراءة. تُعاد تعبئة النافذة بتشغيل الاستعلام من جديد، فقد تُتخطى صفوف متغيّرة أو تتكرر.
 - أبعد الـ blobs الكبيرة عن الصفوف التي تستعلم عنها بالجملة.
 
-## الـ Write-ahead logging
+## الـ Write-ahead logging { #write-ahead-logging }
 
 يبدأ Diwan معاملات Android بـ `beginTransaction` الحصرية (exclusive)، أو بـ `beginTransactionNonExclusive` إذا ضبط الاتصال `transaction_mode` على `immediate` (انظر [الاتصالات](connections.md)). بلا write-ahead logging (WAL، سجل الكتابة المسبقة) تمنع transaction طويلة القراءات من threads أخرى.
 استدعِ `enableWriteAheadLogging()` في `onConfigure` كما أعلاه، وأبقِ المعاملات قصيرة.
 
-## المفاتيح الأجنبية المؤجلة والـ commit
+## المفاتيح الأجنبية المؤجلة والـ commit { #deferred-foreign-keys-and-commit }
 
 عندما يكون `defer_foreign_keys` و`foreign_keys` مفعّلين، يشغّل `commit()` أولًا `PRAGMA foreign_key_check`. ويحدث هذا عند الـ commit الخارجي فقط. إذا وجد الفحص مفتاحًا مكسورًا، تُعاد المعاملة إلى الوراء (rollback) ولا يبقى منها أي كتابة، ويرمي الـ commit `DriverException` من نوع المفتاح الأجنبي يسمّي الجدول الابن. بعد ذلك يستطيع الاتصال بدء معاملة جديدة.
 
@@ -136,7 +216,7 @@
 - المفتاح المعلن `DEFERRABLE INITIALLY DEFERRED` في DDL الخام لا يُفحص، لأن الفحص يعمل فقط عندما يكون `defer_foreign_keys` مفعّلًا.
 - الفحص يمسح قاعدة البيانات كلها. صف يتيم بقي من قبل المعاملة يُفشل الـ commit أيضًا.
 
-## ما يحتاج Android أحدث
+## ما يحتاج Android أحدث { #what-needs-a-newer-android }
 
 يأتي Android بنسخة SQLite خاصة به، ونسختها تتبع مستوى الـ API.
 
@@ -149,13 +229,13 @@
 
 `updateOrInsert` تقرأ ثم تكتب وليست ذرّية (atomic). على API 28 و29 اكتب قراءة ثم كتابة داخل transaction بدل `upsert`.
 
-## الأعداد العشرية والتواريخ
+## الأعداد العشرية والتواريخ { #decimals-and-dates }
 
 عمود `decimal` له numeric affinity، فتُقرأ `10.10` على أنها العدد `10.1` من نوع double. للقيم الدقيقة استعمل عمودًا صحيحًا بمقياس ثابت، أو نصًا بتدريج ثابت.
 تُخزَّن التواريخ نصًا بصيغة `yyyy-MM-dd HH:mm:ss`، والـ `Instant` نصًا بتوقيت UTC أو ميكروثواني صحيحة، كما في SQLite على سطح المكتب.
 قيمة `OffsetTime` المربوطة تُخزَّن نصًا بتوقيت UTC بصيغة `HH:mm:ss+00:00`، على الاثنين.
 
-## سجل الاستعلامات للتصحيح
+## سجل الاستعلامات للتصحيح { #debug-query-log }
 
 === "Java"
     ```java
@@ -180,7 +260,7 @@
     }
     ```
 
-## R8 وProGuard
+## R8 وProGuard { #r8-and-proguard }
 
 لا تستعمل Diwan reflection (الانعكاس في Java)، وتجد الـ migrations من القائمة التي تعطيها لـ `Migrator` لا بالمسح. الشيء الوحيد الذي قد يكسره R8 (أدوات تصغير الكود وتشويشه في Android) هو قيمة افتراضية
 مشتقة من اسم صنف. افعل أحد أمرين:

@@ -1,3 +1,7 @@
+---
+description: Build whole graphs of related models with Diwan Database factories, such as an author with posts or a post with tags, by naming each relation.
+---
+
 # Factory relations
 
 A factory can build a whole graph of models: an author with posts, a post with an author, a post
@@ -218,14 +222,14 @@ one. The pool serves `forParent` factories and nested `Factory` values, at any d
     Author ada = authors.create();
     Author grace = authors.create();
 
-    List<Post> posts3 = posts.recycle(ada, grace).count(3).createMany();   // ada, grace, ada
+    List<Post> posts3 = posts.forParent(authors, "author").recycle(ada, grace).count(3).createMany();   // ada, grace, ada
     ```
 === "Kotlin"
     ```kotlin
     val ada: Author = authors.create()
     val grace: Author = authors.create()
 
-    val posts3: List<Post> = posts.recycle(ada, grace).count(3).createMany()   // ada, grace, ada
+    val posts3: List<Post> = posts.forParent(authors, "author").recycle(ada, grace).count(3).createMany()   // ada, grace, ada
     ```
 
 `recycle(List)` takes a list. Calls add to the pool, and the same instance is kept once. Models are
@@ -243,13 +247,13 @@ Set it with `recycleMode(mode)`. `recycleRandom()` is `RANDOM` without a seed.
 
 === "Java"
     ```java
-    posts.recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany();   // ada, ada, ada
-    posts.recycle(ada, grace).recycleRandom().count(3).createMany();
+    posts.forParent(authors, "author").recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany();   // ada, ada, ada
+    posts.forParent(authors, "author").recycle(ada, grace).recycleRandom().count(3).createMany();
     ```
 === "Kotlin"
     ```kotlin
-    posts.recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany()   // ada, ada, ada
-    posts.recycle(ada, grace).recycleRandom().count(3).createMany()
+    posts.forParent(authors, "author").recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany()   // ada, ada, ada
+    posts.forParent(authors, "author").recycle(ada, grace).recycleRandom().count(3).createMany()
     ```
 
 ### Repeat a random run
@@ -261,14 +265,14 @@ test that failed once can be run again. Log the seed you chose, and pass it back
 === "Java"
     ```java
     long seed = 20260101L;
-    List<Post> first = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany();
-    List<Post> again = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany();   // same authors in the same order
+    List<Post> first = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany();
+    List<Post> again = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany();   // same authors in the same order
     ```
 === "Kotlin"
     ```kotlin
     val seed = 20260101L
-    val first: List<Post> = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany()
-    val again: List<Post> = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany()   // same authors in the same order
+    val first: List<Post> = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany()
+    val again: List<Post> = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany()   // same authors in the same order
     ```
 
 `recycleMode(RecycleMode.RANDOM)` keeps a seed that was already set. `recycleRandom()` clears it.
@@ -371,6 +375,7 @@ Messages name a class or a relation, and never a value.
 | an unknown relation name, or a bad `relations()` map | `RelationNotFoundException`, `InvalidRelationException` |
 | `forParent(Model)` with a model that is not saved | `IllegalStateException` |
 | `has` when the parent has no value for the local key | `IllegalStateException` |
+| `hasAttached` when the saved model has no key | `IllegalStateException` |
 | `hasAttached` with an empty pivot list | `IllegalArgumentException` |
 | `hasAttached` with an unsaved model in the list | `IllegalArgumentException` |
 | `raw` with a `Factory` value or a `forParent(Factory)` | `IllegalStateException` |
