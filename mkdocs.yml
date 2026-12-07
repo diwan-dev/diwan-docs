@@ -1,4 +1,5 @@
 site_name: Diwan Database
+site_description: Diwan Database is a Java database layer with a query builder, schema builder, migrations and models for SQLite, PostgreSQL and Android.
 # Set this to your documentation site's public URL once it is live.
 site_url: https://aristonis.org/open-source/diwan-database/docs/main/home
 repo_url: https://github.com/aristonis/diwan-database
@@ -53,13 +54,13 @@ nav:
       - Android: android.md
   - Glossary: glossary.md
   - AI agents:
-      - Overview: ai/index.md
+      - AI agents overview: ai/index.md
       - Agent rules file: ai/agent.md
       - Skills: ai/skills.md
       - Rules: ai/rules.md
       - Feedback: ai/feedback.md
       - Report an issue: ai/report-issue.md
-  - Differences from Laravel: differences.md
+  - Design choices: differences.md
   - Errors and exceptions: errors.md
   - API reference: api-reference.md
   - Upgrade guide: upgrade.md
@@ -85,6 +86,36 @@ plugins:
         - name: العربية
           locale: ar
           build: true
+          site_description: Diwan Database هي طبقة قواعد بيانات لـ Java فيها query builder وschema builder وmigrations وmodels لقواعد SQLite وPostgreSQL ولـ Android.
+          nav_translations:
+            Home: "الرئيسية"
+            Getting started: "البدء"
+            Guides: "الأدلة"
+            Connections and transactions: "الاتصالات والمعاملات"
+            Configuration: "مرجع الإعدادات"
+            Query builder: "Query builder"
+            Schema builder: "Schema builder"
+            Migrations: "Migrations"
+            Models: "النماذج"
+            Factories: "المصانع (Factories)"
+            Factory relations: "مصانع العلاقات (Factory relations)"
+            Relations: "العلاقات"
+            Testing: "الاختبار (Testing)"
+            Android: "Android"
+            Glossary: "المصطلحات"
+            AI agents: "وكلاء الذكاء الاصطناعي (AI agents)"
+            AI agents overview: "نظرة عامة على وكلاء الذكاء الاصطناعي (AI agents)"
+            Agent rules file: "ملف قواعد الـ agent"
+            Skills: "المهارات"
+            Rules: "القواعد"
+            Feedback: "الملاحظات"
+            Report an issue: "الإبلاغ عن مشكلة"
+            Design choices: "خيارات التصميم"
+            Errors and exceptions: "الأخطاء"
+            API reference: "مرجع الـ API"
+            Upgrade guide: "دليل الترقية"
+            Releases: "الإصدارات"
+            Roadmap: "خارطة الطريق"
 
 exclude_docs: |
   api/
@@ -102,6 +133,7 @@ extra:
 
 markdown_extensions:
   - admonition
+  - attr_list
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.tabbed:

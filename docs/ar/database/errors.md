@@ -1,17 +1,21 @@
+---
+description: "قائمة استثناءات Diwan Database غير المفحوصة، وأين توجد، ومتى يُرمى QueryException وفئاته الفرعية وكيف تتعامل معها."
+---
+
 # الأخطاء
 
 كل استثناءات Diwan Database غير مفحوصة (unchecked). تصل أخطاء قاعدة البيانات كـ `QueryException` أو إحدى فئاته الفرعية. وبقية المجالات ترمي أنواعها الخاصة، وهي مسرودة أدناه.
 
-## أين توجد
+## أين توجد { #where-they-live }
 
 | الحزمة (package) | ما تحتويه |
 |---|---|
 | `org.aristonis.diwan.database.exception` | كل استثناءات النواة، وأصلها المشترك `DatabaseException`. |
 | `org.aristonis.diwan.database.eloquent.exception` | كل استثناءات النماذج، وأصلها المشترك `EloquentException` (الذي يرث `DatabaseException`). |
 
-التقط `DatabaseException` لتعالج في مكان واحد أي فشل يأتي من قاعدة البيانات أو المشغّل (driver) أو الترحيل أو النموذج. أما أخطاء شيفرتك أنت، مثل وسيط خاطئ أو استدعاء في حالة غير مناسبة، فتُرمى كـ `IllegalArgumentException` و `IllegalStateException` من JDK، فلا يلتقطها `DatabaseException`.
+التقط `DatabaseException` لتعالج في مكان واحد معظم حالات الفشل التي تأتي من قاعدة البيانات أو المشغّل (driver) أو الترحيل أو النموذج. بعض الاستثناءات لا ترث منه: `MigrationChecksumException` و`MissingMigrationsException` و`ForeignKeysOffRequiredException` و`InvalidRelationException` و`UnregisteredModelException` ترث `IllegalStateException`، و`DatabaseConfigException` و`InvalidCastException` ترثان `IllegalArgumentException`. أما أخطاء شيفرتك أنت، مثل وسيط خاطئ أو استدعاء في حالة غير مناسبة، فتُرمى كـ `IllegalArgumentException` و `IllegalStateException` من JDK، فلا يلتقطها `DatabaseException`.
 
-## QueryException
+## QueryException { #queryexception }
 
 `QueryException` تعني أن قاعدة البيانات رفضت عبارة. وهي تحمل:
 
@@ -25,14 +29,14 @@
 | `isConcurrencyFailure()` | `true` عند deadlock (تعانق) أو فشل serialization (تحويل النموذج إلى map أو JSON) أو قاعدة مشغولة. |
 | `getCause()` | الـ `DriverException` القادم من المشغّل. |
 
-### الأنواع
+### الأنواع { #kinds }
 
 | النوع | متى | ماذا تفعل |
 |---|---|---|
 | `UniqueConstraintViolationException` | انكسر مفتاح فريد أو أساسي. | أخبر المستخدم أن القيمة مكررة، أو استعمل `upsert`. |
 | `ForeignKeyViolationException` | انكسر مفتاح أجنبي. | أدخل الأب أولًا، أو احذف الأبناء. |
 | `QueryException` مع `isConcurrencyFailure()` | deadlock أو فشل serialization أو قاعدة مشغولة. | أعد العمل بـ `transaction(callback, attempts)`. |
-| `QueryException` | أي رفض آخر من القاعدة: SQL خاطئ أو جدول مفقود أو اتصال منقطع. | اقرأ `sqlState()` و`getCause()`. |
+| `QueryException` | أي رفض آخر من القاعدة: SQL خاطئ أو جدول مفقود أو اتصال منقطع. تُنفَّذ القراءة خارج المعاملة مرة أخرى أولًا؛ انظر [الاتصالات المفقودة](connections.md#lost-connections). | اقرأ `sqlState()` و`getCause()`. |
 
 الفئات الفرعية تمتد من `QueryException`، فـ `catch` واحدة تشملها كلها. التقط النوع المحدد أولًا:
 
@@ -59,7 +63,7 @@
     }
     ```
 
-المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN`. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
+المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN`. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). واضبط [سياسة إعادة المحاولة](connections.md#retry-policy) لإيقاف إعادة المحاولة أو تضييقها. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
 
 الـ `getCause()` في `QueryException` هو `DriverException`. ورسالته بصيغة ثابتة:
 
@@ -69,7 +73,7 @@ Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY
 
 الجزء الأول يظهر دائمًا. وبعد `: ` تأتي التصنيفات التي عرفها المشغّل بأحرف صغيرة، ثم اسم رمز نتيجة SQLite إذا كان Diwan يعرف الرمز. وإن لم يوجد تصنيف ولا رمز معروف فالرسالة هي الجزء الأول فقط. ولا تحمل الرسالة قيمًا ولا نص قاعدة البيانات أبدًا. ورمز Diwan الذي تنتهي به الرسالة، وهو موصوف أدناه، لا يحمل إلا أسماء القيود والأعمدة.
 
-## معاملة ألغتها جملة فاشلة
+## معاملة ألغتها جملة فاشلة { #a-transaction-aborted-by-a-failed-statement }
 
 على PostgreSQL تُلغي الجملة الفاشلة معاملتها. فيرفض Diwan الجملة التالية أو الـ commit أو تحرير الـ savepoint بـ `IllegalStateException` وليس `QueryException`، ورسالته:
 
@@ -77,9 +81,9 @@ Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY
 The transaction was aborted by a failed statement; roll back (or roll back to the savepoint) first
 ```
 
-`getCause()` هو أول فشل. وخطأ الخادم `25P02` لا يصلك أبدًا. تراجع عن المعاملة، أو عن الـ savepoint، فتصير المعاملة صالحة من جديد. الـ callback الخاص بـ `transaction` يتراجع وحده، فلا يظهر هذا إلا حين يلتقط الكود فشلًا ويتابع. انظر [الاتصالات والمعاملات](connections.md#جملة-فاشلة-على-postgresql).
+`getCause()` هو أول فشل. وخطأ الخادم `25P02` لا يصلك أبدًا. تراجع عن المعاملة، أو عن الـ savepoint، فتصير المعاملة صالحة من جديد. الـ callback الخاص بـ `transaction` يتراجع وحده، فلا يظهر هذا إلا حين يلتقط الكود فشلًا ويتابع. انظر [الاتصالات والمعاملات](connections.md#a-failed-statement-on-postgresql).
 
-## ما لا تحتويه الرسائل أبدًا
+## ما لا تحتويه الرسائل أبدًا { #what-messages-never-contain }
 
 رسالة `QueryException` تبدو هكذا:
 
@@ -97,7 +101,22 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 - الأحداث تحمل القيم الخام. استدعِ `redacted()` على `QueryExecuted` أو `QueryFailed` قبل أن تسجّله.
 - `QueryException` المُسلسلة (serialized) تحذف الـ bindings المخفية.
 
-## رموز أخطاء Diwan
+## أسباب المشغّل المُعقَّمة (sanitized driver causes) { #sanitized-driver-causes }
+
+قد تُعيد نصوص استثناءات المشغّل ذكر القيم التي أُعطيها، وأي سطر سجل يطبع سلسلة الأسباب يُظهر هذا النص. يستبدل `sanitizeDriverCause(true)` على builder (باني) الاتصال كل استثناء من المشغّل بنسخة آمنة قبل أن تصلك. تُستعمل النسخة في سلسلة الأسباب، وفي الفشل المكبوت (suppressed)، وفيما يتلقاه `onCleanupFailure`. تحتفظ النسخة باسم صنف المشغّل كرسالة لها، وبحالة SQL ورمز المورّد (vendor code) وأثر المكدس (stack trace). وتُسقط نص المشغّل نفسه واستثناءاته المكبوتة.
+
+تبقى `databaseMessage()` على `DriverException` تعيد نص قاعدة البيانات عمدًا، لأن قراءته استدعاء مقصود. والخيار معطّل افتراضيًا، فيبقى استثناء المشغّل هو السبب.
+
+=== "Java"
+    ```java
+    Connection connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .sanitizeDriverCause(true)
+            .build();
+    ```
+
+## رموز أخطاء Diwan { #diwan-error-codes }
 
 تعطي `DriverException.error()` الخطأ الموحّد للفشل: رمزًا ثابتًا، واسم القيد (constraint) أو الفهرس، والأعمدة المعنية. من `QueryException` تصل إلى استثناء المشغّل بـ `getCause()`:
 
@@ -140,7 +159,7 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 | `DWN-TXN-0001` | `CONCURRENCY` | deadlock أو فشل serialization أو قاعدة بيانات مشغولة. أعد تنفيذ العمل. |
 | `DWN-TXN-0002` | لا يوجد | محجوز لفشل انتظار القفل. لا يُبلّغ عنه أي فشل حتى الآن. |
 | `DWN-TXN-0003` | `COMMIT_OUTCOME_UNKNOWN` | فشل commit بسبب انقطاع الاتصال، فقد يكون تمّ. افحص قاعدة البيانات. |
-| `DWN-CNX-0001` | `CONNECTION_LOST` | انقطع الاتصال بقاعدة البيانات. |
+| `DWN-CNX-0001` | `CONNECTION_LOST` | انقطع الاتصال بقاعدة البيانات. تُنفَّذ القراءة خارج المعاملة مرة أخرى ولا تتكرر الكتابة؛ انظر [الاتصالات المفقودة](connections.md#lost-connections). |
 | `DWN-QRY-0001` | `CANCELLED` | أُلغيت الجملة. |
 | `DWN-UNK-0000` | لا يوجد | لم يتعرّف المشغّل على الفشل. |
 
@@ -170,20 +189,20 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 
 الصيغة هي `[<code> <kind words>[: <key>][ (<columns>)]]`. بلا مفتاح يُحذف جزء النقطتين، وبلا أعمدة تُحذف الأقواس. والفشل الذي لا يتعرّف عليه Diwan ينتهي بـ `[DWN-UNK-0000]`. أما الدوال `sqlState()` و`vendorCode()` و`kinds()` و`databaseMessage()` فلم تتغيّر.
 
-## الاستثناءات حسب المجال
+## الاستثناءات حسب المجال { #exceptions-by-area }
 
-### الاتصال والـ manager
+### الاتصال والـ manager { #connection-and-manager }
 
 | الاستثناء | المعنى |
 |---|---|
-| `IllegalStateException` (المعاملات الصارمة) | استُعمل الاتصال الجذر من داخل معاملته. استعمل `tx`، أو ابنِ بـ `strictTransactions(false)`. |
+| `IllegalStateException` (المعاملات الصارمة) | استُعمل الاتصال الجذر من داخل معاملته، وذلك لا يحدث إلا مع `threadBoundTransactions(false)` أو داخل نطاق `beginTransaction()`. أما مع ربط الخيط (وهو الافتراضي) فتنضم استدعاءات الجذر داخل `transaction(...)` إليها. استعمل `tx`، أو ابنِ بـ `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | قرأت `scalar` صفًا بأعمدة كثيرة. |
 | `ListenerFailedException` | رمى مستمع بعد نجاح العبارة. العبارة لا تُلغى. والسبب هو أول فشل في المستمعين. |
 | `DatabaseConfigException` | إعداد خاطئ. تمتد من `IllegalArgumentException`. |
 | `IllegalArgumentException` | اسم اتصال غير معروف، أو driver بلا connector (موصّل يبني الاتصال من الإعدادات)، أو `attempts` أقل من 1. |
 | `IllegalStateException` | الـ manager مغلق، أو سأل مستمع عن الاتصال الذي يُبنى الآن. |
 
-### المخطط والـ migrations
+### المخطط والـ migrations { #schema-and-migrations }
 
 | الاستثناء | المعنى |
 |---|---|
@@ -193,19 +212,21 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 | `ForeignKeysOffRequiredException` | إعادة بناء جدول في SQLite تتطلب إطفاء المفاتيح الأجنبية. الـ migrator يعالجها. وفي غيره استعمل `Schema.withoutForeignKeyConstraints`. |
 | `ForeignKeyCheckException` | كسرت صفوف مفتاحًا أجنبيًا بعد إعادة بناء جدول. التغيير يُلغى. الرسالة تسمّي الجداول والأعداد ولا تذكر قيم الصفوف. |
 
-### النماذج
+### النماذج { #models }
 
 | الاستثناء | المعنى |
 |---|---|
-| `ModelNotFoundException` | `findOrFail` وأخواتها لم تجد صفًا. رسالة Laravel: `No query results for model [app.User] 1`. |
+| `ModelNotFoundException` | `findOrFail` وأخواتها لم تجد صفًا. الرسالة: `No query results for model [app.User] 1`. |
 | `MultipleRecordsFoundException` | `sole()` طابقت أكثر من صف. |
 | `MassAssignmentException` | `fill` ذكرت مفتاحًا لا يسمح به النموذج. |
 | `RelationNotFoundException` | اسم علاقة ليس في الصنف. الرسالة تسرد الأسماء المعروفة. |
 | `LazyLoadingViolationException` | حُمّلت علاقة بكسل (lazy loading) بينما `preventLazyLoading(true)` مفعّلة. |
+| `ClassMorphViolationException` | قابلت علاقة polymorphic صنفًا بلا اسم مستعار، أو نص نوع مخزّنًا لا يسمّي اسمًا مستعارًا أو صنفًا مفقودًا أو صنفًا ليس `Model`، بينما خريطة الـ morph مطلوبة. أضفه إلى الخريطة. |
+| `UnregisteredModelException` | علاقة تسمّي صنف نموذج بلا مدخل `ModelQuery.of(...)`. تمتد من `IllegalStateException`. |
 | `InvalidCastException` و`InvalidRelationException` و`JsonException` | فشل cast (تحويل نوع قيمة الـ attribute عند القراءة والكتابة) أو تعريف علاقة أو معالجة JSON. |
 
 رسائل استثناءات النماذج تسمّي الصنف والعلاقة ولا تذكر قيمة أي attribute (خاصية).
 
-## الاستثناءات المكبوتة (suppressed)
+## الاستثناءات المكبوتة (suppressed) { #suppressed-exceptions }
 
 Diwan لا تبتلع فشلًا أبدًا. إذا حدث فشل ثانٍ أثناء معالجة الأول، مثل rollback يفشل أو مستمع يرمي، يُضاف إلى الأول بـ `addSuppressed`. اطبع stack trace (أثر المكدس) كاملًا أو اقرأ `getSuppressed()` لتراه.

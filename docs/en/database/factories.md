@@ -1,3 +1,7 @@
+---
+description: Build test and seed models with Diwan Database factories, using one definition, named states, and one or many models that are saved or left unsaved.
+---
+
 # Factories
 
 A factory builds models for tests and seeding. You write one definition, the attributes of a
@@ -271,7 +275,7 @@ The statement goes through the model's insert path, so casts and timestamps appl
 built, so no `afterMaking` or `afterCreating` hook runs and no model event fires, though
 `beforeWrite()` still runs on each row. With a count below one, nothing is written.
 
-One statement has a binding limit (999 on SQLite before 3.32), so split a very large insert into
+One statement has a binding limit (SQLite's default limit is 999 before version 3.32, and the SQLite bundled with an older Android may be older still), so split a very large insert into
 batches. Every row must have the same keys. A state that adds a key to some rows only (a
 sequence with different keys in each entry) fails with `IllegalArgumentException`.
 
@@ -285,13 +289,13 @@ sequence with different keys in each entry) fails with `IllegalArgumentException
     ```java
     Factory<User> withPosts = users
         .afterMaking(user -> user.setAttribute("name", "Ada Lovelace"))
-        .afterCreating(user -> posts.create(Map.of("user_id", user.getKey(), "title", "Hello")));
+        .afterCreating(user -> Post.query.on(manager.query()).create(Map.of("user_id", user.getKey(), "title", "Hello")));
     ```
 === "Kotlin"
     ```kotlin
     val withPosts: Factory<User> = users
         .afterMaking { user -> user.setAttribute("name", "Ada Lovelace") }
-        .afterCreating { user -> posts.create(mapOf("user_id" to user.key, "title" to "Hello")) }
+        .afterCreating { user -> Post.query.on(manager.query()).create(mapOf("user_id" to user.key, "title" to "Hello")) }
     ```
 
 `withoutAfterMaking()` and `withoutAfterCreating()` drop the hooks added so far. A hook added after

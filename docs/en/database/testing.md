@@ -1,3 +1,7 @@
+---
+description: Test code that uses Diwan Database with the diwan-database-testing module, which gives each JUnit 5 test an empty database with your migrations applied.
+---
+
 # Testing
 
 The `diwan-database-testing` module gives every JUnit 5 test an empty database with your migrations applied, and a set of assertions for reading the result.
@@ -10,7 +14,7 @@ Add it to the test scope only.
 
     ```kotlin
     dependencies {
-        testImplementation("org.aristonis:diwan-database-testing:0.5.0")
+        testImplementation("org.aristonis:diwan-database-testing:0.6.0")
     }
     ```
 
@@ -18,7 +22,7 @@ Add it to the test scope only.
 
     ```groovy
     dependencies {
-        testImplementation 'org.aristonis:diwan-database-testing:0.5.0'
+        testImplementation 'org.aristonis:diwan-database-testing:0.6.0'
     }
     ```
 
@@ -28,7 +32,7 @@ Add it to the test scope only.
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-testing</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
       <scope>test</scope>
     </dependency>
     ```
@@ -133,7 +137,7 @@ In truncate mode:
 
 - The list of tables is read once per run, after the first test, so a table a test creates later is not emptied.
 - The table prefix of the connection is stripped from the listed names, and only tables that carry it are emptied. On PostgreSQL, tables outside `current_schema()` are qualified by their schema.
-- Internal tables are left alone: `spatial_ref_sys` on PostgreSQL, `android_metadata` and the FTS shadow tables on SQLite.
+- Internal tables are left alone: `spatial_ref_sys` on PostgreSQL, `android_metadata`, `room_master_table` and the FTS shadow tables on SQLite.
 - The extension fails with `IllegalStateException` under `ExecutionMode.CONCURRENT`. Use rollback mode, or mark the class `@Execution(ExecutionMode.SAME_THREAD)`.
 
 ## Template mode
@@ -289,11 +293,6 @@ SQLite needs a folder. The extension builds the template there and copies it for
   clause on older servers. An explicit strategy on an older server fails when the first copy is made.
 - `FILE_COPY` runs a checkpoint before and after each copy, which costs more on a busy shared
   server. `WAL_LOG` suits small templates.
-- Measured with 20 tables and 10 tests, mean time per test: truncate mode 379 ms, `FILE_COPY`
-  299 ms, `WAL_LOG` 310 ms. The one-time set-up took 309 ms with `FILE_COPY` and 70 ms with
-  `WAL_LOG`.
-- On PostgreSQL 18 and later, the server setting `file_copy_method` set to `clone` can make
-  `FILE_COPY` copies faster on a filesystem that supports cloning.
 - A copy is dropped with `FORCE` on PostgreSQL 13 or later, which ends any session still on it.
 
 ### SQLite
@@ -343,8 +342,7 @@ Each option returns a new extension, and an option outside template mode throws
 ### Limits
 
 - In-memory SQLite is not supported in template mode: give a file path with `directory(Path)`.
-- Android is not supported: template mode refuses the `android` driver with an
-  `IllegalStateException`.
+- Android is not supported in template mode.
 - Template mode runs on PostgreSQL and SQLite only.
 
 ## Restart identities
@@ -384,7 +382,7 @@ The option has these limits:
 - It needs PostgreSQL 10 or later.
 - It sets only the sequences that a column of the tables owns, such as an identity column or a `serial` column. A sequence that no column owns, such as one created on its own and used as a default, is left alone.
 - Before each test it sends one query to list the owned sequences, then one query per sequence. It needs permission to change the sequence; the owner of the table has it.
-- It is refused with `IllegalStateException` in truncate mode, which already restarts identities.
+- It is refused with `IllegalStateException` in truncate mode, which already restarts identities, and in template mode, where every test starts on a fresh copy.
 - It is refused under `ExecutionMode.CONCURRENT`, because the tests share the sequences. Mark the class `@Execution(ExecutionMode.SAME_THREAD)` instead.
 - The check sees one JVM. Gradle forks (`maxParallelForks` above 1) that share one database are not detected. Give each fork its own database.
 - Each test pays one catalog query plus one `setval` per sequence. Finding the highest id scans the table when the id column has no index, so keep the option for classes that name ids.
@@ -428,11 +426,11 @@ own database.
 | `assertSoftDeleted(model)` | The row exists with its deleted-at column set. |
 | `assertNotSoftDeleted(model)` | The row exists with its deleted-at column null. |
 
-All of them throw `AssertionError`. The failure names the table and the columns compared, and shows up to three similar rows out of the total, or says the table is empty. Values of hidden model columns are never printed.
+All of them throw `AssertionError`. The failure names the table and the columns compared. `assertHas` shows up to three similar rows out of the total, or says the table is empty. `assertMissing` shows up to three of the matching rows. `assertCount` says `Expected [users] to have 2 row(s), found 3.` `assertEmpty` is `assertCount` with 0, so it says `Expected [users] to have 0 row(s), found 3.` `assertHas`, `assertMissing`, `assertCount` and `assertEmpty` throw `IllegalArgumentException` for a blank table name, and `assertHas` and `assertMissing` also for an empty values map. Values of hidden model columns are never printed. Each similar row shows only the compared columns; model assertions also show the model's key columns.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.
-Similar rows (first 2 of 2): {id=1, name=ann, active=true}, {id=2, name=cy, active=false}
+Similar rows (first 2 of 2): {name=ann, active=true}, {name=cy, active=false}
 ```
 
 ## Limits

@@ -2,8 +2,8 @@
 
 # diwan-database-docs
 
-Documentation for [Diwan Database](https://github.com/aristonis/diwan-database), a Java port of
-Laravel's database layer (connections, query builder, schema, migrations, Eloquent models).
+Documentation for [Diwan Database](https://github.com/aristonis/diwan-database), a database layer
+for Java (connections, query builder, schema, migrations, models).
 
 The pages live under `docs/en` (English) and `docs/ar` (Arabic). They are built with MkDocs and the
 Material theme. This repo is only the source; the published site pulls from it.

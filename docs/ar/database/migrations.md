@@ -1,8 +1,12 @@
+---
+description: "كتابة migration في Diwan Database بخطوتي up وdown، وتشغيلها والتراجع عنها، وكيف يسجل جدول migrations الدفعات (batches)."
+---
+
 # Migrations
 
 الـ migration (تهجير قاعدة البيانات) هي تغيير واحد في المخطط، مكتوب كصنف Java له خطوة `up` وخطوة `down` اختيارية. يسجل جدول migrations أيّها نُفذ وفي أي batch (دفعة). فالتشغيل التالي يتخطاها، والـ rollback (تراجع) يلغي آخر دفعة.
 
-## كتابة migration
+## كتابة migration { #write-a-migration }
 
 === "Java"
 
@@ -57,7 +61,7 @@
 
 ثلاثة overrides اختيارية: `withinTransaction()` للخروج من الـ transaction المحيطة، و`shouldRun()` لتخطي الـ migration، و`connection()` لإرسالها إلى اتصال مسمى آخر.
 
-### الترتيب
+### الترتيب { #order }
 
 تُنفَّذ الـ migrations المعلقة دائمًا مرتبة بالاسم، أيًّا كان الترتيب الذي أضفتها به. القائمة المبنية من عدة modules هي قائمة واحدة عند الـ migrator، فتُدمج بالاسم أيضًا: إن كانت أسماء migrations الـ module ب تُرتَّب قبل أسماء الـ module أ، وكان جدول في ب يشير إلى جدول في أ، فستُنفذ migration ب أولًا وتفشل بخطأ مثل `relation "accounts" does not exist`. سمِّ الـ migrations بحيث يتبع الترتيبُ الاعتمادياتِ، مثلًا بتاريخ كتابتها، أو ببادئة لكل module تُرتَّب بحسب الاعتماد.
 
@@ -68,7 +72,7 @@
 
 الـ rollback والـ reset يسيران بالعكس: آخر batch أولًا، وداخل الـ batch الاسم الأعلى أولًا. لا يوجد خيار للتنفيذ بترتيب القائمة.
 
-## التشغيل والتراجع
+## التشغيل والتراجع { #run-and-undo }
 
 تعيد `manager.migrator(name)` كائن `Migrator.Builder` لذلك الاتصال، مبنيًا من إعداده. بدون manager استعمل `Migrator.builder(SQLiteSchema.of(connection))` أو ما يقابله في `PostgresSchema`.
 
@@ -112,7 +116,7 @@
 
 على SQLite وPostgreSQL تُثبَّت الـ migration وسجلها معًا (commit)، فلا يبقى عند الفشل migration نصف منفذة ولا سجل شارد. الفشل يوقف الاستدعاء بـ `MigrationFailedException`. دالتها `completed()` تسرد ما انتهى، و`phase()` تقول هل فشلت الـ migration أم سجلها فقط. ويرفض الـ migrator العمل داخل transaction فتحتها أنت.
 
-### البدء من الصفر
+### البدء من الصفر { #start-from-scratch }
 
 === "Java"
 
@@ -128,7 +132,7 @@
 
 تستدعي `fresh()` الدالتين `schema.dropAllViews()` و`schema.dropAllTables()`، ومنها جدول الـ migrations، ثم `run()`، وتعيد ما تعيده `run()`. استعملها لقواعد الاختبار والقواعد المحلية، لا لقاعدة منشورة. انظر [الـ Schema builder](schema.md#list-and-drop-everything) لما يُحذف، و[الاختبار](testing.md) للـ extension الذي يستدعيها.
 
-### الحالة وpretend
+### الحالة وpretend { #status-and-pretend }
 
 === "Java"
 
@@ -154,11 +158,11 @@
 
 تشغيلات pretend (وضع المعاينة دون تنفيذ) تسرد الـ SQL ولا تغير شيئًا. الـ migration التي تفحص `hasTable` ترى هناك قاعدة فارغة، فقد يختلف الـ SQL عن التشغيل الحقيقي.
 
-### migrations مفقودة
+### migrations مفقودة { #missing-migrations }
 
-يتوقف rollback وreset بـ `MissingMigrationsException` حين يكون سجل مسجَّل غير موجود في قائمتك، وهذا يعني غالبًا كودًا أقدم يعمل على قاعدة أحدث. لا يُلغى شيء. أضف `allowMissingOnRollback()` إلى الـ builder (باني الكائن) لتلغي المعروفة وتُبقي السجلات المجهولة، كما تفعل Laravel.
+يتوقف rollback وreset بـ `MissingMigrationsException` حين يكون سجل مسجَّل غير موجود في قائمتك، وهذا يعني غالبًا كودًا أقدم يعمل على قاعدة أحدث. لا يُلغى شيء. أضف `allowMissingOnRollback()` إلى الـ builder (باني الكائن) لتلغي المعروفة وتُبقي السجلات المجهولة.
 
-### اتصالات أخرى واسم الجدول
+### اتصالات أخرى واسم الجدول { #other-connections-and-the-table-name }
 
 === "Java"
 
@@ -182,7 +186,45 @@
 
 جدول الـ migrations أعمدته `id` و`migration` (الاسم، حتى 191 حرفًا، فريد) و`batch` و`checksum` (حتى 64 حرفًا، يقبل null). لقراءة الأسماء المنفّذة استعمل `migrator.status()` أو `migrator.repository().getRan()`، لا SQL.
 
-## الأحداث (Events)
+## مجموعات الـ migrations (Migration groups) { #migration-groups }
+
+يمكن لعدة modules أن تشترك في قاعدة بيانات واحدة وجدول migrations واحد. المجموعة تُبقي migrations الـ module منفصلة عن غيرها: الـ migrator الذي يُبنى باسم مجموعة ينفّذ ويتراجع ويعرض صفوف تلك المجموعة وحدها.
+
+=== "Java"
+
+    ```java
+    Migrator billing = manager.migrator("main")
+            .group("billing")                 // Migrator.Builder.group(String)
+            .add(new CreateInvoicesTable())
+            .build();
+
+    billing.run();        // pending billing migrations, one batch
+    billing.rollback();   // the last billing batch; other groups are untouched
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val billing = manager.migrator("main")
+        .group("billing")                 // Migrator.Builder.group(String)
+        .add(CreateInvoicesTable())
+        .build()
+
+    billing.run()        // pending billing migrations, one batch
+    billing.rollback()   // the last billing batch; other groups are untouched
+    ```
+
+- اسم المجموعة يتكون من أحرف إنجليزية صغيرة وأرقام وشرطة سفلية (`_`)، حتى 63 حرفًا.
+- يحصل جدول migrations على عمود `group_name` يقبل null. وتُحسب الـ batches لكل مجموعة على حدة، فتبدأ `billing` batch 1 خاصتها مهما نفذت المجموعات الأخرى.
+- الـ migrator بلا مجموعة يرى الصفوف التي بلا مجموعة فقط، فلا يتراجع أبدًا عن migration تنتمي إلى مجموعة.
+- جدول migrations قديم يحصل على العمود وعلى index على `(group_name, batch)` في أول مرة يعمل فيها migrator بمجموعة. يضيفهما Diwan بنفسه، تحت قفل الـ migration، ولا يفعل ذلك في وضع pretend أبدًا. والـ migrator بلا مجموعة لا يغيّر الجدول أبدًا.
+- اسم الـ migration يبقى فريدًا عبر كل المجموعات. الاسم الذي تستعمله مجموعتان يفشل قبل أن يُنفذ أي شيء، ويذكر الخطأ التعارض.
+- يوجد قفل migration واحد لكل قاعدة بيانات، فتُهاجَر المجموعات واحدة تلو الأخرى، لا في وقت واحد.
+- يُرفض `fresh()` على migrator بمجموعة، لأنه يحذف كل الجداول، ومنها جداول المجموعات الأخرى.
+
+حدّث كل عملية تستعمل قاعدة البيانات، لا العملية التي تضيف مجموعة فقط. فبمجرد أن يملك الجدول العمود، تقرأ عملية Diwan أقدم صفوف كل المجموعات، وترفض التراجع عن اسم لا تعرفه.
+
+## الأحداث (Events) { #events }
 
 الـ `MigrationListener` يراقب عمل الـ migrator. كل دالة فيه اختيارية.
 
@@ -231,15 +273,15 @@
 | `migrationFailed` | حين تفشل migration أو سجلها، قبل رمي الاستثناء مباشرة |
 | `migrationsEnded` | مرة واحدة، بعد آخر migration في استدعاء نجح |
 
-الـ `MigrationEvent` يحمل الاتجاه والاسم ورقم الـ batch وعلامة pretend واسم الاتصال. والـ `MigrationsEvent` يحمل الاتجاه وعلامة pretend واسم الاتصال. تُستدعى الـ listeners بترتيب تسجيلها على الـ thread (خيط تنفيذ) المستدعي. استثناء من `migrationsStarted` أو `migrationStarted` يوقف الاستدعاء قبل ذلك العمل. ومن أحداث "الانتهاء" الأخرى ينتشر بعد تسجيل العمل. ومن `migrationFailed` يُضاف كـ suppressed إلى `MigrationFailedException`. في Laravel تمر هذه الأحداث عبر dispatcher (موزّع الأحداث) التطبيق وليس فيها حدث للفشل. هنا تسجل الـ listener (مستمع للأحداث) على الـ builder.
+الـ `MigrationEvent` يحمل الاتجاه والاسم ورقم الـ batch وعلامة pretend واسم الاتصال. والـ `MigrationsEvent` يحمل الاتجاه وعلامة pretend واسم الاتصال. تُستدعى الـ listeners بترتيب تسجيلها على الـ thread (خيط تنفيذ) المستدعي. استثناء من `migrationsStarted` أو `migrationStarted` يوقف الاستدعاء قبل ذلك العمل. ومن أحداث "الانتهاء" الأخرى ينتشر بعد تسجيل العمل. ومن `migrationFailed` يُضاف كـ suppressed إلى `MigrationFailedException`. سجّل الـ listener (مستمع للأحداث) على الـ builder.
 
-## قفل الـ migration (Migration lock)
+## قفل الـ migration (Migration lock) { #migration-lock }
 
 لا شيء يمنع عمليتين من التهجير معًا ما لم يكن هناك قفل ممسوك. يأخذ الـ migrator القفل قبل كل تشغيل أو تراجع أو reset، ويعيده حين ينتهي الاستدعاء، نجح أو فشل. استدعاءات الحالة وpretend لا تأخذ قفلًا. ونوع القفل يتبع قاعدة البيانات:
 
 | قاعدة البيانات | القفل | أين يعيش القفل |
 |---|---|---|
-| PostgreSQL | `PostgresMigrationLock`، وهو advisory lock (قفل استشاري في PostgreSQL) على مستوى الجلسة (session) | جلسة على الخادم. إذا مات التطبيق أنهى الخادم الجلسة وحرّر القفل. |
+| PostgreSQL | `PostgresMigrationLock`، وهو advisory lock (قفل استشاري في PostgreSQL) على مستوى الجلسة (session)، ويسمّيه الخيار `migration_lock` للاتصال عندما يبنيه الـ manager | جلسة على الخادم. إذا مات التطبيق أنهى الخادم الجلسة وحرّر القفل. |
 | SQLite أو Android مع ملف قاعدة بيانات | `FileMigrationLock` | ملف بجانب قاعدة البيانات اسمه `<database>.migrate.lock`. يحرره نظام التشغيل إذا مات التطبيق. يبقى الملف في مكانه بعد كل تشغيل. |
 | SQLite أو Android في الذاكرة | لا قفل | لا شيء يُشارَك مع عملية أخرى، فلا يوجد ما يُقفل. |
 
@@ -290,11 +332,11 @@
 - على Android، يفتح القفل قاعدة البيانات أولًا، فيعمل `onCreate` أو `onUpgrade` الخاص بالـ helper قبل أن يُؤخذ القفل. ضع تغييرات المخطط في الـ migrations، لا في الـ helper.
 - الـ `DataSource` الذي تزوّده يأخذ قفل الملف فقط إذا ذكر الإعداد `database` أو `url` الملف. من دون أيّ منهما لا يكون لذلك الاتصال قفل.
 - يمسك قفل PostgreSQL جلسة واحدة من الـ pool طوال التشغيل، والـ migrator يحتاج جلسة أخرى، لذلك يجب أن يسمح الـ pool بجلستين على الأقل. مع pool من جلسة واحدة ينتظر الـ migrator مهلة الـ pool نفسها ثم يفشل، ويحمل الخطأ ملاحظة (suppressed exception) تقول إن الـ pool يحتاج جلستين.
-- على PostgreSQL استخدم اسم قفل واحدًا لكل جدول migrations. الـ migrators على الجدول نفسه تشترك في الاسم، والجداول المختلفة يُفضَّل أن تختلف أسماؤها، وإلا انتظرت بعضها. عبر الـ manager يستخدم كل اتصال الاسم الافتراضي `diwan-migrations`، فابنِ القفل بنفسك بـ `new PostgresMigrationLock(dataSource, name)` لإعطاء جدول اسمه الخاص.
+- على PostgreSQL استخدم اسم قفل واحدًا لكل جدول migrations. الـ migrators على الجدول نفسه تشترك في الاسم، والجداول المختلفة يُفضَّل أن تختلف أسماؤها، وإلا انتظرت بعضها. عبر الـ manager يستخدم كل اتصال الاسم الافتراضي `diwan-migrations` ما لم يسمِّه خيار `migration_lock` بغيره، كما في `database.connections.main.migration_lock=billing`. والاسم الفارغ مرفوض. وبدون manager ابنِ القفل بنفسك بـ `new PostgresMigrationLock(dataSource, name)` لإعطاء جدول اسمه الخاص.
 
 لقاعدة أخرى، نفّذ الواجهة `MigrationLock` (الدالتان `acquire()` و`release()`). وأضف `explain(RuntimeException)` إذا كان القفل قادرًا على تفسير سبب فشل التشغيل؛ والافتراضي لا يفعل شيئًا.
 
-## الـ Checksums
+## الـ Checksums { #checksums }
 
 الـ migration المنشور مقفل: لا تعدّله أبدًا ولا تغيّر checksum الخاص به. غيّر الـ schema بـ migration جديد.
 
@@ -324,7 +366,7 @@
 - الـ migration التي لا تعلن شيئًا لا تُفحص أبدًا. والتي تبدأ بإعلان checksum يُسجل لها في التشغيل التالي.
 - للاسترداد فقط، في قاعدة محلية لم تُنشر قط أو بعد حادث معروف: استدعِ `migrator.repairChecksums(migrator.migrations())` لإعادة كتابة كل checksum مسجل بالمعلن، أو `migrator.clearChecksums()` لمسح كل checksum مسجل. كلتاهما تأخذ قفل الـ migration ولا تطلق أحداثًا.
 
-## الـ Seeders
+## الـ Seeders { #seeders }
 
 الـ seeder (مُغذّي بيانات البداية) يملأ الجداول ببيانات البداية. ورّث `Seeder` واستخدم `SeedContext`.
 
@@ -359,12 +401,82 @@
 
 تستطيع `SeedOptions` اختيار اتصال مسمى، ولف التشغيل كله في transaction واحدة، وإضافة `SeederListener`. والـ seeder الذي يستدعي نفسه، مباشرة أو عبر غيره، يرمي `IllegalStateException` تذكر السلسلة.
 
-التالي: [Models](models.md)، [الأخطاء والاستثناءات](errors.md).
+### بيانات تُنفَّذ مرة واحدة { #seed-data-that-runs-once }
 
-## مرجع الدوال
+يعمل الـ seeder حين تستدعيه. أما الصفوف التي يجب أن تُكتب مرة واحدة، عند إعداد قاعدة البيانات لأول مرة، فاكتبها في migration عادية. تحتفظ الـ migration بـ `QueryFactory` من التطبيق، تمرّره في الـ constructor، وتكتب خطوة `up` الصفوف بـ `insertOrIgnore`. تأتي الصفوف من قارئ التطبيق نفسه، مثل ملف CSV أو assets في Android، فلا يقرأ Diwan أي صيغة ملفات.
+
+يسجل جدول migrations الـ migration مرة واحدة مع مجموعتها، فتتخطاها التشغيلات اللاحقة. وتُثبَّت صفوفها أو تُتراجع معًا مع سجلها، لأن الـ transactions مرتبطة بالـ thread (خيط التنفيذ) افتراضيًا، فتنضم الكتابات إلى transaction الـ migration.
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.database.migrations.Migration;
+    import org.aristonis.diwan.database.query.QueryFactory;
+    import org.aristonis.diwan.database.schema.Schema;
+
+    final class SeedCountries extends Migration {
+        private final QueryFactory query;        // kept from manager.query()
+        private final CountryCsv countries;     // the app's own reader
+
+        SeedCountries(QueryFactory query, CountryCsv countries) {
+            this.query = query;
+            this.countries = countries;
+        }
+
+        @Override
+        public String name() {
+            return "2026_11_02_000000_seed_countries";
+        }
+
+        @Override
+        public void up(Schema schema) {
+            query.table("countries").insertOrIgnore(countries.rows());   // existing rows are left as they are
+        }
+    }
+
+    Migrator migrator = manager.migrator("main")
+            .add(new CreateCountriesTable())                    // name sorts before the seed
+            .add(new SeedCountries(manager.query(), countries))
+            .build();
+    migrator.run();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.database.migrations.Migration
+    import org.aristonis.diwan.database.query.QueryFactory
+    import org.aristonis.diwan.database.schema.Schema
+
+    class SeedCountries(
+        private val query: QueryFactory,        // kept from manager.query()
+        private val countries: CountryCsv,      // the app's own reader
+    ) : Migration() {
+        override fun name() = "2026_11_02_000000_seed_countries"
+
+        override fun up(schema: Schema) {
+            query.table("countries").insertOrIgnore(countries.rows())   // existing rows are left as they are
+        }
+    }
+
+    val migrator = manager.migrator("main")
+        .add(CreateCountriesTable())                    // name sorts before the seed
+        .add(SeedCountries(manager.query(), countries))
+        .build()
+    migrator.run()
+    ```
+
+هناك تحذيران:
+
+- لا يلتقط `pretendRun()` الكتابات التي تُجرى عبر `QueryFactory` محفوظ. تُنفَّذ تلك الكتابات فعلًا، حتى في تشغيل pretend، فلا تُشغّل في وضع pretend migration تكتب بهذه الطريقة.
+- يحتاج النمط إلى transactions مرتبطة بالـ thread، وهذا هو الافتراضي. مع `threadBoundTransactions(false)` تخرج الكتابات من transaction الـ migration، فلا تُثبَّت ولا تُتراجع مع سجلها بعد الآن.
+
+## مرجع الدوال { #method-reference }
 
 الدوال العامة التي لا تغطيها الأقسام السابقة، بصف واحد لكل اسم دالة (الـ overloads في صف واحد).
 
 | الدالة | على | ماذا تفعل | مثال |
 |---|---|---|---|
 | `repository` | `Migrator` | تعيد repository جدول الـ migrations على الاتصال الافتراضي. | `migrator.repository()` |
+
+التالي: [Models](models.md)، [الأخطاء والاستثناءات](errors.md).

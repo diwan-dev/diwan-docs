@@ -1,3 +1,7 @@
+---
+description: "بناء رسم كامل من النماذج المترابطة بالمصانع في Diwan، كمؤلف له مقالات أو مقال له وسوم، مع ملء أعمدة المفاتيح تلقائيًا."
+---
+
 # مصانع العلاقات (Factory relations)
 
 يستطيع المصنع بناء رسم كامل من النماذج: مؤلف له مقالات، أو مقال له مؤلف، أو مقال له وسوم. تسمّي علاقة من علاقات النموذج وتمرّر مصنع الطرف الآخر، ويملأ Diwan أعمدة المفاتيح عنك.
@@ -15,7 +19,7 @@
 
 `authors` و`posts` و`comments` و`tags` هي مصانع هذه النماذج.
 
-## النماذج المرتبطة (has)
+## النماذج المرتبطة (has) { #related-models }
 
 تنشئ `has(child, relation)` أبناء كل نموذج ينشئه المصنع. تُبحث العلاقة بالاسم في النموذج، ويمكن أن تكون `HasOne` أو `HasMany` أو `MorphOne` أو `MorphMany`. عدد (count) مصنع الابن هو عدد الأبناء لكل أب:
 
@@ -37,9 +41,9 @@
 
 يأخذ كل أب دفعته الخاصة من الأبناء. يستمر الـ `Sequence` على الابن داخل دفعة واحدة، ويبدأ من جديد للأب التالي. يمر الابن بكل خطوات إنشائه: حالاته وhooks وروابط `has` و`hasAttached` الخاصة به.
 
-يستطيع الابن قراءة أبيه في حالة أو hook، انظر قسم «الحالات والـ hooks التي تعرف الأب» أدناه.
+يستطيع الابن قراءة أبيه في حالة أو hook، انظر قسم [الحالات والـ hooks التي تعرف الأب](#parent-aware-states-and-hooks) أدناه.
 
-## ربط نماذج مرتبطة (hasAttached)
+## ربط نماذج مرتبطة (hasAttached) { #attach-related-models }
 
 تملأ `hasAttached` علاقة متعددة بمتعددة (`BelongsToMany` أو `MorphToMany`). تنشئ النماذج المرتبطة وتكتب صفوف الجدول الوسيط (pivot). وتكتب `MorphToMany` عمود النوع بنفسها.
 
@@ -83,7 +87,7 @@
 
 يُبنى المصنع المرتبط مثل ابن `has`: يرث الاتصال، ويمر بخطوات إنشائه، ويستطيع قراءة الأب.
 
-## المالكون (forParent)
+## المالكون (forParent) { #owners }
 
 تضبط `forParent(parent, relation)` مالك علاقة `BelongsTo` أو `MorphTo`. الأب مصنع أو نموذج محفوظ. اسم الدالة `forParent` لأن `for` كلمة محجوزة في Java.
 
@@ -111,7 +115,7 @@
 
 في علاقة `MorphTo` يُكتب morph class للأب في عمود النوع. يأتي عمودا المفتاح والنوع قبل الحالات، فيستطيع `state` أو `set` أو `Sequence` استبدال المفتاح.
 
-## الحالات والـ hooks التي تعرف الأب
+## الحالات والـ hooks التي تعرف الأب { #parent-aware-states-and-hooks }
 
 يمكن أن تأخذ الحالة أو الـ hook وسيطًا ثانيًا هو الأب. للابن المصنوع بـ `has` أو `hasAttached` هو الأب المحفوظ. وعلى المستوى الأعلى هو `null`:
 
@@ -152,7 +156,7 @@
 
 الصيغ ذات الوسيط الواحد لم تتغير. ويستقبل `Sequence` الفهرس فقط.
 
-## القيم المتداخلة
+## القيم المتداخلة { #nested-values }
 
 يمكن أن تكون قيمة في تعريف ما `Factory` أو `Model`. تُستبدل بمفتاح بعد تشغيل كل الحالات:
 
@@ -190,7 +194,7 @@
 
 يمكن أن يعيد `Supplier` أو `Function` قيمة `Factory` أو `Model` أيضًا. وقيمة `Factory` تستبدلها حالة لاحقة لا تنشئ صفًا. يرث المصنع المتداخل الاتصال ويمر بخطوات إنشائه.
 
-## إعادة الاستخدام (recycle)
+## إعادة الاستخدام (recycle) { #recycle }
 
 افتراضيًا ينشئ كل مصنع متداخل نموذجه الخاص. تعطي `recycle(models...)` الاستدعاء مجمّعًا من النماذج المحفوظة، فيأخذ المصنع المتداخل منه نموذجًا من الصنف المناسب بدل أن ينشئ واحدًا. يخدم المجمّع مصانع `forParent` وقيم `Factory` المتداخلة، على أي عمق في الاستدعاء.
 
@@ -199,14 +203,14 @@
     Author ada = authors.create();
     Author grace = authors.create();
 
-    List<Post> posts3 = posts.recycle(ada, grace).count(3).createMany();   // ada, grace, ada
+    List<Post> posts3 = posts.forParent(authors, "author").recycle(ada, grace).count(3).createMany();   // ada, grace, ada
     ```
 === "Kotlin"
     ```kotlin
     val ada: Author = authors.create()
     val grace: Author = authors.create()
 
-    val posts3: List<Post> = posts.recycle(ada, grace).count(3).createMany()   // ada, grace, ada
+    val posts3: List<Post> = posts.forParent(authors, "author").recycle(ada, grace).count(3).createMany()   // ada, grace, ada
     ```
 
 
@@ -224,31 +228,31 @@
 
 === "Java"
     ```java
-    posts.recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany();   // ada, ada, ada
-    posts.recycle(ada, grace).recycleRandom().count(3).createMany();
+    posts.forParent(authors, "author").recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany();   // ada, ada, ada
+    posts.forParent(authors, "author").recycle(ada, grace).recycleRandom().count(3).createMany();
     ```
 === "Kotlin"
     ```kotlin
-    posts.recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany()   // ada, ada, ada
-    posts.recycle(ada, grace).recycleRandom().count(3).createMany()
+    posts.forParent(authors, "author").recycle(ada, grace).recycleMode(RecycleMode.FIRST).count(3).createMany()   // ada, ada, ada
+    posts.forParent(authors, "author").recycle(ada, grace).recycleRandom().count(3).createMany()
     ```
 
 
-### تكرار تشغيل عشوائي
+### تكرار تشغيل عشوائي { #repeat-a-random-run }
 
 تختار `recycleRandom()` بلا seed اختيارًا مختلفًا في كل استدعاء. لتكرار تشغيل أعطِه seed بـ `recycleRandom(long seed)`. الـ seed نفسه والمجمّع نفسه يعطيان الاختيارات نفسها في كل استدعاء، فيمكن إعادة اختبار فشل مرة. سجّل الـ seed الذي اخترته وأعده لإعادة التشغيل:
 
 === "Java"
     ```java
     long seed = 20260101L;
-    List<Post> first = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany();
-    List<Post> again = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany();   // same authors in the same order
+    List<Post> first = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany();
+    List<Post> again = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany();   // same authors in the same order
     ```
 === "Kotlin"
     ```kotlin
     val seed = 20260101L
-    val first: List<Post> = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany()
-    val again: List<Post> = posts.recycle(ada, grace).recycleRandom(seed).count(5).createMany()   // same authors in the same order
+    val first: List<Post> = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany()
+    val again: List<Post> = posts.forParent(authors, "author").recycle(ada, grace).recycleRandom(seed).count(5).createMany()   // same authors in the same order
     ```
 
 
@@ -256,7 +260,7 @@
 
 يعيش المجمّع طوال استدعاء طرفي واحد. يبدأ `IN_TURN` من النموذج الأول في الاستدعاء التالي، ويبدأ التشغيل ذو الـ seed من seed من جديد. يُستعمل فقط مجمّع المصنع الذي تستدعي عليه الدالة الطرفية. أما `recycle` على مصنع متداخل فيُتجاهل. ويجب أن يكون النموذج المأخوذ من المجمّع محفوظًا وإلا فتُرمى `IllegalStateException`.
 
-## بلا آباء (withoutParents)
+## بلا آباء (withoutParents) { #without-parents }
 
 تحوّل `withoutParents` قيم `Factory` المتداخلة إلى `null`، فلا يُنشأ صف أب. وتسري على المصنع الذي تُستدعى عليه:
 
@@ -276,7 +280,7 @@
 
 تتراكم الاستدعاءات المتكررة. يأتي المصنع المتداخل بإعداداته الخاصة: لا تصل `withoutParents` على المصنع الخارجي إليه. ويجب أن يقبل العمود `null`.
 
-## ماذا تفعل كل دالة طرفية
+## ماذا تفعل كل دالة طرفية { #what-each-terminal-does }
 
 | الدالة الطرفية | الآباء (مصنع `forParent` وقيم `Factory` المتداخلة) | `has` و`hasAttached` | الـ hooks |
 |---|---|---|---|
@@ -290,7 +294,7 @@
 
 تُفحص أسماء العلاقات وأنواعها قبل كتابة أول صف، فالاسم أو النوع الخاطئ لا يكتب شيئًا. وتفحص `make` و`insert` و`raw` علاقات `forParent` فقط؛ أما `has` و`hasAttached` فتفحصها الدوال الطرفية التي تشغّلها.
 
-## الاتصال (connection)
+## الاتصال (connection) { #connection }
 
 يبني المصنع المتداخل (ابن أو نموذج مرتبط أو أب أو قيمة متداخلة) ويحفظ على اتصال المصنع الذي أنشأه، إلا إن أُعطي اتصالًا خاصًا بـ `connection(connection)`. والنموذج الذي تمرره إلى `forParent` أو إلى `hasAttached(List, ...)` يحتفظ باتصاله.
 
@@ -304,13 +308,15 @@
     ```
 
 
-## حارس العمق
+## حارس العمق { #depth-guard }
 
 مصانع تنشئ بعضها بعضًا، كمؤلف تنشئ مقالاته مؤلفًا، لن تنتهي أبدًا. يوقف الحارس استدعاءً يتداخل أكثر من 32 مستوى ويرمي `IllegalStateException`.
 
 لا توجد transaction حول الشجرة. الصفوف المكتوبة قبل الخطأ تبقى في قاعدة البيانات. وإن أردت الكل أو لا شيء فشغّل الاستدعاء الطرفي داخل transaction خاصة بك.
 
-## تحميل العلاقات
+قيمة factory متداخلة أو قيمة model يملك نموذجها مفتاحًا مركّبًا لا يمكن أن تحفظ مفتاحًا واحدًا، لذلك تُرفض قبل إنشاء أي صف متداخل لذلك الصف. الأب المعطى عبر `forParent` يُنشأ قبل هذا الفحص، ومع `count` تبقى الصفوف التي أُنشئت قبل الصف المرفوض.
+
+## تحميل العلاقات { #load-relations }
 
 لا يحتاج المصنع إلى دالة لتحميل العلاقات بعد الإنشاء. استعمل hook:
 
@@ -326,7 +332,7 @@
 
 تعمل الـ hooks بعد إنشاء الأبناء، فتحتويهم العلاقة المحمّلة.
 
-## الأخطاء
+## الأخطاء { #errors }
 
 تسمّي الرسائل صنفًا أو علاقة، ولا تذكر قيمة أبدًا.
 
@@ -338,6 +344,7 @@
 | اسم علاقة غير معروف، أو خريطة `relations()` سيئة | `RelationNotFoundException` و`InvalidRelationException` |
 | `forParent(Model)` بنموذج غير محفوظ | `IllegalStateException` |
 | `has` والأب بلا قيمة للمفتاح المحلي | `IllegalStateException` |
+| `hasAttached` حين لا يملك النموذج المحفوظ مفتاحًا | `IllegalStateException` |
 | `hasAttached` بقائمة pivot فارغة | `IllegalArgumentException` |
 | `hasAttached` بنموذج غير محفوظ في القائمة | `IllegalArgumentException` |
 | `raw` مع قيمة `Factory` أو `forParent(Factory)` | `IllegalStateException` |

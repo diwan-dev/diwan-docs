@@ -1,3 +1,7 @@
+---
+description: "إنشاء الجداول وتعديلها في Diwan Database عبر Schema وBlueprint، وكيف تحوّل الـ grammar الوصف إلى SQL لقاعدة بياناتك."
+---
+
 # Schema builder
 
 الـ `Schema` تنشئ الجداول وتغيّرها. تصف الجدول داخل callback (دالة يستدعيها النظام) على `Blueprint` (مخطط الجدول)، ثم تحوله الـ grammar (قواعد توليد SQL الخاصة بكل قاعدة بيانات) الخاصة بقاعدة بياناتك إلى SQL.
@@ -16,7 +20,7 @@
 
 المتغير `manager` هو الـ `DatabaseManager` من صفحة [الاتصالات والمعاملات](connections.md). تُبنى الـ `Schema` من إعداد الاتصال، فلا يذكر كودك أي صنف driver. بدون manager استعمل وحدة الـ grammar: `SQLiteSchema.of(connection)`، أو `PostgresSchema.of(connection)` مع PostgreSQL.
 
-## الإنشاء والتعديل والحذف
+## الإنشاء والتعديل والحذف { #create-alter-and-drop }
 
 === "Java"
 
@@ -56,7 +60,7 @@
 
 الدالتان `create` و`table` تأخذان `Consumer<Blueprint>`. حين يحتاج استدعاء واحد إلى عدة جمل (جدول مع unique index)، تنفذها SQLite داخل transaction (معاملة) واحدة، فلا يبقى شيء ناقص عند الفشل. بادئة الجداول (table prefix) في الاتصال توضع قبل كل جدول وكل اسم index مولَّد.
 
-### الجداول المؤقتة (Temporary tables)
+### الجداول المؤقتة (Temporary tables) { #temporary-tables }
 
 === "Java"
 
@@ -92,7 +96,7 @@
 
 فحص PostgreSQL لا يرى الجدول المؤقت: تبحث `hasTable` و`getTables` في الـ schemas العادية فقط، لا في `pg_temp`، فتعيد `hasTable` القيمة `false` له.
 
-### تعليقات الجدول (Table comments)
+### تعليقات الجدول (Table comments) { #table-comments }
 
 === "Java"
 
@@ -116,9 +120,9 @@
 
 `comment(text)` تضبط تعليق الجدول، عند الإنشاء أو التغيير. تكتبه PostgreSQL بجملة `comment on table`، وتُضاعَف علامات الاقتباس داخل النص، والنص الفارغ يحذف التعليق. أما SQLite فلا تملك تعليقات للجداول، فالدالة لا تكتب شيئًا ولا ترمي خطأً.
 
-## أنواع الأعمدة
+## أنواع الأعمدة { #column-types }
 
-الأسماء التي تتعارض مع كلمات Java المحجوزة لها لاحقة: `booleanColumn` و`floatColumn` و`doubleColumn` و`charColumn` و`enumColumn`. و`default` في Laravel هي `defaultValue`.
+الأسماء التي تتعارض مع كلمات Java المحجوزة لها لاحقة: `booleanColumn` و`floatColumn` و`doubleColumn` و`charColumn` و`enumColumn`. وقيمة العمود الافتراضية تُضبط بـ `defaultValue`.
 
 | المجموعة | الدوال |
 |---|---|
@@ -131,9 +135,11 @@
 | اختصارات | `timestamps`, `softDeletes`, `rememberToken`, عائلة `morphs` |
 
 العمود `instant` يخزن microseconds كاملة على SQLite و`timestamptz` على PostgreSQL، وتحوّل بـ `Instants.toMicros` و`Instants.read`. SQLite ليس فيها ما يشبه `set`، فترفض هذا النوع.
-في النموذج اكتب العمود `instant` عبر `Casts.instant()`. أما أعمدة الطوابع (`created_at` و`updated_at` و`deleted_at`) فاضبط `TimestampFormat.INSTANT` على النموذج بدلًا من ذلك. انظر [النماذج](models.md#accessors-casts).
+في النموذج اكتب العمود `instant` عبر `Casts.instant()`. أما أعمدة الطوابع (`created_at` و`updated_at` و`deleted_at`) فاضبط `TimestampFormat.INSTANT` على النموذج بدلًا من ذلك. انظر [النماذج](models.md#attributes-accessors-and-casts).
 
-### التواريخ والقيم على PostgreSQL
+على SQLite يحصل العمود المنطقي (boolean) الذي تنشئه، أو تضيفه إلى جدول موجود، على القيد `"c" in (0, 1)`، فيقبل العمود القيمتين 0 و1 وNULL فقط. الأعمدة المنطقية الموجودة لا تتغير، وإعادة بناء الجدول تُبقي كل عمود كما كان. وPostgreSQL له نوع `boolean` أصلي، فلا يُضاف إليه قيد. والقيد الذي تكتبه بيدك بالشرط نفسه على عمود منطقي يعامله Diwan على أنه القيد المدمج. ومثل القيد المدمج، يُحذف حين يغيّر `change()` نوع العمود.
+
+### التواريخ والقيم على PostgreSQL { #dates-and-values-on-postgresql }
 
 - تحتفظ PostgreSQL بالـ microseconds. الكسر الأدق يُقرَّب إلى أقرب microsecond، فتبعد النتيجة عن القيمة التي كتبتها بأقل من أو بمقدار microsecond واحدة.
 - خزّن `Instant` في عمود `timestamptz`. ولتخزين قيم `Instant` في أعمدة `timestamp` العادية اضبط `timezone=UTC` على الاتصال (انظر [الإعدادات](configuration.md#postgresql))؛ بدونه تتزحزح القيمة بمنطقة الـ JVM أو الجلسة.
@@ -141,7 +147,7 @@
 - قراءة `NaN` أو `Infinity` من عمود `numeric` تفشل بخطأ يسمّي العمود ولا يعرض القيمة. أما عمود `float` أو `double` فيعيد `NaN`.
 - العلامة `?` وحدها في `? is null` تحتاج cast على PostgreSQL: `?::text is null`.
 
-## المعدّلات (Modifiers)
+## المعدّلات (Modifiers) { #modifiers }
 
 === "Java"
 
@@ -163,7 +169,7 @@
 
 الشائعة منها `nullable` و`defaultValue` و`useCurrent` و`unique` و`index` و`primary` و`autoIncrement` و`unsigned` و`comment` و`virtualAs` و`storedAs`. SQLite تتجاهل `unsigned` و`comment`. وتضيف عمودًا `not null` بلا قيمة افتراضية فقط ما دام الجدول فارغًا. والـ enum على SQLite يرفض أي قيمة خارج قائمته، ويحافظ على هذه القاعدة عبر إعادات بناء الجدول اللاحقة.
 
-### الـ Collation (قواعد مقارنة النص)
+### الـ Collation (قواعد مقارنة النص) { #collations }
 
 يمكن لعمود نصي أن يحدد الـ collation الذي تُقارن به قيمه وتُرتَّب. `Collation.BINARY` هو collation المقارنة بالبايتات، وهو قابل للنقل بين قواعد البيانات. تكتبه PostgreSQL على هيئة `"C"` وتكتبه SQLite على هيئة `BINARY`، فيعطي migration واحد الترتيب نفسه على الاثنتين.
 
@@ -185,9 +191,9 @@
 
 الاسم المعطى نصًا يُكتب كما هو، فيجب أن يكون collation تعرفه قاعدة البيانات. ولا يجوز أن يحوي علامة اقتباس أو حرف تحكم. على SQLite تحتفظ إعادة بناء الجدول بالـ collation الخاص بالعمود. أما `COLLATE` داخل قيد جدول، مثل `unique (email collate nocase)`، فما زال مرفوضًا.
 
-### تغيير عمود
+### تغيير عمود { #changing-a-column }
 
-`change()` تعيد تعريف العمود. كما في Laravel 11 وما بعدها، التعريف الجديد يحل محل القديم بالكامل، فأعد ذكر كل معدّل تريد الإبقاء عليه.
+`change()` تعيد تعريف العمود. التعريف الجديد يحل محل القديم بالكامل، فأعد ذكر كل معدّل تريد الإبقاء عليه.
 
 === "Java"
 
@@ -203,7 +209,7 @@
 
 تغيير عمود auto-increment (ترقيم تلقائي) غير مدعوم. على SQLite، أعد تسمية أو احذف عمودًا تشير إليه جداول أخرى في استدعاء `schema.table` منفصل عن `change()`. العمود الذي ما زال index أو مفتاح يستخدمه لا يمكن حذفه، فاحذف الـ index أو المفتاح أولًا، وفي الاستدعاء نفسه إن شئت.
 
-## الفهارس (Indexes)
+## الفهارس (Indexes) { #indexes }
 
 === "Java"
 
@@ -229,7 +235,7 @@
     table.renameIndex("old_name", "new_name")
     ```
 
-### الفهارس الجزئية (Partial indexes)
+### الفهارس الجزئية (Partial indexes) { #partial-indexes }
 
 تعيد `index` و`unique` قيمة `IndexDefinition`. استدعِ عليها `where` أو `whereNull` أو `whereNotNull` لتفهرس الصفوف المطابقة فقط. تُربط الشروط المتعددة بـ `and`.
 
@@ -251,7 +257,7 @@
 
 على PostgreSQL الفهرس الفريد الجزئي هو فهرس فريد، وليس قيد unique. تحذف `dropUnique(name)` أيًّا منهما الموجود بهذا الاسم. وعلى SQLite تحتفظ إعادة بناء الجدول بكل فهرس جزئي مع شرطه.
 
-### ترتيب الفهرس والـ collation
+### ترتيب الفهرس والـ collation { #index-order-and-collation }
 
 تحدد `asc` و`desc` و`collate` على `IndexDefinition` ترتيب العمود المفهرس ومقارنته. يجب أن يكون العمود من أعمدة الفهرس، وإلا رمى الاستدعاء `IllegalArgumentException`. ويبقى اسم الفهرس الافتراضي مكوّنًا من أسماء الأعمدة فقط.
 
@@ -269,7 +275,7 @@
 
 `collate(column, name)` يأخذ اسم collation تعرفه قاعدة البيانات، مثل `NOCASE` على SQLite، ويُكتب كما هو. اربط الاستدعاءات: `table.index(...).where(...).desc(...)`. وتحتفظ إعادة بناء الجدول على SQLite بالترتيب التنازلي وبالـ collation.
 
-### فهارس التعبير الخام (Raw expression indexes)
+### فهارس التعبير الخام (Raw expression indexes) { #raw-expression-indexes }
 
 `rawIndex(expression, name)` تضيف فهرسًا عموده تعبير SQL، يُكتب في الجملة كما هو دون تهريب. الاسم إلزامي ولا يكون فارغًا. تعيد الدالة `IndexDefinition`، فتستدعي عليها `where` أو `whereNull` أو `whereNotNull` لفهرس جزئي. ضع الترتيب والـ collation داخل التعبير نفسه: `asc` و`desc` و`collate` ترمي `IllegalStateException` على الفهرس الخام.
 
@@ -291,7 +297,7 @@
 
 على SQLite تحتفظ إعادة بناء الجدول بالفهرس، فتُعاد كتابة النص الذي خزّنته قاعدة البيانات. وتُرفض إعادة البناء التي تحذف عمودًا أو تعيد تسميته يذكره التعبير، وكذلك `renameIndex` على فهرس خام: احذف الفهرس وأعد إضافته بـ `rawIndex` ليأخذ الاسم الجديد. و`dropIndex` تحذفه على القاعدتين.
 
-## المفاتيح الأجنبية (Foreign keys)
+## المفاتيح الأجنبية (Foreign keys) { #foreign-keys }
 
 === "Java"
 
@@ -333,7 +339,7 @@
     table.foreignId("attribute_id").references("id", "pav_attribute_fk").on("product_attribute_values")
     ```
 
-### عمود لمفتاح نموذج (foreignIdFor)
+### عمود لمفتاح نموذج (foreignIdFor) { #columns-for-a-models-key }
 
 `foreignIdFor(source)` تضيف العمود الذي يشير إلى مفتاح جدول آخر، وتسمّيه من المصدر: `user_id` لمفتاح المستخدم. نوع العمود يتبع المفتاح: عدد صحيح كبير غير موقّع (كما تفعل `foreignId`) لمفتاح صحيح، وعمود `uuid` لمفتاح UUID، وعمود `char` بطول 26 لمفتاح ULID. الدالة لا تضيف مفتاحًا أجنبيًا؛ تضيفه `constrained()`، فتشير إلى جدول المصدر ومفتاحه. و`constrained("teams")` تشير إلى جدول آخر مع الإبقاء على عمود مفتاح المصدر بدل `id`. والوسيط الثاني يسمّي العمود.
 
@@ -353,7 +359,63 @@
 
 `ModelKeys` في الوحدة `diwan-database-eloquent`. `ModelKeys.of(User.class)` تقرأ الجدول والمفتاح ونوعه من نموذج مسجَّل، و`ModelKeys.of(user)` تقرأها من نسخة. النموذج بلا مفتاح أساسي يُرفض بـ `IllegalArgumentException`، والصنف غير المسجَّل بـ `UnregisteredModelException`. يُقرأ اسم الجدول بلا بادئة الاتصال، ومخطط الجدول يضيفها مرة واحدة. تأخذ `foreignIdFor` قيمة `ForeignKeySource`، وهي الواجهة التي تنفذها `ModelKeys`، ويمكن لأي مفتاح ليس نموذجًا أن ينفذها.
 
-## قيود check والأعمدة المولَّدة وSQL الخام
+## قيود check والأعمدة المولَّدة وSQL الخام { #check-constraints-generated-columns-and-raw-sql }
+
+`table.check(name)` يسمّي قيد CHECK. و`.column(c)` يختار العمود، ثم تكتب قاعدة واحدة الشرط:
+
+| القاعدة | الشرط المكتوب | نوع العمود |
+|---|---|---|
+| `greaterThan(Number)` | `"c" > 0` | عدد |
+| `in(String...)` | `"c" in ('A', 'B')` | نص |
+| `notBlank()` | `trim("c") <> ''` | نص |
+| `between(Number, Number)` | `"c" between 0 and 100` | عدد |
+| `length(int min, int max)` | `length("c") between 1 and 64` | نص |
+
+- الاستدعاء نفسه يكتب الـ SQL نفسه على SQLite وPostgreSQL، وتُكتب القيم كحروف مُهرَّبة.
+- القيمة NULL تجتاز القيد، كما في أي CHECK في SQL.
+- `notBlank()` يحذف المسافات فقط. والقيمة المكوَّنة من tabs أو أسطر جديدة تجتاز.
+- `notBlank()` و`length()` يحتاجان عمودًا نصيًا. وترفضهما PostgreSQL على عمود رقمي حين يُنشأ الجدول.
+- `in` تأخذ قيمة واحدة على الأقل. و`between` و`length` ترفضان حدًا أدنى أكبر من الحد الأعلى.
+
+=== "Java"
+
+    ```java
+    schema.create("entries", table -> {
+        table.id();
+        table.string("side", 6);
+        table.string("code", 16);
+        table.string("note");
+        table.decimal("amount", 12, 2);
+        table.integer("pct");
+        table.check("entries_side_check").column("side").in("debit", "credit");
+        table.check("entries_code_check").column("code").length(1, 16);
+        table.check("entries_note_check").column("note").notBlank();
+        table.check("entries_amount_check").column("amount").greaterThan(0);
+        table.check("entries_pct_check").column("pct").between(0, 100);
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    schema.create("entries") { table ->
+        table.id()
+        table.string("side", 6)
+        table.string("code", 16)
+        table.string("note")
+        table.decimal("amount", 12, 2)
+        table.integer("pct")
+        table.check("entries_side_check").column("side").`in`("debit", "credit")
+        table.check("entries_code_check").column("code").length(1, 16)
+        table.check("entries_note_check").column("note").notBlank()
+        table.check("entries_amount_check").column("amount").greaterThan(0)
+        table.check("entries_pct_check").column("pct").between(0, 100)
+    }
+    ```
+
+في Kotlin كلمة `in` محجوزة، فاكتبها بين علامتي backtick: `` `in` ``.
+
+القيود التي لا تغطيها القواعد تأخذ SQL خامًا: `table.check(name, sql)` على مستوى الجدول، أو `.check(sql)` على العمود. المثال التالي يستخدمها.
 
 === "Java"
 
@@ -381,15 +443,15 @@
     schema.statement("create index lines_total on lines (total)")
     ```
 
-الـ SQL الذي تعطيه لـ `check` و`storedAs` و`virtualAs` و`rawColumn` و`rawIndex` و`statement` يدخل الجملة كما كُتب. ابنِه من ثوابت، لا من مدخلات المستخدم. أسماء الجداول والأعمدة حالة مختلفة: علامات الاقتباس داخل الاسم تُهرَّب، ولا يُرفض إلا الاسم الفارغ والاسم الذي فيه محارف تحكم. استخدم `schema.driverName()` (تعيد `"sqlite"` أو `"pgsql"`) حين يختلف الـ SQL الخام بين القواعد.
+الـ SQL الذي تعطيه لـ `check` و`storedAs` و`virtualAs` و`rawColumn` و`rawIndex` و`statement` يدخل الجملة كما كُتب. ابنِه من ثوابت، لا من مدخلات المستخدم. أسماء الجداول والأعمدة حالة مختلفة: علامات الاقتباس داخل الاسم تُهرَّب، ولا يُرفض إلا الاسم الفارغ والاسم الذي فيه محارف تحكم. القواعد المكتوبة أعلاه لا تحتاج تفرّعًا حسب القاعدة. وحين يختلف الـ SQL الخام بين القواعد، استخدم `schema.driverName()` (تعيد `"sqlite"` أو `"pgsql"`).
 
-## إعادة بناء الجدول على SQLite
+## إعادة بناء الجدول على SQLite { #sqlite-table-rebuilds }
 
 SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو foreign key (مفتاح أجنبي) إلى جدول موجود أو حذفه منه. لذلك يعيد Diwan بناء الجدول ويحتفظ بصفوفه وفهارسه وعدّاد auto-increment. إذا خالف صف المفتاح الجديد، لا يتغير شيء وتذكر `ForeignKeyCheckException` الجداول وعدد الصفوف.
 
 داخل transaction فتحتها بنفسك، لا يُعاد بناء جدول تشير إليه جداول أخرى (`ForeignKeysOffRequiredException`). نفّذ هذا التغيير في [migration](migrations.md) أو داخل `schema.withoutForeignKeyConstraints(s -> ...)`.
 
-## فحص ما هو موجود
+## فحص ما هو موجود { #inspect-what-exists }
 
 === "Java"
 
@@ -421,7 +483,7 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 
 يضيف `IndexInfo` أيضًا `orders()` (`asc` أو `desc` لكل عمود)، و`collations()` (نص فارغ للافتراضي)، و`where()` وهي `Optional` فيها نص شرط الفهرس الجزئي. النص من قاعدة البيانات نفسها، وPostgreSQL يعيد كتابته، فقارِن النصوص داخل قاعدة بيانات واحدة فقط.
 
-### الأعمدة وفحص الفهارس
+### الأعمدة وفحص الفهارس { #columns-and-index-checks }
 
 === "Java"
 
@@ -470,14 +532,14 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 
 `getColumnListing` تعيد الأسماء فقط. و`hasColumns` تعيد `true` فقط إذا وُجدت كل الأسماء، مع تجاهل حالة الأحرف؛ والقائمة الفارغة تعطي `true`.
 
-`getIndexListing` تعيد أسماء الفهارس بأحرف صغيرة، فاسم فهرس PostgreSQL المقتبس بأحرف مختلطة لا يُعاد كما كُتب. و`hasIndex` تأخذ اسم فهرس أو قائمة أعمدة، مع `IndexType` اختياري (`PRIMARY` أو `UNIQUE`). و`UNIQUE` تطابق المفتاح الأساسي أيضًا، كما في Laravel. مثال:
+`getIndexListing` تعيد أسماء الفهارس بأحرف صغيرة، فاسم فهرس PostgreSQL المقتبس بأحرف مختلطة لا يُعاد كما كُتب. و`hasIndex` تأخذ اسم فهرس أو قائمة أعمدة، مع `IndexType` اختياري (`PRIMARY` أو `UNIQUE`). و`UNIQUE` تطابق المفتاح الأساسي أيضًا، مثال:
 
 - الاسم يُقارَن مع تجاهل حالة الأحرف.
 - قائمة الأعمدة يجب أن تطابق أعمدة الفهرس بالترتيب نفسه، مع تجاهل حالة الأحرف.
 - `IndexType.PRIMARY` يطابق المفتاح الأساسي فقط. و`IndexType.UNIQUE` يطابق أي فهرس unique، والمفتاح الأساسي يُعدّ منها.
 - المفتاح الأساسي يظهر فهرسًا في القاعدتين؛ وSQLite تسمّيه `primary`.
 
-### سرد كل شيء وحذفه
+### سرد كل شيء وحذفه { #list-and-drop-everything }
 
 === "Java"
 
@@ -501,14 +563,14 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
     schema.dropAllTables()
     ```
 
-الصنفان `TableInfo` و`ViewInfo` قيمتان غير قابلتين للتعديل فيهما `name()` و`schema()`. الجداول الداخلية لا تُسرد: جداول `sqlite_` و`android_metadata` وجداول FTS المساعدة على SQLite وAndroid، و`spatial_ref_sys` على PostgreSQL. يعيد السرد أسماء الجداول الحقيقية بما فيها بادئة الجداول (table prefix) في الاتصال، كما في Laravel. وعلى SQLite الأقدم من 3.37 تُخفى أيضًا الجداول المساعدة لـ FTS3-5 وR-Tree.
+الصنفان `TableInfo` و`ViewInfo` قيمتان غير قابلتين للتعديل فيهما `name()` و`schema()`. الجداول الداخلية لا تُسرد: جداول `sqlite_` و`android_metadata` و`room_master_table` وجداول FTS المساعدة على SQLite وAndroid، و`spatial_ref_sys` على PostgreSQL. يعيد السرد أسماء الجداول الحقيقية بما فيها بادئة الجداول (table prefix) في الاتصال. وعلى SQLite الأقدم من 3.37 تُخفى أيضًا الجداول المساعدة لـ FTS3-5 وR-Tree.
 
 - **PostgreSQL:** جداول الـ schemas الموجودة في `search_path`، وتُحذف بعبارة واحدة `drop table ... cascade`. يبقى `spatial_ref_sys`. وإن لم يكن هناك ما يُحذف فلا تُنفَّذ أي عبارة. الأنواع (types) والـ sequences والدوال لا تُحذف.
-- **SQLite وAndroid:** يُحذف كل جدول، الأبناء أولًا، فلا تمنع المفاتيح الأجنبية الحذف. تُتخطى جداول FTS المساعدة، ويبقى `android_metadata`.
+- **SQLite وAndroid:** يُحذف كل جدول، الأبناء أولًا، فلا تمنع المفاتيح الأجنبية الحذف. تُتخطى جداول FTS المساعدة، ويبقى `android_metadata` و`room_master_table`.
 
 الدالة `Migrator.fresh()` تستعمل هذه الاستدعاءات: انظر [الـ Migrations](migrations.md#start-from-scratch).
 
-## إنشاء قاعدة بيانات وحذفها
+## إنشاء قاعدة بيانات وحذفها { #create-and-drop-a-database }
 
 تعمل `createDatabase` و`dropDatabaseIfExists` على الخادم الذي يتصل به الـ schema. في PostgreSQL استعمل schema على اتصال بقاعدة صيانة مثل `postgres`. الاسم هو اسم قاعدة البيانات في PostgreSQL، وهو مسار ملف في SQLite. تضع الـ grammar علامات الاقتباس حول كل اسم في PostgreSQL، فلا يُدمج الاسم في الـ SQL كنص خام.
 
@@ -559,7 +621,7 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 
 تحت وضع `pretend` (المعاينة)، تسجّل PostgreSQL الجملة ولا تغيّر شيئًا، وتعيد `dropDatabaseIfExists` القيمة `false`. لا تملك SQLite جملة SQL تُسجَّل، فتطلق الدالتان `UnsupportedOperationException` هناك.
 
-## معاينة الـ SQL
+## معاينة الـ SQL { #preview-the-sql }
 
 === "Java"
 
@@ -579,7 +641,7 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 
 التالي: [Migrations](migrations.md).
 
-## مرجع الدوال
+## مرجع الدوال { #method-reference }
 
 الدوال العامة التي لا تغطيها الأقسام السابقة، بصف واحد لكل اسم دالة (الـ overloads في صف واحد).
 

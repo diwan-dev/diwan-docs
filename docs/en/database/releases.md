@@ -1,9 +1,29 @@
+---
+description: Find the changelog and release list for Diwan Database, with a link to every tagged version, to check what changed before you upgrade.
+---
+
 # Releases
 
 The full list of changes in each version is in the
 [changelog](https://github.com/aristonis/diwan-database/blob/main/CHANGELOG.md). Each tagged version
 also has a page on [GitHub Releases](https://github.com/aristonis/diwan-database/releases), with the
 same notes and the release files.
+
+## 0.6.0 (2026-12-07)
+
+Results, transactions and connections. Code compiled against 0.5.x must be recompiled, and several
+behaviours change; see the [upgrade guide](upgrade.md). It adds:
+
+- **Results:** query reads return `Rows` and `Row`, and every result is an `Enumerable`. See
+  [Query builder](query-builder.md).
+- **Transactions:** thread-bound root transactions, an isolation level and read-only mode per
+  transaction, and a retry for a lost read or `BEGIN`. See [Connections](connections.md).
+- **Connections:** a read side for reads, a `RetryPolicy`, and an option to sanitize driver causes.
+  See [Connections](connections.md).
+- **Models:** composite primary keys, including relations and factories. See [Models](models.md).
+- **Schema and migrations:** typed `check` constraints and migration groups. See
+  [Schema](schema.md) and [Migrations](migrations.md).
+- **Breaking:** the boolean search overloads are removed, and the generated SQL aliases are renamed.
 
 ## 0.5.0 (2026-11-13)
 
@@ -46,7 +66,7 @@ What apps built on 0.2.0 asked for. It adds:
 
 - **Testing:** the new `diwan-database-testing` artifact with `RefreshDatabase` (rollback or
   truncate between tests) and database assertions. See [Testing](testing.md).
-- **Money:** strict `Casts.decimal(precision, scale)`, `Casts.decimalText`, and `sumDecimal`.
+- **Decimals:** strict `Casts.decimal(precision, scale)`, `Casts.decimalText`, and `sumDecimal`.
 - **Queries:** `whereContains`, `whereStartsWith`, `whereEndsWith` for user input; lock wait limits
   per transaction, per statement and per connection; `truncate` of many tables.
 - **Schema:** table and view listing, `dropAllTables`, `dropAllViews` and `Migrator.fresh()`.
@@ -56,7 +76,7 @@ Nothing breaks; see the [upgrade guide](upgrade.md) for the one message change.
 
 ## 0.2.0 (2026-11-08)
 
-Fixes and Laravel ports that apps built on 0.1.0 asked for. It adds:
+Fixes and additions that apps built on 0.1.0 asked for. It adds:
 
 - **Schema:** column collation with a portable binary order, and foreign key names from
   `constrained(table, column, name)`.
@@ -74,8 +94,8 @@ The first public version. It brings:
 
 - **Connections:** nested transactions with savepoints, pretend mode, the database manager with
   configuration, and a JDBC adapter that can join a Spring transaction.
-- **Query builder:** reads, writes, joins, unions, pagination, cursors, upsert and row locks, with
-  Laravel's method names.
+- **Query builder:** reads, writes, joins, unions, pagination, cursors and row locks, with
+  method names such as `where`, `orderBy` and `upsert`.
 - **Schema builder:** tables, columns, indexes, foreign keys, checks and `change()`.
 - **Migrations:** the migrator with batches, rollback, status, a migration lock on PostgreSQL and
   optional checksums.

@@ -1,19 +1,270 @@
+---
+description: "دليل الترقية بين إصدارات Diwan Database، مع ما تغيّر والخطوات المطلوبة عند كل ترقية، بدءًا بأحدث إصدار."
+---
+
 # دليل الترقية
 
 تسرد هذه الصفحة التغييرات بين الإصدارات مع الخطوات المطلوبة. ابدأ من [البدء](getting-started.md).
 
-## من 0.3.0 إلى 0.4.0
+## من 0.5.0 إلى 0.6.0 { #050-to-060 }
+
+### نتائج الاستعلام صارت `Rows` و`Row` (كسر) { #query-results-are-rows-and-row-breaking }
+
+الدوال التي كانت تعيد الصفوف خرائط (maps) تعيد الآن أنواع نتائج للقراءة فقط.
+
+| أين | قبل | بعد |
+|---|---|---|
+| `get()` | `List<Map<String, Object>>` | `Rows` |
+| `first()` و`find(id)` | `Optional<Map<String, Object>>` | `Optional<Row>` |
+| الـ callback في `chunk` و`chunkById` و`chunkByIdDesc` | `Predicate<List<Map<String, Object>>>` | `Predicate<Rows>` |
+| الـ callback في `each` و`eachById` | `Predicate<Map<String, Object>>` | `Predicate<Row>` |
+| المحوّل في `chunkMap` | `Function<Map<String, Object>, T>` | `Function<Row, T>` |
+| `lazy` و`lazyById` و`lazyByIdDesc` | `Iterable<Map<String, Object>>` | `Enumerable<Row>` |
+| `cursor()` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
+| `items()` في `SimplePage` و`LengthAwarePage` و`CursorPage` | `List<Map<String, Object>>` | `Rows` |
+| `Connection.select(...)` | `List<Map<String, Object>>` | `Rows` |
+| `Connection.selectOne(...)` | `Optional<Map<String, Object>>` | `Optional<Row>` |
+| `Connection.cursor(...)` | `QueryCursor<Map<String, Object>>` | `QueryCursor<Row>` |
+
+سلوكان يختلفان:
+
+1. قراءة عمود غير موجود في الصف ترمي `IllegalArgumentException`. وكانت الخريطة تعيد `null`.
+   تحقق أولًا بـ `row.has(column)`.
+2. صفوف الـ cursor للقراءة فقط. الصفوف القادمة من cursor ليست خرائط يمكنك تعديلها.
+
+دون تغيير: `value` و`scalar` و`pluck` وكل دوال الكتابة (يظل الإدراج والتحديث والـ upsert يأخذ خرائط)
+وخرائط خصائص الـ factory و`toMap()` في النموذج.
+
+خطوات الترحيل:
+
+1. غيّر النوع المعلن إلى `Rows` أو `Row`، أو استعمل `var`. الـ `Rows` قائمة `List<Row>` للقراءة فقط، فيعمل
+   التكرار و`size()` و`get(i)` و`stream()` كما كان.
+2. استبدل تحويلات النوع في `row.get("id")` بدوال جلب مُنمَّطة مثل `row.getLong("id")` و`row.getString("name")`.
+   انظر [صفوف النتيجة](query-builder.md#result-rows).
+3. حيث يحتاج الكود خريطة عادية، استعمل `row.toMap()` لصف واحد أو `rows.toMaps()` لكلها.
+4. الكود الذي كان يعدّل قائمة أو خريطة معادة يرمي الآن `UnsupportedOperationException`. انسخها أولًا
+   بـ `rows.toList()` أو `new LinkedHashMap<>(row.toMap())`.
+5. الكود الذي كان يعتمد على `null` لعمود غير موجود يتحقق بـ `row.has(column)`.
+
+### القراءة الكسولة والـ cursor و`pluck` تعيد أنواع `Enumerable` (كسر) { #lazy-reads-cursors-and-pluck-return-enumerable-types-breaking }
+
+- تعيد `lazy` و`lazyById` و`lazyByIdDesc` كائن `Enumerable` (وكانت تعيد `Iterable`). كل حلقة أو تحويل يشغّل
+  الاستعلام من جديد.
+- الـ `QueryCursor` هو `Enumerable` يُقرأ مرة واحدة. أي دالة واحدة هي القراءة، وتغلقه `isEmpty()` و`findFirst()`،
+  لذلك `if (!cursor.isEmpty()) cursor.toList()` ترمي استثناءً.
+- تعيد `pluck(column)` و`Rows.values(column)` و`modelKeys()` كائن `EnumerableList<Object>` (وكانت تعيد
+  `List<Object>`).
+
+صار `ModelCollection` يرفض الآن كل استدعاء تعديل، حتى لو لم يغيّر شيئًا (مثل `clear()` على نتيجة فارغة، أو `addAll` بقائمة فارغة، أو `removeIf` لا تطابق شيئًا).
+
+كود Java الذي يكتفي بالتكرار على هذه القيم أو قراءتها يُترجم دون تغيير. أعد ترجمة (recompile) كودك على 0.6.0.
+انظر [صفوف النتيجة](query-builder.md#result-rows).
+
+في Kotlin: لـ `Rows` و`ModelCollection` وقوائم `pluck` و`values` و`modelKeys` دالة `count()` خاصة بها تعيد `Long` (في Kotlin تُستعمل دالة الصنف نفسه قبل الدالة القياسية). استعمل `size` للحصول على `Int`. أما `first()` و`firstOrNull()` في Kotlin على هذه القوائم فتعملان كما كانتا.
+
+### استدعاءات الجذر داخل المعاملة تنضم إليها الآن (كسر) { #root-calls-inside-a-transaction-now-join-it-breaking }
+
+استدعاء `transaction(...)` على اتصال الجذر (root connection) يربط الخيط (thread) الذي استدعاه افتراضيًا.
+استدعاءات الجذر من ذلك الخيط (النماذج والاستعلامات والعلاقات) تعمل الآن داخل المعاملة. هذا يغيّر
+سلوكًا موثقًا، ولم تُزل أي دالة:
+
+1. مع تفعيل المعاملات الصارمة (strict transactions)، لا يرمي هذا الاستدعاء استثناءً بعد الآن. بل ينضم إلى المعاملة.
+2. مع `strict_transactions=false`، لم تعد الكتابة على الجذر داخل المعاملة تُثبَّت في جلستها الخاصة.
+   بل تُلغى مع المعاملة (rollback).
+3. مستمعو ما بعد التثبيت (after-commit) لهذه الكتابة ينتظرون تثبيت المعاملة الخارجية الأخيرة.
+4. أحداث الاستعلام من هذه الاستدعاءات تُبلغ عن مستوى المعاملة بدلًا من 0.
+5. استدعاء `transaction(cb, options)` على الجذر من داخل معاملة على الخيط نفسه صار نقطة حفظ
+   (savepoint). خيار مهلة القفل في هذا الاستدعاء يرمي `IllegalStateException`. كان الاستدعاء سابقًا
+   يعمل على جلسته الخاصة. قيم `attempts` الأكبر من 1 تُتجاهل، فلا تعيد المحاولة إلا المعاملة الخارجية الأخيرة.
+6. استدعاء `session(cb)` على الجذر من داخل معاملة يعمل على جلسة المعاملة.
+7. استدعاء `afterCommit(...)` على الجذر من داخل معاملة ينتظر تثبيت المعاملة الخارجية الأخيرة بدلًا من
+   التنفيذ فورًا.
+
+خطوات الترحيل:
+
+1. للإبقاء على السلوك القديم، أوقف الربط بـ `thread_bound_transactions=false` تحت
+   `database.connections.<name>`، أو على الـ builder:
+
+    === "Java"
+
+        ```java
+        Connection connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .threadBoundTransactions(false)
+            .build();
+        ```
+
+    === "Kotlin"
+
+        ```kotlin
+        val connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .threadBoundTransactions(false)
+            .build()
+        ```
+
+2. للإبقاء على سجل تدقيق (audit row) خارج المعاملة، اكتبه على اتصال ثانٍ، أو في دالة رد
+   `afterRollback` أو `afterCommit`.
+3. احذف حلول `strict_transactions=false` التي وُجدت فقط للسماح للنماذج بالحفظ داخل المعاملة.
+4. الاختبارات التي تتوقع خطأ الوضع الصارم تبني اتصالها مع إيقاف الربط.
+5. العمل المُسلَّم إلى executor داخل المعاملة يعمل خارجها. مرّر `tx` إلى ذلك العمل.
+6. في Kotlin، أبقِ نقاط التعليق (suspension points) خارج كتلة المعاملة.
+7. استدعاءات الجذر داخل نطاق `beginTransaction()` ما زالت تتبع القواعد القديمة: الوضع الصارم يرفضها،
+   لذا مرّر النطاق. انقل هذا الكود إلى `transaction(cb)` إن أردت الانضمام الضمني.
+
+### إزالة دوال البحث التي تأخذ علَم boolean (كسر) { #search-overloads-with-a-boolean-flag-are-removed-breaking }
+
+كسر في المصدر وفي الـ binary. أُزيلت دوال البحث التي تأخذ `boolean caseSensitive`، وأُزيلت معها
+`searchPattern(String, SearchWhere.Anchor, boolean)`. استخدم بدلًا منها الدوال التي تأخذ `SearchOptions`،
+وهي تأخذ العمود والقيمة نفسيهما مع وسيط `SearchOptions`. الشيفرة المترجمة على 0.5.0 ترمي `NoSuchMethodError`
+وقت التشغيل إلى أن تُعاد ترجمتها.
+
+الأعضاء السبعة والعشرون المُزالة:
+
+- `Builder`: 12 دالة `(String, String, boolean)`: `whereContains` و`orWhereContains`
+  و`whereNotContains` و`orWhereNotContains` و`whereStartsWith` و`orWhereStartsWith`
+  و`whereNotStartsWith` و`orWhereNotStartsWith` و`whereEndsWith` و`orWhereEndsWith`
+  و`whereNotEndsWith` و`orWhereNotEndsWith`.
+- `EloquentBuilder`: الدوال الاثنتا عشرة نفسها.
+- `searchPattern(String, SearchWhere.Anchor, boolean)` في قواعد الاستعلام (query grammar)
+  و`SQLiteQueryGrammar` و`PostgresQueryGrammar`.
+
+خطوات الترحيل:
+
+1. استبدل `true` بـ `SearchOptions.caseSensitive()`.
+2. استبدل `false` بـ `SearchOptions.DEFAULT`، أو احذف الوسيط، فصيغة الوسيطين تستخدم القيمة الافتراضية.
+3. إذا كان الخيار متغيرًا، استخدم `SearchOptions.DEFAULT.withCaseSensitive(flag)`.
+4. أعد ترجمة كل الشيفرة المبنية على 0.5.0.
+5. إذا كانت قاعدة مخصصة (custom grammar) تتجاوز `searchPattern`، فانقلها إلى صيغة `SearchOptions`
+   وضع عليها `@Override`.
+
+```java
+import org.aristonis.diwan.database.query.SearchOptions;
+
+// 0.5.0
+query.whereContains("email", "@example", true);
+query.whereStartsWith("name", "A", false);
+
+// 0.6.0
+query.whereContains("email", "@example", SearchOptions.caseSensitive());
+query.whereStartsWith("name", "A");
+```
+
+القواعد المخصصة تحتاج التغيير نفسه. كانت القاعدة تتجاوز صيغة `boolean`:
+
+```java
+// 0.5.0
+@Override
+public String searchPattern(String value, SearchWhere.Anchor anchor, boolean caseSensitive) {
+    return super.searchPattern(value, anchor, caseSensitive);
+}
+```
+
+وبعد التغيير تتجاوز صيغة `SearchOptions`:
+
+```java
+// 0.6.0
+@Override
+public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptions options) {
+    return super.searchPattern(value, anchor, options);
+}
+```
+
+تحذير: الصنف الذي ما زال يعلن `searchPattern(String, SearchWhere.Anchor, boolean)` بلا `@Override`
+يُترجم على 0.6.0، لكن هذه الدالة لا تُستدعى أبدًا. فالـ builder يستدعي صيغة `SearchOptions`،
+فيمر البحث عبر الدالة الموروثة. احذف دالة `boolean`، وأعلن صيغة `SearchOptions` مع `@Override`
+ليفحصها المترجم مقابل توقيع الأساس.
+
+### إعادة محاولة فشل التسلسل عند الـ commit (كسر) { #a-serialization-failure-at-commit-is-retried-breaking }
+
+مع `attempts` أكبر من 1، صار الـ `COMMIT` الذي يفشل بحالة SQL `40001` (فشل التسلسل) يعيد تشغيل
+الـ callback كله، كما يحدث مع العبارة الفاشلة. يرفعه PostgreSQL عند الـ commit تحت `SERIALIZABLE`،
+وقد ألغى المعاملة قبلها، فلم يُحفظ شيء. في السابق كان أي `COMMIT` فاشل يُرمى فورًا. أما أعطال
+الـ commit الأخرى، مثل انقطاع الاتصال، فلا يُعاد تشغيلها أبدًا. هذا يغيّر سلوكًا موثقًا، ولا تُحذف
+أي دالة.
+
+خطوات الترحيل:
+
+1. الآثار الجانبية خارج قاعدة البيانات داخل الـ callback (استدعاء HTTP، رسالة، ملف) تتكرر الآن
+   في هذه الإعادة أيضًا. انقل هذا العمل إلى callback من نوع `afterCommit`، أو اجعله آمنًا للتكرار.
+2. للإبقاء على السلوك القديم في معاملة واحدة، شغّلها بمحاولة واحدة: `transaction(cb)` أو
+   `TransactionOptions.attempts(1)`، وعالج فشل `40001` بنفسك.
+
+### يُطلق `softDeleted` فقط عندما يتغيّر صف (كسر) { #softdeleted-fires-only-when-a-row-changed-breaking }
+
+الحذف المؤقت للنموذج يُطلق الحدث `softDeleted` الآن فقط عندما يغيّر الـ `UPDATE` صفًا. إذا كان الصف
+غير موجود أصلًا، تستمر `deleting` و`deleted` في الإطلاق، ويبقى `delete()` يعيد `true`، لكن
+`softDeleted` لا يُطلق. قبل 0.6.0 كان يُطلق في تلك الحالة أيضًا. هذا يغيّر سلوكًا موثقًا، ولا تُحذف
+أي دالة.
+
+خطوات الترحيل:
+
+1. أي listener يجب أن يعمل عند الحذف المؤقت لصف غير موجود أصلًا يستمع إلى `deleted` بدلًا من ذلك.
+
+### `or` المعلن في العلاقة يُجمَّع (كسر) { #a-relations-own-or-is-grouped-breaking }
+
+شروط `where` المعلنة على العلاقة (`where` و`orWhere` و`wherePivot` و`orWherePivot`) تُضاف كمجموعة واحدة بعد شرط الأب كلما احتوت على `or`. العلاقة المعلنة بـ `.where("published", true).orWhere("pinned", true)` تنفذ `... and ("published" = ? or "pinned" = ?)`. القراءة الكسولة والتحميل المسبق و`has` و`whereHas` وعائلة `withCount` كلها تتبع ذلك، فلا تشمل نتائجها وأعدادها صفوف آباء آخرين. هذا يغيّر سلوكًا موثقًا، ولم تُزل أي دالة.
+
+من يتأثر: العلاقات المعلنة بـ `orWhere` أو `orWherePivot` التي اعتمدت على المطابقة الواسعة. هذا نادر وغالبًا خطأ.
+
+خطوات الترحيل:
+
+1. الشيفرة الصحيحة لا تحتاج شيئًا.
+2. للإبقاء على مطابقة واسعة، ضع الشرط على الاستعلام الخارجي بدل العلاقة.
+
+### `pluck` و`value` في الموديل تقرآن عبر الـ casts (كسر) { #model-pluck-and-value-read-through-casts-breaking }
+
+في الـ query builder الخاص بالموديل، تعيد `pluck(column)` و`pluck(column, key)` و`value(column)` الآن القيم كما يقرؤها `get()`: عبر الـ accessor، وإلا الـ cast، لاسم العمود في النتيجة. انظر [القيم المسحوبة تُقرأ عبر الـ casts](models.md#plucked-values-read-through-casts). الـ query builder نفسه لم يتغيّر: تبقى `pluck` و`value` فيه خامًا.
+
+من يتأثر: الكود الذي توقّع نصوصًا أو أرقامًا خامًا من `pluck` أو `value` في الموديل، مثل مقارنة عمود enum cast بنص.
+
+خطوات الترحيل:
+
+1. قارن مع نوع الـ cast (الـ enum لعمود enum cast).
+2. للحصول على قيم الـ driver الخام استدعِ `toBase().pluck(...)` أو `toBase().value(...)`.
+
+### إعادة تسمية الـ aliases في SQL المولَّد (كسر) { #generated-sql-aliases-are-renamed-breaking }
+
+تغيّرت أسماء الـ aliases التي يكتبها Diwan في SQL. الجدول المرتبط في استعلام الوجود لعلاقة ذاتية (`has` و`whereHas` و`withCount` وبقية الدوال التجميعية، وربط `belongsToMany` الذاتي) صار اسمه `diwan_self_N` بدل `laravel_reserved_N`، و`N` يبدأ من 0 لكل استعلام خارجي. وعمود المفتاح الأول المخفي في `hasOneThrough` و`hasManyThrough` صار `diwan_through_key` بدل `laravel_through_key`. ولا يظهر في الموديلات كـ attribute. التأثير على الـ SQL الخام فقط.
+
+=== "قبل"
+    ```java
+    categories.query().has("children")
+        .whereRaw("laravel_reserved_0.active = ?", true);
+    ```
+=== "بعد"
+    ```java
+    categories.query().has("children")
+        .whereRaw("diwan_self_0.active = ?", true);
+    ```
+
+خطوات الترحيل:
+
+1. ابحث في شيفرتك عن `laravel_reserved_` و`laravel_through_key`.
+2. استبدل كل واحد بـ `diwan_self_` (بالرقم نفسه) أو `diwan_through_key`.
+3. حدّث الاختبارات التي تقارن الـ SQL المولَّد أو سجل الاستعلامات أو تأكيدات SQL إلى الأسماء الجديدة.
+
+### تغييرات سلوك أصغر { #smaller-behaviour-changes }
+
+- على SQLite، يحصل عمود boolean جديد على check يسمح بـ 0 و1 فقط. أعمدة boolean الموجودة، حتى عند إعادة بناء الجدول، تبقى كما كانت. الكود الذي يخزّن قيمًا أخرى في عمود boolean جديد يفشل الآن.
+- لم يعد انقطاع الاتصال ذو SQL state `08P01` أو `08004` يُعاد محاولته افتراضيًا (`RetryPolicy.DEFAULT`). اضبط `RetryPolicy` عبر `ConnectionBuilder.retryPolicy` لتغيير ذلك.
+- على اتصال له جهة قراءة، تعيد `Schema.connection()` جهة الكتابة، فترى قراءات المخطط الكتابات فورًا. بلا جهة قراءة لا يتغيّر شيء.
+- تُسقط `Connection.session(callback)` الـ session بدل إعادتها حين تبقى معاملة لم تبدأها المكتبة (`BEGIN` خام عبر `statement` أو `unprepared`) مفتوحة بعد عودة الـ callback.
+
+## من 0.3.0 إلى 0.4.0 { #030-to-040 }
 
 متوافق في المصدر. تعيد `index()` و`unique()` الآن `IndexDefinition` بدل `void`، فالشيفرة التي تتجاهل القيمة المُرجعة تُترجم كما هي. أما الشيفرة المترجمة على 0.3.0 فيجب إعادة ترجمتها، لأن توقيع الدالة تغيّر في الـ bytecode.
 
-## من 0.2.0 إلى 0.3.0
+## من 0.2.0 إلى 0.3.0 { #020-to-030 }
 
 لا حاجة لتغيير الشيفرة: الإصدار 0.3.0 يضيف واجهات فقط. تغيّر سلوك واحد قد يلاحظه اختبار:
 
 - كل رسالة خطأ من المشغّل أو الاستعلام تنتهي الآن بخطأ Diwan، مثل
   `[DWN-CST-0001 unique violation: users_email_unique (email)]`. لا شيء يُستبدل: النص الأصلي و`sqlState()` و`vendorCode()` و`kinds()` و`databaseMessage()` كما هي. الاختبار الذي يقارن الرسالة كاملة يفشل؛ طابِق بدايتها، أو اقرأ `error().code()` بدلًا من ذلك.
 
-## من 0.1.0 إلى 0.2.0
+## من 0.1.0 إلى 0.2.0 { #010-to-020 }
 
 لا يلزم أي تغيير في الكود: الإصدار 0.2.0 يضيف واجهات فقط. تغيّر سلوك أربعة أشياء بطريقة قد يلاحظها اختبار:
 

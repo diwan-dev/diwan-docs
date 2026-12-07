@@ -1,6 +1,10 @@
+---
+description: Define Diwan Database models as one Java class per table, with tracked attributes, saves that write only changed fields, and relations declared on the model.
+---
+
 # Models
 
-A model is a class per table, with Eloquent's method names. It keeps its attributes, knows which
+A model is a class per table, with plain, familiar method names. It keeps its attributes, knows which
 ones changed, and writes only those. Every query goes through the [query builder](query-builder.md),
 so the SQL is the SQL you would get from `table(...)`.
 
@@ -8,18 +12,18 @@ Models live in `diwan-database-eloquent`:
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database-eloquent:0.5.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.6.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database-eloquent:0.5.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.6.0'
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.5.0</version>
+        <version>0.6.0</version>
     </dependency>
     ```
 
@@ -56,7 +60,7 @@ class runs on Android.
     val users: ModelQuery<User> = User.query.on(manager.query())
     ```
 
-`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction.
+`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, a model bound to the root connection joins the transaction on the same thread; see [Models inside a transaction](#models-inside-a-transaction). With thread-bound transactions switched off, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction.
 
 ## Configure a model
 
@@ -72,6 +76,7 @@ Override these methods to change the defaults:
 | `uniqueIdKind()` | `UniqueIdKind.NONE`; `UUID` (version 7) or `ULID` generates the key on insert |
 | `perPage()` | the page size for `paginate()` with no argument |
 | `softDeletes()`, `deletedAtColumn()` | off, `deleted_at` |
+| `compositeKey()` | empty; a non-empty list makes the key composite, see [Composite keys](#composite-keys) |
 | `attributeEncrypter()` | no encrypter (an `encrypted` cast on a non-null value then fails) |
 | `attributeHasher()` | no hasher (a `hashed` cast on a non-null value then fails) |
 
@@ -113,7 +118,7 @@ is `*` and `fillable()` is empty), `fill` throws `MassAssignmentException`. `for
     found.save()               // clean: runs nothing
     ```
 
-Declare casts in `casts()` with Laravel's string form or the typed factories in `Casts`:
+Declare casts in `casts()` with the string form or the typed factories in `Casts`:
 
 === "Java"
     ```java
@@ -165,7 +170,7 @@ Declare casts in `casts()` with Laravel's string form or the typed factories in 
     ```
 
 Bad stored data, such as broken JSON or `"abc"` under `int`, throws `InvalidCastException`.
-Laravel reads `null` or `0` there. The dirty check compares by meaning: JSON by structure, moments
+A bad value is never read as `null` or `0`. The dirty check compares by meaning: JSON by structure, moments
 as instants, dates as dates. Reading a cast value never makes a model dirty, but changing a map a
 `json` cast returned does. For a cast of your own, implement `Cast<T>` (`get` and `set`).
 
@@ -338,7 +343,7 @@ Keep these limits in mind:
 - A stored value that is not exactly 16 bytes fails as `InvalidCastException`.
 - The key of a model with a binary key is not generated as bytes. This is not supported.
 
-Date formats are Java `DateTimeFormatter` patterns. Write `yyyy-MM-dd`, not PHP's `Y-m-d`: the PHP
+Date formats are Java `DateTimeFormatter` patterns. Write `yyyy-MM-dd`, not `Y-m-d`: that
 form compiles in Java and means something else.
 
 `Casts.instant()` stores an `Instant` whatever the model's `timestampFormat()`. Use it for
@@ -390,10 +395,10 @@ Accessors and mutators are registered in `accessors()`, not discovered by name:
 
 `casts()` and `accessors()` are read once per class, so they must not depend on instance state.
 
-### Strict decimals for money
+### Strict decimals
 
-`decimal:2` reads and writes any number with two decimals and rounds extra decimals half up, as
-Laravel does. For money, declare the column with the same numbers as its migration, so the cast
+`decimal:2` reads and writes any number with two decimals and rounds extra decimals half up.
+When a value must keep its exact scale, declare the column with the same numbers as its migration, so the cast
 checks what the column can hold:
 
 === "Java"
@@ -420,7 +425,8 @@ checks what the column can hold:
 
 The spec strings work too: `decimal:6,2` and `decimal:6,2,HALF_EVEN` (the mode name in any
 case). The first number is the total digits and the second the digits after the point. Both must
-satisfy `0 <= scale <= precision`, and a bad declaration throws `IllegalArgumentException`.
+satisfy `0 <= scale <= precision`; the precision is 1 to 1000 and the scale at most 30. A bad
+declaration throws `IllegalArgumentException`.
 
 When a value is set:
 
@@ -467,7 +473,7 @@ digits now throws. To keep longer exact values on SQLite, use a text column with
     ```
 
 `Casts.decimal(scale)` (`decimal:2`) is unchanged: it has no precision limit and rounds half up.
-Use the strict form for money, so that a stored value always fits its column.
+Use the strict form so that a stored value always fits its column.
 
 ## Save, create and find
 
@@ -495,8 +501,7 @@ Use the strict form for money, so that a stored value always fits its column.
     ```
 
 `saveOrFail()` saves, and runs its touches, in one transaction. It throws `IllegalStateException`
-when a model with a non-incrementing key has nothing to insert. Plain `save()` returns `true` there,
-as in Laravel.
+when a model with a non-incrementing key has nothing to insert. Plain `save()` returns `true` there.
 
 Find or make a row:
 
@@ -556,6 +561,198 @@ limit (999 on SQLite before 3.32).
 To build models for tests and seeding, see [factories](factories.md): `Factory` makes, creates or inserts
 models from a definition you write.
 
+## Composite keys
+
+Use a composite key when the table is keyed by two or more columns together, such as a price row
+keyed by a product and a level. Override `compositeKey()` and return the columns:
+
+=== "Java"
+    ```java
+    public class ProductLevelPrice extends Model {
+        public static final ModelQuery<ProductLevelPrice> query =
+            ModelQuery.of(ProductLevelPrice.class, ProductLevelPrice::new);
+
+        @Override
+        protected List<String> compositeKey() { return List.of("product_id", "level_id"); }
+    }
+
+    ProductLevelPrice price = prices.find(CompositeKey.of(7, 3));
+    price.getKey();            // CompositeKey.of(7, 3)
+    price.getKeyNames();       // ["product_id", "level_id"]
+    price.isCompositeKey();    // true
+    ```
+=== "Kotlin"
+    ```kotlin
+    class ProductLevelPrice : Model() {
+        companion object {
+            val query: ModelQuery<ProductLevelPrice> =
+                ModelQuery.of(ProductLevelPrice::class.java, ::ProductLevelPrice)
+        }
+
+        override fun compositeKey(): List<String> = listOf("product_id", "level_id")
+    }
+
+    val price = prices.find(CompositeKey.of(7, 3))
+    price.key                  // CompositeKey.of(7, 3)
+    price.keyNames             // ["product_id", "level_id"]
+    price.isCompositeKey       // true
+    ```
+
+The list needs at least two distinct, non-blank column names, or the model throws
+`IllegalArgumentException` when it is first used. Declare only `compositeKey()`: a model that also
+overrides `primaryKey()` to anything but `id` throws `IllegalStateException`. `getKeyNames()`
+returns the key columns of any model (an empty list when it has no key), and `isCompositeKey()`
+tells whether the key spans several columns.
+
+### The key value
+
+`getKey()` returns a `CompositeKey`. Build one with `CompositeKey.of(7, 3)`; the values follow the
+order of `compositeKey()`. Two keys are equal when they hold equal values in the same order, so a
+`CompositeKey` works in a `Set` or as a `Map` key. `size()`, `get(int)` and `values()` read its parts.
+
+### Read
+
+`find`, `findOrFail`, `findMany`, `whereKey`, `whereKeyNot` and `destroy` take a `CompositeKey`, or
+a collection of them, where a single-key model takes an id. A plain value, a key of the wrong
+size or `null` throws `IllegalArgumentException`.
+
+=== "Java"
+    ```java
+    prices.find(CompositeKey.of(7, 3));
+    prices.findMany(List.of(CompositeKey.of(7, 3), CompositeKey.of(8, 3)));
+    prices.query().whereKeyNot(CompositeKey.of(7, 3)).get();
+    prices.destroy(CompositeKey.of(7, 3));
+    ```
+=== "Kotlin"
+    ```kotlin
+    prices.find(CompositeKey.of(7, 3))
+    prices.findMany(listOf(CompositeKey.of(7, 3), CompositeKey.of(8, 3)))
+    prices.query().whereKeyNot(CompositeKey.of(7, 3)).get()
+    prices.destroy(CompositeKey.of(7, 3))
+    ```
+
+`findMany`, `destroy` and `fresh` on a collection split a large key list into several queries that
+stay under the binding limit. `whereKey` and `whereKeyNot` send one query, so a list that needs
+more bindings than the limit throws `IllegalArgumentException` and names the limit; use
+`findMany` or `destroy` for such a list.
+
+### Write
+
+`save()` inserts a new model with no generated key, so every key column needs a value. A null key
+column throws `IllegalStateException` and names the column, never its value. An update, `delete()`,
+a soft delete, `refresh()`, `fresh()`, `increment` and `touch` match each key column by the
+value it had when the model was loaded. A changed key column therefore updates the row you loaded,
+not a row that does not exist yet. `delete()` returns `false` for a model that is not stored.
+
+### Factories
+
+A factory builds a composite model from a row that holds every key column. `make()` returns the
+model unsaved, and `create()` stores it, after which `getKey()` returns the `CompositeKey`.
+
+=== "Java"
+    ```java
+    Factory<ProductLevelPrice> factory = Factory.of(ProductLevelPrice.query.on(db),
+        () -> Map.of("product_id", 7, "level_id", 3, "price", 1200));
+
+    ProductLevelPrice draft = factory.make();    // not stored
+    ProductLevelPrice price = factory.create();  // stored
+    price.getKey();                              // CompositeKey.of(7, 3)
+    ```
+=== "Kotlin"
+    ```kotlin
+    val factory = Factory.of(ProductLevelPrice.query.on(db)) {
+        mapOf<String, Any>("product_id" to 7, "level_id" to 3, "price" to 1200)
+    }
+
+    val draft = factory.make()      // not stored
+    val price = factory.create()    // stored
+    price.key                       // CompositeKey.of(7, 3)
+    ```
+
+A row without a key column fails at save with the `Cannot insert model` message. `raw()` returns
+the row as it is and builds no model.
+
+### Paging
+
+`chunkById` and `lazyById` on a composite model page by every key column in order. `cursorPaginate`
+does the same when the query has no order, ordering by every qualified key column. On the core
+builder, `chunkById`, `chunkByIdDesc`, `eachById`, `lazyById` and `lazyByIdDesc` also take a
+`List<String>` of columns:
+
+=== "Java"
+    ```java
+    prices.query().chunkById(100, batch -> { /* ... */ return true; });
+
+    db.table("product_level_prices").chunkById(100, rows -> { /* ... */ return true; },
+        Arrays.asList("product_id", "level_id"));
+    ```
+=== "Kotlin"
+    ```kotlin
+    prices.query().chunkById(100) { batch -> /* ... */ true }
+
+    db.table("product_level_prices").chunkById(100, { rows -> /* ... */ true },
+        listOf("product_id", "level_id"))
+    ```
+
+The list needs at least one name, with no null, blank or duplicate name, or the call throws
+`IllegalArgumentException`. The second page of the query above is:
+
+```sql
+select * from "product_level_prices" where "product_id" >= ? and ("product_id" > ? or ("product_id" = ? and ("level_id" > ?))) order by "product_id" asc, "level_id" asc limit 100
+```
+
+A page binds at most 2n values for n key columns. A page inside one large group of the first
+column scans the rest of that group. If the last row of a page has a null key part, the run stops
+with an error that names the table and the column.
+
+The key columns passed to the list forms must be unique per row together, so end the list with the
+primary key. A composite `cursorPaginate` needs NOT NULL key columns.
+
+### Aggregates
+
+`loadCount`, `loadSum`, `loadMax` and `loadAggregate` work on a composite model and on a
+collection of them. The relation must name explicit columns. The keys are read in chunks, one
+query per chunk, and a model with a null key part is skipped.
+
+=== "Java"
+    ```java
+    price.loadCount("items");
+    collection.loadSum("items", "quantity");
+    ```
+=== "Kotlin"
+    ```kotlin
+    price.loadCount("items")
+    collection.loadSum("items", "quantity")
+    ```
+
+### Not available
+
+A composite key does not work with:
+
+- relations that use the composite key as the local, owner or parent key, except `hasOne`, `hasMany`
+  and `belongsTo` declared with key lists, which work; see [Composite keys](relations.md#composite-keys);
+- a model-valued or factory-valued attribute of a factory, and factory `for` and `has`;
+- `ModelKeys` and `foreignIdFor`;
+- `getForeignKey()`.
+
+`getKeyName()` throws `IllegalStateException` on a composite model; use `getKeyNames()`. Relations
+that name explicit non-key columns still work.
+
+### Example
+
+The `ProductLevelPrice` model above, on SQLite or PostgreSQL:
+
+```sql
+-- find(CompositeKey.of(7, 3)), bindings [7, 3]
+select * from "product_level_prices" where "product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ? limit 1
+
+-- findMany of two keys, bindings [7, 3, 8, 3]
+select * from "product_level_prices" where (("product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ?) or ("product_level_prices"."product_id" = ? and "product_level_prices"."level_id" = ?))
+
+-- save() after changing level_id, bindings [price, time, 7, original level]
+update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_id" = ? and "level_id" = ?
+```
+
 ## Query shortcuts
 
 `whereBelongsTo` filters the children of a parent through the `belongsTo` relation the child
@@ -582,17 +779,30 @@ R8 or other renaming, pass the relation name:
 The methods refuse an empty collection, a parent of the wrong class and a parent without a key
 value.
 
-`pluck(column, key)` returns a map from the key column to the column, with raw values as
-`pluck(column)` gives them:
+### Plucked values read through casts
+
+`pluck(column)`, `pluck(column, key)` and `value(column)` return values the way `get()` reads them:
+through the model's accessor, else its cast (including casts added with `withCasts`), looked up by
+the column's result name (the alias in `col as alias`, else the part after the last dot).
+`pluck(column, key)` returns a map from the key column to the column; the key is read the same way,
+so an enum cast on the key gives enum keys, and a repeated key keeps the last value.
 
 === "Java"
     ```java
     Map<Object, Object> ids = Member.query.on(db).query().pluck("id", "code");   // code -> id
+    List<Object> statuses = Member.query.on(db).query().pluck("status");        // Status values, given an enum cast on status
     ```
 === "Kotlin"
     ```kotlin
     val ids = Member.query.on(db).query().pluck("id", "code")   // code -> id
+    val statuses = Member.query.on(db).query().pluck("status")  // Status values, given an enum cast on status
     ```
+
+When the result name has an accessor or a cast, one model is built per row, so the model's
+`retrieved` hook runs for each row. That model holds only the plucked column (and the key
+column), so an accessor that reads other attributes sees them as absent. With neither, the raw
+values come back and no model is built.
+For raw driver values use `toBase().pluck(...)` or `toBase().value(...)`.
 
 ## Scopes
 
@@ -643,6 +853,42 @@ Turn them on with `softDeletes()` returning `true`. Then:
 A unique index also covers trashed rows, so a plain `create` that reuses a key held by a trashed
 row fails. `restoreOrCreate` finds the trashed row and restores it. `forceDelete()` on a query skips
 only the soft-delete scope, so a tenant scope still applies.
+
+## Models inside a transaction
+
+A model bound to the root connection joins a transaction that the same thread opened with
+`db.transaction(...)`. The model needs no `tx` for this. A `beginTransaction()` scope does not bind the thread, so pass the scope.
+
+=== "Java"
+    ```java
+    db.transaction(tx -> {
+        User ada = users.create(Map.of("name", "Ada", "email", "ada@example.com"));
+        ada.increment("logins");
+        ada.touch();
+        throw new IllegalStateException("payment declined");   // the create and both updates roll back
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    db.transaction {
+        val ada = users.create(mapOf("name" to "Ada", "email" to "ada@example.com"))
+        ada.increment("logins")
+        ada.touch()
+        throw IllegalStateException("payment declined")   // the create and both updates roll back
+    }
+    ```
+
+These writes roll back with the transaction: `save`, `update`, `delete`, soft delete, `restore`,
+`forceDelete`, `increment`, `decrement`, `touch`, and the relation writes `create`, `save`, `attach`,
+`detach`, `sync`, `toggle` and `updateExistingPivot`.
+
+- `saveOrFail()` inside the transaction is a savepoint. When it fails, only that save rolls back.
+- After-commit listeners and observers run once, after the outermost commit. They never run when the
+  transaction rolls back, and a rolled-back savepoint drops only the listeners registered inside it.
+- Other threads do not join the transaction. For the limits, see
+  [Threads](connections.md#threads).
+- With thread-bound transactions switched off (`threadBoundTransactions(false)`), bind each model to
+  the transaction with `User.query.on(db.on(tx))`.
 
 ## Events and observers
 
@@ -743,7 +989,8 @@ or Gson, implement `JsonCodec` and return it from `jsonCodec()`.
 
 `chunk` pages by offset, so use `chunkById` when rows change during the loop. Always close a
 `cursor()`: an open one keeps its connection. A cursor refuses eager loads; `lazy()` loads them per
-page. `simplePaginate` and `cursorPaginate` work as on the query builder.
+page. `simplePaginate` and `cursorPaginate` work as on the query builder. `whereRowValues` and `orWhereRowValues` work as there too; see [Row values](query-builder.md#row-values). On a model with a
+composite key they page by every key column; see [Paging](#paging).
 
 ## Limits
 
@@ -757,9 +1004,9 @@ page. `simplePaginate` and `cursorPaginate` work as on the query builder.
 - A `binary:uuid` or `binary:ulid` column must be `binary()`, a `where` clause on it takes the bytes from `BinaryIds`, and a stored value that is not 16 bytes surfaces as `InvalidCastException`.
 - Listeners and scopes belong to the class registered with `ModelQuery.of`; a subclass registered
   separately has its own list.
+- A composite key does not work with relations keyed on it, except `hasOne`, `hasMany` and `belongsTo` declared with key lists; see [Composite keys](relations.md#composite-keys). It also does not work with `ModelKeys`, `foreignIdFor`, `getForeignKey()`, factory `for` and `has`, or a model-valued factory attribute.
 
-See [Relations](relations.md) for relations, [Differences from Laravel](differences.md) and
-[Errors](errors.md).
+See [Relations](relations.md) for relations, and [Errors](errors.md).
 
 ## Method reference
 
@@ -776,6 +1023,9 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `preventSilentlyDiscardingAttributes` | `Model` | Sets, for every model in the process, whether `fill` throws for keys it would otherwise drop silently. | `Model.preventSilentlyDiscardingAttributes(true)` |
 | `getFillable` `getGuarded` `isFillable` `isGuarded` `isUnguarded` `totallyGuarded` | `Model` | Mass assignment settings: the fillable and guarded keys, whether one key may be set, whether guarding is off on this thread, and whether the model allows no mass assignment at all. | `post.isFillable("title")` |
 | `getHidden` `getVisible` `setHidden` `setVisible` `makeHidden` `makeVisible` `getAppends` `setAppends` `append` `withoutAppends` | `Model` | Serialization lists: read or replace the hidden, visible and appended (computed) attributes, add to them (`makeHidden`, `append`), show hidden ones (`makeVisible`) or remove every appended one (`withoutAppends`). | `post.makeHidden("secret")` |
+| `compositeKey` | `Model` | The columns of a composite key, two or more; empty by default. Override it to make the key composite. | `protected List<String> compositeKey() { return List.of("product_id", "level_id"); }` |
+| `getKeyNames` `isCompositeKey` | `Model` | The key column names (empty with no key) and whether the key spans several columns. | `price.getKeyNames()` |
+| `CompositeKey.of` | `CompositeKey` | Builds a key from its values in column order; `size`, `get` and `values` read it back, and equal values make equal keys. | `CompositeKey.of(7, 3)` |
 | `getTable` `getKeyName` `getKeyType` `getIncrementing` `getQualifiedKeyName` `qualifyColumn` `getForeignKey` `getPerPage` `getUniqueIdKind` | `Model` | Model settings as the model resolves them: table, primary key name and type, whether the database assigns the key, the key qualified by table (`users.id`), a column qualified by table, the foreign key name other tables use for this model, the default page size and the unique id kind. | `post.getQualifiedKeyName()` |
 | `getConnection` `getConnectionName` `setConnection` `getQueryFactory` `newBaseQuery` | `Model` | Connection access: the model's connection and its name, binding the model to a query factory (`setConnection`), the factory it uses, and a new base query builder on the model's table. | `post.newBaseQuery().where("id", 1)` |
 | `Casts.instant` | `Casts` | A cast that stores an `Instant` whatever the model's timestamp format, for `Blueprint.instant` columns. Timestamp columns also need `TimestampFormat.INSTANT`. | `.put("sent_at", Casts.instant())` |
@@ -798,31 +1048,32 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `getMorphClass` | `Model` | Returns the name stored in a morph type column for this model. | `post.getMorphClass()` |
 | `relation` `getRelation` `getRelationValue` `getRelations` `relationLoaded` `setRelation` `setRelations` `unsetRelation` | `Model` | Relation state: build a relation by name (`relation`), read a loaded one without loading (`getRelation`), read it or load it lazily (`getRelationValue`), read all loaded relations, test whether one is loaded, and set, replace or forget loaded relations. | `post.relationLoaded("user")` |
 | `loadAggregate` `loadAvg` `loadMax` `loadMin` `loadSum` `loadMorph` `loadMorphCount` | `Model`, `ModelCollection` | Load aggregates of a related column onto the model (`loadSum`, `loadAvg`, `loadMax`, `loadMin`, `loadAggregate`), and load relations or counts onto the owner a morph-to relation has loaded, chosen by the owner's class (`loadMorph`, `loadMorphCount`). They also exist on `ModelCollection`. | `post.loadSum("comments", "votes")` |
-| `count` | `EloquentBuilder` | Counts the matching rows (the aggregate forms `sum`, `avg`, `min` and `max` work the same way). | `Post.query().where("published", true).count()` |
-| `all` | `ModelQuery` | Returns every model of the table. | `Post.query().all()` |
-| `destroy` `forceDestroy` | `ModelQuery` | Load the models with the given keys and delete each one, so each runs its hooks (`forceDestroy` includes trashed ones and deletes them for good). | `Post.query().destroy(1, 2)` |
-| `forceCreate` | `EloquentBuilder`, `ModelQuery` | Fills a new model from a map ignoring the guards, and saves it. | `Post.query().forceCreate(attrs)` |
-| `createOrFirst` | `EloquentBuilder` | Creates a model; when a unique index refuses it, returns the existing match instead. | `Post.query().createOrFirst(attrs)` |
-| `findMany` `findOr` `findOrNew` `firstOr` `firstOrFail` `firstWhere` `sole` | `EloquentBuilder`, `ModelQuery` | More finders: `findMany` (several keys, no query for an empty list), `findOr`/`firstOr` (callback result when none), `findOrNew` (a new unsaved model), `firstOrFail`, `firstWhere` (column equals value) and `sole` (the only match, reading at most two rows). | `Post.query().firstWhere("slug", s)` |
+| `count` | `EloquentBuilder` | Counts the matching rows (the aggregate forms `sum`, `avg`, `min` and `max` work the same way). | `Post.query.on(db).query().where("published", true).count()` |
+| `all` | `ModelQuery` | Returns every model of the table. | `Post.query.on(db).all()` |
+| `destroy` `forceDestroy` | `ModelQuery` | Load the models with the given keys and delete each one, so each runs its hooks (`forceDestroy` includes trashed ones and deletes them for good). | `Post.query.on(db).destroy(1, 2)` |
+| `forceCreate` | `EloquentBuilder`, `ModelQuery` | Fills a new model from a map ignoring the guards, and saves it. | `Post.query.on(db).forceCreate(attrs)` |
+| `createOrFirst` | `EloquentBuilder` | Creates a model; when a unique index refuses it, returns the existing match instead. | `Post.query.on(db).query().createOrFirst(attrs)` |
+| `findMany` `findOr` `findOrNew` `firstOr` `firstOrFail` `firstWhere` `sole` | `EloquentBuilder` (`findMany` also `ModelQuery`) | More finders: `findMany` (several keys, no query for an empty list), `findOr`/`firstOr` (callback result when none), `findOrNew` (a new unsaved model), `firstOrFail`, `firstWhere` (column equals value) and `sole` (the only match, reading at most two rows). | `Post.query.on(db).query().firstWhere("slug", s)` |
 | `each` `lazyById` | `EloquentBuilder` | Read in bulk: `each` hands every model to a predicate (until it returns false); `lazyById` returns the models as a lazy sequence read in chunks by primary key. | See [Chunks, lazy reads, cursors and pages](#chunks-lazy-reads-cursors-and-pages) |
-| `hydrate` | `EloquentBuilder`, `ModelQuery` | Builds models from raw rows without running a query. | `Post.query().hydrate(rows)` |
-| `getModel` `getModelClass` `newModel` | `EloquentBuilder`, `ModelQuery` | The model the query is built on: an instance of it (`getModel`), its class (`getModelClass`), or a new empty model bound to the entry's connection and clock (`newModel`). | `Post.query().newModel()` |
-| `using` `withClock` | `ModelQuery` | Return an entry whose models find their factory by connection name in a resolver (`using`), or read timestamps from a given clock (`withClock`). | `Post.query().withClock(clock)` |
-| `preventsLazyLoading` | `ModelQuery` | Returns whether lazy loading is prevented, as set by `preventLazyLoading(boolean)`. | `Post.query().preventsLazyLoading()` |
-| `addGlobalScopes` `clearGlobalScopes` `getGlobalScope` `getGlobalScopes` `hasGlobalScope` `removeGlobalScope` `withGlobalScope` `withoutGlobalScopesExcept` `removedScopes` `scopes` | `ModelQuery`, `EloquentBuilder` | Scope registry: add several global scopes at once, clear, get, list, test or remove them by name, add one to a single query, drop every scope but the named ones, list the removed names, and apply several local scopes in order (`scopes`). | `Post.query().withoutGlobalScopesExcept("tenant")` |
-| `withoutTrashed` | `EloquentBuilder` | Excludes soft-deleted rows, also after `withTrashed()`. | `Post.query().withoutTrashed()` |
-| `withOnly` `without` `getEagerLoads` | `EloquentBuilder` | Eager loads: `withOnly` replaces every eager load, `without` removes eager loads by exact path (`without("posts")` keeps `posts.comments`), `getEagerLoads` returns the current set. | `Post.query().withOnly("user")` |
-| `toBase` `getBindings` `toSql` `lock` `lockForUpdate` `sharedLock` | `EloquentBuilder` | Reach the SQL layer: a copy of the wrapped query builder with global scopes applied (`toBase`), the select's bindings and SQL (`getBindings`, `toSql`), and row locks (`lock`, `lockForUpdate`, `sharedLock`). | `Post.query().lockForUpdate()` |
-| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | Query builder methods that `EloquentBuilder` forwards, with the same meaning as on the query builder: paging (`forPage`, `skip`, `take`), ordering (`reorder`, `inRandomOrder`, `oldest`, `orderByDesc`, `orderByRaw`), reads (`pluck`, which also takes a key column as `pluck(column, key)` and returns a map, and `value`), `selectRaw` and `leftJoin`. | See [Query builder](query-builder.md) |
-| `whereBelongsTo` `orWhereBelongsTo` | `EloquentBuilder` | Filters children by a parent through the `belongsTo` relation: by default the parent's class name in camel case, or the relation name given second. A collection gives one `in` clause. The `or` form joins with OR. | `posts.query().whereBelongsTo(ada, "author")` |
+| `hydrate` | `EloquentBuilder`, `ModelQuery` | Builds models from raw rows without running a query. | `Post.query.on(db).hydrate(rows)` |
+| `getModel` `getModelClass` `newModel` | `EloquentBuilder`, `ModelQuery` | The model the query is built on: an instance of it (`getModel`), its class (`getModelClass`), or a new empty model bound to the entry's connection and clock (`newModel`). | `Post.query.on(db).newModel()` |
+| `using` `withClock` | `ModelQuery` | Return an entry whose models find their factory by connection name in a resolver (`using`), or read timestamps from a given clock (`withClock`). | `Post.query.on(db).withClock(clock)` |
+| `preventsLazyLoading` | `ModelQuery` | Returns whether lazy loading is prevented, as set by `preventLazyLoading(boolean)`. | `ModelQuery.preventsLazyLoading()` |
+| `addGlobalScopes` `clearGlobalScopes` `getGlobalScope` `getGlobalScopes` `hasGlobalScope` `removeGlobalScope` `withGlobalScope` `withoutGlobalScopesExcept` `removedScopes` `scopes` | `ModelQuery`, `EloquentBuilder` | Scope registry: add several global scopes at once, clear, get, list, test or remove them by name, add one to a single query, drop every scope but the named ones, list the removed names, and apply several local scopes in order (`scopes`). | `Post.query.on(db).query().withoutGlobalScopesExcept("tenant")` |
+| `withoutTrashed` | `EloquentBuilder` | Excludes soft-deleted rows, also after `withTrashed()`. | `Post.query.on(db).query().withoutTrashed()` |
+| `withOnly` `without` `getEagerLoads` | `EloquentBuilder` | Eager loads: `withOnly` replaces every eager load, `without` removes eager loads by exact path (`without("posts")` keeps `posts.comments`), `getEagerLoads` returns the current set. | `Post.query.on(db).query().withOnly("user")` |
+| `toBase` `getBindings` `toSql` `lock` `lockForUpdate` `sharedLock` | `EloquentBuilder` | Reach the SQL layer: a copy of the wrapped query builder with global scopes applied (`toBase`), the select's bindings and SQL (`getBindings`, `toSql`), and row locks (`lock`, `lockForUpdate`, `sharedLock`). | `Post.query.on(db).query().lockForUpdate()` |
+| `forPage` `skip` `take` `reorder` `inRandomOrder` `oldest` `orderByDesc` `orderByRaw` `pluck` `value` `selectRaw` `leftJoin` | `EloquentBuilder` | Query builder methods that `EloquentBuilder` forwards, with the same meaning as on the query builder: paging (`forPage`, `skip`, `take`), ordering (`reorder`, `inRandomOrder`, `oldest`, `orderByDesc`, `orderByRaw`), `selectRaw` and `leftJoin`. `pluck` (also `pluck(column, key)`, which returns a map) and `value` read through casts and accessors, see [Plucked values read through casts](#plucked-values-read-through-casts). | See [Query builder](query-builder.md) |
+| `whereBelongsTo` `orWhereBelongsTo` | `EloquentBuilder` | Filters children by a parent through the `belongsTo` relation: by default the parent's class name in camel case, or the relation name given second. A collection gives one `in` clause. The `or` form joins with OR. | `Post.query.on(db).query().whereBelongsTo(ada, "author")` |
 | `fillAndInsert` `fillAndInsertOrIgnore` `fillAndInsertGetId` | `EloquentBuilder` | Fill each row as `fill` does, without the fillable guard, then insert the rows in one statement (`fillAndInsertGetId` inserts one row and returns its key). | `Member.query.on(db).query().fillAndInsert(rows)` |
-| `whereKey` `whereKeyNot` | `EloquentBuilder` | Constrain the qualified primary key: `users.id = ?`, or `in` for a collection (`whereKeyNot` excludes). | `Post.query().whereKey(ids)` |
-| `whereGroup` `orWhereGroup` | `EloquentBuilder` | Add a parenthesised group of clauses built on an Eloquent builder for the same model (`orWhereGroup` joins with OR), as Laravel's `where(Closure)`. | `q.whereGroup(g -> g.where("a", 1).orWhere("b", 2))` |
+| `whereKey` `whereKeyNot` | `EloquentBuilder` | Constrain the qualified primary key: `users.id = ?`, or `in` for a collection (`whereKeyNot` excludes). | `Post.query.on(db).query().whereKey(ids)` |
+| `whereGroup` `orWhereGroup` | `EloquentBuilder` | Add a parenthesised group of clauses built on an `EloquentBuilder` for the same model (`orWhereGroup` joins with OR). | `q.whereGroup(g -> g.where("a", 1).orWhere("b", 2))` |
 | `whereInstantBetween` | `EloquentBuilder` | Adds a clause for moments in a half-open range. | `q.whereInstantBetween("created_at", from, to)` |
 | `whereBetween` `whereNotBetween` `orWhereBetween` `whereColumn` `orWhereColumn` `whereDate` `whereDay` `whereMonth` `whereYear` `whereTime` `whereExists` `whereNotExists` `whereIn` `whereNotIn` `orWhereIn` `orWhereNotIn` `whereLike` `whereNotLike` `orWhereLike` `whereNot` `orWhereNot` `whereNull` `orWhereNull` `whereNotNull` `orWhereNotNull` `whereRaw` `orWhereRaw` | `EloquentBuilder` | The query builder's `where` family, also available on `EloquentBuilder` with the same meaning (`or...` forms join with OR). | See [Query builder](query-builder.md) |
-| `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | Relation existence with `OR` and negation: no related model matching a constraint (`whereDoesntHave`), the `or` forms, and an or condition on a related model's column (`orWhereRelation`). | `Post.query().whereDoesntHave("comments")` |
+| `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | Relation existence with `OR` and negation: no related model matching a constraint (`whereDoesntHave`), the `or` forms, and an or condition on a related model's column (`orWhereRelation`). | `Post.query.on(db).query().whereDoesntHave("comments")` |
 | `whereDoesntHaveMorph` `doesntHaveMorph` `orDoesntHaveMorph` `orHasMorph` `orWhereDoesntHaveMorph` `orWhereHasMorph` `whereMorphRelation` `whereMorphDoesntHaveRelation` `orWhereMorphRelation` `orWhereMorphDoesntHaveRelation` `whereNotMorphedTo` `orWhereMorphedTo` `orWhereNotMorphedTo` | `EloquentBuilder` | Morph-to existence queries: an owner of one of the given types (or none), with a constraint or a column comparison, and whether a morph-to points at a target. The `or` forms join with OR. | `q.orHasMorph("imageable", Post.class)` |
 | `contains` `modelKeys` `size` | `ModelCollection` | Collection basics: whether the list holds a model (the same row, or a model with a primary key), the primary keys in list order, and the number of models. | `posts.modelKeys()` |
+| `toMap` `groupBy` `toSet` `findFirst` `stream` | `ModelCollection` | `ModelCollection` is an `EnumerableList`: a read-only `List` that is also an `Enumerable`, so it offers `toMap`, `groupBy`, `toSet`, `findFirst` and `stream`. It refuses every change, even one that would change nothing, and `modelKeys()` returns an `EnumerableList<Object>`. Model `lazy` and `cursor` follow the same rules as the query builder, see [Result rows](query-builder.md#result-rows). | `posts.toMap(Model::getKey)` |
 | `hasMorePages` | `ModelPage`, `SimpleModelPage` | Returns whether a page follows this one. | `page.hasMorePages()` |
 | `currentPage` `lastPage` | `ModelPage`, `SimpleModelPage` | Page numbers on a page object: the current page from 1, and the last page. | `page.lastPage()` |
 | `nextCursor` `previousCursor` | `CursorModelPage` | Return the cursor of the page after, or before, this one. | `page.nextCursor()` |

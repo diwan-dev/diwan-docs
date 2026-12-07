@@ -1,8 +1,12 @@
+---
+description: "استعمال وحدة diwan-database-testing لإعطاء كل اختبار JUnit 5 قاعدة بيانات نظيفة بعد الـ migrations، مع assertions لقراءة النتائج."
+---
+
 # الاختبار (Testing)
 
 تعطي وحدة `diwan-database-testing` كل اختبار JUnit 5 قاعدة بيانات فارغة طُبّقت عليها الـ migrations، مع مجموعة assertions لقراءة النتيجة.
 
-## إضافة الوحدة
+## إضافة الوحدة { #add-the-module }
 
 أضفها إلى نطاق الاختبار فقط.
 
@@ -10,7 +14,7 @@
 
     ```kotlin
     dependencies {
-        testImplementation("org.aristonis:diwan-database-testing:0.5.0")
+        testImplementation("org.aristonis:diwan-database-testing:0.6.0")
     }
     ```
 
@@ -18,7 +22,7 @@
 
     ```groovy
     dependencies {
-        testImplementation 'org.aristonis:diwan-database-testing:0.5.0'
+        testImplementation 'org.aristonis:diwan-database-testing:0.6.0'
     }
     ```
 
@@ -28,14 +32,14 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-testing</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
       <scope>test</scope>
     </dependency>
     ```
 
 تحتاج الوحدة إلى JUnit Jupiter بإصدار 5.10 أو أحدث في classpath الاختبار، ولا تجلبه معها. أضف `diwan-database-eloquent` فقط إن استعملت assertions الخاصة بالـ models.
 
-## تسجيل الـ extension
+## تسجيل الـ extension { #register-the-extension }
 
 الصنف `RefreshDatabase` هو extension لـ JUnit. سجّله في حقل بـ `@RegisterExtension`. يأخذ المصنع ثلاثة أشياء: supplier يعيد `QueryFactory` للاتصال الجذري، ودالة تبني `Schema` لاتصال، وقائمة الـ migrations التي تبني مخطط الاختبار.
 
@@ -115,7 +119,7 @@ PostgreSQL:
 
 يجب أن يعيد الـ supplier نسخة الاتصال نفسها في كل مرة، فهي التي تحدد قاعدة البيانات. للوضع الآخر استعمل `RefreshDatabase.truncate(...)` بالوسائط نفسها.
 
-## rollback أم truncate
+## rollback أم truncate { #rollback-or-truncate }
 
 | | `rollback` | `truncate` |
 |---|---|---|
@@ -133,10 +137,10 @@ PostgreSQL:
 
 - تُقرأ قائمة الجداول مرة واحدة في كل تشغيل، بعد أول اختبار، فجدول ينشئه اختبار لاحقًا لا يُفرَّغ.
 - تُزال بادئة الجداول (table prefix) الخاصة بالاتصال من الأسماء المسردة، وتُفرَّغ فقط الجداول التي تحملها. وعلى PostgreSQL تُكتب الجداول خارج `current_schema()` مع اسم الـ schema.
-- الجداول الداخلية تُترك: `spatial_ref_sys` على PostgreSQL، و`android_metadata` وجداول FTS المساعدة على SQLite.
+- الجداول الداخلية تُترك: `spatial_ref_sys` على PostgreSQL، و`android_metadata` و`room_master_table` وجداول FTS المساعدة على SQLite.
 - يفشل الـ extension بـ `IllegalStateException` تحت `ExecutionMode.CONCURRENT`. استعمل وضع rollback، أو ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)`.
 
-## وضع Template
+## وضع Template { #template-mode }
 
 يعطي وضع template كل اختبار قاعدة بيانات خاصة به: نسخة من قالب (template) يحمل المخطط بعد تطبيق الـ migrations. يُثبّت الاختبار التغييرات فعليًا (commit) كما في وضع truncate، لكن لا يرى أي اختبار بيانات اختبار آخر، ويجوز تشغيل الاختبارات بالتوازي.
 
@@ -254,7 +258,7 @@ PostgreSQL:
     }
     ```
 
-### كيف يعمل القالب
+### كيف يعمل القالب { #how-the-template-works }
 
 - يُسمّى القالب باسم قائمة الـ migrations: `diwan_tpl_<hash8>`، حيث تغطي البصمة الصنف والاسم والـ checksum لكل migration بالترتيب. التشغيل الذي له القائمة نفسها يعيد استعمال القالب، وقائمة متغيرة تبني قالبًا جديدًا بجانبه.
 - يحصل كل اختبار على نسخة واحدة باسم `diwan_t_<hash8>_<run>_<n>`، وتُحذف النسخة بعد الاختبار.
@@ -263,17 +267,15 @@ PostgreSQL:
 - يغلق الـ extension الـ manager الذي يحصل عليه لكل اختبار، فأبقِ pool كل manager صغيرًا: الحد الأقصى 2 اتصالًا يكفي معظم الاختبارات.
 - يجب أن يغلق manager الذي يعيده `perDatabase` اتصالاته فورًا عند إغلاقه. فالـ pool الذي يغلقها ببطء قد يُفشل حذف النسخة. في PostgreSQL 13 أو أحدث يستعمل الحذف `FORCE`، وفي الأقدم يترك الإغلاق البطيء النسخة لفحص التشغيل التالي.
 
-### PostgreSQL
+### PostgreSQL { #postgresql }
 
 - يحتاج الدور إلى `CREATEDB`. بدونه يفشل التشغيل قبل الاختبار الأول، بـ `IllegalStateException` تسمّي الدور وتذكر منحة `ALTER ROLE ... CREATEDB`.
 - لا يجوز أن يكون أي session آخر متصلًا بالقالب حين تُنشأ نسخة. يغلق الـ extension جلساته على القالب بعد بنائه. والنسخة تنتظر نحو ثانيتين لـ session يُغلق للتو؛ فإن بقي الـ session مفتوحًا فشلت النسخة بـ `IllegalStateException` تسمّي القالب.
 - يضبط `strategy(CopyStrategy)` استراتيجية كل نسخة. تنسخ `FILE_COPY` ملفات القالب وتفرض نقطتي checkpoint. وتعيد `WAL_LOG` تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. الافتراضي هو `FILE_COPY` في PostgreSQL 15 أو أحدث، وبلا جملة في الخوادم الأقدم. والاستراتيجية الصريحة على خادم أقدم تفشل حين تُنشأ أول نسخة.
 - تُشغّل `FILE_COPY` نقطة checkpoint قبل كل نسخة وبعدها، وهذا يكلّف أكثر على خادم مشترك مشغول. وتناسب `WAL_LOG` القوالب الصغيرة.
-- في قياس بـ 20 جدولًا و10 اختبارات، كان متوسط زمن الاختبار: وضع truncate ‏379 ms، و`FILE_COPY` ‏299 ms، و`WAL_LOG` ‏310 ms. واستغرق الإعداد لمرة واحدة 309 ms مع `FILE_COPY` و70 ms مع `WAL_LOG`.
-- في PostgreSQL 18 أو أحدث، يمكن للإعداد `file_copy_method` إذا ضُبط على `clone` أن يجعل نسخ `FILE_COPY` أسرع على نظام ملفات يدعم الاستنساخ.
 - تُحذف النسخة بـ `FORCE` في PostgreSQL 13 أو أحدث، فتنهي أي session ما زال عليها.
 
-### SQLite
+### SQLite { #sqlite }
 
 - يسمّي `directory(Path)` مجلد القالب والنسخ. وبدونه يرفض وضع template البدء بـ `IllegalStateException`. وعلى هدف PostgreSQL يُرفض `directory(Path)` بـ `IllegalStateException`.
 - تُنشئ الإضافة مجلد النسخ. أما مجلد ملف الـ DataSource الجذري نفسه فيجب أن يكون موجودًا قبل التشغيل.
@@ -281,7 +283,7 @@ PostgreSQL:
 - يُطبَّق الـ migrate على القالب في ملف خاص به، ثم يُنفَّذ عليه checkpoint ويُنقل إلى مكانه. وينسخ كل اختبار هذا الملف، ويحذف النسخة بعد الاختبار مع ملفات `-wal` و`-shm` و`-journal` الخاصة بها.
 - يطبَّق `strategy(CopyStrategy)` على PostgreSQL وحده، ويتجاهله SQLite.
 
-### الخيارات
+### الخيارات { #options }
 
 كل خيار يعيد extension جديدًا، والخيار خارج وضع template يرمي `IllegalStateException`.
 
@@ -289,25 +291,25 @@ PostgreSQL:
 - `directory(Path)`: المجلد الخاص بـ SQLite. وهو مطلوب هناك.
 - `dropStaleTemplates()`: عند بدء التشغيل، يحذف قوالب قوائم migrations الأخرى. في PostgreSQL يبقى القالب الذي ما زال تشغيل آخر ينسخ منه، ويُسجَّل الرفض. وفي SQLite تُحذف ملفات القوالب الأخرى في المجلد مع ملفاتها الجانبية وملفات القفل، ويبقى القالب الذي يملك تشغيل آخر قفل بنائه.
 
-### الاختبارات المتوازية وعدة JVM
+### الاختبارات المتوازية وعدة JVM { #parallel-tests-and-several-jvms }
 
 - يعمل وضع template مع `ExecutionMode.CONCURRENT`، على عكس وضع truncate.
 - يمكن لعدة JVM أن تشترك في خادم واحد أو مجلد واحد، مثل forks الاختبار في Gradle حين يكون `maxParallelForks` أكبر من 1. يبني تشغيل واحد القالب، ويعيد الآخرون استعماله. ويحمل اسم كل نسخة معرّف التشغيل الخاص بـ JVM التي أنشأتها، فلا يأخذ تشغيل نسخة تشغيل آخر.
 
-### البقايا
+### البقايا { #leftovers }
 
 - يحتفظ التشغيل بقفل ما دام حيًا: قفل استشاري (advisory lock) في PostgreSQL، وقفل ملف في SQLite. وعند بدء تشغيل، يزيل نسخ وقواعد البناء أو ملفاته للتشغيلات المنتهية. ولا يزيل نسخه هو، ويترك ملفات التشغيل الحي كما هي.
 - التشغيل الذي تعطل يترك نسخه حتى يبدأ التشغيل التالي.
 - النسخة التي لا تُحذف بعد اختبارها تُسجَّل، ولا تتغير نتيجة الاختبار. يزيلها التشغيل التالي.
 - لا يزيل الفحص أبدًا القالب النهائي الذي يطابق قائمة الـ migrations الحالية. وتبقى القوالب الأقدم إلا إذا ضُبط `dropStaleTemplates()`.
 
-### الحدود
+### الحدود { #limits }
 
 - قاعدة SQLite في الذاكرة غير مدعومة في وضع template: أعطِ مسار ملف عبر `directory(Path)`.
-- Android غير مدعوم: يرفض وضع template مشغّل `android` بـ `IllegalStateException`.
+- Android غير مدعوم في وضع template.
 - يعمل وضع template على PostgreSQL وSQLite فقط.
 
-## إعادة ضبط الهويات (restartingIdentities)
+## إعادة ضبط الهويات (restartingIdentities) { #restart-identities }
 
 على PostgreSQL يلغي rollback الصفوف لكن لا يلغي الـ sequence الذي يقف خلف `id`. بدون هذا الخيار تعتمد الأرقام التي يحصل عليها الاختبار على الاختبارات التي عملت قبله. يعيد `restartingIdentities()` العدّادات إلى بدايتها قبل كل اختبار، فيرى كل اختبار الأرقام نفسها:
 
@@ -344,12 +346,12 @@ PostgreSQL:
 - يحتاج إلى PostgreSQL بإصدار 10 أو أحدث.
 - يضبط فقط الـ sequences التي يملكها عمود من الجداول، مثل عمود الهوية (identity) أو عمود `serial`. الـ sequence الذي لا يملكه أي عمود، مثل واحد أُنشئ وحده واستُعمل كقيمة افتراضية، يُترك كما هو.
 - يرسل قبل كل اختبار استعلامًا لسرد الـ sequences التي يملكها، ثم استعلامًا لكل sequence. ويحتاج إلى صلاحية تغيير الـ sequence، ومالك الجدول يملكها.
-- يُرفض بـ `IllegalStateException` في وضع truncate، لأنه يعيد ضبط الهويات أصلًا.
+- يُرفض بـ `IllegalStateException` في وضع truncate، لأنه يعيد ضبط الهويات أصلًا، وفي وضع template، لأن كل اختبار يبدأ على نسخة جديدة.
 - يُرفض تحت `ExecutionMode.CONCURRENT`، لأن الاختبارات تشترك في الـ sequences. ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)` بدلًا من ذلك.
 - الفحص يرى JVM واحدة. لا تُكتشف forks الخاصة بـ Gradle (`maxParallelForks` أكبر من 1) التي تشترك في قاعدة بيانات واحدة. أعطِ كل fork قاعدة بيانات خاصة بها.
 - يدفع كل اختبار استعلامًا واحدًا على الـ catalog و`setval` واحدًا لكل sequence. البحث عن أعلى id يمسح الجدول كله إن لم يكن لعمود الـ id فهرس، فاستعمل الخيار في الأصناف التي تعتمد على أرقام الـ id فقط.
 
-## المعاملات (Parameters)
+## المعاملات (Parameters) { #parameters }
 
 يستطيع أي اختبار أن يعلن هذه المعاملات، والـ extension يملؤها:
 
@@ -359,17 +361,17 @@ PostgreSQL:
 
 الدالة `DatabaseAssertions.of(queryFactory)` تبني الكائن نفسه خارج JUnit.
 
-## الـ migrate مرة واحدة في كل تشغيل
+## الـ migrate مرة واحدة في كل تشغيل { #migrate-once-per-run }
 
 أول صنف اختبار يستعمل الـ extension ينفذ `Migrator.fresh()`: يحذف كل الـ views والجداول، ثم يشغّل الـ migrations. الأصناف اللاحقة التي لها نسخة الاتصال نفسها وقائمة الـ migrations نفسها تعيد استعمال ذلك المخطط. يُحفظ السجل في المخزن الجذري لتشغيل JUnit، فهو مشترك بين الأصناف.
 
 الاتصال نفسه مع قائمة migrations مختلفة في التشغيل نفسه يُرفض بـ `IllegalStateException`، لأن إعادة الـ migrate ستحذف جداول الأصناف التي عملت من قبل. تُقارن الـ migrations بالصنف والاسم، فتعديل محتوى migration داخل تشغيل واحد لا يُلاحَظ.
 
-## قاعدة بيانات واحدة، طريقة migrate واحدة
+## قاعدة بيانات واحدة، طريقة migrate واحدة { #one-database-one-way-to-migrate }
 
 يملك الـ extension مخطط اتصاله: مرة في كل تشغيل يحذف كل الجداول وينفذ قائمته في جدول `migrations` الافتراضي. صنف اختبار ينفذ الـ migrator الخاص بتطبيقك، أو migrator لكل module، على قاعدة البيانات نفسها يصطدم به: الجداول موجودة أصلًا، فيفشل ذلك الـ migrator بخطأ مثل `relation "accounts" already exists`، أو يحذف `fresh()` الخاص به الجداول التي بناها الـ extension للأصناف الأخرى. على كل صنف يستعمل قاعدة البيانات نفسها أن يستعمل الـ extension بقائمة الـ migrations نفسها. الصنف الذي يحتاج طريقة migrate أخرى يأخذ قاعدة بيانات خاصة به.
 
-## الـ Assertions
+## الـ Assertions { #assertions }
 
 | الدالة | تنجح عندما |
 |---|---|
@@ -382,14 +384,14 @@ PostgreSQL:
 | `assertSoftDeleted(model)` | الصف موجود وعمود الحذف (deleted-at) معبّأ. |
 | `assertNotSoftDeleted(model)` | الصف موجود وعمود الحذف null. |
 
-كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة، وتعرض حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. قيم أعمدة الـ model المخفية لا تُطبع أبدًا.
+كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة. تعرض `assertHas` حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. وتعرض `assertMissing` حتى ثلاثة من الصفوف المطابقة. وتقول `assertCount` `Expected [users] to have 2 row(s), found 3.` أما `assertEmpty` فهي `assertCount` مع 0، فتقول `Expected [users] to have 0 row(s), found 3.` وترمي `assertHas` و`assertMissing` و`assertCount` و`assertEmpty` الاستثناء `IllegalArgumentException` عند اسم جدول فارغ، وترميه `assertHas` و`assertMissing` أيضًا عند خريطة قيم فارغة. قيم أعمدة الـ model المخفية لا تُطبع أبدًا. كل صف مشابه يعرض الأعمدة المقارَنة فقط، وتعرض assertions الـ model أعمدة مفتاحه معها.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.
-Similar rows (first 2 of 2): {id=1, name=ann, active=true}, {id=2, name=cy, active=false}
+Similar rows (first 2 of 2): {name=ann, active=true}, {name=cy, active=false}
 ```
 
-## الحدود
+## الحدود { #limits_1 }
 
 - العمل على thread أخرى لا ينضم إلى transaction الاختبار في وضع rollback. الـ threads والـ executors التي يبدؤها الاختبار، والاختبار تحت `@Timeout(threadMode = SEPARATE_THREAD)`، تُثبَّت فعليًا ولا يُتراجع عنها. استعمل وضع truncate لمثل هذه الاختبارات، أو نظّف بنفسك.
 - callbacks الـ `afterCommit` لا تعمل أبدًا في وضع rollback.

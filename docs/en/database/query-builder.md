@@ -1,3 +1,7 @@
+---
+description: Read and write rows in Diwan Database with the query builder, a chain of method calls that binds every value as a parameter instead of putting it into SQL.
+---
+
 # Query builder
 
 The query builder reads and writes rows through a chain of method calls. Every value you pass is
@@ -50,7 +54,7 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("orders")
+    Rows rows = query.table("orders")
             .select("id", "total")
             .where("status", "open")
             .where("total", ">", 1000)
@@ -61,7 +65,7 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
             .limit(10)
             .get();
 
-    Optional<Map<String, Object>> one = query.table("users").find(7);
+    Optional<Row> one = query.table("users").find(7);
     Optional<Object> email = query.table("users").where("id", 7).value("email");
     boolean any = query.table("orders").where("status", "open").exists();
     ```
@@ -85,18 +89,18 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
     val any = query.table("orders").where("status", "open").exists()
     ```
 
-Rows are `Map<String, Object>`. Other filters include `whereBetween`, `whereLike`,
+`get()` returns [`Rows`](#result-rows). Other filters include `whereBetween`, `whereLike`,
 `whereContains` (see below), `whereColumn`, `whereAny`, `whereAll`, `whereNone`, grouped conditions
 with `where(q -> ...)`, and `groupBy` with `having`. `toSql()` and `getBindings()` show what a builder will run.
 
 `where(column, operator, value)` accepts the builder's operators (`=`, `<`, `>`, `<=`, `>=`, `<>`,
 `!=`, `like`, `not like`, `ilike` and others) plus the grammar's own. An unknown operator is taken
-as the value, so `where("total", "=>", 10)` compares `total` with the text `=>`, as in Laravel.
+as the value, so `where("total", "=>", 10)` compares `total` with the text `=>`.
 
 ### Empty lists
 
 An empty `whereIn` list matches no row (`0 = 1`). An empty `whereNotIn` list matches every row
-(`1 = 1`), as in Laravel. That is the right answer for "every row except none", but in a delete it
+(`1 = 1`). That is the right answer for "every row except none", but in a delete it
 removes everything the other conditions select. Make sure an empty list really means "none" and not
 "not loaded":
 
@@ -117,6 +121,112 @@ removes everything the other conditions select. Make sure an empty list really m
 Date wheres (`whereDate`, `whereMonth` and the others) are for text date columns. On an instant
 column use `whereInstantBetween(column, from, to)`.
 
+### Row values
+
+`whereRowValues(columns, operator, values)` compares a row of columns with a row of values, and
+`orWhereRowValues` joins with OR. It suits keyset comparisons. The model query builder has both too.
+
+=== "Java"
+
+    ```java
+    query.table("events").whereRowValues(List.of("year", "seq"), ">", List.of(2026, 41)).get();
+    // where (year, seq) > (?, ?)
+    posts.query().whereRowValues(List.of("year", "seq"), ">", List.of(2026, 41)).get();   // on a model
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    query.table("events").whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()
+    posts.query().whereRowValues(listOf("year", "seq"), ">", listOf(2026, 41)).get()   // on a model
+    ```
+
+## Result rows
+
+`get()` returns `Rows`; `first()` and `find(id)` return `Optional<Row>`. A `Row` is one read-only result
+row with typed getters:
+
+=== "Java"
+
+    ```java
+    Rows rows = query.table("users").select("id", "name").get();
+    for (Row row : rows) {
+        long id = row.getLong("id");
+        String name = row.getString("name");
+    }
+
+    Map<String, Object> plain = rows.get(0).toMap();     // one row as a plain map
+    List<Map<String, Object>> plainRows = rows.toMaps(); // every row as a plain map
+    List<Object> names = rows.values("name");
+
+    Map<Long, Row> byId = rows.toMap(r -> r.getLong("id"));
+    Map<Object, List<Row>> byRole = rows.groupBy(r -> r.get("role"));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val rows = query.table("users").select("id", "name").get()
+    for (row in rows) {
+        val id = row.getLong("id")
+        val name = row.getString("name")
+    }
+
+    val plain = rows[0].toMap()          // one row as a plain map
+    val plainRows = rows.toMaps()        // every row as a plain map
+    val names = rows.values("name")
+
+    val byId = rows.toMap { it.getLong("id") }
+    val byRole = rows.groupBy { it.get("role") }
+    ```
+
+- A `Row` is read-only. Its columns keep the select order, and `columns()` lists them.
+- A column that is not in the row throws `IllegalArgumentException`; `has(column)` checks first.
+- An SQL `NULL` reads as `null` from every getter.
+- The numeric getters widen across the integer classes, so `getLong` reads an `INTEGER`, a `BIGINT` or a
+  `NUMERIC` without a fraction, whatever class the driver returned. A value that does not fit throws
+  `ArithmeticException`, and a value of another kind (a text read with `getLong`) throws
+  `IllegalArgumentException`. The messages name the column and the Java types, never the value.
+- `get(column)` returns the raw value, and `get(column, Class)` reads it as that type.
+- `Rows` is an `EnumerableList<Row>`: a read-only `List<Row>` that is also an `Enumerable<Row>`. Its helpers are
+  `values(column)` (one column of every row), `keyed(keyColumn, valueColumn)` (a map from one column to another),
+  `toMaps()`, `toList()`, `toSet()`, `toMap(key)`, `groupBy(key)`, `stream()` and `count()`. `pluck(column)` and
+  `values(column)` return an `EnumerableList<Object>`. The results are unmodifiable, and any change through the
+  list throws `UnsupportedOperationException`.
+- `Row.of(map)` and `Rows.of(list)` build them from plain maps, which suits tests.
+- `Enumerable.findFirst()` returns the first element as an `Optional`. It is empty when there is no element, and
+  also when the first element is `null`.
+- In Kotlin, `Rows`, `ModelCollection` and the `pluck`, `values` and `modelKeys` lists have their own `count()`,
+  which returns a `Long` (a class's own method is used before the standard one). Use `size` for an `Int`.
+  Kotlin's `first()` and `firstOrNull()` on these lists work as before.
+- `lazy*` and `lazyById*` return an `Enumerable<Row>`. Each loop or conversion runs the query again from the
+  first page.
+- `cursor()` returns a `QueryCursor`, an `Enumerable` that is read once. Any one method (`toList`, `count`,
+  `isEmpty`, `findFirst`, and so on) is that single read, and `isEmpty()` and `findFirst()` close the cursor. So
+  `if (!cursor.isEmpty()) cursor.toList()` throws.
+
+=== "Java"
+
+    ```java
+    Map<Long, Row> byId = query.table("users").orderBy("id").lazy(1000)
+        .toMap(r -> r.getLong("id"));
+
+    try (QueryCursor<Row> cursor = query.table("users").orderBy("id").cursor()) {
+        List<Row> all = cursor.toList();   // the single read
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val byId = query.table("users").orderBy("id").lazy(1000)
+        .toMap { it.getLong("id") }
+
+    query.table("users").orderBy("id").cursor().use { cursor ->
+        val all = cursor.toList()   // the single read
+    }
+    ```
+
 ## Searching user input
 
 `whereContains`, `whereStartsWith` and `whereEndsWith` find text that a user typed. They always
@@ -125,10 +235,10 @@ treat the text as literal: `%`, `_` and `!` match themselves, never as wildcards
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("users")
+    Rows rows = query.table("users")
             .whereContains("name", userInput)            // the name holds the input, as typed
             .orWhereStartsWith("email", prefix)
-            .whereNotEndsWith("email", ".test", true)    // case-sensitive
+            .whereNotEndsWith("email", ".test", SearchOptions.caseSensitive())    // case-sensitive
             .get();
     ```
 
@@ -138,12 +248,13 @@ treat the text as literal: `%`, `_` and `!` match themselves, never as wildcards
     val rows = query.table("users")
         .whereContains("name", userInput)            // the name holds the input, as typed
         .orWhereStartsWith("email", prefix)
-        .whereNotEndsWith("email", ".test", true)    // case-sensitive
+        .whereNotEndsWith("email", ".test", SearchOptions.caseSensitive())    // case-sensitive
         .get()
     ```
 
-Each method takes `(column, value)` or `(column, value, caseSensitive)`. The flag defaults to
-`false`, as on `whereLike`. Each anchor has four forms: `whereContains`, `orWhereContains`,
+Each method takes `(column, value)` or `(column, value, options)`. The options default to
+`SearchOptions.DEFAULT`, a case-insensitive match; `SearchOptions.caseSensitive()` makes the match
+respect case. Each anchor has four forms: `whereContains`, `orWhereContains`,
 `whereNotContains` and `orWhereNotContains`, and the same for `StartsWith` and `EndsWith`.
 
 - A `null` value throws `IllegalArgumentException`.
@@ -153,7 +264,7 @@ Each method takes `(column, value)` or `(column, value, caseSensitive)`. The fla
 The value is bound as one parameter. Diwan escapes it first, with `!` as the escape character:
 `!` becomes `!!`, then `%` and `_` gain a `!` in front. The SQL depends on the database:
 
-| Database | Default (`caseSensitive` false) | `caseSensitive` true |
+| Database | Default options | `SearchOptions.caseSensitive()` |
 |---|---|---|
 | PostgreSQL | `col::text ilike ? escape '!'` | `col::text like ? escape '!'` |
 | SQLite | `col like ? escape '!'` | `col glob ?` |
@@ -175,7 +286,7 @@ Notes:
 
 ### whereLike stays raw
 
-`whereLike` works as in Laravel: the pattern is raw LIKE syntax, so `%` and `_` are wildcards and
+With `whereLike` the pattern is raw LIKE syntax, so `%` and `_` are wildcards and
 nothing is escaped. Use it for patterns that you write yourself. Do not pass user input to
 `whereLike`, not even with `%` added around it. Use `whereContains`, `whereStartsWith` or
 `whereEndsWith` for that.
@@ -197,7 +308,7 @@ nothing is escaped. Use it for patterns that you write yourself. Do not pass use
 === "Java"
 
     ```java
-    List<Map<String, Object>> rows = query.table("orders")
+    Rows rows = query.table("orders")
             .join("customers", "customers.id", "=", "orders.customer_id")
             .leftJoinSub(query.table("payments").selectRaw("order_id, sum(amount) as paid")
                     .groupBy("order_id"), "p", "p.order_id", "=", "orders.id")
@@ -256,7 +367,7 @@ SQLite reports its own error as a `QueryException`.
 
 ### Exact decimal sums
 
-`sum` returns a `Number`. For money, use `sumDecimal`, which returns a `BigDecimal` at the scale you give:
+`sum` returns a `Number`. When the sum must not round, use `sumDecimal`, which returns a `BigDecimal` at the scale you give:
 
 === "Java"
 
@@ -372,8 +483,7 @@ table, not a subquery or raw `from`.
   `UnsupportedOperationException` before any SQL runs.
 - With two rows that share a unique key, SQLite applies them in order and the last wins. PostgreSQL
   refuses the statement. Remove duplicates first.
-- An empty update list leaves a conflicting row as it is. Laravel runs a plain insert there, which
-  fails.
+- An empty update list leaves a conflicting row as it is.
 - `updateOrInsert` reads, then writes, so it is not atomic. Two callers can both insert. Use
   `upsert` on a unique index when that matters.
 - `insertOrIgnore` and `upsert` send all rows in one statement. Rows times columns must stay under
@@ -405,7 +515,7 @@ table, not a subquery or raw `from`.
     ```
 
 `lockForUpdate()` and `sharedLock()` are shortcuts for `lock(LockStrength.UPDATE)` and
-`lock(LockStrength.SHARE)`. There is no raw string lock as in Laravel.
+`lock(LockStrength.SHARE)`. There is no raw string lock.
 
 - PostgreSQL needs a transaction for a locked select and throws `IllegalStateException` outside one.
   Run the query on the connection the `transaction(...)` callback gives you.
@@ -457,8 +567,10 @@ table, not a subquery or raw `from`.
 
     CursorPage first = query.table("orders").orderByDesc("created_at").orderBy("id").cursorPaginate(20);
     String token = first.nextCursor().map(Cursor::encode).orElse(null);           // send to the client
-    CursorPage next = query.table("orders").orderByDesc("created_at").orderBy("id")
-            .cursorPaginate(20, Cursor.decode(token));
+    if (token != null) {                                                          // null on the last page
+        CursorPage next = query.table("orders").orderByDesc("created_at").orderBy("id")
+                .cursorPaginate(20, Cursor.decode(token));
+    }
     ```
 
 === "Kotlin"
@@ -471,13 +583,23 @@ table, not a subquery or raw `from`.
 
     val first = query.table("orders").orderByDesc("created_at").orderBy("id").cursorPaginate(20)
     val token = first.nextCursor().map { it.encode() }.orElse(null)   // send to the client
-    val next = query.table("orders").orderByDesc("created_at").orderBy("id")
-        .cursorPaginate(20, Cursor.decode(token))
+    if (token != null) {   // null on the last page
+        val next = query.table("orders").orderByDesc("created_at").orderBy("id")
+            .cursorPaginate(20, Cursor.decode(token))
+    }
     ```
 
 `cursorPaginate` needs an `orderBy` and should order by columns that are never null, since a null
-can make it skip rows. Cursor tokens are not signed. A forged token cannot inject SQL, but it can
+can make it skip rows. With two or more order columns and a cursor, a plain bound on the first column is added so the database can use an index on deep pages; it matches no extra rows. Cursor tokens are not signed. A forged token cannot inject SQL, but it can
 ask for any rows the query already allows.
+
+A token is URL-safe text. Keep it opaque: pass it back as you received it. Its first line gives the
+direction (`d=next` or `d=prev`), and there is no version line. A token that is malformed, too long
+or has no direction makes `Cursor.decode` throw `IllegalArgumentException`.
+
+A held cursor session is single-threaded. While a cursor is open on a session, any other statement on
+that session fails with `IllegalStateException`, and opening a second cursor there fails the same
+way. Do not use one held session from two threads at once; give each thread its own session.
 
 A cursor value can be `null`, a string, a number, a boolean, a `UUID`, an `Instant`, or a `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` or `OffsetTime`, so a PostgreSQL `timetz` column works as an order column.
 
@@ -516,13 +638,13 @@ job.
     query.table("orders").where("status", "open").chunkById(500, rows -> { /* ... */ return true; });
 
     // One page per step, no connection held between pages.
-    for (Map<String, Object> row : query.table("orders").orderBy("id").lazy(1000)) {
+    for (Row row : query.table("orders").orderBy("id").lazy(1000)) {
         export(row);
     }
 
     // Streams rows from one open statement.
-    try (QueryCursor<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor()) {
-        for (Map<String, Object> row : rows) {
+    try (QueryCursor<Row> rows = query.table("orders").orderBy("id").cursor()) {
+        for (Row row : rows) {
             export(row);
         }
     }
@@ -566,7 +688,7 @@ statement runs on the connection until the cursor closes.
 === "Java"
 
     ```java
-    try (Stream<Map<String, Object>> rows = query.table("orders").orderBy("id").cursor().stream()) {
+    try (Stream<Row> rows = query.table("orders").orderBy("id").cursor().stream()) {
         rows.limit(10).forEach(this::export);
     }
     ```
@@ -602,7 +724,7 @@ SQL exactly as you give it. Put values in the bindings list, never in the string
 
 Build raw SQL from constants. The SQL text itself must never come from user input.
 
-Next: [Schema builder](schema.md), [Models](models.md), [Differences from Laravel](differences.md).
+Next: [Schema builder](schema.md), [Models](models.md).
 
 ## Method reference
 
@@ -610,8 +732,8 @@ Public methods that the sections above do not cover, one row per method name (ov
 
 | Method | On | What it does | Example |
 |---|---|---|---|
-| `addBinding` `addBindings` `setBindings` `getRawBindings` | `Builder` | Reads or changes the bound values by bucket (`select`, `where`, `having`, and so on). `addBinding` and `addBindings` append, `setBindings` replaces a bucket, `getRawBindings` returns all buckets. | `q.addBinding("where", 5)` |
-| `addSelect` `selectSub` | `Builder` | Adds to the select list: a subquery under an alias (`addSelect`, `selectSub`). | `q.selectSub(sub, "post_count")` |
+| `addBinding` `addBindings` `setBindings` `getRawBindings` | `Builder` | Reads or changes the bound values by bucket, a `BindingType` (`SELECT`, `FROM`, `JOIN`, `WHERE`, `GROUP_BY`, `HAVING`, `ORDER`, `UNION`, `UNION_ORDER`). `addBinding` and `addBindings` append, `setBindings` replaces a bucket, `getRawBindings` returns a `Map<BindingType, List<Object>>` of all buckets. | `q.addBinding(5, BindingType.WHERE)` |
+| `addSelect` `selectSub` | `Builder` | Adds to the select list: plain columns (`addSelect(columns...)`) or a subquery under an alias, with the alias first in `addSelect(as, query)` and last in `selectSub(query, as)`. | `q.selectSub(sub, "post_count")` |
 | `distinct` | `Builder` | Makes the query return only distinct rows. | `q.distinct().select("city")` |
 | `average` `min` | `Builder` | `average` is an alias of `avg`. `min` returns the smallest value of a column. | `q.min("price")` |
 | `first` | `Builder` | Runs the query limited to one row, on a copy, and returns that row. | `q.where("id", 1).first()` |
@@ -620,7 +742,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `chunkByIdDesc` `lazyByIdDesc` | `Builder` | Read id pages from the highest id down, as a chunk callback (`chunkByIdDesc`) or a lazy iterable (`lazyByIdDesc`). | See [Reading large tables](#reading-large-tables) |
 | `forPage` `forPageAfterId` `forPageBeforeId` | `Builder` | Select one page of rows. `forPage` uses offset and limit, `forPageAfterId` takes ids above the last one (lowest first), `forPageBeforeId` takes ids below it (highest first). | `q.forPage(2, 15)` |
 | `getCountForPagination` | `Builder` | Counts the rows all pages would show together, on a copy so the builder is unchanged. | See [Pagination](#pagination) |
-| `crossJoin` `crossJoinSub` `leftJoin` `leftJoinWhere` `rightJoin` `rightJoinSub` `rightJoinWhere` `joinSub` `joinWhere` | `Builder` | More join forms: `crossJoin` without conditions, `leftJoin` and `rightJoin` on two columns, the `...Sub` forms on a subquery, and the `...Where` forms compare a column with a bound value. | `q.leftJoin("posts", "users.id", "posts.user_id")` |
+| `crossJoin` `crossJoinSub` `leftJoin` `leftJoinWhere` `rightJoin` `rightJoinSub` `rightJoinWhere` `joinSub` `joinWhere` | `Builder` | More join forms: `crossJoin` without conditions, `leftJoin` and `rightJoin` on two columns, the `...Sub` forms on a subquery, and the `...Where` forms compare a column with a bound value. | `q.leftJoin("posts", "users.id", "=", "posts.user_id")` |
 | `fromSub` `getFrom` | `Builder` | `fromSub` reads from a subquery under an alias. `getFrom` returns the table. | `q.fromSub(sub, "recent")` |
 | `unionAll` | `Builder` | Joins a query with `union all`, which keeps duplicate rows. | See [Joins, subqueries and unions](#joins-subqueries-and-unions) |
 | `hasJoins` `newQuery` | `Builder`, `JoinClause` | `hasJoins` tells whether the query has joins. `newQuery` returns a new empty builder on the same connection, grammar and processor. | `q.newQuery().table("posts")` |
@@ -638,13 +760,13 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `whereNull` `orWhereNull` | `Builder`, `JoinClause` | Condition that each column is null (`orWhereNull` joins with OR). | `q.whereNull("deleted_at")` |
 | `whereNotNull` `orWhereNotNull` | `Builder` | Condition that each column is not null (`orWhereNotNull` joins with OR). | `q.whereNotNull("email")` |
 | `whereNotIn` `orWhereIn` `orWhereNotIn` | `Builder` | IN and NOT IN conditions, here on the rows of a subquery, with the `or` forms. | `q.orWhereIn("id", sub)` |
-| `whereNotBetween` `orWhereBetween` `orWhereNotBetween` | `Builder` | BETWEEN and NOT BETWEEN a pair of values, with the `or` forms. | `q.whereNotBetween("age", 18, 65)` |
-| `whereBetweenColumns` `whereNotBetweenColumns` `orWhereBetweenColumns` `orWhereNotBetweenColumns` | `Builder` | A column is (or is not) between two other columns, with the `or` forms. | `q.whereBetweenColumns("price", "min", "max")` |
-| `whereValueBetween` `whereValueNotBetween` `orWhereValueBetween` `orWhereValueNotBetween` | `Builder` | A value is (or is not) between two columns, with the `or` forms. | `q.whereValueBetween(5, "low", "high")` |
+| `whereNotBetween` `orWhereBetween` `orWhereNotBetween` | `Builder` | BETWEEN and NOT BETWEEN a pair of values, with the `or` forms. | `q.whereNotBetween("age", List.of(18, 65))` |
+| `whereBetweenColumns` `whereNotBetweenColumns` `orWhereBetweenColumns` `orWhereNotBetweenColumns` | `Builder` | A column is (or is not) between two other columns, with the `or` forms. | `q.whereBetweenColumns("price", List.of("min", "max"))` |
+| `whereValueBetween` `whereValueNotBetween` `orWhereValueBetween` `orWhereValueNotBetween` | `Builder` | A value is (or is not) between two columns, with the `or` forms. | `q.whereValueBetween(5, List.of("low", "high"))` |
 | `orWhereColumn` | `Builder` | Compares two columns for equality (`orWhereColumn` joins with OR). | `q.orWhereColumn("a", "b")` |
 | `whereNotExists` `orWhereExists` `orWhereNotExists` | `Builder` | Subquery EXISTS and NOT EXISTS conditions, with the `or` forms. | `q.whereNotExists(sub -> ...)` |
 | `whereNotLike` `orWhereLike` `orWhereNotLike` | `Builder` | Case-insensitive LIKE and NOT LIKE conditions, with the `or` forms. | `q.whereNotLike("name", "a%")` |
-| `whereContains` `whereStartsWith` `whereEndsWith`, with `or`, `Not` and `orNot` forms | `Builder` | Text search for user input, with the value always literal and an optional `caseSensitive` flag. | `q.whereContains("name", input)` |
+| `whereContains` `whereStartsWith` `whereEndsWith`, with `or`, `Not` and `orNot` forms | `Builder` | Text search for user input, with the value always literal and an optional `SearchOptions` argument. | `q.whereContains("name", input)` |
 | `orWhereAll` `orWhereAny` `orWhereNone` | `Builder` | `or` groups over several columns: every column equals the value (`All`), at least one (`Any`), or none (`None`). | `q.orWhereAny(cols, "x")` |
 | `whereDay` `whereYear` `whereTime` `orWhereDate` `orWhereDay` `orWhereMonth` `orWhereYear` `orWhereTime` | `Builder` | Conditions on one part of a text date or time column: day, month, year or time (and the date part with `orWhereDate`), compared with `=`. The `or` forms join with OR. | `q.whereYear("created_at", 2026)` |
 | `whereIntegerInRaw` | `Builder` | A column is in a list of integers written into the SQL, not bound; an empty list matches no row. | `q.whereIntegerInRaw("id", List.of(1, 2))` |
@@ -656,10 +778,14 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `on` `orOn` | `JoinClause` | Inside a join, adds a condition comparing two columns with `=` (`orOn` joins with OR). | `join.on("a.id", "b.a_id")` |
 | `getTable` `getType` | `JoinClause` | On a `JoinClause`, return the joined table and the join type. | `join.getType()` |
 | `close` `isClosed` | `QueryCursor` | Release the statement and everything the cursor holds (a second call does nothing), and tell whether the cursor is closed. | `try (var c = q.cursor()) { ... }` |
-| `currentPage` `lastPage` `perPage` `items` | `LengthAwarePage`, `SimplePage`, `CursorPage` | Read a page object: the page number from 1, the last page number (1 when no row matches), the page size, and the rows. | `page.items()` |
+| `items` `perPage` | `LengthAwarePage`, `SimplePage`, `CursorPage` | Read a page object: the rows and the page size. | `page.items()` |
+| `currentPage` | `LengthAwarePage`, `SimplePage` | The page number, from 1. | `page.currentPage()` |
+| `lastPage` `total` | `LengthAwarePage` | The last page number (1 when no row matches), and the total row count. | `page.lastPage()` |
+| `hasMorePages` | `LengthAwarePage`, `SimplePage` | Tells whether a page follows this one. | `page.hasMorePages()` |
+| `nextCursor` | `CursorPage` | Returns the cursor of the page after this one, as an `Optional`. | `page.nextCursor()` |
 | `previousCursor` | `CursorPage` | Returns the cursor of the page before this one. | `page.previousCursor()` |
 | `encode` | `Cursor` | Writes a cursor as URL-safe text (base64url without padding). | `cursor.encode()` |
 | `parameter` `parameters` | `Cursor` | Return the value of one order column, or every order value of the cursor. | `cursor.parameter("id")` |
 | `pointsToNextItems` `pointsToPreviousItems` | `Cursor` | Tell whether the cursor leads to the rows after, or before, its position. | `cursor.pointsToNextItems()` |
 | `toString` `equals` `hashCode` | `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` | Standard text, equality and hash for page and cursor values. | - |
-| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `IllegalArgumentException` for another kind of database. | `query.on(tx)` |
+| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `IllegalArgumentException` for another kind of database or a different table prefix. | `query.on(tx)` |

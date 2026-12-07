@@ -1,16 +1,20 @@
+---
+description: "خطوات البدء مع Diwan Database على SQLite: التثبيت، ثم الـ migration وإنشاء جدول، ثم الاستعلام والنموذج الأول."
+---
+
 # البدء
 
 تأخذك هذه الصفحة من مشروع فارغ إلى جدول مُهجَّر (migrated) واستعلام ونموذج، على SQLite.
 
-## التثبيت
+## التثبيت { #install }
 
 === "Gradle (Kotlin)"
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-database:0.5.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.5.0")
-        implementation("org.aristonis:diwan-database-eloquent:0.5.0")   // only if you use models
+        implementation("org.aristonis:diwan-database:0.6.0")
+        implementation("org.aristonis:diwan-database-sqlite:0.6.0")
+        implementation("org.aristonis:diwan-database-eloquent:0.6.0")   // only if you use models
         runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
     }
     ```
@@ -19,9 +23,9 @@
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-database:0.5.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.5.0'
-        implementation 'org.aristonis:diwan-database-eloquent:0.5.0'   // only if you use models
+        implementation 'org.aristonis:diwan-database:0.6.0'
+        implementation 'org.aristonis:diwan-database-sqlite:0.6.0'
+        implementation 'org.aristonis:diwan-database-eloquent:0.6.0'   // only if you use models
         runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
     }
     ```
@@ -32,17 +36,17 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-sqlite</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-eloquent</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.xerial</groupId>
@@ -52,9 +56,9 @@
     </dependency>
     ```
 
-مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. وعلى Android انظر [Android](android.md).
+مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. على Java 24 أو أحدث استعمل مشغّل PostgreSQL JDBC بالإصدار 42.7.6 أو أحدث. المشغّل الأقدم لا يستطيع إجهاض الاتصال هناك، فيُتراجع (`rollback`) عن اتصال الجلسة المُسقطة ثم يُعاد إلى المجمّع، ويُبلَّغ عن الفشل. وعلى Android انظر [Android](android.md).
 
-## افتح اتصالًا
+## افتح اتصالًا { #open-a-connection }
 
 صِف قاعدة البيانات في الإعداد ودع `DatabaseManager` يبني الاتصال عند أول استعمال. لا يذكر كودك أي صنف driver، فالانتقال إلى PostgreSQL لاحقًا تغيير في الإعداد فقط (`driver` يصبح `pgsql` مع host)، ويبقى الكود أدناه كما هو.
 
@@ -104,7 +108,7 @@
     Connection conn = manager.connection();
     conn.statement("create table notes (id integer primary key, body text not null)");
     conn.insert("insert into notes (body) values (?)", "hello");
-    List<Map<String, Object>> rows = conn.select("select id, body from notes");
+    Rows rows = conn.select("select id, body from notes");
     ```
 
 === "Kotlin"
@@ -116,9 +120,9 @@
     val rows = conn.select("select id, body from notes")
     ```
 
-تعود الصفوف خرائط (maps) للقراءة فقط بأعمدة بترتيب الـ select. وبقية هذه الصفحة تستعمل `manager` و`db` من أعلاه. مفاتيح الإعداد وتعدد الاتصالات المُسمّاة والـ pool في [الاتصالات والمعاملات](connections.md).
+تعود الصفوف قائمة `Rows` للقراءة فقط من قيم `Row`، بأعمدة بترتيب الـ select. اقرأ العمود بدالة جلب مُنمَّطة مثل `row.getLong("id")` أو `row.getString("body")`؛ انظر [صفوف النتيجة](query-builder.md#result-rows). وبقية هذه الصفحة تستعمل `manager` و`db` من أعلاه. مفاتيح الإعداد وتعدد الاتصالات المُسمّاة والـ pool في [الاتصالات والمعاملات](connections.md).
 
-### بدون manager
+### بدون manager { #without-a-manager }
 
 في سكربت أو اختبار يمكنك بناء `Connection` فوق أي `javax.sql.DataSource` وأخذ الـ factories من وحدة الـ grammar:
 
@@ -144,7 +148,7 @@
     val schema = SQLiteSchema.of(conn)
     ```
 
-## اكتب migration
+## اكتب migration { #write-a-migration }
 
 الـ `migration` صنف له اسم ودالتا `up` و`down`:
 
@@ -227,7 +231,7 @@
 
 يسجّل الـ migrator كل تشغيل في جدول `migrations`، فاستدعاء `run()` مرة ثانية لا يفعل شيئًا. انظر [Migrations](migrations.md).
 
-## شغّل استعلامًا
+## شغّل استعلامًا { #run-a-query }
 
 === "Java"
 
@@ -235,7 +239,7 @@
     Object id = db.table("users").insertGetId(Map.of(
             "name", "Ada", "email", "ada@example.com"));
 
-    List<Map<String, Object>> found = db.table("users")
+    Rows found = db.table("users")
             .where("email", "like", "%@example.com")
             .orderByDesc("id")
             .limit(10)
@@ -263,7 +267,7 @@
 
 المزيد في [Query builder](query-builder.md).
 
-## عرّف نموذجًا
+## عرّف نموذجًا { #define-a-model }
 
 النموذج (model) صنف لكل جدول. لا يحتاج annotations ولا reflection (الانعكاس في Java).
 
@@ -326,7 +330,7 @@
 
 لا شيء قابل للإسناد الجماعي (mass assignment) حتى تدرجه في `fillable()`. وبالإعدادات الافتراضية ترمي `fill` الاستثناء `MassAssignmentException`. انظر [Models](models.md) و[Relations](relations.md).
 
-## بعد ذلك
+## بعد ذلك { #next }
 
 - [الاتصالات والمعاملات](connections.md) للـ pool (مجمّع الاتصالات) والمعاملات والتسجيل.
 - [الأخطاء](errors.md) لمعرفة معنى كل فشل.

@@ -1,3 +1,7 @@
+---
+description: "روابط Javadoc لكل وحدة من وحدات Diwan Database للإصدار 0.5.0 على javadoc.io، لتصفح الأصناف والدوال المتاحة."
+---
+
 # مرجع الـ API
 
 Javadoc (توثيق الواجهة المولَّد من تعليقات Java) لكل وحدة، الإصدار 0.5.0، على javadoc.io:
@@ -17,24 +21,40 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `diwan-database-testing` | اختباراتك تستعمل قاعدة البيانات (نطاق الاختبار) | `RefreshDatabase` و`DatabaseAssertions` |
 | `diwan-database-eloquent` | تستعمل النماذج | `Model` و`ModelQuery` و`EloquentBuilder` و`ModelCollection` و`Scope` و`ModelObserver` و`Casts` و`RelationMap` |
 
-## الحزم
+## الحزم { #packages }
 
 | الحزمة | المحتوى |
 |---|---|
-| `org.aristonis.diwan.database` | `Connection` و`ConnectionBuilder` و`TransactionScope` و`LoggedQuery` و`QueryException` |
+| `org.aristonis.diwan.database` | `Connection` و`ConnectionBuilder` و`TransactionScope` و`LoggedQuery` و`Row` و`Rows` |
+| `org.aristonis.diwan.collection` | `Enumerable` و`EnumerableList` و`AbstractEnumerableList` |
 | `...database.driver` و`...database.jdbc` | واجهة الـ driver (مشغّل) ومحوّل JDBC (واجهة Java للاتصال بقواعد البيانات) |
 | `...database.schema` | `Schema` و`Blueprint` و`ColumnDefinition` و`ForeignKeyDefinition` |
 | `...database.migrations` | `Migration` و`Migrator` و`MigrationChecksum` و`MigrationResult` |
 | `...database.query` | `QueryFactory` و`Builder` و`JoinClause` و`LengthAwarePage` و`SimplePage` و`CursorPage` و`Cursor` |
 | `...database.manager` و`...database.config` | `DatabaseManager` و`DatabaseConfig` ومصادر الإعداد |
-| `...database.eloquent` | `Model` و`ModelQuery` و`EloquentBuilder` و`ModelCollection` و`ModelPage` |
+| `...database.eloquent` | `Model` و`ModelQuery` و`EloquentBuilder` و`ModelCollection` |
+| `...database.exception` | `QueryException` |
+| `...database.eloquent.page` | `ModelPage` |
+| `...database.eloquent.scope` | `Scope` |
 | `...database.eloquent.casts` | `Cast` و`Casts` و`CastMap` |
 | `...database.eloquent.json` | `JsonCodec` |
 | `...database.eloquent.relations` | `HasOne` و`HasMany` و`BelongsTo` و`BelongsToMany` و`HasManyThrough` و`MorphTo` و`Pivot` و`MorphMap` |
 
 الأصناف في الحزم المسمّاة `internal` ليست جزءًا من الـ API العام.
 
-## أين يُشرح كل موضوع
+## أنواع النتائج { #result-types }
+
+| النوع | الحزمة | المحتوى |
+|---|---|---|
+| `Row` | `org.aristonis.diwan.database` | صف نتيجة واحد للقراءة فقط: `get` و`get(column, Class)` و`getString` و`getInt` و`getLong` و`getDouble` و`getBigDecimal` و`getBoolean` و`has` و`columns` و`toMap`، و`Row.of(map)`. العمود غير الموجود يرمي `IllegalArgumentException`، والقيمة `NULL` في SQL تُقرأ `null`. |
+| `Rows` | `org.aristonis.diwan.database` | قائمة `List<Row>` للقراءة فقط وهي أيضًا `Enumerable<Row>`: `values(column)` و`keyed(keyColumn, valueColumn)` و`toMaps()`، و`Rows.of(list)`. تعيدها `get()` و`Connection.select` و`items()` في الصفحات. |
+| `Enumerable<T>` | `org.aristonis.diwan.collection` | تسلسل نتائج للقراءة فقط: `stream` و`toList` و`toSet` و`toMap(key)` و`toMap(key, value)` و`groupBy(key)` و`findFirst` و`count` و`isEmpty`. الدالة `iterator()` وحدها مجردة. |
+| `EnumerableList<T>` | `org.aristonis.diwan.collection` | قائمة `List<T>` للقراءة فقط وهي أيضًا `Enumerable<T>`؛ كل تعديل يرمي `UnsupportedOperationException`. تصنع `EnumerableList.of(list)` نسخة للقراءة فقط. تعيدها `pluck(column)` و`Rows.values(column)` و`modelKeys()`. |
+| `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection` | الصنف الأساس للقوائم القابلة للتعداد للقراءة فقط؛ دوال التعديل فيه `final`، ويوفّر الصنف الفرعي `get(int)` و`size()` (ويعلن `RandomAccess` بنفسه حين تكون `get` ثابتة الزمن). يبني عليه `Rows` و`ModelCollection`. |
+
+انظر [صفوف النتيجة](query-builder.md#result-rows).
+
+## أين يُشرح كل موضوع { #where-each-topic-is-documented }
 
 - الاتصال والمعاملات: [الاتصالات](connections.md)
 - الاستعلامات: [Query builder](query-builder.md)

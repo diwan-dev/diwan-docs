@@ -1,3 +1,7 @@
+---
+description: Learn how Diwan Database agent skills are built, with one SKILL.md file, frontmatter, task steps, a minimal example and a list of pitfalls.
+---
+
 # Skills
 
 A skill is a folder with one `SKILL.md`. Its frontmatter has a `name` and a `description`. The agent reads the description and loads the skill when the task matches, so the steps do not take space in the context until they are needed.

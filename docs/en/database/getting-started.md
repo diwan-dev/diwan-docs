@@ -1,3 +1,7 @@
+---
+description: Set up Diwan Database in a new Java project and go from an empty SQLite database to a migrated table, a query and a model in a few steps.
+---
+
 # Getting started
 
 This page takes you from an empty project to a migrated table, a query and a model, on SQLite.
@@ -8,9 +12,9 @@ This page takes you from an empty project to a migrated table, a query and a mod
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-database:0.5.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.5.0")
-        implementation("org.aristonis:diwan-database-eloquent:0.5.0")   // only if you use models
+        implementation("org.aristonis:diwan-database:0.6.0")
+        implementation("org.aristonis:diwan-database-sqlite:0.6.0")
+        implementation("org.aristonis:diwan-database-eloquent:0.6.0")   // only if you use models
         runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
     }
     ```
@@ -19,9 +23,9 @@ This page takes you from an empty project to a migrated table, a query and a mod
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-database:0.5.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.5.0'
-        implementation 'org.aristonis:diwan-database-eloquent:0.5.0'   // only if you use models
+        implementation 'org.aristonis:diwan-database:0.6.0'
+        implementation 'org.aristonis:diwan-database-sqlite:0.6.0'
+        implementation 'org.aristonis:diwan-database-eloquent:0.6.0'   // only if you use models
         runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
     }
     ```
@@ -32,17 +36,17 @@ This page takes you from an empty project to a migrated table, a query and a mod
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-sqlite</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-eloquent</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.xerial</groupId>
@@ -52,7 +56,7 @@ This page takes you from an empty project to a migrated table, a query and a mod
     </dependency>
     ```
 
-For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of the SQLite pair. On Android, see [Android](android.md).
+For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of the SQLite pair. On Java 24 or later, use PostgreSQL JDBC driver 42.7.6 or later. An older driver cannot abort a connection there, so a dropped session's connection is rolled back and returned to the pool, and the failure is reported. On Android, see [Android](android.md).
 
 ## Open a connection
 
@@ -104,7 +108,7 @@ Run raw SQL through the connection, with values bound and never pasted into the 
     Connection conn = manager.connection();
     conn.statement("create table notes (id integer primary key, body text not null)");
     conn.insert("insert into notes (body) values (?)", "hello");
-    List<Map<String, Object>> rows = conn.select("select id, body from notes");
+    Rows rows = conn.select("select id, body from notes");
     ```
 
 === "Kotlin"
@@ -116,7 +120,7 @@ Run raw SQL through the connection, with values bound and never pasted into the 
     val rows = conn.select("select id, body from notes")
     ```
 
-Rows come back as read-only maps with columns in select order. The rest of this page uses `manager` and `db` from above. Configuration keys, several named connections and pools are in [Connections and transactions](connections.md).
+Rows come back as a read-only `Rows` list of `Row` values, with columns in select order. Read a column with a typed getter such as `row.getLong("id")` or `row.getString("body")`; see [Result rows](query-builder.md#result-rows). The rest of this page uses `manager` and `db` from above. Configuration keys, several named connections and pools are in [Connections and transactions](connections.md).
 
 ### Without a manager
 
@@ -235,7 +239,7 @@ The migrator records each run in a `migrations` table, so `run()` a second time 
     Object id = db.table("users").insertGetId(Map.of(
             "name", "Ada", "email", "ada@example.com"));
 
-    List<Map<String, Object>> found = db.table("users")
+    Rows found = db.table("users")
             .where("email", "like", "%@example.com")
             .orderByDesc("id")
             .limit(10)

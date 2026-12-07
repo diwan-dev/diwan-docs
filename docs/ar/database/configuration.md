@@ -1,4 +1,8 @@
-# مرجع الإعدادات
+---
+description: "مرجع كل مفتاح إعداد يقرؤه Diwan Database من ملف properties أو متغيرات البيئة أو map، مع أمثلة تعمل في Maven وGradle."
+---
+
+# مرجع الإعدادات { #configuration-reference }
 
 كل مفتاح إعداد يقرؤه Diwan في مكان واحد. المفاتيح نفسها مع Maven وGradle: يقرؤها Diwan وقت التشغيل من ملف properties أو من متغيرات البيئة أو من map، فلا يعتمد شيء هنا على أداة البناء.
 
@@ -6,7 +10,7 @@
 
 القيمة الخاطئة ترمي `DatabaseConfigException`، وهو يسمّي الاتصال والمفتاح ولا يطبع القيمة أبدًا، فلا تصل كلمة سر خاطئة الكتابة إلى سجل (log).
 
-## مصادر الإعدادات والأسبقية
+## مصادر الإعدادات والأسبقية { #config-sources-and-precedence }
 
 `ConfigSource` يجيب عن سؤال واحد: ما قيمة هذا المفتاح. و`DatabaseConfig.from(source)` يقرأ منه كل المفاتيح أدناه.
 
@@ -19,7 +23,7 @@
 
 طبقة البيئة تتجاوز مفتاحًا يعرّفه مصدر آخر، لكنها لا تنشئ اتصالًا: أسماء الاتصالات تُستخرج من المفاتيح التي تحملها الطبقات، وأسماء البيئة بأحرف كبيرة.
 
-### الاستبدال داخل القيم
+### الاستبدال داخل القيم { #interpolation }
 
 يمكن لأي قيمة أن تقرأ متغيرًا:
 
@@ -31,7 +35,7 @@
 
 تأتي المتغيرات من الوسيط الثاني في `DatabaseConfig.from(source, vars)`، وهو بيئة النظام عند استعمال `from(source)`. إشارة غير مغلقة أو متداخلة في أخرى أو بلا اسم ترمي `DatabaseConfigException`.
 
-### بناء الـ manager من الإعدادات
+### بناء الـ manager من الإعدادات { #building-the-manager-from-config }
 
 === "Java"
 
@@ -60,6 +64,9 @@
         .build()
     ```
 
+!!! warning "ابنِ الـ manager مرة واحدة"
+    ابنِ `DatabaseManager` مرة واحدة عند بدء التطبيق، وشاركه، وأغلقه عند الإيقاف (هو `AutoCloseable`). كل manager يحتفظ بذاكرة مؤقتة خاصة به للاتصالات المبنية لكل اسم. وإن استعملت النماذج فاستدعِ أيضًا `ConnectionResolver.setDefault(...)` مرة واحدة؛ فهو يتبع وحدة eloquent (انظر [النماذج](models.md)). فمع data source supplier يبني كل manager pool خاصًا به، وبدونه تفتح كل جلسة اتصالًا فعليًا خاصًا بها. والـ manager الذي يُبنى لكل طلب أو لكل خطوة في حلقة ولا يُغلق يُبقي اتصالاته مفتوحة، فتنمو الذاكرة وتبلغ قاعدة البيانات حدّ الاتصالات.
+
 وتعمل الـ map بالطريقة نفسها بلا ملف:
 
 === "Java"
@@ -85,7 +92,7 @@
     )
     ```
 
-## database.default
+## database.default { #databasedefault }
 
 | المفتاح | النوع | الافتراضي | يقرؤه | المعنى |
 |---|---|---|---|---|
@@ -97,7 +104,7 @@
 database.default=main
 ```
 
-## مفاتيح الاتصال (كل الـ drivers)
+## مفاتيح الاتصال (كل الـ drivers) { #connection-keys-all-drivers }
 
 الاتصال هو `database.connections.<name>.<key>`. والـ `<name>` مقطع تختاره أنت؛ به تطلب الاتصال من الـ manager، ويظهر في كل خطأ.
 
@@ -111,7 +118,8 @@ database.default=main
 | `username` | نص | لا يوجد | `sqlite` و`pgsql` | اسم الدخول، يُمرَّر إلى مشغّل JDBC. |
 | `password` | نص | لا يوجد | `sqlite` و`pgsql` | كلمة المرور، تُمرَّر إلى مشغّل JDBC. تُقنَّع بـ `***` أينما طُبعت الإعدادات. |
 | `prefix` | نص | فارغ | الكل | يُضاف أمام كل اسم جدول. أحرف ASCII وأرقام وشرطات سفلية فقط. |
-| `strict_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | يرفض استدعاء من خيط داخل معاملة فتحها لكنه يمر عبر الاتصال الجذر. أوقفه فقط لكود يكتب خارج المعاملة عمدًا. أي قيمة أخرى ترمي `must be true or false`. |
+| `strict_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | يرفض استدعاء من خيط داخل معاملة فتحها لكنه يمر عبر الاتصال الجذر، عندما يكون `thread_bound_transactions` مغلقًا (ومع تشغيله تنضم استدعاءات الخيط الجذرية إلى المعاملة بدلًا من ذلك). أوقفه فقط لكود يكتب خارج المعاملة عمدًا. أي قيمة أخرى ترمي `must be true or false`. |
+| `thread_bound_transactions` | `true` أو `false` (بأي حالة أحرف) | `true` | الكل | استدعاء `transaction(...)` على الجذر يربط الخيط الذي استدعاه، فتعمل كل استدعاء آخر يقوم به ذلك الخيط على الجذر (النماذج والاستعلامات والعلاقات) داخل المعاملة. الخيوط الأخرى لا تنضم إليها. أوقفه ليعود لاستدعاءات الخيط الجذرية جلستها الخاصة. أي قيمة أخرى ترمي `must be true or false`. |
 
 أي مفتاح آخر مباشرة تحت الاتصال يُحفظ كخيار نصي للـ connector؛ والأقسام التالية تسرد ما تقرؤه الـ connectors. الخيار غير المعروف يُتجاهل.
 
@@ -125,7 +133,31 @@ database.connections.main.password=${DB_PASSWORD}
 database.connections.main.prefix=app_
 ```
 
-## SQLite
+### مفاتيح جانب القراءة { #read-side-keys }
+
+يمكن أن يسمّي الاتصال قاعدة بيانات ثانية للقراءات العادية، تحت `database.connections.<name>.read.<key>`. انظر [مضيفا القراءة والكتابة](connections.md#read-and-write-hosts).
+
+| المفتاح | النوع | الافتراضي | المعنى |
+|---|---|---|---|
+| `read.host` | نص | `host` الاتصال | مضيف قاعدة القراءة. |
+| `read.port` | عدد صحيح من 1 إلى 65535 | `port` الاتصال | منفذ قاعدة القراءة. |
+| `read.database` | نص | `database` الاتصال | اسم قاعدة البيانات، أو مسار الملف مع `sqlite`. |
+| `read.username` | نص | `username` الاتصال | اسم الدخول لقاعدة القراءة. |
+| `read.password` | نص | `password` الاتصال | كلمة مرور قاعدة القراءة. تُقنَّع بـ `***` أينما طُبعت الإعدادات. |
+| `read.url` | عنوان JDBC | `url` الاتصال، فقط إذا لم يضع `read` أيًّا من `url` و`host` و`port` و`database` | عنوان JDBC كامل لقاعدة القراءة. يُقنَّع أينما طُبعت الإعدادات. |
+
+أي مفتاح آخر تحت `read.` يرمي `DatabaseConfigException` يسمّي الاتصال والمفتاح. وما لم تضعه تحت `read.` يأخذه جانب القراءة من الاتصال، ومنه `driver` و`prefix`. وجانب القراءة في `sqlite` يفتح قاعدته للقراءة فقط، ولا يمكن أن تكون لقاعدة في الذاكرة جانب قراءة. وعلى Android لا يُقبل جانب قراءة: يرمي الاتصال `DatabaseConfigException` يسمّي الاتصال.
+
+```properties
+database.connections.main.driver=pgsql
+database.connections.main.host=primary.internal
+database.connections.main.database=shop
+database.connections.main.username=shop
+database.connections.main.password=${DB_PASSWORD}
+database.connections.main.read.host=replica.internal
+```
+
+## SQLite { #sqlite }
 
 الـ driver هو `sqlite`. تُضاف الخيارات إلى عنوان JDBC سواء جاء من `url` أو من `database`. وما كُتب أصلًا داخل `url` نفسه يبقى كما هو.
 
@@ -133,8 +165,8 @@ database.connections.main.prefix=app_
 |---|---|---|---|
 | `database` | مسار ملف أو `:memory:` | لا يوجد | الملف يفتح تلك القاعدة. و`:memory:` (وكذلك الهدف الفارغ أو `file::memory:` أو `mode=memory`) يفتح قاعدة خاصة في الذاكرة تعيش ما دام الاتصال. بلا `url` وبلا `database` يرمي الاتصال `needs a database path or :memory:`. |
 | `foreign_keys` | `true`/`false` أو `1`/`0` أو `on`/`off` | `true` | يفعّل فرض المفاتيح الأجنبية في كل جلسة. أي قيمة أخرى ترمي `must be true or false`. |
-| `busy_timeout` | عدد صحيح بالميلي ثانية، 0 أو أكثر | `30000` | مدة انتظار الجلسة للقفل قبل أن تفشل. القيمة السالبة أو غير الرقمية ترمي خطأ. |
-| `lock_wait` | مدة: `5s` أو `500ms` أو أرقام بالميلي ثانية | لا يوجد | الانتظار نفسه الذي يحدده `busy_timeout` لكن بصيغة مدة. إن عُيّنا معًا وجب أن يعطيا العدد نفسه من الميلي ثانية وإلا رمى الاتصال خطأ. يجب أن يكون أكبر من 0 وأقل من أو يساوي 2147483647 ms. |
+| `busy_timeout` | عدد صحيح بالميلي ثانية، 0 أو أكثر | افتراضي المشغّل (ملف)؛ `30000` (في الذاكرة) | مدة انتظار الجلسة للقفل قبل أن تفشل. القيمة السالبة أو غير الرقمية ترمي خطأ. |
+| `lock_wait` | مدة: `5s` أو `500ms` أو أرقام بالميلي ثانية | لا يوجد | الانتظار نفسه الذي يحدده `busy_timeout` لكن بصيغة مدة. إن عُيّنا معًا وجب أن يعطيا العدد نفسه من الميلي ثانية وإلا رمى الاتصال خطأ. يجب أن يكون أكبر من 0 وأقل من أو يساوي 2147483647 ms. ومع قاعدة ملف يحدد أيضًا مدة انتظار الترحيل لقفل ملف الترحيل (60 ثانية إن لم يُعيَّن). |
 | `transaction_mode` | `deferred` أو `immediate` أو `exclusive` (بأي حالة أحرف) | افتراضي مشغّل SQLite، أي `deferred` | نوع المعاملة التي يبدؤها `BEGIN`. أي قيمة أخرى ترمي `must be deferred, immediate or exclusive`. |
 
 ```properties
@@ -145,9 +177,9 @@ database.connections.main.lock_wait=5s
 database.connections.main.transaction_mode=immediate
 ```
 
-## PostgreSQL
+## PostgreSQL { #postgresql }
 
-الـ driver هو `pgsql`. وانظر أيضًا قسم «مفاتيح الاتصال» لـ `host` و`port` و`database` و`username` و`password`.
+الـ driver هو `pgsql`. وانظر أيضًا [مفاتيح الاتصال](#connection-keys-all-drivers) لـ `host` و`port` و`database` و`username` و`password`.
 
 | المفتاح | النوع | الافتراضي | المعنى |
 |---|---|---|---|
@@ -155,9 +187,10 @@ database.connections.main.transaction_mode=immediate
 | `search_path` | نص | لا يوجد | يُضاف إلى العنوان باسم `currentSchema`: الـ schema التي تستعملها الجلسة أولًا. يُتخطى إن كان `currentSchema` في `url` أصلًا. |
 | `schema` | نص | لا يوجد | مثل `search_path`؛ يُستعمل فقط حين لا يكون `search_path` معيّنًا. |
 | `lock_wait` | مدة: `5s` أو `500ms` أو أرقام بالميلي ثانية | لا يوجد | يضيف `-c lock_timeout=<ms>` إلى معامل `options` في العنوان: مدة انتظار الجملة للقفل. يجب أن يكون أكبر من 0 وأقل من أو يساوي 2147483647 ms وإلا رمى الاتصال خطأ. |
-| `timezone` | نص | لا يوجد | يضبط المنطقة الزمنية لكل جلسة، كما يفعل خيار `timezone` في Laravel: اسم IANA مثل `UTC` أو إزاحة مثل `+03:00`. ينفّذ Diwan الأمر `SET TIME ZONE '<value>'` على كل اتصال يسلّمه، سواء بُني مصدر البيانات من الإعدادات أو قُدّم جاهزًا. وإن كان التجمّع يعيد ضبط الجلسات بـ `DISCARD ALL` أو `RESET ALL` فإنه يلغي هذا الضبط: فاضبط المنطقة في SQL التهيئة الخاص بالتجمّع أو على الخادم. لا يقبل إلا الحروف والأرقام و`/ _ + - :` وإلا رمى الاتصال خطأ. معطّل افتراضيًا. |
+| `migration_lock` | نص | `diwan-migrations` | اسم قفل الترحيل، وهو قفل استشاري على مستوى الجلسة. الاتصالات التي تسمي القفل نفسه تنتظر بعضها. القيمة الفارغة ترمي خطأ. |
+| `timezone` | نص | لا يوجد | يضبط المنطقة الزمنية لكل جلسة: اسم IANA مثل `UTC` أو إزاحة مثل `+03:00`. ينفّذ Diwan الأمر `SET TIME ZONE '<value>'` على كل اتصال يسلّمه، سواء بُني مصدر البيانات من الإعدادات أو قُدّم جاهزًا. وإن كان التجمّع يعيد ضبط الجلسات بـ `DISCARD ALL` أو `RESET ALL` فإنه يلغي هذا الضبط: فاضبط المنطقة في SQL التهيئة الخاص بالتجمّع أو على الخادم. لا يقبل إلا الحروف والأرقام و`/ _ + - :` وإلا رمى الاتصال خطأ. معطّل افتراضيًا. |
 
-ويحصل اتصال `pgsql` أيضًا على قفل ترحيل (migration lock)، وهو قفل استشاري (advisory lock) على مستوى الجلسة يمنع عمليتين من ترحيل قاعدة واحدة معًا. ولا يحتاج مفتاحًا.
+ويحصل اتصال `pgsql` أيضًا على قفل ترحيل (migration lock)، وهو قفل استشاري (advisory lock) على مستوى الجلسة يمنع عمليتين من ترحيل قاعدة واحدة معًا. ويستعمل القفل الاسم `diwan-migrations` ما لم يسمِّه الخيار `migration_lock` بغيره، كما في `database.connections.main.migration_lock=billing`. والاسم الفارغ يرمي خطأ. والتطبيقات المنفصلة التي تشترك في قاعدة واحدة ينبغي أن يكون لكل منها اسمه، وإلا انتظر كل منها ترحيلات الآخر.
 
 بلا `timezone` تحوّل PostgreSQL القيمة بمنطقة الجلسة، وهي تتبع الـ JVM. خزّن `Instant` في عمود `timestamptz`، فهو يحفظ اللحظة أيًا كانت المنطقة. ولوضع قيم `Instant` في أعمدة `timestamp` العادية اضبط `timezone=UTC`: بدونه يتزحزح الوقت المخزَّن بمنطقة الـ JVM أو الجلسة. ويغيّر ضبط `timezone` أيضًا شكل `now()` الذي يطبعه الخادم وما تحمله القيمة الافتراضية لعمود `timestamp`.
 
@@ -170,13 +203,13 @@ database.connections.main.lock_wait=10s
 database.connections.main.timezone=UTC
 ```
 
-## Android
+## Android { #android }
 
-الـ driver هو `android`. قاعدة البيانات نفسها تأتي من `SQLiteOpenHelper` الذي تعطيه لـ `AndroidConnector.of(...)` في الكود، فلا تُقرأ مفاتيح الاتصال `url` و`host` و`port` و`database` و`username` و`password`. أما `prefix` و`strict_transactions` فتبقيان سارييْن. انظر [Android](android.md).
+الـ driver هو `android`. قاعدة البيانات نفسها تأتي من `SQLiteOpenHelper` الذي تعطيه لـ `AndroidConnector.of(...)` في الكود، فلا تُقرأ مفاتيح الاتصال `url` و`host` و`port` و`database` و`username` و`password`. أما `prefix` و`strict_transactions` و`thread_bound_transactions` فتبقى سارية. انظر [Android](android.md).
 
 | المفتاح | النوع | الافتراضي | المعنى |
 |---|---|---|---|
-| `lock_wait` | مدة: `5s` أو `500ms` أو أرقام بالميلي ثانية | غير معيّن: تبقي القاعدة مهلتها الخاصة | مدة انتظار الجلسة للقفل. يجب أن يكون أكبر من 0 وإلا رمى الاتصال خطأ. |
+| `lock_wait` | مدة: `5s` أو `500ms` أو أرقام بالميلي ثانية | غير معيّن: تبقي القاعدة مهلتها الخاصة | مدة انتظار الجلسة للقفل. ويحدد أيضًا مدة انتظار الترحيل لقفل ملف الترحيل (60 ثانية إن لم يُعيَّن). يجب أن يكون أكبر من 0 وإلا رمى الاتصال خطأ. |
 | `transaction_mode` | `immediate` أو `exclusive` (بأي حالة أحرف) | `exclusive` | `immediate` يستعمل معاملة غير حصرية (non-exclusive). و`deferred` يرمي خطأ (Android لا تستطيع بدء معاملة deferred)، وكذلك أي قيمة أخرى. |
 
 ```properties
@@ -185,15 +218,16 @@ database.connections.app.lock_wait=3s
 database.connections.app.transaction_mode=immediate
 ```
 
-## الإعدادات في الكود
+## الإعدادات في الكود { #settings-in-code }
 
-هذه لا تُقرأ من ملف. تضبطها على الـ builder حين تنشئ الاتصال بنفسك بـ `Connection.builder()`؛ أما الـ connector المبني عبر `DatabaseManager` فيضبط `name` و`tablePrefix` و`strictTransactions` من الإعدادات عنك.
+هذه لا تُقرأ من ملف. تضبطها على الـ builder حين تنشئ الاتصال بنفسك بـ `Connection.builder()`؛ أما الـ connector المبني عبر `DatabaseManager` فيضبط `name` و`tablePrefix` و`strictTransactions` و`threadBoundTransactions` من الإعدادات عنك.
 
 | الإعداد | النوع | الافتراضي | المعنى |
 |---|---|---|---|
 | `name(...)` | نص | لا يوجد، مطلوب | اسم الاتصال الظاهر في كل `QueryException`. الاسم الفارغ يرمي خطأ. |
 | `tablePrefix(...)` | نص | فارغ | مثل المفتاح `prefix`. أي حرف غير ASCII أو رقم أو شرطة سفلية يرمي `IllegalArgumentException`. |
 | `strictTransactions(...)` | `boolean` | `true` | مثل المفتاح `strict_transactions`. |
+| `threadBoundTransactions(...)` | `boolean` | `true` | مثل المفتاح `thread_bound_transactions`. |
 | `showBindingsInErrors(...)` | `boolean` | `false` | يُلحق قيم الـ bindings برسائل `QueryException`. قد تحمل الـ bindings بيانات شخصية فلذلك هو مغلق؛ والاستثناء يحملها في `getBindings()` في الحالتين. |
 | `onCleanupFailure(...)` | `Consumer<Throwable>` | يسجّل تحذيرًا عبر `java.util.logging` | يستقبل فشل إعادة الجلسة بعد أن نجح العمل فعلًا. هذا الفشل لا يُفشل الاستدعاء أبدًا. وقد يُستدعى من أي خيط. |
 | `queryLogLimit(...)` | عدد صحيح، 1 أو أكثر | `1000` | عدد الجمل التي يحتفظ بها سجل الاستعلامات متى فُعّل `enableQueryLog()`؛ وعند امتلائه يُحذف الأقدم. |
@@ -208,6 +242,7 @@ database.connections.app.transaction_mode=immediate
             .dataSource(dataSource)
             .tablePrefix("app_")
             .strictTransactions(true)
+            .threadBoundTransactions(true)
             .showBindingsInErrors(false)
             .onCleanupFailure(e -> log.warn("cleanup failed", e))
             .queryLogLimit(500)
@@ -222,21 +257,23 @@ database.connections.app.transaction_mode=immediate
         .dataSource(dataSource)
         .tablePrefix("app_")
         .strictTransactions(true)
+        .threadBoundTransactions(true)
         .showBindingsInErrors(false)
         .onCleanupFailure { e -> log.warn("cleanup failed", e) }
         .queryLogLimit(500)
         .build()
     ```
 
-## الترحيل (Migrations)
+## الترحيل (Migrations) { #migrations }
 
-تُضبط إعدادات الترحيل في الكود على `Migrator.Builder`؛ ولا يوجد لها مفتاح properties. وتضيف `manager.migrator(name)` قفل الاتصال نفسه تلقائيًا متى كان لدى الـ connector قفل (`pgsql` لديه؛ و`sqlite` و`android` بلا قفل).
+تُضبط إعدادات الترحيل في الكود على `Migrator.Builder`؛ ولا يوجد لها مفتاح properties. وتضيف `manager.migrator(name)` قفل الاتصال نفسه تلقائيًا متى كان لدى الـ connector قفل (`pgsql` لديه؛ و`sqlite` لديه مع قاعدة ملف، وهو ملف `.migrate.lock` بجوار ملف القاعدة، وليس له قفل في الذاكرة؛ و`android` لديه حين يكون للـ helper اسم قاعدة بيانات).
 
 | الإعداد | النوع | الافتراضي | المعنى |
 |---|---|---|---|
 | `table(...)` | نص | `migrations` | جدول الترحيل، بدون `prefix` الاتصال. يجب أن يكون الاسم بعد البادئة أحرفًا صغيرة وأرقامًا وشرطات سفلية، ويبدأ بحرف أو شرطة سفلية، وطوله 63 حرفًا على الأكثر، وإلا رمى `build()` خطأ. |
 | `lock(...)` | `MigrationLock` | `MigrationLock.NONE` | القفل المأخوذ حول كل تشغيل وتراجع (rollback) وإعادة ضبط (reset). |
-| `allowMissingOnRollback()` | لا شيء | مغلق: يُرفض التراجع وإعادة الضبط إن وُجد سجل بلا ترحيل | يسمح بهما كما يفعل Laravel، ويبلّغ عن السجلات المجهولة بالنتيجة `NOT_FOUND`. |
+| `group(...)` | نص | لا يوجد | يعطي الـ migrator مجموعة سجلات ترحيل خاصة به: أحرف صغيرة وأرقام وشرطات سفلية، من 1 إلى 63 حرفًا. والـ migrator المجمَّع يقرأ ويكتب صفوف مجموعته فقط. |
+| `allowMissingOnRollback()` | لا شيء | مغلق: يُرفض التراجع وإعادة الضبط إن وُجد سجل بلا ترحيل | يسمح بهما ويبلّغ عن السجلات المجهولة بالنتيجة `NOT_FOUND`. |
 
 === "Java"
 
@@ -258,7 +295,7 @@ database.connections.app.transaction_mode=immediate
         .build()
     ```
 
-## مثال كامل
+## مثال كامل { #full-example }
 
 ```properties
 # src/main/resources/database.properties
@@ -293,31 +330,3 @@ database.connections.app.driver=android
 database.connections.app.lock_wait=3s
 database.connections.app.transaction_mode=immediate
 ```
-
-<!--
-Acceptance map: where the code reads each key.
-database.default: diwan-database/core/src/main/java/org/aristonis/diwan/database/manager/DatabaseConfig.java:33,80,248-255
-database.connections.<name>: DatabaseConfig.java:34,85,92
-driver: DatabaseConfig.java:106; ConnectionConfig.java:build() requires it
-url: DatabaseConfig.java:109; sqlite/SQLiteConnector.java:133; pgsql/PostgresConnector.java:102
-host: DatabaseConfig.java:112; PostgresConnector.java:134
-port: DatabaseConfig.java:115,parsePort; ConnectionConfig.java:25,294; PostgresConnector.java:43,142
-database: DatabaseConfig.java:118; SQLiteConnector.java:137; PostgresConnector.java:136
-username: DatabaseConfig.java:121; SQLiteConnector.java:211; PostgresConnector.java:96
-password: DatabaseConfig.java:124; SQLiteConnector.java:211; PostgresConnector.java:97
-prefix: DatabaseConfig.java:127; SQLiteConnector.java:99; PostgresConnector.java:68; android/AndroidConnector.java:95
-strict_transactions: DatabaseConfig.java:35,130,parseBoolean; SQLiteConnector.java:99; PostgresConnector.java:68; AndroidConnector.java:95
-foreign_keys: sqlite/SQLiteConnector.java:63,177-196
-busy_timeout: SQLiteConnector.java:64,66,163-168,226-256
-lock_wait: config/LockWaitOption.java:KEY,parseMillis; SQLiteConnector.java:164,228; PostgresConnector.java:112; AndroidConnector.java:100
-transaction_mode: SQLiteConnector.java:65,150-161; AndroidConnector.java:46,104-121
-sslmode: PostgresConnector.java:103
-search_path: PostgresConnector.java:104
-timezone: PostgresConnector.java:132
-schema: PostgresConnector.java:106
-${...} interpolation: config/ConfigInterpolator.java:resolve,substitute
-env name mapping: config/EnvConfigSource.java:65
-layered first-wins: config/LayeredConfigSource.java:get
-Settings in code: core/.../database/ConnectionBuilder.java:61 (name),126 (tablePrefix),143 (showBindingsInErrors),158 (strictTransactions),173 (onCleanupFailure),187 (listener),201 (queryLogLimit); event/ConnectionEvents.java:41 (default 1000); manager/DatabaseManager.java:495 (dataSource)
-Migrations: migrations/Migrator.java:731 (table),744 (lock),770 (allowMissingOnRollback); migrations/DatabaseMigrationRepository.java:38 (DEFAULT_TABLE),68; manager/Connector.java:71 (lock); manager/DatabaseManager.java:155-162
--->

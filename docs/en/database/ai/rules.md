@@ -1,3 +1,7 @@
+---
+description: Read the Diwan Database rules that coding agents follow, each with its reason and the docs page that explains it, taken from ai/AGENTS.md.
+---
+
 # Rules
 
 These are the rules in `ai/AGENTS.md`, each with its reason and the page that explains it.
@@ -33,7 +37,7 @@ For the schema, use builder methods only, with the same fallback.
 | Branch on the database driver in a migration to write two versions of one rule. | One migration runs on every database. Enforce a rule the builder lacks in application code, or report the gap. | [Migrations](../migrations.md) |
 | Call `upsert` on SQLite older than 3.24. | It throws `UnsupportedOperationException`. That means Android API 28 and 29. | [Android](../android.md) |
 | Use reflection or annotations to register models, relations or migrations. | Diwan scans nothing. A name must be in `relations()`, `casts()`, `accessors()` or the migration list. | [Relations](../relations.md) |
-| Call the root connection inside its own open transaction; pass `tx` instead. | Strict transactions refuse the call. It would write outside the rollback and can deadlock a small pool. | [Connections](../connections.md) |
+| Call the root connection inside its own open transaction when thread binding is off or inside a `beginTransaction()` scope; pass `tx` instead. | Strict transactions refuse the call (with thread binding on, the default, a call inside the transaction joins it). It would write outside the rollback and can deadlock a small pool. | [Connections](../connections.md) |
 | Log connection strings with passwords or bindings with personal data. | Logs and issues are shared. | [Report an issue](report-issue.md) |
 
 See also [Errors and exceptions](../errors.md) for what each failure looks like.

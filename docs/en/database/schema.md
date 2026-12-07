@@ -1,3 +1,7 @@
+---
+description: Create and change tables with the Diwan Database schema builder on the default or a named connection, and see the SQL each database grammar produces.
+---
+
 # Schema builder
 
 `Schema` creates and changes tables. You describe the table in a callback on a `Blueprint`, and the
@@ -122,7 +126,7 @@ PostgreSQL inspection does not see a temporary table. `hasTable` and `getTables`
 ## Column types
 
 Names that clash with Java keywords carry a suffix: `booleanColumn`, `floatColumn`, `doubleColumn`,
-`charColumn`, `enumColumn`. Laravel's `default` is `defaultValue`.
+`charColumn`, `enumColumn`. The default value is set with `defaultValue`.
 
 | Group | Methods |
 |---|---|
@@ -139,6 +143,8 @@ Names that clash with Java keywords carry a suffix: `booleanColumn`, `floatColum
 On a model, write an `instant` column through `Casts.instant()`. For timestamp columns
 (`created_at`, `updated_at`, `deleted_at`), set `TimestampFormat.INSTANT` on the model instead. See
 [Models](models.md#attributes-accessors-and-casts).
+
+On SQLite a boolean column that you create, or add to an existing table, gets the check `"c" in (0, 1)`, so the column accepts only 0, 1 and NULL. Boolean columns that already exist are not changed, and a table rebuild keeps each column as it was. PostgreSQL has a native `boolean` type and gets no extra check. A check you write by hand with the same condition on a boolean column is treated as the built-in one. Like the built-in check, it is dropped when `change()` gives the column another type.
 
 ### Dates and values on PostgreSQL
 
@@ -201,7 +207,7 @@ inside a table constraint, such as `unique (email collate nocase)`, is still ref
 
 ### Changing a column
 
-`change()` redefines a column. As in Laravel 11 and later, the new definition replaces the old one
+`change()` redefines a column. The new definition replaces the old one
 in full, so restate every modifier you want to keep.
 
 === "Java"
@@ -385,6 +391,62 @@ Name the key yourself with the third argument of `constrained`, or with the seco
 
 ## Check constraints, generated columns and raw SQL
 
+`table.check(name)` names a CHECK constraint. `.column(c)` picks the column, and one rule then writes the condition:
+
+| Rule | Condition written | Column type |
+|---|---|---|
+| `greaterThan(Number)` | `"c" > 0` | number |
+| `in(String...)` | `"c" in ('A', 'B')` | text |
+| `notBlank()` | `trim("c") <> ''` | text |
+| `between(Number, Number)` | `"c" between 0 and 100` | number |
+| `length(int min, int max)` | `length("c") between 1 and 64` | text |
+
+- The same call writes the same SQL on SQLite and PostgreSQL. Values are written as escaped literals.
+- A NULL value passes the check, as in any SQL CHECK.
+- `notBlank()` strips spaces only. A value made of tabs or newlines passes.
+- `notBlank()` and `length()` need a text column. PostgreSQL refuses them on a number column when the table is created.
+- `in` takes at least one value. `between` and `length` refuse a minimum above the maximum.
+
+=== "Java"
+
+    ```java
+    schema.create("entries", table -> {
+        table.id();
+        table.string("side", 6);
+        table.string("code", 16);
+        table.string("note");
+        table.decimal("amount", 12, 2);
+        table.integer("pct");
+        table.check("entries_side_check").column("side").in("debit", "credit");
+        table.check("entries_code_check").column("code").length(1, 16);
+        table.check("entries_note_check").column("note").notBlank();
+        table.check("entries_amount_check").column("amount").greaterThan(0);
+        table.check("entries_pct_check").column("pct").between(0, 100);
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    schema.create("entries") { table ->
+        table.id()
+        table.string("side", 6)
+        table.string("code", 16)
+        table.string("note")
+        table.decimal("amount", 12, 2)
+        table.integer("pct")
+        table.check("entries_side_check").column("side").`in`("debit", "credit")
+        table.check("entries_code_check").column("code").length(1, 16)
+        table.check("entries_note_check").column("note").notBlank()
+        table.check("entries_amount_check").column("amount").greaterThan(0)
+        table.check("entries_pct_check").column("pct").between(0, 100)
+    }
+    ```
+
+In Kotlin `in` is a keyword, so write it between backticks: `` `in` ``.
+
+Checks that no rule covers take raw SQL: `table.check(name, sql)` on the table, or `.check(sql)` on a column. The next example uses them.
+
 === "Java"
 
     ```java
@@ -414,7 +476,7 @@ Name the key yourself with the third argument of `constrained`, or with the seco
 The SQL you give to `check`, `storedAs`, `virtualAs`, `rawColumn`, `rawIndex` and `statement` goes
 into the statement as written. Build it from constants, never from user input. Table and column names are
 different: quotes inside a name are escaped, and only empty names and names with control characters
-are refused. Use `schema.driverName()` (`"sqlite"` or `"pgsql"`) when raw SQL differs by database.
+are refused. The typed rules need no driver branch. For raw SQL that differs by database, use `schema.driverName()` (`"sqlite"` or `"pgsql"`).
 
 ## SQLite table rebuilds
 
@@ -509,7 +571,7 @@ database's own, and PostgreSQL rewrites it, so compare it within one database.
 
 `getColumnListing` returns only the names. `hasColumns` is `true` only when every name exists, ignoring case; an empty list gives `true`.
 
-`getIndexListing` returns the index names in lower case, so a quoted mixed-case PostgreSQL index name is not returned as written. `hasIndex` takes an index name or a list of columns, and an optional `IndexType` (`PRIMARY` or `UNIQUE`). `UNIQUE` also matches the primary key, as in Laravel. For example:
+`getIndexListing` returns the index names in lower case, so a quoted mixed-case PostgreSQL index name is not returned as written. `hasIndex` takes an index name or a list of columns, and an optional `IndexType` (`PRIMARY` or `UNIQUE`). `UNIQUE` also matches the primary key. For example:
 
 - A name is compared ignoring case.
 - A column list must match the index's columns in the same order, ignoring case.
@@ -540,10 +602,10 @@ database's own, and PostgreSQL rewrites it, so compare it within one database.
     schema.dropAllTables()
     ```
 
-`TableInfo` and `ViewInfo` are immutable values with `name()` and `schema()`. Internal tables are not listed: `sqlite_` tables, `android_metadata` and FTS shadow tables on SQLite and Android, and `spatial_ref_sys` on PostgreSQL. The listing returns real table names, including the connection's table prefix, as Laravel does. On SQLite older than 3.37, FTS3-5 and R-Tree shadow tables are hidden too.
+`TableInfo` and `ViewInfo` are immutable values with `name()` and `schema()`. Internal tables are not listed: `sqlite_` tables, `android_metadata`, `room_master_table` and FTS shadow tables on SQLite and Android, and `spatial_ref_sys` on PostgreSQL. The listing returns real table names, including the connection's table prefix. On SQLite older than 3.37, FTS3-5 and R-Tree shadow tables are hidden too.
 
 - **PostgreSQL:** the tables of the schemas in `search_path`, dropped with one `drop table ... cascade` statement. `spatial_ref_sys` is kept. With nothing to drop, no statement runs. Types, sequences and functions are not dropped.
-- **SQLite and Android:** each table is dropped, children first, so foreign keys do not block the drop. FTS shadow tables are skipped, and `android_metadata` is kept.
+- **SQLite and Android:** each table is dropped, children first, so foreign keys do not block the drop. FTS shadow tables are skipped, and `android_metadata` and `room_master_table` are kept.
 
 `Migrator.fresh()` uses these calls: see [Migrations](migrations.md#start-from-scratch).
 

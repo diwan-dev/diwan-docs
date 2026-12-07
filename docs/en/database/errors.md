@@ -1,3 +1,7 @@
+---
+description: Find every exception type Diwan Database throws, learn which ones extend DatabaseException, and see how to catch most database failures in one place.
+---
+
 # Errors
 
 Every exception in Diwan Database is unchecked. Database failures arrive as `QueryException` or one of its subclasses. The other areas throw their own types, listed below.
@@ -9,7 +13,7 @@ Every exception in Diwan Database is unchecked. Database failures arrive as `Que
 | `org.aristonis.diwan.database.exception` | Every core exception, and their parent `DatabaseException`. |
 | `org.aristonis.diwan.database.eloquent.exception` | Every model exception, and their parent `EloquentException` (which extends `DatabaseException`). |
 
-Catch `DatabaseException` to handle any failure from the database, a driver, a migration or a model in one place. Mistakes in your own code, such as a wrong argument or a call in the wrong state, are reported with the JDK's `IllegalArgumentException` and `IllegalStateException` instead, so `DatabaseException` does not catch them.
+Catch `DatabaseException` to handle most failures from the database, a driver, a migration or a model in one place. Some exceptions do not extend it. `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` extend `IllegalStateException`. `DatabaseConfigException` and `InvalidCastException` extend `IllegalArgumentException`. Mistakes in your own code, such as a wrong argument or a call in the wrong state, are reported with the JDK's `IllegalArgumentException` and `IllegalStateException` instead, so `DatabaseException` does not catch them.
 
 ## QueryException
 
@@ -32,7 +36,7 @@ A `QueryException` means the database refused a statement. It carries:
 | `UniqueConstraintViolationException` | A unique or primary key was broken. | Report a duplicate to the user, or use `upsert`. |
 | `ForeignKeyViolationException` | A foreign key was broken. | Insert the parent first, or delete the children. |
 | `QueryException` with `isConcurrencyFailure()` | Deadlock, serialization failure or busy database. | Run the work again with `transaction(callback, attempts)`. |
-| `QueryException` | Anything else the database refused: bad SQL, a missing table, a lost connection. | Read `sqlState()` and `getCause()`. |
+| `QueryException` | Anything else the database refused: bad SQL, a missing table, a lost connection. A read outside a transaction is run once more first; see [Lost connections](connections.md#lost-connections). | Read `sqlState()` and `getCause()`. |
 
 The subclasses extend `QueryException`, so one `catch` covers all of them. Catch the specific type first:
 
@@ -59,7 +63,7 @@ The subclasses extend `QueryException`, so one `catch` covers all of them. Catch
     }
     ```
 
-The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
+The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). Set a [retry policy](connections.md#retry-policy) to stop or narrow a retry. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
 
 The `getCause()` of a `QueryException` is a `DriverException`. Its message has a fixed form:
 
@@ -100,6 +104,28 @@ By default it holds no binding values and no database error text, because both c
 - Passwords never appear. `ConnectionConfig` prints `***`, and `DatabaseConfigException` names the key but never the value.
 - Events carry raw values. Call `redacted()` on a `QueryExecuted` or `QueryFailed` before you log it.
 - A serialized `QueryException` leaves out hidden bindings.
+
+## Sanitized driver causes
+
+The text of a driver's exception can echo the values it was given, and a log line that prints the
+cause chain shows that text. `sanitizeDriverCause(true)` on the connection builder replaces each
+driver exception with a safe copy before it reaches you. The copy is used in the cause chain, in the
+suppressed failures, and in what `onCleanupFailure` receives. It keeps the driver's class name as its
+message, the SQL state, the vendor code and the stack trace. It drops the driver's own text and its
+suppressed exceptions.
+
+`databaseMessage()` on the `DriverException` still returns the database text on purpose, because
+reading it is a deliberate call. The option is off by default, which keeps the
+driver's exception as the cause.
+
+=== "Java"
+    ```java
+    Connection connection = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .sanitizeDriverCause(true)
+            .build();
+    ```
 
 ## Diwan error codes
 
@@ -146,7 +172,7 @@ index name, and the columns involved. From a `QueryException`, reach the driver 
 | `DWN-TXN-0001` | `CONCURRENCY` | A deadlock, a serialization failure or a busy database. Run the work again. |
 | `DWN-TXN-0002` | none | Reserved for a lock wait failure. No failure reports it yet. |
 | `DWN-TXN-0003` | `COMMIT_OUTCOME_UNKNOWN` | A commit failed on a lost connection, so it may have landed. Check the database. |
-| `DWN-CNX-0001` | `CONNECTION_LOST` | The connection to the database was lost. |
+| `DWN-CNX-0001` | `CONNECTION_LOST` | The connection to the database was lost. A read outside a transaction is run once more and a write is not repeated; see [Lost connections](connections.md#lost-connections). |
 | `DWN-QRY-0001` | `CANCELLED` | The statement was cancelled. |
 | `DWN-UNK-0000` | none | The driver did not recognise the failure. |
 
@@ -194,7 +220,7 @@ unchanged.
 
 | Exception | Meaning |
 |---|---|
-| `IllegalStateException` (strict transactions) | The root connection was used from inside its own transaction. Use `tx`, or build with `strictTransactions(false)`. |
+| `IllegalStateException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | `scalar` read a row with several columns. |
 | `ListenerFailedException` | A listener threw after the statement succeeded. The statement is not undone. The cause is the first listener failure. |
 | `DatabaseConfigException` | A bad configuration. Extends `IllegalArgumentException`. |
@@ -215,11 +241,13 @@ unchanged.
 
 | Exception | Meaning |
 |---|---|
-| `ModelNotFoundException` | `findOrFail` and similar found no row. Laravel's message: `No query results for model [app.User] 1`. |
+| `ModelNotFoundException` | `findOrFail` and similar found no row. Message: `No query results for model [app.User] 1`. |
 | `MultipleRecordsFoundException` | `sole()` matched more than one row. |
 | `MassAssignmentException` | `fill` named a key the model does not allow. |
 | `RelationNotFoundException` | A relation name the class does not have. The message lists known names. |
 | `LazyLoadingViolationException` | A relation was lazy loaded while `preventLazyLoading(true)` is set. |
+| `ClassMorphViolationException` | A polymorphic relation met a class with no alias, or a stored type string that names no alias, a missing class or a class that is not a `Model`, while the morph map is required. Add it to the map. |
+| `UnregisteredModelException` | A relation names a model class with no `ModelQuery.of(...)` entry. It extends `IllegalStateException`. |
 | `InvalidCastException`, `InvalidRelationException`, `JsonException` | A cast, a relation definition or JSON handling failed. |
 
 The messages of the model exceptions name the class and the relation, never an attribute value.

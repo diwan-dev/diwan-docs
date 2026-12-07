@@ -1,3 +1,7 @@
+---
+description: Open SQLite, PostgreSQL and Android connections with Diwan Database, run transactions and savepoints, and set up pools, retries and listeners.
+---
+
 # Connections and transactions
 
 A `Connection` sends SQL to one database. A `DatabaseManager` builds named connections from configuration. Both are safe to share between threads.
@@ -69,7 +73,8 @@ All keys: [Configuration](configuration.md)
 | `host`, `port`, `database` | `port` defaults to 5432 for `pgsql`. For `sqlite`, `database` is a file path or `:memory:`. |
 | `username`, `password` | The password is masked wherever the configuration prints. |
 | `prefix` | Table prefix, empty by default. |
-| `strict_transactions` | `true` by default. |
+| `thread_bound_transactions` | `true` by default. `false` stops root calls from joining a thread's transaction. See [Threads](#threads). |
+| `strict_transactions` | `true` by default. Matters only when `thread_bound_transactions` is `false`. |
 | `sqlite`: `foreign_keys`, `busy_timeout`, `transaction_mode` | Foreign keys on by default. `busy_timeout` is how long a session waits for a lock, in milliseconds. `transaction_mode` is `deferred` (the default), `immediate` or `exclusive`. See [SQLite options](#sqlite-options). |
 | `lock_wait` | How long a statement waits for a lock: `5s`, `500ms` or milliseconds as digits. See [Lock wait](#lock-wait). |
 | `pgsql`: `sslmode`, `search_path` (or `schema`) | Passed to the URL as `sslmode` and `currentSchema`. |
@@ -78,6 +83,122 @@ All keys: [Configuration](configuration.md)
 Any other key is kept as a string option for the connector. A value can read the environment: `${DB_PASSWORD}` fails if unset, `${DB_HOST:-localhost}` falls back, `$${X}` stays literal. A bad configuration throws `DatabaseConfigException`, which names the connection and key but never the value.
 
 Sources: `MapConfigSource`, `PropertiesConfigSource`, `EnvConfigSource` (`database.connections.main.password` reads `DATABASE_CONNECTIONS_MAIN_PASSWORD`) and `LayeredConfigSource` (the first source with the key wins). An environment layer overrides a key but cannot create a connection.
+
+### Read and write hosts
+
+A connection can send plain reads to a second database, such as a replica, while every write goes to the main one. Name the read side under `read.`:
+
+```properties
+database.connections.main.driver=pgsql
+database.connections.main.host=primary.internal
+database.connections.main.database=shop
+database.connections.main.username=shop
+database.connections.main.password=${DB_PASSWORD}
+database.connections.main.read.host=replica.internal
+```
+
+The keys are `read.host`, `read.port`, `read.database`, `read.username`, `read.password` and `read.url`. Any other key under `read.` is refused with a `DatabaseConfigException` that names the connection and the key. `read.password` is masked wherever the configuration prints. See [Configuration](configuration.md#read-side-keys).
+
+Each value you leave out is taken from the connection itself, so the example above reads with the same database, user and password. The base `url` is kept only when the read side sets none of `url`, `host`, `port` and `database`; if it sets any of them, the read side builds its own URL. `ConnectionConfig.read()` returns an `Optional<ReadSide>` holding only what was set under `read.`, and `ConnectionConfig.readConfig()` returns the settings the read side ends up with, as an `Optional<ConnectionConfig>` (empty when there is no read side).
+
+In code, use `ConnectionConfig.builder(...).read(side -> side.host("replica.internal"))`. An empty side means no read side, and a later `read(...)` call replaces the earlier one.
+
+=== "Java"
+
+    ```java
+    ConnectionConfig main = ConnectionConfig.builder("main")
+            .driver("pgsql")
+            .host("primary.internal")
+            .database("shop")
+            .read(side -> side.host("replica.internal"))   // an empty side means none
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val main = ConnectionConfig.builder("main")
+        .driver("pgsql")
+        .host("primary.internal")
+        .database("shop")
+        .read { side -> side.host("replica.internal") }   // an empty side means none
+        .build()
+    ```
+
+A statement runs on the read side only when all of these hold:
+
+- It is `select`, `selectOne`, `scalar` or `cursor`, and its SQL starts with `select` (comments, spaces and an opening parenthesis before it are fine).
+- It runs outside a transaction, a session or a thread-bound transaction.
+- It is not a locked builder query (one with a lock clause).
+- The thread is not inside a sticky scope that a write has marked (see below).
+
+Everything else runs on the write side: `insert`, `update`, `delete`, `affectingStatement`, `statement` and `unprepared`, and also schema reads (introspection) and `truncate`, even though they only read or look like reads. Without a read side, every statement runs on the one source. A write that fails to run does not mark the scope.
+
+A read that follows a write can miss it, because a replica lags behind. `stickyWrites` keeps the reads of one unit of work on the write side once that unit has written:
+
+=== "Java"
+
+    ```java
+    Connection db = ...;
+    Row saved = db.stickyWrites(scope -> {
+        scope.insert("insert into users (name) values (?)", "Ada");
+        return scope.selectOne("select * from users where name = ?", "Ada")
+                .orElseThrow();                    // reads the write side, sees the new row
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db: Connection = ...
+    val saved = db.stickyWrites { scope ->
+        scope.insert("insert into users (name) values (?)", "Ada")
+        scope.selectOne("select * from users where name = ?", "Ada")
+            .orElseThrow()                    // reads the write side, sees the new row
+    }
+    ```
+
+Before the first write in the scope, reads still go to the read side. Once any statement succeeds on the write side, every later read in that scope goes there too. A transaction or a session opened inside the scope marks it when it runs a successful statement other than a plain select. A rollback does not clear the mark. Scopes nest, and each thread has its own. On a connection without a read side, `stickyWrites` just runs the callback.
+
+Limits to know:
+
+- A raw `select nextval(...)` starts with `select`, so it goes to the read side. A sequence call on a replica fails or is wrong. Run it inside a transaction, or in a sticky scope after a write.
+- When the read database is down, every plain read fails. Diwan never falls back to the write side, because that could send read load to the primary without you knowing. A failed open is not retried. A connection lost while a read runs is retried once on the same side.
+- On SQLite, a `sqlite_version()` probe is a plain select, so it reads the read file.
+- A listener's event may name the write-side connection as its source, even for a statement that ran on the read side.
+- With `threadBoundTransactions(false)` and `strictTransactions(false)`, or in a callback that runs on another thread, the thread is not bound to the transaction. Its reads follow the plain-read rule and can reach the read side.
+- A sticky scope belongs to the thread that called `stickyWrites`. Work handed to another thread does not carry the scope, so its reads follow the plain-read rule even after a write.
+- A transaction or a session opened before the scope does not mark it, even when it runs writes inside the scope. Only one opened inside the scope marks it.
+
+Without a manager, give `ConnectionBuilder` a second source. It can be pooled, like the main one:
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(primaryPool)
+            .readDataSource(replicaPool)     // or readDriver(driver)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(primaryPool)
+        .readDataSource(replicaPool)     // or readDriver(driver)
+        .build()
+    ```
+
+Set only one read source. A second call to `readDriver` or `readDataSource` throws `IllegalStateException` ("a read driver source is already set"). You close a pool you pass in yourself.
+
+Driver notes:
+
+- SQLite: the read side is a second file. An in-memory read side is refused with an `IllegalArgumentException` that names the connection. An in-memory write side cannot have a read side.
+- SQLite: the read side opens read-only, so a missing file fails instead of being created. A read `url` must be a `jdbc:sqlite:` url.
+- Android: a read side is refused with an `IllegalArgumentException` that names the connection.
 
 ### SQLite options
 
@@ -103,7 +224,7 @@ refused when the connection opens, because Android cannot begin a deferred trans
 mode, `immediate` and `exclusive` behave alike. Android already queues writers inside one app, so
 `immediate` there mostly matches the JDBC behaviour.
 
-On Android, build the configuration in code:
+On Android, add `diwan-database-android` and `diwan-database-sqlite` (see [Android](android.md)), then build the configuration in code:
 
 === "Java"
 
@@ -163,10 +284,14 @@ option, this configuration key, the database default.
 
 ### Lifecycle
 
+!!! warning "Build the manager once"
+    Build the `DatabaseManager` once at application startup, share it, close it at shutdown (it is `AutoCloseable`). If you use models, call `ConnectionResolver.setDefault(...)` once as well; it belongs to the eloquent module (see [Models](models.md)). Each manager keeps its own cache of built connections per name. With a data source supplier each manager builds its own pool, and without one every session opens its own physical connection. A manager built per request or per loop step and never closed keeps its connections open, memory grows, and the database eventually reaches its connection limit.
+
 - `purge(name)` and `disconnect(name)` drop the built connection and close what it owns. The next call builds a new one.
 - `reconnect(name)` purges and returns a new `Connection`.
 - `close()` retires everything. Afterwards every call throws `IllegalStateException`. Use the manager in try-with-resources in tests.
 - Do not purge a connection that is running a statement.
+- A connection the manager built holds no read connection between calls, so `purge(name)` and `close()` have nothing more to close on its read side. A pool you passed to `readDataSource` on a `Connection` you built yourself is yours to close.
 - An in-memory SQLite database uses one real connection, lent to one session at a time. A second session on the same thread waits the full `busy_timeout` and then fails.
 
 ## Without a manager
@@ -189,16 +314,21 @@ option, this configuration key, the database default.
         .build()
     ```
 
+!!! warning "Build the connection once"
+    Build the root connection once at startup and share it; it is safe to share between threads. Every `build()` call returns a new connection. `Connection` has no `close()`, so close the data source you gave it at shutdown. A connection built per request or per loop step on its own data source leaves that source open and the database eventually reaches its connection limit.
+
 | Builder method | Effect |
 |---|---|
 | `name(String)` | The name shown in errors and events. |
 | `dataSource(DataSource)` | The JDBC source. Use `driver(Driver)` instead for Android, or `connectionProvider(...)` inside Spring. |
 | `tablePrefix(String)` | Letters, digits and underscores only. Raw SQL is never rewritten. |
 | `showBindingsInErrors(boolean)` | Off by default. See [Errors](errors.md). |
-| `strictTransactions(boolean)` | On by default. See below. |
+| `threadBoundTransactions(boolean)` | On by default: root calls from a thread inside a transaction join it. See [Threads](#threads). |
+| `strictTransactions(boolean)` | On by default. Matters only when thread-bound transactions are off. See [Strict transactions](#strict-transactions). |
 | `listener(ConnectionListener)` | Attaches a listener. |
 | `queryLogLimit(int)` | Size of the query log, 1000 by default. |
 | `onCleanupFailure(Consumer<Throwable>)` | Receives a failure to return a connection after the work succeeded. The default logs a warning. |
+| `retryPolicy(RetryPolicy)` | Decides whether a failed call runs again. `RetryPolicy.DEFAULT` unless set; `null` throws. See [Retry policy](#retry-policy). |
 
 The methods you call on it:
 
@@ -206,7 +336,7 @@ The methods you call on it:
 |---|---|
 | Run any statement | `statement`, `unprepared` (raw SQL, no bindings) |
 | Change rows and get a count | `insert`, `update`, `delete`, `affectingStatement` |
-| Read rows | `select` (all rows), `selectOne` (first row or empty), `scalar` (one value or empty), `cursor` (stream rows) |
+| Read rows | `select` (all rows as `Rows`), `selectOne` (first `Row` or empty), `scalar` (one value or empty), `cursor` (stream `Row` values) |
 | Group work | `transaction(callback)`, `beginTransaction()` |
 | See SQL without running it | `pretend(callback)` |
 
@@ -234,7 +364,72 @@ To get the factories from a `Connection` you built yourself, use the grammar mod
     }
     ```
 
-The transaction commits when the callback returns and rolls back when it throws. Use the connection you were handed (`tx`) for everything inside. Inside a transaction, call `db.on(tx)` so the work runs on the transaction.
+The transaction commits when the callback returns and rolls back when it throws.
+
+Inside the `transaction(...)` callback, every call the same thread makes on the root connection (`db`) runs in that transaction: a model save, a query, a relation write. You do not have to pass `tx` along. `tx` stays available when you want to be explicit.
+
+=== "Java"
+
+    ```java
+    try {
+        db.transaction(tx -> {
+            user.save();                       // a model bound to db: part of the transaction
+            db.update("update stats set users = users + 1");
+            throw new IllegalStateException("stop");
+        });
+    } catch (IllegalStateException e) {
+        // the saved user and the stats update are both rolled back
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    try {
+        db.transaction {
+            user.save()                        // a model bound to db: part of the transaction
+            db.update("update stats set users = users + 1")
+            error("stop")
+        }
+    } catch (e: IllegalStateException) {
+        // the saved user and the stats update are both rolled back
+    }
+    ```
+
+A `transaction(...)` call inside a transaction is a savepoint (see [Savepoints](#savepoints)). `afterCommit` callbacks run after the outermost commit (see [afterCommit and afterRollback](#aftercommit-and-afterrollback)).
+
+### Threads
+
+A transaction belongs to the thread that opened it. The sharp edges:
+
+- Other threads are not joined to the transaction and are not refused. Their calls on the root connection run on their own sessions, outside the transaction.
+- Work handed to an executor, a parallel stream, or a Kotlin coroutine that resumes on another thread runs outside the transaction. Pass `tx` explicitly there.
+- Keep suspension points out of a transaction block in Kotlin. A coroutine that suspends inside the block may resume on a different thread, and the code after the suspension is then outside the transaction.
+- A transaction opened on a connection you got from `session(...)` does not bind the thread.
+- A second connection (another name) is never joined. Its calls run in their own transactions.
+
+=== "Java"
+
+    ```java
+    db.transaction(tx -> {
+        executor.submit(() -> db.update("update stats set users = 0")).get();   // outside the transaction
+        executor.submit(() -> tx.update("update stats set users = 0")).get();   // inside it
+        return null;
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.transaction { tx ->
+        executor.submit { db.update("update stats set users = 0") }.get()   // outside the transaction
+        executor.submit { tx.update("update stats set users = 0") }.get()   // inside it
+    }
+    ```
+
+To turn the binding off for one connection, set `thread_bound_transactions=false` or call `threadBoundTransactions(false)` on the builder. See [Strict transactions](#strict-transactions).
+
+A `beginTransaction()` scope does not bind the thread. Pass the scope where you would pass `tx`: a scope left open cannot capture the thread's later work.
 
 With try-with-resources, a scope that rolls back on close unless `commit()` ran:
 
@@ -344,7 +539,135 @@ To keep going after an expected failure, run the risky statement in a nested `tx
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is never retried, because it may have landed. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`.
+On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`. `attempts` stays the cap: a [retry policy](#retry-policy) can stop a retry, but it cannot add one.
+
+### Lost connections
+
+When the connection is lost (a network failure, a server restart or a failover; SQL state class `08`, or PostgreSQL `57P01`, `57P02`, `57P03` and `57P05`), a root call outside a transaction runs once more on a fresh connection from the pool, unless the SQL state is `08P01` or `08004`, which the default [retry policy](#retry-policy) does not retry. This applies only to reads: `select`, `selectOne`, `scalar` and the opening of a `cursor`, and only when the SQL starts with `SELECT`. Comments, spaces and an opening parenthesis before it are fine. `WITH ...` and `INSERT ... RETURNING` run through `select` are not run again, and neither is a read whose text holds a `;` followed by another statement (for example `select 1; insert ...`). A single trailing `;` is fine. The retry takes a fresh connection from the pool. After a failover the pool may hold other dead connections, so use a pool that checks a connection when it lends it (HikariCP does this by default), or the retry can fail too.
+
+The `BEGIN` that starts a transaction (`transaction`, `beginTransaction`) also runs once more. The callback still runs once. This helps only when starting the transaction reaches the server (for example when a lock wait is set). With a plain JDBC connection a stale connection usually shows up at the first statement inside the transaction, and a statement inside a transaction is never run again, so the transaction fails and the caller decides what to repeat.
+
+A lost connection with SQL state `08007` (the outcome of a commit is unknown) is never run again, and no retry policy can change that.
+
+These are never run again:
+
+- Writes: `insert`, `update`, `delete`, `statement`, `affectingStatement` and `unprepared`, because the database may already have applied them.
+- Anything inside a transaction, a transaction scope or a thread bound to a transaction.
+- Statements inside `session(...)`, and `pretend`.
+- A commit or a rollback.
+- A failure to get a connection from the pool.
+- A cursor that fails after it opened.
+
+There is one run again only. If it fails too, the `QueryException` is the second failure, with the first attached as suppressed. Listeners see one `QueryExecuted` or one `QueryFailed` per call, and the query log has one entry.
+
+**Note:** because a read runs again once, a `SELECT` that changes data, for example one that calls a function with side effects such as `nextval`, can run twice. Run such a statement inside a transaction, where it is never run again.
+
+### Retry policy
+
+A retry policy decides one thing: whether Diwan runs a failed call again. Diwan still decides what kind of failure it is, because a lost connection also discards the session it ran on. A policy never turns a failure into a retry that the rules above forbid. It is asked last, only after Diwan has classified the failure and every guard has passed: reads only and one retry for a lost connection, no retry inside a transaction you own, none after the commit was sent (except `40001` at commit), and never past `attempts`. The policy can only say no to a retry that Diwan would otherwise make.
+
+```java
+@FunctionalInterface
+public interface RetryPolicy {
+    boolean shouldRetry(RetryAttempt attempt);
+}
+```
+
+`RetryAttempt` describes the failure that just happened:
+
+| Method | Returns |
+|---|---|
+| `kind()` | `RetryKind.LOST_CONNECTION` or `RetryKind.CONCURRENCY` (a deadlock, a serialization failure or a lock wait that ran out). |
+| `failure()` | The `DriverException`, so `failure().sqlState()` gives the SQL state as an `Optional<String>`. |
+| `attempt()` | The run that just failed, counted from 1. For a lost connection it is always 1. |
+| `maxAttempts()` | The most runs this call may make. For a lost connection it is 2. For a transaction it is the `attempts` given to `transaction(callback, attempts)`. |
+
+Two policies are ready to use:
+
+- `RetryPolicy.DEFAULT` retries what Diwan retries, except a lost connection with SQL state `08P01` or `08004`. Those two are a protocol error and a refused connection, which a fresh connection usually hits again, so Diwan does not retry them. It is the policy a connection has when you set none.
+- `RetryPolicy.NEVER` never retries.
+
+Set the policy on the connection builder. A `null` policy throws `NullPointerException`.
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .retryPolicy(RetryPolicy.NEVER)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .retryPolicy(RetryPolicy.NEVER)
+        .build()
+    ```
+
+Keep the default, but do not retry when the server says it is starting up (`57P03`):
+
+=== "Java"
+
+    ```java
+    RetryPolicy policy = attempt ->
+            !attempt.failure().sqlState().map("57P03"::equals).orElse(false)
+                    && RetryPolicy.DEFAULT.shouldRetry(attempt);
+
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .retryPolicy(policy)
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val policy = RetryPolicy { attempt ->
+        attempt.failure().sqlState().map { it == "57P03" }.orElse(false).not()
+            && RetryPolicy.DEFAULT.shouldRetry(attempt)
+    }
+
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .retryPolicy(policy)
+        .build()
+    ```
+
+Branch on `kind()` to treat the two kinds differently. This policy does not run a transaction again after a lock wait that ran out (`55P03`), and leaves every other case to the default:
+
+=== "Java"
+
+    ```java
+    RetryPolicy policy = attempt -> {
+        boolean isLockTimeout = attempt.kind() == RetryKind.CONCURRENCY
+                && attempt.failure().sqlState().map("55P03"::equals).orElse(false);
+        return !isLockTimeout && RetryPolicy.DEFAULT.shouldRetry(attempt);
+    };
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val policy = RetryPolicy { attempt ->
+        val isLockTimeout = attempt.kind() == RetryKind.CONCURRENCY &&
+            attempt.failure().sqlState().map { it == "55P03" }.orElse(false)
+        !isLockTimeout && RetryPolicy.DEFAULT.shouldRetry(attempt)
+    }
+    ```
+
+Rules for a policy:
+
+- A policy that throws means no retry. The original failure is thrown, with the policy's exception added to it as suppressed.
+- With `sanitizeDriverCause(true)`, the `DriverException` the policy sees carries the sanitized cause. See [Errors](errors.md).
+- Do not use the connection inside the policy, and keep it fast. For a pooled call the policy runs after the connection was given back. Inside `session(...)` the session is still held while the policy runs.
+- On Android a lost connection never occurs, so the policy is only asked about `RetryKind.CONCURRENCY`.
 
 ### Lock wait per transaction
 
@@ -379,12 +702,68 @@ failure.
 
 - A wait that runs out throws `QueryException` with `isConcurrencyFailure()` true, so `attempts`
   runs the callback again.
-- `TransactionOptions.attempts(n)` is the same as `transaction(callback, n)`. `Connection.transaction(callback, int)` is now a default method that calls it.
+- `TransactionOptions.attempts(n)` is the same as `transaction(callback, n)`. `Connection.transaction(callback, int)` is a default method that calls it.
 - Only the outermost transaction takes a lock wait. A nested `transaction(...)` with `lockWait`
   throws `IllegalStateException`.
 - A transaction opened outside Diwan (a container transaction) gets no lock wait.
 - The duration must be positive and at most `Integer.MAX_VALUE` milliseconds. A smaller part of a
   millisecond rounds up to 1 ms.
+
+### Isolation level and read-only
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.database.TransactionIsolation;
+    import org.aristonis.diwan.database.TransactionOptions;
+
+    // A report that needs one snapshot of the data from start to end.
+    db.transaction(tx -> buildReport(tx),
+            TransactionOptions.isolation(TransactionIsolation.REPEATABLE_READ).withReadOnly());
+
+    // Read-only alone: the transaction refuses writes.
+    db.transaction(tx -> loadSummary(tx), TransactionOptions.readOnly());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.database.TransactionIsolation
+    import org.aristonis.diwan.database.TransactionOptions
+
+    // A report that needs one snapshot of the data from start to end.
+    db.transaction({ tx -> buildReport(tx) },
+        TransactionOptions.isolation(TransactionIsolation.REPEATABLE_READ).withReadOnly())
+
+    // Read-only alone: the transaction refuses writes.
+    db.transaction({ tx -> loadSummary(tx) }, TransactionOptions.readOnly())
+    ```
+
+The levels are `READ_COMMITTED`, `REPEATABLE_READ` and `SERIALIZABLE`. With no level, the database default applies.
+
+| Database | Isolation level | Read-only |
+|---|---|---|
+| PostgreSQL | The transaction runs at the level you ask for. | Read-only for the whole transaction. Nothing is left set on the connection afterwards. |
+| SQLite | Always serializable, so every level is accepted. | Writes are refused for the length of the transaction. |
+| Android | Always serializable, so every level is accepted. | Writes are refused for the length of the transaction, as on SQLite. |
+
+- Only the outermost transaction takes an isolation level or read-only. A nested `transaction(...)`
+  that asks for either throws `IllegalStateException`.
+- Inside a transaction that Diwan did not begin (a container transaction), asking for either is
+  refused the same way.
+- `beginTransaction()` carries no settings.
+- A driver that cannot apply the level or read-only throws `UnsupportedOperationException`.
+- The settings combine with a lock wait and with attempts, for example
+  `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE).withLockWait(Duration.ofSeconds(2)).withAttempts(3)`.
+
+**Warning:** under `REPEATABLE_READ` or `SERIALIZABLE`, PostgreSQL may fail a statement, or the `COMMIT` itself, with SQL state `40001` (a serialization failure). With `attempts`, the whole callback runs again, including when the `COMMIT` failed with `40001`, because the server has already rolled the transaction back. Side effects outside the database, such as an HTTP call or a sent email, repeat.
+
+Not available:
+
+- Options on `beginTransaction()`.
+- A default isolation level for a whole connection.
+- `DEFERRABLE`.
+- `READ UNCOMMITTED`.
 
 ### afterCommit and afterRollback
 
@@ -420,7 +799,31 @@ failure.
 
 ### Strict transactions
 
-By default the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is an `IllegalStateException` that tells you to use `tx`.
+Thread-bound transactions are on by default, so a root call from a thread inside a transaction joins it and strict transactions have nothing to refuse. They apply only when the connection turns the binding off:
+
+=== "Java"
+
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .threadBoundTransactions(false)   // for a connection that must write outside its own transaction
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .threadBoundTransactions(false)   // for a connection that must write outside its own transaction
+        .build()
+    ```
+
+In a configuration file, the key is `database.connections.<name>.thread_bound_transactions=false`.
+
+With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is an `IllegalStateException` that tells you to use the connection passed to the transaction callback, or the transaction scope, instead of the root connection, or to build the connection with `strictTransactions(false)`. Inside the transaction, use `tx`; to run a query factory or a schema on it, bind it with `queryFactory.on(tx)` or `schema.on(tx)`. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
 
 === "Java"
 
@@ -445,6 +848,10 @@ By default the root connection refuses calls from a thread that is inside one of
 ### Sessions
 
 `session(callback)` holds one physical connection for a block, so a session setting such as SQLite's `PRAGMA foreign_keys` stays in force even with a pool. It starts no transaction.
+
+When the callback returns normally, a session that still holds a transaction the library did not begin, such as a raw `BEGIN` sent inside the session, is dropped instead of going back to the pool. On PostgreSQL the connection is aborted, so the server rolls the transaction back. On Android the transaction is ended without a commit. A transaction that was open before the session started is never touched. SQLite over JDBC cannot see a raw `BEGIN`, so there the session is handed back as usual.
+
+This rule covers `session(...)` only. A raw `BEGIN` sent through a plain root statement is not caught, and its connection goes back to the pool with the transaction still open. Do not send `BEGIN` as raw SQL; use `transaction(...)`.
 
 ## Events and the query log
 
@@ -475,7 +882,7 @@ Register listeners on the connection's `events()`:
 | `whenQueryTakesLongerThan(Duration, handler)` | Fires for each slow statement. |
 | `whenQueryingForLongerThan(Duration, handler)` | Fires once when the total passes the limit. Call `resetTotalQueryDuration()` to re-arm. |
 
-Every registration returns a `Registration`; `remove()` undoes it. To attach a listener to every connection a manager builds, use `DatabaseManager.builder().listener(...)`. A `ManagerListener` hears `connectionEstablished` each time a connection is built, including after `purge`.
+Every registration returns a `Registration`; `remove()` undoes it. To attach a listener to every connection a manager builds, use `DatabaseManager.builder().listener(...)`. To hear when the manager builds a connection, register a `ManagerListener` with `DatabaseManager.builder().managerListener(...)`; it hears `connectionEstablished` each time a connection is built, including after `purge`.
 
 A `QueryExecuted` event holds the SQL, the bindings, the `Duration`, the connection name, the `QueryKind` and the transaction level. Bindings can hold passwords and names. Call `event.redacted()` before you send an event anywhere.
 
@@ -567,6 +974,11 @@ Public methods that the sections above do not cover, one row per method name (ov
 | Method | On | What it does | Example |
 |---|---|---|---|
 | `getName` `getTablePrefix` `getDriverInfo` | `Connection` | Connection facts: the name the connection was built with, the prefix added to table names, and a description of the database behind it. | `conn.getTablePrefix()` |
+| `stickyWrites` | `Connection` | Runs a callback in a scope where, after the first successful write, reads stay on the write side. See [Read and write hosts](#read-and-write-hosts). | `db.stickyWrites(c -> handle(request))` |
 | `canDeferUntilCommit` | `Connection` | Tells whether `afterCommit(Runnable)` can wait for a commit on this connection. | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | Returns the name of the connection `connection()` uses on this thread. | `db.getDefaultConnection()` |
 | `seed` | `DatabaseManager` | Runs a seeder with the default connection, outside a transaction. See [Seeders](migrations.md#seeders). | `db.seed(UserSeeder::new)` |
+| `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | Sets the isolation level of the outermost transaction. `isolation(level)` starts new options; `withIsolation(level)` changes a copy. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |
+| `TransactionOptions.readOnly` `withReadOnly` | `TransactionOptions` | Marks the outermost transaction read-only. `readOnly()` starts new options; `withReadOnly()` changes a copy. | `TransactionOptions.readOnly()` |
+| `isolation` `isReadOnly` | `TransactionOptions` | Read the settings back: the level as an `Optional` (empty when none was set), and whether read-only was asked for. | `options.isolation()` |
+| `READ_COMMITTED` `REPEATABLE_READ` `SERIALIZABLE` | `TransactionIsolation` | The isolation levels a transaction can ask for. See [Isolation level and read-only](#isolation-level-and-read-only). | `TransactionIsolation.REPEATABLE_READ` |

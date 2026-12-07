@@ -1,3 +1,7 @@
+---
+description: Declare Diwan Database model relations as typed methods listed in relations(), so names resolve without reflection and survive R8 shrinking.
+---
+
 # Relations
 
 A relation is a typed method on the model plus a name in `relations()`. The map is how a name such
@@ -91,6 +95,11 @@ relation.
     val author: User? = post.related("author")                     // null when there is none
     val recent: ModelCollection<Post> = user.posts().where("published", true).latest().get()
     ```
+
+A constraint on the relation in its definition, such as `.where("published", true).orWhere("pinned", true)`,
+adds the relation's own wheres as one group after the parent condition whenever they contain an `or`.
+That holds on lazy reads, eager loads, `has` and `whereHas`, and the `withCount` family, so the query
+is `... and ("published" = ? or "pinned" = ?)` and stays inside the parent's rows.
 
 `withDefault()` on a `hasOne` or `belongsTo` returns an empty model when nothing is found.
 
@@ -351,6 +360,67 @@ reload it. Wrap bulk imports in `withoutTouching`.
 `push()` saves a model, then every loaded relation under it, depth first. It returns `false` at the
 first failed save and runs no transaction. `chaperone("post")` on a `hasMany` sets the parent on
 each child with no query.
+
+## Composite keys
+
+`hasOne`, `hasMany` and `belongsTo` take a list of key columns in place of a single column name.
+Use this when the parent or the related table is keyed by more than one column:
+
+=== "Java"
+    ```java
+    public HasMany<PriceNote> notes() {
+        return hasMany(PriceNote.class, Arrays.asList("product_id", "level_id"), Arrays.asList("product_id", "level_id"));
+    }
+
+    public BelongsTo<ProductLevel> price() {
+        return belongsTo(ProductLevel.class, Arrays.asList("product_id", "level_id"), Arrays.asList("product_id", "level_id"));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    fun notes(): HasMany<PriceNote> {
+        return hasMany(PriceNote::class.java, listOf("product_id", "level_id"), listOf("product_id", "level_id"))
+    }
+
+    fun price(): BelongsTo<ProductLevel> {
+        return belongsTo(ProductLevel::class.java, listOf("product_id", "level_id"), listOf("product_id", "level_id"))
+    }
+    ```
+
+The columns pair by position: the first foreign column with the first local (or owner) column, the
+second with the second, and so on. Both lists are required, must hold the same number of names, and
+may not contain a blank or a repeated name. A one-element list behaves like the `String` form. The
+list form works on any model, not only on one with a composite key. For example, a `Shipment` with
+its own single primary key can point at a `Port` through `port_country` and `port_code`, when
+`(country, code)` is unique on `ports`.
+
+What works with a key list:
+
+- Lazy reads and eager loading with `with`. Eager loading runs one query per chunk of keys.
+- `has`, `whereHas`, `doesntHave`, `withCount`, `withSum` and `withExists`.
+- `make`, `save`, `saveMany`, `create` and `createMany`. Every foreign column is filled from the parent.
+- `withDefault`, `associate(model)` and `dissociate()`.
+- `touch` and `touches`.
+- Factory `forParent` and `has`.
+
+A null in any part of the key means there is no key. No query runs, and the relation is empty or
+gives its `withDefault` model. Writing through a relation whose parent has a null key part throws
+`IllegalStateException` that names the column and says to save the parent first.
+
+Refused with `IllegalStateException`:
+
+- `latestOfMany`, `oldestOfMany` and `ofMany`;
+- `chaperone()` without a name (`chaperone("post")` works);
+- `associate(Object id)`, which takes one id;
+- `whereBelongsTo`;
+- `getForeignKeyName()`, `getLocalKeyName()`, `getOwnerKeyName()` and their qualified forms.
+
+`getParentKey()` still works and returns a `CompositeKey`, or `null` when a key part is `null`.
+
+The forms that leave a key out (`hasOne(Class)`, `hasMany(Class)`, the two-argument `hasOne`, `hasMany`
+and `belongsTo`) take the missing key from one key column: the parent's for `hasOne` and `hasMany`, the
+owner's for `belongsTo`. They refuse when that model has a composite key: pass the lists, or name every
+column. `belongsToMany`, through and morph relations do not take key lists.
 
 ## Performance and R8
 

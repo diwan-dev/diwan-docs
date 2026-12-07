@@ -1,3 +1,7 @@
+---
+description: Read the meanings of the terms Diwan Database uses, including the ones the Arabic pages keep in English, so the rest of the docs read the same way.
+---
+
 # Glossary
 
 Terms the Arabic pages keep in English, with their meaning. The English pages use them as written.
@@ -39,7 +43,7 @@ Terms the Arabic pages keep in English, with their meaning. The English pages us
 | dispatcher | موزّع الأحداث |
 | driver | مشغّل (طبقة تتحدث مع قاعدة البيانات) |
 | eager loading | تحميل العلاقات مسبقًا باستعلام واحد |
-| Eloquent | طبقة النماذج والعلاقات المنقولة من Laravel |
+| Eloquent | طبقة النماذج والعلاقات |
 | event | حدث |
 | fillable | قائمة المفاتيح المسموح إسنادها جماعيًا |
 | foreign key | مفتاح أجنبي |
