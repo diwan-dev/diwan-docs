@@ -31,12 +31,12 @@ Your code asks a `DatabaseManager` for what it needs. The driver is a configurat
 
 | Module | Coordinates | What it gives you |
 |---|---|---|
-| Core | `org.aristonis:diwan-database:0.5.0` | `Connection`, transactions, `DatabaseManager`, the query builder, the schema builder, migrations. No runtime dependency. |
-| SQLite | `org.aristonis:diwan-database-sqlite:0.5.0` | The SQLite query and schema grammars. |
-| PostgreSQL | `org.aristonis:diwan-database-pgsql:0.5.0` | The PostgreSQL grammars and a migration lock. You add the PostgreSQL JDBC driver yourself. |
-| Eloquent | `org.aristonis:diwan-database-eloquent:0.5.0` | Models, relations, eager loading, casts, scopes, soft deletes, model events. |
-| Android | `org.aristonis:diwan-database-android:0.5.0` | A driver over Android's own `SQLiteDatabase`. |
-| Testing | `org.aristonis:diwan-database-testing:0.5.0` | Test helpers, such as `RefreshDatabase`. |
+| Core | `org.aristonis:diwan-database:0.6.0` | `Connection`, transactions, `DatabaseManager`, the query builder, the schema builder, migrations. No runtime dependency. |
+| SQLite | `org.aristonis:diwan-database-sqlite:0.6.0` | The SQLite query and schema grammars. |
+| PostgreSQL | `org.aristonis:diwan-database-pgsql:0.6.0` | The PostgreSQL grammars and a migration lock. You add the PostgreSQL JDBC driver yourself. |
+| Eloquent | `org.aristonis:diwan-database-eloquent:0.6.0` | Models, relations, eager loading, casts, scopes, soft deletes, model events. |
+| Android | `org.aristonis:diwan-database-android:0.6.0` | A driver over Android's own `SQLiteDatabase`. |
+| Testing | `org.aristonis:diwan-database-testing:0.6.0` | Test helpers, such as `RefreshDatabase`. |
 
 ## Platforms and databases
 

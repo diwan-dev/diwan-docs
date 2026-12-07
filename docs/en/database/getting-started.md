@@ -12,9 +12,9 @@ This page takes you from an empty project to a migrated table, a query and a mod
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-database:0.5.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.5.0")
-        implementation("org.aristonis:diwan-database-eloquent:0.5.0")   // only if you use models
+        implementation("org.aristonis:diwan-database:0.6.0")
+        implementation("org.aristonis:diwan-database-sqlite:0.6.0")
+        implementation("org.aristonis:diwan-database-eloquent:0.6.0")   // only if you use models
         runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
     }
     ```
@@ -23,9 +23,9 @@ This page takes you from an empty project to a migrated table, a query and a mod
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-database:0.5.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.5.0'
-        implementation 'org.aristonis:diwan-database-eloquent:0.5.0'   // only if you use models
+        implementation 'org.aristonis:diwan-database:0.6.0'
+        implementation 'org.aristonis:diwan-database-sqlite:0.6.0'
+        implementation 'org.aristonis:diwan-database-eloquent:0.6.0'   // only if you use models
         runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
     }
     ```
@@ -36,17 +36,17 @@ This page takes you from an empty project to a migrated table, a query and a mod
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-sqlite</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-eloquent</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.xerial</groupId>
@@ -56,7 +56,7 @@ This page takes you from an empty project to a migrated table, a query and a mod
     </dependency>
     ```
 
-For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of the SQLite pair. On Android, see [Android](android.md).
+For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of the SQLite pair. On Java 24 or later, use PostgreSQL JDBC driver 42.7.6 or later. An older driver cannot abort a connection there, so a dropped session's connection is rolled back and returned to the pool, and the failure is reported. On Android, see [Android](android.md).
 
 ## Open a connection
 

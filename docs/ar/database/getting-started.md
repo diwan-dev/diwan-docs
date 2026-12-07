@@ -12,9 +12,9 @@ description: "خطوات البدء مع Diwan Database على SQLite: التث�
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-database:0.5.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.5.0")
-        implementation("org.aristonis:diwan-database-eloquent:0.5.0")   // only if you use models
+        implementation("org.aristonis:diwan-database:0.6.0")
+        implementation("org.aristonis:diwan-database-sqlite:0.6.0")
+        implementation("org.aristonis:diwan-database-eloquent:0.6.0")   // only if you use models
         runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
     }
     ```
@@ -23,9 +23,9 @@ description: "خطوات البدء مع Diwan Database على SQLite: التث�
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-database:0.5.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.5.0'
-        implementation 'org.aristonis:diwan-database-eloquent:0.5.0'   // only if you use models
+        implementation 'org.aristonis:diwan-database:0.6.0'
+        implementation 'org.aristonis:diwan-database-sqlite:0.6.0'
+        implementation 'org.aristonis:diwan-database-eloquent:0.6.0'   // only if you use models
         runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
     }
     ```
@@ -36,17 +36,17 @@ description: "خطوات البدء مع Diwan Database على SQLite: التث�
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-sqlite</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-eloquent</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
     </dependency>
     <dependency>
       <groupId>org.xerial</groupId>
@@ -56,7 +56,7 @@ description: "خطوات البدء مع Diwan Database على SQLite: التث�
     </dependency>
     ```
 
-مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. وعلى Android انظر [Android](android.md).
+مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. على Java 24 أو أحدث استعمل مشغّل PostgreSQL JDBC بالإصدار 42.7.6 أو أحدث. المشغّل الأقدم لا يستطيع إجهاض الاتصال هناك، فيُتراجع (`rollback`) عن اتصال الجلسة المُسقطة ثم يُعاد إلى المجمّع، ويُبلَّغ عن الفشل. وعلى Android انظر [Android](android.md).
 
 ## افتح اتصالًا { #open-a-connection }
 

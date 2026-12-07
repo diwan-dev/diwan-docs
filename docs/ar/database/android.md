@@ -9,39 +9,39 @@ description: "تشغيل Diwan Database على Android 9 وما بعده عبر 
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database:0.5.0")
-    implementation("org.aristonis:diwan-database-android:0.5.0")
-    implementation("org.aristonis:diwan-database-sqlite:0.5.0")
-    implementation("org.aristonis:diwan-database-eloquent:0.5.0")   // only if you use models
+    implementation("org.aristonis:diwan-database:0.6.0")
+    implementation("org.aristonis:diwan-database-android:0.6.0")
+    implementation("org.aristonis:diwan-database-sqlite:0.6.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.6.0")   // only if you use models
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database:0.5.0'
-    implementation 'org.aristonis:diwan-database-android:0.5.0'
-    implementation 'org.aristonis:diwan-database-sqlite:0.5.0'
-    implementation 'org.aristonis:diwan-database-eloquent:0.5.0'   // only if you use models
+    implementation 'org.aristonis:diwan-database:0.6.0'
+    implementation 'org.aristonis:diwan-database-android:0.6.0'
+    implementation 'org.aristonis:diwan-database-sqlite:0.6.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.6.0'   // only if you use models
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database</artifactId>
-        <version>0.5.0</version>
+        <version>0.6.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-android</artifactId>
-        <version>0.5.0</version>
+        <version>0.6.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-sqlite</artifactId>
-        <version>0.5.0</version>
+        <version>0.6.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.5.0</version>
+        <version>0.6.0</version>
     </dependency>
     <!-- only if you use models -->
     ```

@@ -9,6 +9,22 @@ The full list of changes in each version is in the
 also has a page on [GitHub Releases](https://github.com/aristonis/diwan-database/releases), with the
 same notes and the release files.
 
+## 0.6.0 (2026-12-07)
+
+Results, transactions and connections. Code compiled against 0.5.x must be recompiled, and several
+behaviours change; see the [upgrade guide](upgrade.md). It adds:
+
+- **Results:** query reads return `Rows` and `Row`, and every result is an `Enumerable`. See
+  [Query builder](query-builder.md).
+- **Transactions:** thread-bound root transactions, an isolation level and read-only mode per
+  transaction, and a retry for a lost read or `BEGIN`. See [Connections](connections.md).
+- **Connections:** a read side for reads, a `RetryPolicy`, and an option to sanitize driver causes.
+  See [Connections](connections.md).
+- **Models:** composite primary keys, including relations and factories. See [Models](models.md).
+- **Schema and migrations:** typed `check` constraints and migration groups. See
+  [Schema](schema.md) and [Migrations](migrations.md).
+- **Breaking:** the boolean search overloads are removed, and the generated SQL aliases are renamed.
+
 ## 0.5.0 (2026-11-13)
 
 Model data. Nothing breaks. It adds:

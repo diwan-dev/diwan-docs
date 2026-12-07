@@ -225,13 +225,33 @@ public String searchPattern(String value, SearchWhere.Anchor anchor, SearchOptio
 1. قارن مع نوع الـ cast (الـ enum لعمود enum cast).
 2. للحصول على قيم الـ driver الخام استدعِ `toBase().pluck(...)` أو `toBase().value(...)`.
 
+### إعادة تسمية الـ aliases في SQL المولَّد (كسر) { #generated-sql-aliases-are-renamed-breaking }
+
+تغيّرت أسماء الـ aliases التي يكتبها Diwan في SQL. الجدول المرتبط في استعلام الوجود لعلاقة ذاتية (`has` و`whereHas` و`withCount` وبقية الدوال التجميعية، وربط `belongsToMany` الذاتي) صار اسمه `diwan_self_N` بدل `laravel_reserved_N`، و`N` يبدأ من 0 لكل استعلام خارجي. وعمود المفتاح الأول المخفي في `hasOneThrough` و`hasManyThrough` صار `diwan_through_key` بدل `laravel_through_key`. ولا يظهر في الموديلات كـ attribute. التأثير على الـ SQL الخام فقط.
+
+=== "قبل"
+    ```java
+    categories.query().has("children")
+        .whereRaw("laravel_reserved_0.active = ?", true);
+    ```
+=== "بعد"
+    ```java
+    categories.query().has("children")
+        .whereRaw("diwan_self_0.active = ?", true);
+    ```
+
+خطوات الترحيل:
+
+1. ابحث في شيفرتك عن `laravel_reserved_` و`laravel_through_key`.
+2. استبدل كل واحد بـ `diwan_self_` (بالرقم نفسه) أو `diwan_through_key`.
+3. حدّث الاختبارات التي تقارن الـ SQL المولَّد أو سجل الاستعلامات أو تأكيدات SQL إلى الأسماء الجديدة.
+
 ### تغييرات سلوك أصغر { #smaller-behaviour-changes }
 
 - على SQLite، يحصل عمود boolean جديد على check يسمح بـ 0 و1 فقط. أعمدة boolean الموجودة، حتى عند إعادة بناء الجدول، تبقى كما كانت. الكود الذي يخزّن قيمًا أخرى في عمود boolean جديد يفشل الآن.
 - لم يعد انقطاع الاتصال ذو SQL state `08P01` أو `08004` يُعاد محاولته افتراضيًا (`RetryPolicy.DEFAULT`). اضبط `RetryPolicy` عبر `ConnectionBuilder.retryPolicy` لتغيير ذلك.
 - على اتصال له جهة قراءة، تعيد `Schema.connection()` جهة الكتابة، فترى قراءات المخطط الكتابات فورًا. بلا جهة قراءة لا يتغيّر شيء.
 - تُسقط `Connection.session(callback)` الـ session بدل إعادتها حين تبقى معاملة لم تبدأها المكتبة (`BEGIN` خام عبر `statement` أو `unprepared`) مفتوحة بعد عودة الـ callback.
-- تغيّرت أسماء الـ aliases التي يولّدها Diwan في SQL. الجدول المرتبط في استعلام الوجود لعلاقة ذاتية (`has` و`whereHas` و`withCount` وربط `belongsToMany` الذاتي) صار اسمه المستعار `diwan_self_N` بدل `laravel_reserved_N`، و`N` يبدأ من 0 لكل استعلام خارجي. وعمود المفتاح الأول المخفي في `hasOneThrough` و`hasManyThrough` صار `diwan_through_key` بدل `laravel_through_key`؛ ولا يظهر في الموديلات كـ attribute. التأثير على الـ SQL الخام فقط: قيد خام يذكر الاسم القديم، أو اختبار يقارن الـ SQL المولَّد، يجب أن يستعمل الاسم الجديد.
 
 ## من 0.3.0 إلى 0.4.0 { #030-to-040 }
 

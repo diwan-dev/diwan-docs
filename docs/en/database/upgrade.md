@@ -244,6 +244,32 @@ Migration steps:
 1. Compare against the cast type (the enum, for an enum-cast column).
 2. For raw driver values, call `toBase().pluck(...)` or `toBase().value(...)`.
 
+### Generated SQL aliases are renamed (breaking)
+
+The aliases Diwan writes into SQL have new names. The related table of a self-relation existence
+subquery (`has`, `whereHas`, `withCount` and the other aggregates, and the self-join of
+`belongsToMany`) is now `diwan_self_N` instead of `laravel_reserved_N`, with `N` counting from 0 per
+outer query. The hidden first-key column of `hasOneThrough` and `hasManyThrough` is now
+`diwan_through_key` instead of `laravel_through_key`. Models never carry it as an attribute. Only raw
+SQL is affected.
+
+=== "Before"
+    ```java
+    categories.query().has("children")
+        .whereRaw("laravel_reserved_0.active = ?", true);
+    ```
+=== "After"
+    ```java
+    categories.query().has("children")
+        .whereRaw("diwan_self_0.active = ?", true);
+    ```
+
+Migration steps:
+
+1. Search your code for `laravel_reserved_` and `laravel_through_key`.
+2. Replace each with `diwan_self_` (same number) or `diwan_through_key`.
+3. Update tests that compare generated SQL, a query log or a SQL assertion to the new names.
+
 ### Smaller behaviour changes
 
 - On SQLite, a new boolean column gets a check that allows only 0 and 1. Existing boolean columns,
@@ -256,12 +282,6 @@ Migration steps:
 - `Connection.session(callback)` drops the session instead of handing it back when a transaction the
   library did not begin (a raw `BEGIN` sent through `statement` or `unprepared`) is still open after
   the callback returns.
-- The SQL aliases Diwan generates have new names. The related table of a self-relation existence
-  subquery (`has`, `whereHas`, `withCount`, and a `belongsToMany` self-join) is aliased `diwan_self_N`
-  instead of `laravel_reserved_N`, with `N` counting from 0 per outer query. The hidden first-key
-  column of `hasOneThrough` and `hasManyThrough` is `diwan_through_key` instead of
-  `laravel_through_key`; models never carry it as an attribute. Only raw SQL is affected: a raw
-  constraint that names the old alias, or a test that compares generated SQL, must use the new name.
 
 ## 0.3.0 to 0.4.0
 

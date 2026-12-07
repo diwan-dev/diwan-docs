@@ -31,12 +31,12 @@ Diwan Database هي طبقة قواعد بيانات لـ Java: باني است�
 
 | الوحدة | الإحداثيات | ماذا تعطيك |
 |---|---|---|
-| Core | `org.aristonis:diwan-database:0.5.0` | `Connection` والمعاملات (transactions) و`DatabaseManager` وباني الاستعلامات وباني المخطط (schema builder) والـ `migration`. بلا أي اعتماد وقت التشغيل. |
-| SQLite | `org.aristonis:diwan-database-sqlite:0.5.0` | قواعد (grammar) الاستعلام والمخطط الخاصة بـ SQLite. |
-| PostgreSQL | `org.aristonis:diwan-database-pgsql:0.5.0` | قواعد PostgreSQL وقفل للـ `migration`. تضيف مشغّل PostgreSQL JDBC (واجهة Java للاتصال بقواعد البيانات) بنفسك. |
-| Eloquent (طبقة النماذج والعلاقات) | `org.aristonis:diwan-database-eloquent:0.5.0` | النماذج والعلاقات والتحميل المسبق (eager loading) والـ casts والـ scopes والحذف الناعم (soft deletes) وأحداث النموذج. |
-| Android | `org.aristonis:diwan-database-android:0.5.0` | مشغّل (driver) فوق `SQLiteDatabase` الخاصة بـ Android. |
-| Testing | `org.aristonis:diwan-database-testing:0.5.0` | أدوات للاختبار، مثل `RefreshDatabase`. |
+| Core | `org.aristonis:diwan-database:0.6.0` | `Connection` والمعاملات (transactions) و`DatabaseManager` وباني الاستعلامات وباني المخطط (schema builder) والـ `migration`. بلا أي اعتماد وقت التشغيل. |
+| SQLite | `org.aristonis:diwan-database-sqlite:0.6.0` | قواعد (grammar) الاستعلام والمخطط الخاصة بـ SQLite. |
+| PostgreSQL | `org.aristonis:diwan-database-pgsql:0.6.0` | قواعد PostgreSQL وقفل للـ `migration`. تضيف مشغّل PostgreSQL JDBC (واجهة Java للاتصال بقواعد البيانات) بنفسك. |
+| Eloquent (طبقة النماذج والعلاقات) | `org.aristonis:diwan-database-eloquent:0.6.0` | النماذج والعلاقات والتحميل المسبق (eager loading) والـ casts والـ scopes والحذف الناعم (soft deletes) وأحداث النموذج. |
+| Android | `org.aristonis:diwan-database-android:0.6.0` | مشغّل (driver) فوق `SQLiteDatabase` الخاصة بـ Android. |
+| Testing | `org.aristonis:diwan-database-testing:0.6.0` | أدوات للاختبار، مثل `RefreshDatabase`. |
 
 ## المنصات وقواعد البيانات { #platforms-and-databases }
 

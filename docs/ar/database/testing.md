@@ -14,7 +14,7 @@ description: "استعمال وحدة diwan-database-testing لإعطاء كل �
 
     ```kotlin
     dependencies {
-        testImplementation("org.aristonis:diwan-database-testing:0.5.0")
+        testImplementation("org.aristonis:diwan-database-testing:0.6.0")
     }
     ```
 
@@ -22,7 +22,7 @@ description: "استعمال وحدة diwan-database-testing لإعطاء كل �
 
     ```groovy
     dependencies {
-        testImplementation 'org.aristonis:diwan-database-testing:0.5.0'
+        testImplementation 'org.aristonis:diwan-database-testing:0.6.0'
     }
     ```
 
@@ -32,7 +32,7 @@ description: "استعمال وحدة diwan-database-testing لإعطاء كل �
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-testing</artifactId>
-      <version>0.5.0</version>
+      <version>0.6.0</version>
       <scope>test</scope>
     </dependency>
     ```
