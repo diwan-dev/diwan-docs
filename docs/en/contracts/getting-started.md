@@ -8,7 +8,7 @@ This page adds Diwan Contracts to your project.
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-contracts:0.1.0")
+        implementation("org.aristonis:diwan-contracts:0.2.0")
     }
     ```
 
@@ -16,7 +16,7 @@ This page adds Diwan Contracts to your project.
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-contracts:0.1.0'
+        implementation 'org.aristonis:diwan-contracts:0.2.0'
     }
     ```
 
@@ -26,7 +26,7 @@ This page adds Diwan Contracts to your project.
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts</artifactId>
-      <version>0.1.0</version>
+      <version>0.2.0</version>
     </dependency>
     ```
 
