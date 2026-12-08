@@ -40,7 +40,7 @@ theme:
 nav:
   - Home: index.md
   - Database:
-      - database/index.md
+      - Home: database/index.md
       - Getting started: database/getting-started.md
       - Guides:
           - Connections and transactions: database/connections.md
@@ -69,9 +69,9 @@ nav:
       - Releases: database/releases.md
       - Roadmap: database/roadmap.md
   - Collections:
-      - collections/index.md
+      - Home: collections/index.md
   - Contracts:
-      - contracts/index.md
+      - Home: contracts/index.md
 
 extra_css:
   - stylesheets/brand.css
