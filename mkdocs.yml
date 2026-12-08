@@ -1,6 +1,5 @@
 site_name: Diwan
 site_description: "Diwan is a family of Java libraries for your app: a database layer, collections and shared contracts."
-# Set this to your documentation site's public URL once it is live.
 site_url: https://aristonis.org/open-source/diwan/
 repo_url: https://github.com/diwan-dev
 repo_name: diwan-dev
