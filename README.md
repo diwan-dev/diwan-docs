@@ -27,12 +27,26 @@ archived and keeps the older versions.
 
 Before 1.0, each package keeps one set of docs for its 0.x line.
 
+## Versions and links
+
+Pages are published at `/diwan/{lang}{package}/{version}/{page}`. `{version}` is `main` or one entry
+per major line, `X.x`, titled with the newest release in that line (for example `0.x` shows `0.6.0`).
+`docs.json` lists the packages, each package's default page and versions, and the git ref behind each
+version. The site reads it for the package and version dropdowns.
+
+When a package is released:
+
+1. Merge its `<package>/vX.Y` branch into `dev`, then `main`.
+2. Tag `main` as `<package>-vX.Y.Z` (for example `database-v0.7.0`).
+3. In `docs.json`, point that package's `X.x` entry to the new tag and title (add a new entry for a
+   new major line).
+
 ## Local preview
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-mkdocs serve   # http://127.0.0.1:8000
+mkdocs serve   # pages at http://127.0.0.1:8000/<site_url path>/
 mkdocs build --strict
 ```
 

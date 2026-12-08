@@ -1,0 +1,79 @@
+{
+  "name": "Diwan",
+  "base": "/diwan/",
+  "url": "/diwan/{lang}{package}/{version}/{page}",
+  "languages": [
+    {
+      "code": "en",
+      "title": "English",
+      "prefix": "",
+      "default": true
+    },
+    {
+      "code": "ar",
+      "title": "العربية",
+      "prefix": "ar/"
+    }
+  ],
+  "home": {
+    "source": "docs/{lang}/index.md",
+    "url": "/diwan/{lang}"
+  },
+  "packages": [
+    {
+      "key": "database",
+      "title": "Database",
+      "source": "docs/{lang}/database/",
+      "defaultPage": "index.md",
+      "repository": "https://github.com/diwan-dev/diwan-database",
+      "versions": [
+        {
+          "name": "main",
+          "title": "main",
+          "ref": "main"
+        },
+        {
+          "name": "0.x",
+          "title": "0.6.0",
+          "ref": "database-v0.6.0"
+        }
+      ],
+      "defaultVersion": "main"
+    },
+    {
+      "key": "collections",
+      "title": "Collections",
+      "source": "docs/{lang}/collections/",
+      "defaultPage": "index.md",
+      "repository": "https://github.com/diwan-dev/diwan-collections",
+      "versions": [
+        {
+          "name": "main",
+          "title": "main",
+          "ref": "main"
+        }
+      ],
+      "defaultVersion": "main"
+    },
+    {
+      "key": "contracts",
+      "title": "Contracts",
+      "source": "docs/{lang}/contracts/",
+      "defaultPage": "index.md",
+      "repository": "https://github.com/diwan-dev/diwan-contracts",
+      "versions": [
+        {
+          "name": "main",
+          "title": "main",
+          "ref": "main"
+        }
+      ],
+      "defaultVersion": "main"
+    }
+  ],
+  "versioning": {
+    "main": "The main branch: the docs of the latest release, updated between releases.",
+    "lines": "One entry per major version X, named 'X.x' in the URL and titled with the newest release in that line (X.y.z). Its ref is the release tag <package>-vX.y.z. When a newer release in the same line ships, the entry's title and ref move to it; older releases in the line are not listed.",
+    "url": "/diwan/{lang}{package}/{version}/{page}, where {version} is 'main' or 'X.x'."
+  }
+}

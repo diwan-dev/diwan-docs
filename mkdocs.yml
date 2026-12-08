@@ -77,6 +77,9 @@ nav:
 extra_css:
   - stylesheets/brand.css
 
+extra_javascript:
+  - javascripts/switcher.js
+
 plugins:
   - search
   # Requires: pip install mkdocs-static-i18n
@@ -132,6 +135,7 @@ exclude_docs: |
 
 hooks:
   - hooks/copy_api.py
+  - hooks/package_urls.py
 
 extra:
   generator: false
