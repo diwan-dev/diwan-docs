@@ -2,6 +2,9 @@
 
 This section covers the files that coding agents such as Claude Code, Codex and Cursor read to write correct Diwan Database code in your project. They live in the `ai/` folder of the code repository, next to the source, so they match the version you use.
 
+Using more than one Diwan package? [Use Diwan with AI agents](../../ai/index.md) shows how to set up
+the files of several packages in one project.
+
 ## What is in `ai/`
 
 | File | What it is |

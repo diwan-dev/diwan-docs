@@ -14,6 +14,10 @@
 
 كل حزم Java تستعمل الـ groupId `org.aristonis`، وتحتاج Java 17 أو أحدث، وليس لها أي اعتماد وقت التشغيل.
 
+## وكلاء الذكاء الاصطناعي (AI agents) { #ai-agents }
+
+تأتي كل حزمة بقواعد ومهارات لوكلاء البرمجة مثل Claude Code وCodex وCursor. لتضيفها إلى مشروعك، انظر [استعمل Diwan مع وكلاء الذكاء الاصطناعي](ai/index.md).
+
 ## المصدر { #source }
 
 لكل حزمة مستودعها في منظمة [diwan-dev](https://github.com/diwan-dev). ‏Diwan مشروع من [Aristonis](https://aristonis.org).

@@ -39,6 +39,7 @@ theme:
 # entry to docs/en/... or docs/ar/... per the active locale. One section per package.
 nav:
   - Home: index.md
+  - AI agents: ai/index.md
   - Database:
       - Home: database/index.md
       - Getting started: database/getting-started.md
@@ -70,8 +71,27 @@ nav:
       - Roadmap: database/roadmap.md
   - Collections:
       - Home: collections/index.md
+      - Getting started: collections/getting-started.md
+      - Lists: collections/lists.md
+      - Custom lists: collections/custom-lists.md
+      - AI agents:
+          - AI agents overview: collections/ai/index.md
+          - Agent rules file: collections/ai/agent.md
+          - Skills: collections/ai/skills.md
+          - Rules: collections/ai/rules.md
+          - Feedback: collections/ai/feedback.md
+          - Report an issue: collections/ai/report-issue.md
   - Contracts:
       - Home: contracts/index.md
+      - Getting started: contracts/getting-started.md
+      - Arrayable: contracts/arrayable.md
+      - AI agents:
+          - AI agents overview: contracts/ai/index.md
+          - Agent rules file: contracts/ai/agent.md
+          - Skills: contracts/ai/skills.md
+          - Rules: contracts/ai/rules.md
+          - Feedback: contracts/ai/feedback.md
+          - Report an issue: contracts/ai/report-issue.md
 
 extra_css:
   - stylesheets/brand.css
@@ -101,6 +121,8 @@ plugins:
             Database: "قاعدة البيانات (Database)"
             Collections: "المجموعات (Collections)"
             Contracts: "العقود (Contracts)"
+            Lists: "القوائم (Lists)"
+            Custom lists: "قوائم مخصّصة"
             Getting started: "البدء"
             Guides: "الأدلة"
             Connections and transactions: "الاتصالات والمعاملات"
