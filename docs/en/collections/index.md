@@ -3,8 +3,6 @@
 Diwan Collections gives read-only lists and sequences that turn into plain JDK collections when you
 need them. It depends on the JDK only.
 
-**In progress:** Diwan Collections is not published yet. These pages grow with the package.
-
 ## Types
 
 Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:

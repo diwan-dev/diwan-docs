@@ -30,8 +30,6 @@
     </dependency>
     ```
 
-**لم تُنشر بعد:** إلى أن يصل الإصدار 0.1.0 إلى Maven Central، شغّل `./gradlew publishToMavenLocal` في مستودع [diwan-collections](https://github.com/diwan-dev/diwan-collections)، وأضف `mavenLocal()` إلى مستودعاتك، واعتمد على `0.1.0-SNAPSHOT`.
-
 لا تعتمد الحزمة على أي مكتبة وقت التشغيل. تجلبها Diwan Database معها، فلا تضيفها بنفسك إلا حين يستعملها كودك دون Diwan Database.
 
 ## الوحدات (Modules) { #modules }

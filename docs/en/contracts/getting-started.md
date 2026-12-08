@@ -30,10 +30,6 @@ This page adds Diwan Contracts to your project.
     </dependency>
     ```
 
-**Not published yet:** until 0.1.0 is on Maven Central, run `./gradlew publishToMavenLocal` in the
-[diwan-contracts](https://github.com/diwan-dev/diwan-contracts) repository, add `mavenLocal()` to
-your repositories and depend on `0.1.0-SNAPSHOT`.
-
 The package has no runtime dependency. You add it yourself only when your own code implements or
 reads a contract; a Diwan library that uses it brings it along.
 

@@ -30,10 +30,6 @@ This page adds Diwan Collections to your project.
     </dependency>
     ```
 
-**Not published yet:** until 0.1.0 is on Maven Central, run `./gradlew publishToMavenLocal` in the
-[diwan-collections](https://github.com/diwan-dev/diwan-collections) repository, add `mavenLocal()`
-to your repositories and depend on `0.1.0-SNAPSHOT`.
-
 The package has no runtime dependency. Diwan Database brings it along, so you add it yourself only
 when your own code uses it without Diwan Database.
 
