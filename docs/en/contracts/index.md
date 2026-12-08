@@ -20,6 +20,7 @@ A contract is added when a Diwan library needs it, so the package stays small.
 - [Getting started](getting-started.md): install the package and add the module.
 - [Arrayable](arrayable.md): implement the contract and read objects that implement it.
 - [Errors](errors.md): catch Diwan errors and define error codes for a package.
+- [Error codes](reference/error-codes.md): every code Diwan Contracts ships.
 - [AI agents](ai/index.md): rules and skills so a coding agent writes correct Diwan Contracts code.
 
 ## Source

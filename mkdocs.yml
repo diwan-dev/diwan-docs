@@ -86,6 +86,8 @@ nav:
       - Getting started: contracts/getting-started.md
       - Arrayable: contracts/arrayable.md
       - Errors: contracts/errors.md
+      - Reference:
+          - Error codes: contracts/reference/error-codes.md
       - AI agents:
           - AI agents overview: contracts/ai/index.md
           - Agent rules file: contracts/ai/agent.md
@@ -152,6 +154,8 @@ plugins:
             Upgrade guide: "دليل الترقية"
             Releases: "الإصدارات"
             Roadmap: "خارطة الطريق"
+            Reference: "المرجع"
+            Error codes: "رموز الأخطاء"
 
 exclude_docs: |
   api/

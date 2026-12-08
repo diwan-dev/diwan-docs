@@ -79,7 +79,8 @@ values or user data.
 
 `DiwanCoreErrorCode.UNKNOWN` has kind `INTERNAL` and one context key, `causeType`, the class name of
 the cause. It is thrown where an outside failure came in that the package has no code for. The cause
-is kept on the exception. Report an unknown error so it can get its own code.
+is kept on the exception. Report an unknown error so it can get its own code. The full list of codes
+is in [Error codes](reference/error-codes.md).
 
 ## Debug an unknown error
 

@@ -18,6 +18,7 @@
 - [البدء](getting-started.md): ثبّت الحزمة وأضف الوحدة (module).
 - [Arrayable](arrayable.md): طبّق العقد واقرأ الكائنات التي تطبّقه.
 - [الأخطاء](errors.md): التقط أخطاء Diwan وعرّف رموز الأخطاء لحزمة.
+- [رموز الأخطاء](reference/error-codes.md): كل رمز تشحنه Diwan Contracts.
 - [وكلاء الذكاء الاصطناعي](ai/index.md): قواعد ومهارات حتى يكتب وكيل البرمجة كود Diwan Contracts صحيحًا.
 
 ## المصدر { #source }
