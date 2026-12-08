@@ -52,6 +52,8 @@
     </dependency>
     ```
 
+يصل `diwan-collections` و`diwan-contracts` عبر `diwan-database`، فلا تضف أسطر اعتماديات (dependency) أخرى.
+
 مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. على Java 24 أو أحدث استعمل مشغّل PostgreSQL JDBC بالإصدار 42.7.6 أو أحدث. المشغّل الأقدم لا يستطيع إجهاض الاتصال هناك، فيُتراجع (`rollback`) عن اتصال الجلسة المُسقطة ثم يُعاد إلى المجمّع، ويُبلَّغ عن الفشل. وعلى Android انظر [Android](android.md).
 
 ## افتح اتصالًا { #open-a-connection }

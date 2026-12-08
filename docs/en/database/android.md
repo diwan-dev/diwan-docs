@@ -43,6 +43,8 @@ on the desktop. The module is a plain JAR with no runtime dependency.
     <!-- only if you use models -->
     ```
 
+`diwan-collections` and `diwan-contracts` arrive through `diwan-database`, so add no extra dependency lines. No module descriptor is needed on Android.
+
 ## Set up the driver
 
 Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or pass an open

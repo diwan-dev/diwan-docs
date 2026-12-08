@@ -12,6 +12,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 |---|---|---|
 | `diwan-database` | دائمًا | `Connection` و`TransactionScope` و`Migrator` و`Migration` و`Schema` و`Blueprint` و`QueryFactory` و`Builder` و`QueryCursor` و`DatabaseManager` |
 | `diwan-collections` | دائمًا، يجلبه `diwan-database` | `Enumerable` و`EnumerableList` و`AbstractEnumerableList` |
+| `diwan-contracts` | دائمًا، يجلبه `diwan-database` | `Arrayable` |
 | `diwan-database-sqlite` | تستعمل SQLite أو Android | `SQLiteSchema.of(db)` و`SQLiteQuery.of(db)` |
 | `diwan-database-pgsql` | تستعمل PostgreSQL | `PostgresSchema.of(db)` و`PostgresQuery.of(db)` و`PostgresMigrationLock` |
 | `diwan-database-android` | تعمل على Android | `AndroidSqliteDriver` و`AndroidConnector` |
@@ -24,6 +25,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 |---|---|
 | `org.aristonis.diwan.database` | `Connection` و`ConnectionBuilder` و`TransactionScope` و`LoggedQuery` و`Row` و`Rows` |
 | `org.aristonis.diwan.collection` | `Enumerable` و`EnumerableList` و`AbstractEnumerableList` |
+| `org.aristonis.diwan.contracts.support` | `Arrayable` |
 | `...database.driver` و`...database.jdbc` | واجهة الـ driver (مشغّل) ومحوّل JDBC (واجهة Java للاتصال بقواعد البيانات) |
 | `...database.schema` | `Schema` و`Blueprint` و`ColumnDefinition` و`ForeignKeyDefinition` |
 | `...database.migrations` | `Migration` و`Migrator` و`MigrationChecksum` و`MigrationResult` |
@@ -48,6 +50,9 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `Enumerable<T>` | `org.aristonis.diwan.collection` | تسلسل نتائج للقراءة فقط: `stream` و`toList` و`toSet` و`toMap(key)` و`toMap(key, value)` و`groupBy(key)` و`findFirst` و`count` و`isEmpty`. الدالة `iterator()` وحدها مجردة. |
 | `EnumerableList<T>` | `org.aristonis.diwan.collection` | قائمة `List<T>` للقراءة فقط وهي أيضًا `Enumerable<T>`؛ كل تعديل يرمي `UnsupportedOperationException`. تصنع `EnumerableList.of(list)` نسخة للقراءة فقط. تعيدها `pluck(column)` و`Rows.values(column)` و`modelKeys()`. |
 | `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection` | الصنف الأساس للقوائم القابلة للتعداد للقراءة فقط؛ دوال التعديل فيه `final`، ويوفّر الصنف الفرعي `get(int)` و`size()` (ويعلن `RandomAccess` بنفسه حين تكون `get` ثابتة الزمن). يبني عليه `Rows` و`ModelCollection`. |
+| `Arrayable<K, V>` | `org.aristonis.diwan.contracts.support` (الوحدة `org.aristonis.diwan.contracts`) | كائن يستطيع عرض نفسه خريطة: دالة واحدة هي `toMap()`. يطبّق `Row` و`Model` الواجهة `Arrayable<String, Object>`. خريطة الصف للقراءة فقط وقد تكون عرضًا (view) على الصف، وخريطة النموذج خريطة جديدة في كل استدعاء. |
+
+`Rows` و`ModelCollection` والقوائم التي تعيدها `pluck` و`values` و`modelKeys` هي `EnumerableList`. وتوفّر `findFirst(Predicate)` و`findLast()` و`lastWhere(Predicate)` و`firstOrFail()` و`sole()` و`containsWhere(Predicate)` و`doesntContainWhere(Predicate)` و`isNotEmpty()` و`search(Predicate)`. ترمي `firstOrFail` و`sole` الاستثناء `ItemNotFoundException` حين لا يوجد عنصر، وترمي `sole` الاستثناء `MultipleItemsFoundException` حين يوجد أكثر من عنصر (كلاهما في `org.aristonis.diwan.collection`).
 
 انظر [صفوف النتيجة](query-builder.md#result-rows).
 

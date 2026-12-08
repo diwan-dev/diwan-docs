@@ -3,6 +3,15 @@
 This page lists the changes between releases, with the steps to take.
 Start from [Getting started](getting-started.md).
 
+## 0.6.0 to 0.7.0
+
+There is nothing to change in your code.
+
+- `diwan-contracts` arrives through `diwan-database`, together with `diwan-collections`. Applications on the module path read both through `requires org.aristonis.diwan.database`.
+- `Row` and `Model` are now `Arrayable<String, Object>`.
+- `Rows`, `ModelCollection` and the lists from `pluck`, `values` and `modelKeys` gain `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`.
+- The collection types (`Enumerable`, `EnumerableList`, `AbstractEnumerableList`) now come from the `diwan-collections` artifact, with the same package names and behaviour.
+
 ## 0.5.0 to 0.6.0
 
 ### Query results are `Rows` and `Row` (breaking)

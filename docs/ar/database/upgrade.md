@@ -2,6 +2,15 @@
 
 تسرد هذه الصفحة التغييرات بين الإصدارات مع الخطوات المطلوبة. ابدأ من [البدء](getting-started.md).
 
+## من 0.6.0 إلى 0.7.0 { #060-to-070 }
+
+لا شيء يلزم تغييره في كودك.
+
+- يصل `diwan-contracts` عبر `diwan-database` مع `diwan-collections`. التطبيقات على module path تقرأ الاثنين عبر `requires org.aristonis.diwan.database`.
+- صار `Row` و`Model` من النوع `Arrayable<String, Object>`.
+- اكتسبت `Rows` و`ModelCollection` والقوائم من `pluck` و`values` و`modelKeys` الدوال `findFirst(Predicate)` و`findLast()` و`lastWhere(Predicate)` و`firstOrFail()` و`sole()` و`containsWhere(Predicate)` و`doesntContainWhere(Predicate)` و`isNotEmpty()` و`search(Predicate)`.
+- أنواع المجموعات (`Enumerable` و`EnumerableList` و`AbstractEnumerableList`) تأتي الآن من الوحدة `diwan-collections`، بأسماء الحزم نفسها والسلوك نفسه.
+
 ## من 0.5.0 إلى 0.6.0 { #050-to-060 }
 
 ### نتائج الاستعلام صارت `Rows` و`Row` (كسر) { #query-results-are-rows-and-row-breaking }

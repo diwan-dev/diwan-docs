@@ -52,6 +52,8 @@ This page takes you from an empty project to a migrated table, a query and a mod
     </dependency>
     ```
 
+`diwan-collections` and `diwan-contracts` arrive through `diwan-database`, so add no extra dependency lines.
+
 For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of the SQLite pair. On Java 24 or later, use PostgreSQL JDBC driver 42.7.6 or later. An older driver cannot abort a connection there, so a dropped session's connection is rolled back and returned to the pool, and the failure is reported. On Android, see [Android](android.md).
 
 ## Open a connection

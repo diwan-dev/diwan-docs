@@ -42,6 +42,8 @@
     <!-- only if you use models -->
     ```
 
+يصل `diwan-collections` و`diwan-contracts` عبر `diwan-database`، فلا تضف أسطر اعتماديات (dependency) أخرى. لا حاجة إلى module descriptor على Android.
+
 ## إعداد الـ driver { #set-up-the-driver }
 
 مرّر `SQLiteOpenHelper` ودع الـ driver يفتح قاعدة البيانات عند أول استعمال، أو مرّر `SQLiteDatabase` مفتوحة:
