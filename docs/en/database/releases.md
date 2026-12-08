@@ -5,6 +5,16 @@ The full list of changes in each version is in the
 also has a page on [GitHub Releases](https://github.com/diwan-dev/diwan-database/releases), with the
 same notes and the release files.
 
+## 0.7.0 (2026-12-08)
+
+Diwan packages. There is nothing to change in your code; see the [upgrade guide](upgrade.md). It adds:
+
+- **Dependencies:** `diwan-database` depends on `diwan-collections` 0.1.0 and `diwan-contracts` 0.1.0,
+  and both are brought in automatically.
+- **Arrayable:** `Row` and `Model` are `Arrayable<String, Object>`.
+- **Result lists:** `findFirst(Predicate)`, `findLast`, `lastWhere`, `firstOrFail`, `sole`,
+  `containsWhere`, `doesntContainWhere`, `isNotEmpty` and `search`.
+
 ## 0.6.0 (2026-12-07)
 
 Results, transactions and connections. Code compiled against 0.5.x must be recompiled, and several

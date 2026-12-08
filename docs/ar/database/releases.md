@@ -5,6 +5,14 @@
 صفحة على [GitHub Releases](https://github.com/diwan-dev/diwan-database/releases) فيها الملاحظات نفسها
 وملفات الإصدار.
 
+## 0.7.0 (2026-12-08) { #070-2026-12-08 }
+
+حزم Diwan. لا شيء يلزم تغييره في شيفرتك؛ انظر [دليل الترقية](upgrade.md). يضيف:
+
+- **الاعتماديات:** يعتمد `diwan-database` على `diwan-collections` 0.1.0 و`diwan-contracts` 0.1.0، ويُجلبان تلقائيًا.
+- **Arrayable:** صار `Row` و`Model` من النوع `Arrayable<String, Object>`.
+- **قوائم النتائج:** `findFirst(Predicate)` و`findLast` و`lastWhere` و`firstOrFail` و`sole` و`containsWhere` و`doesntContainWhere` و`isNotEmpty` و`search`.
+
 ## 0.6.0 (2026-12-07) { #060-2026-12-07 }
 
 النتائج والمعاملات والاتصالات. يجب إعادة ترجمة الشيفرة المترجمة على 0.5.x، وتتغيّر عدة سلوكيات؛ انظر [دليل الترقية](upgrade.md). يضيف:

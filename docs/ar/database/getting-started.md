@@ -8,9 +8,9 @@
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-database:0.6.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.6.0")
-        implementation("org.aristonis:diwan-database-eloquent:0.6.0")   // only if you use models
+        implementation("org.aristonis:diwan-database:0.7.0")
+        implementation("org.aristonis:diwan-database-sqlite:0.7.0")
+        implementation("org.aristonis:diwan-database-eloquent:0.7.0")   // only if you use models
         runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
     }
     ```
@@ -19,9 +19,9 @@
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-database:0.6.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.6.0'
-        implementation 'org.aristonis:diwan-database-eloquent:0.6.0'   // only if you use models
+        implementation 'org.aristonis:diwan-database:0.7.0'
+        implementation 'org.aristonis:diwan-database-sqlite:0.7.0'
+        implementation 'org.aristonis:diwan-database-eloquent:0.7.0'   // only if you use models
         runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
     }
     ```
@@ -32,17 +32,17 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database</artifactId>
-      <version>0.6.0</version>
+      <version>0.7.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-sqlite</artifactId>
-      <version>0.6.0</version>
+      <version>0.7.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-eloquent</artifactId>
-      <version>0.6.0</version>
+      <version>0.7.0</version>
     </dependency>
     <dependency>
       <groupId>org.xerial</groupId>
@@ -51,6 +51,8 @@
       <scope>runtime</scope>
     </dependency>
     ```
+
+يصل `diwan-collections` و`diwan-contracts` عبر `diwan-database`، فلا تضف أسطر اعتماديات (dependency) أخرى.
 
 مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. على Java 24 أو أحدث استعمل مشغّل PostgreSQL JDBC بالإصدار 42.7.6 أو أحدث. المشغّل الأقدم لا يستطيع إجهاض الاتصال هناك، فيُتراجع (`rollback`) عن اتصال الجلسة المُسقطة ثم يُعاد إلى المجمّع، ويُبلَّغ عن الفشل. وعلى Android انظر [Android](android.md).
 
