@@ -22,8 +22,9 @@ archived and keeps the older versions.
 
 - `main`: the docs of the latest release of every package.
 - `dev`: work merged for the next release.
-- `<package>/vX.Y` (for example `database/v0.7`): the docs work for one package version. It merges
-  into `dev`, then `main`, when that package is released.
+- `<package>/vX.Y` (for example `database/v0.7`): the docs work for one package version. It stays
+  local (it is never pushed), merges into `dev`, then `main`, when that package is released, and is
+  deleted after that.
 
 Before 1.0, each package keeps one set of docs for its 0.x line.
 
@@ -36,7 +37,7 @@ version. The site reads it for the package and version dropdowns.
 
 When a package is released:
 
-1. Merge its `<package>/vX.Y` branch into `dev`, then `main`.
+1. Merge its `<package>/vX.Y` branch into `dev`, then `main`, and delete the branch.
 2. Tag `main` as `<package>-vX.Y.Z` (for example `database-v0.7.0`).
 3. In `docs.json`, point that package's `X.x` entry to the new tag and title (add a new entry for a
    new major line).
