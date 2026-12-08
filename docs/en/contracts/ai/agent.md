@@ -13,7 +13,8 @@ Paste the block into the file, under its own heading. Or keep a copy of `ai/AGEN
 
 Diwan Contracts (`org.aristonis:diwan-contracts`) is a set of shared Java interfaces that the Diwan
 libraries implement and accept. It has no runtime dependency. It runs on Java 17 or later and on
-Android 9 (API 28) or later. Version 0.1.0 has one contract: `Arrayable<K, V>`.
+Android 9 (API 28) or later. Version 0.1.0 has one contract, `Arrayable<K, V>`. Version 0.2.0 adds
+the error package.
 
 ## Entry point
 

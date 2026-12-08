@@ -85,6 +85,9 @@ nav:
       - Home: contracts/index.md
       - Getting started: contracts/getting-started.md
       - Arrayable: contracts/arrayable.md
+      - Errors: contracts/errors.md
+      - Reference:
+          - Error codes: contracts/reference/error-codes.md
       - AI agents:
           - AI agents overview: contracts/ai/index.md
           - Agent rules file: contracts/ai/agent.md
@@ -137,6 +140,7 @@ plugins:
             Testing: "الاختبار (Testing)"
             Android: "Android"
             Glossary: "المصطلحات"
+            Errors: "الأخطاء"
             AI agents: "وكلاء الذكاء الاصطناعي (AI agents)"
             AI agents overview: "نظرة عامة على وكلاء الذكاء الاصطناعي (AI agents)"
             Agent rules file: "ملف قواعد الـ agent"
@@ -150,6 +154,8 @@ plugins:
             Upgrade guide: "دليل الترقية"
             Releases: "الإصدارات"
             Roadmap: "خارطة الطريق"
+            Reference: "المرجع"
+            Error codes: "رموز الأخطاء"
 
 exclude_docs: |
   api/
