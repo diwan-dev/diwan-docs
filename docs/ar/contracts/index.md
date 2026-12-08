@@ -6,7 +6,19 @@
 
 ## العقود { #contracts }
 
-في الإصدار 0.1.0 عقد واحد: `Arrayable<K, V>`، في الحزمة `org.aristonis.diwan.contracts.support`.
+في الإصدار 0.1.0 عقد واحد:
+
+| العقد | الحزمة | ما هو |
+|---|---|---|
+| [`Arrayable<K, V>`](arrayable.md) | `org.aristonis.diwan.contracts.support` | كائن يحوّل نفسه إلى `Map` من بيانات مفاتيح وقيم بسيطة. |
+
+يُضاف العقد حين تحتاجه مكتبة من مكتبات Diwan، فتبقى الحزمة صغيرة.
+
+## الخطوات التالية { #next-steps }
+
+- [البدء](getting-started.md): ثبّت الحزمة وأضف الوحدة (module).
+- [Arrayable](arrayable.md): طبّق العقد واقرأ الكائنات التي تطبّقه.
+- [وكلاء الذكاء الاصطناعي](ai/index.md): قواعد ومهارات حتى يكتب وكيل البرمجة كود Diwan Contracts صحيحًا.
 
 ## المصدر { #source }
 

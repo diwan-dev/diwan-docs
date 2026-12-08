@@ -18,6 +18,11 @@ through Diwan, and each operation is logged, checked and has a status.
 All Java packages use the groupId `org.aristonis`, need Java 17 or later and have no runtime
 dependency.
 
+## AI agents
+
+Every package ships rules and skills for coding agents such as Claude Code, Codex and Cursor.
+To add them to your project, see [Use Diwan with AI agents](ai/index.md).
+
 ## Source
 
 Each package lives in its own repository in the
