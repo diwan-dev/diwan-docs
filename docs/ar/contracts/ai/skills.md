@@ -6,7 +6,7 @@
 
 | المهارة | تُفعَّل عندما |
 |---|---|
-| `diwan-contracts-usage` | تضيف Diwan Contracts، أو تطبّق `Arrayable` في صنف، أو تقرأ `Arrayable` وتحوّل القيم المتداخلة. |
+| `diwan-contracts-usage` | تضيف Diwan Contracts، أو تطبّق `Arrayable` في صنف، أو تقرأ `Arrayable` وتحوّل القيم المتداخلة، أو تلتقط `DiwanException`، أو تقرأ رموز الأخطاء، أو تعرّف رموز الأخطاء لحزمة. |
 | `diwan-contracts-report-issue` | يسلك نوع في Diwan Contracts سلوكًا يخالف الوثائق، أو تطلب الإبلاغ عن خلل. |
 
 لكل مهارة الأجزاء نفسها: خطوات المهمة، والواجهة الحقيقية، ومثال أدنى، وقائمة مزالق.
