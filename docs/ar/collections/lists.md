@@ -331,6 +331,218 @@
 
 عنصر `null`، أو نتيجة `null` من `text`، يُكتب نص `null`. وقائمة فارغة تعطي نصًّا فارغًا، وعنصر واحد يعطي نصّه. وتستعمل `join` الفاصل الأخير كما أُعطي، حتى لو كان فارغًا، فلا تضيف مسافات ولا فواصل من عندها. وفاصل `null` يرمي `NullPointerException`.
 
+## رشّح وحوّل { #filter-and-map }
+
+تُبقي `filter` العناصر التي تنجح في اختبار، وتُبقي `reject` العناصر التي تفشل فيه. وتحوّل `map` كل عنصر إلى قيمة واحدة، وتحوّل `flatMap` كل عنصر إلى كائن قابل للتكرار وتضم النتائج معًا. كل نتيجة في هذا القسم قائمة جديدة للقراءة فقط، إلا حيث تذكر الدالة أنها تعيد القائمة نفسها، وتبقى الأصلية دون تغيير:
+
+=== "Java"
+
+    ```java
+    import java.util.Arrays;
+
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> withA = names.filter(n -> n.startsWith("A"));  // [Ada, Alan]
+    EnumerableList<String> withoutA = names.reject(n -> n.startsWith("A")); // [Grace]
+    EnumerableList<Integer> lengths = names.map(String::length);          // [3, 5, 4]
+    EnumerableList<String> words = EnumerableList.make("Ada Lovelace", "Alan Turing")
+            .flatMap(n -> Arrays.asList(n.split(" ")));
+    // [Ada, Lovelace, Alan, Turing]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val withA = names.filter { it.startsWith("A") }    // [Ada, Alan]
+    val withoutA = names.reject { it.startsWith("A") } // [Grace]
+    val lengths = names.map { it.length }              // [3, 5, 4]
+    val words = EnumerableList.make("Ada Lovelace", "Alan Turing")
+        .flatMap { it.split(" ") }
+    // [Ada, Lovelace, Alan, Turing]
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `filter(test)` | العناصر التي تنجح في `test`، بالترتيب. |
+| `reject(test)` | العناصر التي تفشل في `test`، بالترتيب. |
+| `map(mapper)` | نتيجة `mapper(item)` لكل عنصر، بالترتيب. وهي نفسها `pluck`. |
+| `flatMap(mapper)` | عناصر كل كائن قابل للتكرار تعيده `mapper(item)`، بالترتيب. يُقرأ كل واحد منها مرة واحدة. |
+
+عنصر `null` يذهب إلى الاختبار أو الدالة مثل أي عنصر آخر. ونتيجة `null` من `map` تبقى في القائمة. وكائن `null` قابل للتكرار من `flatMap` يرمي `NullPointerException` برسالة `flatMap result is null at index N`، حيث `N` فهرس العنصر بدءًا من الصفر.
+
+## كرّر على العناصر { #loop-over-items }
+
+تشغّل `each` إجراءً على كل عنصر. وتشغّل `eachWhile` اختبارًا على العناصر وتتوقف بعد أول عنصر يعيد `false`. وتمرّر `tap` القائمة كلها إلى إجراء، وتمرّرها `pipe` إلى دالة وتعيد ما تعيده الدالة. وتعيد `each` و`eachWhile` و`tap` القائمة نفسها، لا نسخة منها:
+
+=== "Java"
+
+    ```java
+    import java.util.ArrayList;
+    import java.util.List;
+
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+    List<String> seen = new ArrayList<>();
+    List<Integer> sizes = new ArrayList<>();
+
+    names.each(n -> seen.add(n));              // seen is [Ada, Grace, Alan]
+
+    List<String> stopped = new ArrayList<>();
+    names.eachWhile(n -> {
+        stopped.add(n);
+        return !n.equals("Grace");
+    });                                        // stopped is [Ada, Grace]
+
+    EnumerableList<String> same = names.tap(l -> sizes.add(l.size())); // sizes is [3]
+    String path = names.pipe(l -> l.implode("/"));                     // "Ada/Grace/Alan"
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+    val seen = mutableListOf<String>()
+    val sizes = mutableListOf<Int>()
+
+    names.each { seen.add(it) }                // seen is [Ada, Grace, Alan]
+
+    val stopped = mutableListOf<String>()
+    names.eachWhile {
+        stopped.add(it)
+        it != "Grace"
+    }                                          // stopped is [Ada, Grace]
+
+    val same = names.tap { sizes.add(it.size) }  // sizes is [3]
+    val path = names.pipe { it.implode("/") }    // "Ada/Grace/Alan"
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `each(action)` | هذه القائمة، بعد أن شُغّل `action` على كل عنصر بالترتيب. |
+| `eachWhile(test)` | هذه القائمة، بعد أن شُغّل `test` على العناصر بالترتيب حتى أول عنصر يعيد `false`، وهو معها. |
+| `tap(action)` | هذه القائمة، بعد أن استلم `action` القائمة. |
+| `pipe(callback)` | ما يعيده `callback` لهذه القائمة كما هو، حتى لو كان `null`. |
+
+الاستثناء الذي يرميه إجراء يصل إلى المستدعي. و`each` لا تستطيع التوقف مبكرًا، فاستعمل `eachWhile` لذلك.
+
+## شغّل خطوة بشرط { #run-a-step-on-a-condition }
+
+تشغّل `applyWhen` دالة على القائمة عندما يكون الشرط `true`، وتشغّلها `applyUnless` عندما يكون الشرط `false`. والشرط `boolean` عادي. وإذا لم يُشغَّل شيء تعود القائمة نفسها. ويعطي وسيط ثالث الخطوة التي تُشغَّل في الفرع الآخر:
+
+=== "Java"
+
+    ```java
+    boolean onlyLong = true;
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> long1 = names.applyWhen(onlyLong, l -> l.filter(n -> n.length() > 3));
+    // [Grace]
+    EnumerableList<String> kept = names.applyWhen(!onlyLong, l -> l.filter(n -> n.length() > 3));
+    // [Ada, Grace, Alan], the same list
+    EnumerableList<String> either = names.applyWhen(
+            !onlyLong, l -> l.filter(n -> n.length() > 3), l -> l.reverse());
+    // [Alan, Grace, Ada]
+    EnumerableList<String> unless = names.applyUnless(onlyLong, l -> l.reverse());
+    // [Ada, Grace, Alan], the same list
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val onlyLong = true
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val long1 = names.applyWhen(onlyLong) { it.filter { n -> n.length > 3 } }
+    // [Grace]
+    val kept = names.applyWhen(!onlyLong) { it.filter { n -> n.length > 3 } }
+    // [Ada, Grace, Alan], the same list
+    val either = names.applyWhen(
+        !onlyLong, { it.filter { n -> n.length > 3 } }, { it.reverse() })
+    // [Alan, Grace, Ada]
+    val unless = names.applyUnless(onlyLong) { it.reverse() }
+    // [Ada, Grace, Alan], the same list
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `applyWhen(condition, callback)` | `callback(list)` عندما يكون `condition` هو `true`، وإلا القائمة نفسها. |
+| `applyWhen(condition, callback, otherwise)` | `callback(list)` عندما يكون `condition` هو `true`، وإلا `otherwise(list)`. |
+| `applyUnless(condition, callback)` | `callback(list)` عندما يكون `condition` هو `false`، وإلا القائمة نفسها. |
+| `applyUnless(condition, callback, otherwise)` | `callback(list)` عندما يكون `condition` هو `false`، وإلا `otherwise(list)`. |
+
+يجب أن تعيد الدالة قائمة. وعندما تعيد الدالة التي تعمل `null` يرمي الاستدعاء `NullPointerException` برسالة `applyWhen callback returned null` (و`applyUnless callback returned null` مع `applyUnless`)، أو `... otherwise returned null` للدالة الثانية. وللآثار الجانبية استعمل `tap`. وتُفحص الدوال بحثًا عن `null` قبل قراءة الشرط، فدالة `null` ترمي حتى في الفرع الذي لن يعمل.
+
+الاسم `applyWhen` وليس `when`، حتى تستدعيه Kotlin دون علامات الاقتباس العكسية.
+
+## اجمع القوائم { #combine-lists }
+
+تضيف `concat` عناصر أي `Iterable` بعد عناصر القائمة. وتقرن `zip` القائمة بكائن آخر قابل للتكرار وتبني نتيجة واحدة من كل زوج:
+
+=== "Java"
+
+    ```java
+    import java.util.Arrays;
+
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> more = names.concat(Arrays.asList("Edsger"));
+    // [Ada, Grace, Alan, Edsger]
+    EnumerableList<String> numbered = names.zip(Arrays.asList(1, 2), (n, i) -> n + ":" + i);
+    // [Ada:1, Grace:2, Alan:null]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val more = names.concat(listOf("Edsger"))
+    // [Ada, Grace, Alan, Edsger]
+    val numbered = names.zip(listOf(1, 2)) { n, i -> "$n:$i" }
+    // [Ada:1, Grace:2, Alan:null]
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `concat(items)` | عناصر القائمة، ثم عناصر `items`. يُقرأ `items` مرة واحدة. |
+| `zip(other, combiner)` | `combiner(left, right)` لكل زوج. الجانب الأطول يحدد الطول، والجانب الذي انتهى يعطي `null`. يُقرأ `other` مرة واحدة. |
+
+عنصر `null` يبقى. ووسيط `null` يرمي `NullPointerException`. ولضم أكثر من قائمتين اربط استدعاءات `zip` بعضها ببعض.
+
+## اقلب وأتمّ { #reverse-and-pad }
+
+تعطي `reverse` العناصر بترتيب معكوس. وتكبّر `pad` القائمة إلى حجم بقيمة معينة: الحجم الموجب يضيف في النهاية، والحجم السالب يضيف في البداية:
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> backwards = names.reverse(); // [Alan, Grace, Ada]
+    EnumerableList<String> atEnd = names.pad(5, "-");   // [Ada, Grace, Alan, -, -]
+    EnumerableList<String> atStart = names.pad(-5, "-"); // [-, -, Ada, Grace, Alan]
+    EnumerableList<String> copy = names.pad(2, "-");    // [Ada, Grace, Alan]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val backwards = names.reverse()  // [Alan, Grace, Ada]
+    val atEnd = names.pad(5, "-")    // [Ada, Grace, Alan, -, -]
+    val atStart = names.pad(-5, "-") // [-, -, Ada, Grace, Alan]
+    val copy = names.pad(2, "-")     // [Ada, Grace, Alan]
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `reverse()` | قائمة جديدة بالعناصر، من الأخير إلى الأول. |
+| `pad(size, value)` | قائمة فيها على الأقل عدد من العناصر يساوي القيمة المطلقة لـ `size`. الحجم الموجب يضيف `value` في النهاية، والسالب يضيفها في البداية. |
+
+عندما لا يكون `size`، دون إشارته، أكبر من القائمة، تعطي `pad` نسخة. و`value` قد تكون `null`. وحجم أكبر مما تتسع له قائمة، مثل `Integer.MIN_VALUE` أو `Integer.MAX_VALUE`، يرمي `IllegalArgumentException` برسالة مثل `pad size 2147483647 is too large`.
+
 ## الأخطاء { #errors }
 
 كلا الاستثناءين يرث `RuntimeException`:
@@ -386,6 +598,18 @@
     ```
 
 تسمّي المكتبة عمليات المجموعات `intersection` و`unique`، فتبقى `intersect` في Kotlin (وتعيد `Set`) و`distinct` (وتعيد `List`) تجيبان. ولاستدعاء نسخة مكتبة Kotlin القياسية من اسم مشترك استورده باسم آخر، مثل `import kotlin.collections.partition as kotlinPartition`، ثم استدعِ `list.kotlinPartition { }`. ويعيد هذا الاستدعاء `Pair` من Kotlin بقائمتين عاديتين.
+
+على مستقبِل من نوع `EnumerableList` يستدعي Kotlin أيضًا أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها: `filter` و`reject` و`map` و`flatMap` و`concat` و`reverse()` و`zip(other) { a, b -> ... }` و`pad` و`tap` و`applyWhen` و`applyUnless`. وتعيد هذه الدوال `EnumerableList` للقراءة فقط. واسم `applyWhen` بهذا الشكل لأن `when` كلمة محجوزة في Kotlin.
+
+- تعيد `reverse()` قائمة جديدة معكوسة وتترك المستقبِل كما كان. ولا تُستدعى `reverse()` في Kotlin التي تعمل في المكان.
+- تأخذ `zip` دالة lambda للدمج وتملأ الجانب الأقصر بـ `null`. ولا توجد صيغة `Pair`.
+- لا تُترجَم دالة lambda في `flatMap` تعيد `Sequence` على مستقبِل `EnumerableList`، لأن العضو يأخذ `Iterable`. ولاستعمال `flatMap` الخاصة بـ Kotlin استدعِها عبر عرض من نوع `List`. والنتيجة قائمة Kotlin عادية:
+
+```kotlin
+val names = EnumerableList.make("Ada", "Grace")
+val asList: List<String> = names
+val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
+```
 
 ## الخطوات التالية { #next-steps }
 

@@ -359,6 +359,237 @@ A `null` item, or a `null` result of `text`, is written as the text `null`. An e
 empty string and one item gives its own text. `join` uses the final glue as given, even when it is
 empty, so it adds no spaces or commas of its own. A `null` glue throws `NullPointerException`.
 
+## Filter and map
+
+`filter` keeps the items that pass a test and `reject` keeps the items that fail it. `map` turns
+every item into one value, and `flatMap` turns every item into an iterable and joins the results.
+Every result in this section is a new read-only list, except where a member says it returns the same list, and the original stays unchanged:
+
+=== "Java"
+
+    ```java
+    import java.util.Arrays;
+
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> withA = names.filter(n -> n.startsWith("A"));  // [Ada, Alan]
+    EnumerableList<String> withoutA = names.reject(n -> n.startsWith("A")); // [Grace]
+    EnumerableList<Integer> lengths = names.map(String::length);          // [3, 5, 4]
+    EnumerableList<String> words = EnumerableList.make("Ada Lovelace", "Alan Turing")
+            .flatMap(n -> Arrays.asList(n.split(" ")));
+    // [Ada, Lovelace, Alan, Turing]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val withA = names.filter { it.startsWith("A") }    // [Ada, Alan]
+    val withoutA = names.reject { it.startsWith("A") } // [Grace]
+    val lengths = names.map { it.length }              // [3, 5, 4]
+    val words = EnumerableList.make("Ada Lovelace", "Alan Turing")
+        .flatMap { it.split(" ") }
+    // [Ada, Lovelace, Alan, Turing]
+    ```
+
+| Method | Result |
+|---|---|
+| `filter(test)` | The items that pass `test`, in order. |
+| `reject(test)` | The items that fail `test`, in order. |
+| `map(mapper)` | The result of `mapper(item)` for every item, in order. It is the same as `pluck`. |
+| `flatMap(mapper)` | The items of every iterable that `mapper(item)` returns, in order. Each iterable is read once. |
+
+A `null` item goes to the test or function like any other. A `null` result of `map` stays in the
+list. A `null` iterable from `flatMap` throws `NullPointerException` with the message
+`flatMap result is null at index N`, where `N` is the zero-based index of the item.
+
+## Loop over items
+
+`each` runs an action on every item. `eachWhile` runs a test on the items and stops after the first
+one that returns `false`. `tap` hands the whole list to an action, and `pipe` hands it to a function
+and returns what the function returns. `each`, `eachWhile` and `tap` return the same list, not a
+copy:
+
+=== "Java"
+
+    ```java
+    import java.util.ArrayList;
+    import java.util.List;
+
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+    List<String> seen = new ArrayList<>();
+    List<Integer> sizes = new ArrayList<>();
+
+    names.each(n -> seen.add(n));              // seen is [Ada, Grace, Alan]
+
+    List<String> stopped = new ArrayList<>();
+    names.eachWhile(n -> {
+        stopped.add(n);
+        return !n.equals("Grace");
+    });                                        // stopped is [Ada, Grace]
+
+    EnumerableList<String> same = names.tap(l -> sizes.add(l.size())); // sizes is [3]
+    String path = names.pipe(l -> l.implode("/"));                     // "Ada/Grace/Alan"
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+    val seen = mutableListOf<String>()
+    val sizes = mutableListOf<Int>()
+
+    names.each { seen.add(it) }                // seen is [Ada, Grace, Alan]
+
+    val stopped = mutableListOf<String>()
+    names.eachWhile {
+        stopped.add(it)
+        it != "Grace"
+    }                                          // stopped is [Ada, Grace]
+
+    val same = names.tap { sizes.add(it.size) }  // sizes is [3]
+    val path = names.pipe { it.implode("/") }    // "Ada/Grace/Alan"
+    ```
+
+| Method | Result |
+|---|---|
+| `each(action)` | This list, after `action` ran on every item in order. |
+| `eachWhile(test)` | This list, after `test` ran on the items in order up to and including the first one that returns `false`. |
+| `tap(action)` | This list, after `action` received the list. |
+| `pipe(callback)` | What `callback` returns for this list, as it is, including `null`. |
+
+An exception that an action throws reaches the caller. `each` cannot stop early, so use `eachWhile`
+for that.
+
+## Run a step on a condition
+
+`applyWhen` runs a callback on the list when a condition is `true`, and `applyUnless` runs it when
+the condition is `false`. The condition is a plain `boolean`. When nothing runs, the same list comes
+back. A third argument gives the step to run on the other branch:
+
+=== "Java"
+
+    ```java
+    boolean onlyLong = true;
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> long1 = names.applyWhen(onlyLong, l -> l.filter(n -> n.length() > 3));
+    // [Grace]
+    EnumerableList<String> kept = names.applyWhen(!onlyLong, l -> l.filter(n -> n.length() > 3));
+    // [Ada, Grace, Alan], the same list
+    EnumerableList<String> either = names.applyWhen(
+            !onlyLong, l -> l.filter(n -> n.length() > 3), l -> l.reverse());
+    // [Alan, Grace, Ada]
+    EnumerableList<String> unless = names.applyUnless(onlyLong, l -> l.reverse());
+    // [Ada, Grace, Alan], the same list
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val onlyLong = true
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val long1 = names.applyWhen(onlyLong) { it.filter { n -> n.length > 3 } }
+    // [Grace]
+    val kept = names.applyWhen(!onlyLong) { it.filter { n -> n.length > 3 } }
+    // [Ada, Grace, Alan], the same list
+    val either = names.applyWhen(
+        !onlyLong, { it.filter { n -> n.length > 3 } }, { it.reverse() })
+    // [Alan, Grace, Ada]
+    val unless = names.applyUnless(onlyLong) { it.reverse() }
+    // [Ada, Grace, Alan], the same list
+    ```
+
+| Method | Result |
+|---|---|
+| `applyWhen(condition, callback)` | `callback(list)` when `condition` is `true`, otherwise the same list. |
+| `applyWhen(condition, callback, otherwise)` | `callback(list)` when `condition` is `true`, otherwise `otherwise(list)`. |
+| `applyUnless(condition, callback)` | `callback(list)` when `condition` is `false`, otherwise the same list. |
+| `applyUnless(condition, callback, otherwise)` | `callback(list)` when `condition` is `false`, otherwise `otherwise(list)`. |
+
+A callback must return a list. When the callback that runs returns `null`, the call throws
+`NullPointerException` with the message `applyWhen callback returned null` (`applyUnless callback
+returned null` for `applyUnless`), or `... otherwise returned null` for the second callback. For side
+effects, use `tap`. The callbacks are checked for `null` before the condition is read, so a
+`null` callback throws even on the branch that would not run.
+
+The name is `applyWhen`, not `when`, so Kotlin calls it without backticks.
+
+## Combine lists
+
+`concat` appends the items of any `Iterable` after the items of the list. `zip` pairs the list with
+another iterable and builds one result from each pair:
+
+=== "Java"
+
+    ```java
+    import java.util.Arrays;
+
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> more = names.concat(Arrays.asList("Edsger"));
+    // [Ada, Grace, Alan, Edsger]
+    EnumerableList<String> numbered = names.zip(Arrays.asList(1, 2), (n, i) -> n + ":" + i);
+    // [Ada:1, Grace:2, Alan:null]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val more = names.concat(listOf("Edsger"))
+    // [Ada, Grace, Alan, Edsger]
+    val numbered = names.zip(listOf(1, 2)) { n, i -> "$n:$i" }
+    // [Ada:1, Grace:2, Alan:null]
+    ```
+
+| Method | Result |
+|---|---|
+| `concat(items)` | The items of the list, then the items of `items`. `items` is read once. |
+| `zip(other, combiner)` | `combiner(left, right)` for every pair. The longer side decides the length, and the side that has run out gives `null`. `other` is read once. |
+
+A `null` item is kept. A `null` argument throws `NullPointerException`. To zip more than two lists,
+chain `zip` calls.
+
+## Reverse and pad
+
+`reverse` gives the items in the opposite order. `pad` grows the list to a size with a value: a
+positive size adds at the end and a negative size adds at the start:
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableList<String> backwards = names.reverse(); // [Alan, Grace, Ada]
+    EnumerableList<String> atEnd = names.pad(5, "-");   // [Ada, Grace, Alan, -, -]
+    EnumerableList<String> atStart = names.pad(-5, "-"); // [-, -, Ada, Grace, Alan]
+    EnumerableList<String> copy = names.pad(2, "-");    // [Ada, Grace, Alan]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val backwards = names.reverse()  // [Alan, Grace, Ada]
+    val atEnd = names.pad(5, "-")    // [Ada, Grace, Alan, -, -]
+    val atStart = names.pad(-5, "-") // [-, -, Ada, Grace, Alan]
+    val copy = names.pad(2, "-")     // [Ada, Grace, Alan]
+    ```
+
+| Method | Result |
+|---|---|
+| `reverse()` | A new list with the items, last to first. |
+| `pad(size, value)` | A list of at least the absolute value of `size` items. A positive `size` adds `value` at the end, a negative `size` adds it at the start. |
+
+When `size`, taken without its sign, is not larger than the list, `pad` gives a copy. `value` may be
+`null`. A size that is too large for a list, such as `Integer.MIN_VALUE` or `Integer.MAX_VALUE`,
+throws `IllegalArgumentException` with a message such as `pad size 2147483647 is too large`.
+
 ## Errors
 
 Both exceptions extend `RuntimeException`:
@@ -427,6 +658,24 @@ returns a `Set`) and `distinct` (which returns a `List`) still answer. To call t
 library version of a shared name, import it under another name, for example
 `import kotlin.collections.partition as kotlinPartition`, and call `list.kotlinPartition { }`. That
 call returns a Kotlin `Pair` of plain lists.
+
+On a receiver typed as `EnumerableList`, Kotlin also calls the library members, not its own
+functions of the same name: `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse()`,
+`zip(other) { a, b -> ... }`, `pad`, `tap`, `applyWhen` and `applyUnless`. They return a read-only
+`EnumerableList`. `applyWhen` is named so because `when` is a Kotlin keyword.
+
+- `reverse()` returns a new reversed list and leaves the receiver as it was. Kotlin's in-place
+  `reverse()` is not called.
+- `zip` takes a combining lambda and pads the shorter side with `null`. There is no `Pair` form.
+- A `flatMap` lambda that returns a `Sequence` does not compile on an `EnumerableList` receiver,
+  because the member takes an `Iterable`. To use Kotlin's own `flatMap`, call it through a
+  `List`-typed view. The result is a plain Kotlin list:
+
+```kotlin
+val names = EnumerableList.make("Ada", "Grace")
+val asList: List<String> = names
+val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
+```
 
 ## Next steps
 
