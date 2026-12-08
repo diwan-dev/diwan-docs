@@ -31,8 +31,8 @@
         },
         {
           "name": "0.x",
-          "title": "0.6.0",
-          "ref": "database-v0.6.0"
+          "title": "0.7.0",
+          "ref": "database/0.x"
         }
       ],
       "defaultVersion": "main"
@@ -48,6 +48,11 @@
           "name": "main",
           "title": "main",
           "ref": "main"
+        },
+        {
+          "name": "0.x",
+          "title": "0.1.0",
+          "ref": "collections/0.x"
         }
       ],
       "defaultVersion": "main"
@@ -63,6 +68,11 @@
           "name": "main",
           "title": "main",
           "ref": "main"
+        },
+        {
+          "name": "0.x",
+          "title": "0.1.0",
+          "ref": "contracts/0.x"
         }
       ],
       "defaultVersion": "main"
@@ -70,7 +80,7 @@
   ],
   "versioning": {
     "main": "The main branch: the docs of the latest release, updated between releases.",
-    "lines": "One entry per major version X, named 'X.x' in the URL and titled with the newest release in that line (X.y.z). Its ref is the release tag <package>-vX.y.z. When a newer release in the same line ships, the entry's title and ref move to it; older releases in the line are not listed.",
+    "lines": "One entry per major version X, named 'X.x' in the URL and titled with the newest release in that line (X.y.z). Its ref is the branch <package>/X.x, which points at the docs of that release. When a newer release in the same line ships, the branch moves to it and the entry's title changes; older releases in the line are not listed.",
     "url": "/open-source/diwan-{package}/docs/{version}/{page}, where {version} is 'main' or 'X.x'."
   }
 }

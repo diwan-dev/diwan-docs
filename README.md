@@ -39,8 +39,9 @@ version. The site reads it for the package and version dropdowns.
 When a package is released:
 
 1. Merge its `<package>/vX.Y` branch into `dev`, then `main`, and delete the branch.
-2. Tag `main` as `<package>-vX.Y.Z` (for example `database-v0.7.0`).
-3. In `docs.json`, point that package's `X.x` entry to the new tag and title (add a new entry for a
+2. Move the `<package>/X.x` branch to `main` (for example `database/0.x`; create it for a new major
+   line). The docs repository has no tags.
+3. In `docs.json`, set that package's `X.x` entry title to the new release (add a new entry for a
    new major line).
 
 ## Page URLs
