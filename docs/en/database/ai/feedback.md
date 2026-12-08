@@ -6,12 +6,12 @@ Docs and skills are written by hand and checked against the source, and they can
 
 | About | Where |
 |---|---|
-| This site: a wrong example, a missing page, a confusing sentence, a bad translation | GitHub Discussions or Issues on `aristonis/diwan-database-docs` |
-| A skill or the `AGENTS.md` rules: a rule that gave the agent wrong code, a missing pitfall | GitHub Issues on `aristonis/diwan-database` |
+| This site: a wrong example, a missing page, a confusing sentence, a bad translation | GitHub Discussions or Issues on `diwan-dev/diwan-docs` |
+| A skill or the `AGENTS.md` rules: a rule that gave the agent wrong code, a missing pitfall | GitHub Issues on `diwan-dev/diwan-database` |
 | A bug in the library | [Report an issue](report-issue.md) |
-| A security problem, in the library, a skill or this site | Privately, at https://github.com/aristonis/diwan-database/security/advisories/new. Never a public issue. |
+| A security problem, in the library, a skill or this site | Privately, at https://github.com/diwan-dev/diwan-database/security/advisories/new. Never a public issue. |
 
-The repositories github.com/aristonis/diwan-database and github.com/aristonis/diwan-database-docs are public.
+The repositories github.com/diwan-dev/diwan-database and github.com/diwan-dev/diwan-docs are public.
 
 ## What helps
 

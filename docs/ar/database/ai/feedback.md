@@ -6,12 +6,12 @@
 
 | بخصوص | أين |
 |---|---|
-| هذا الموقع: مثال خاطئ، صفحة ناقصة، جملة غامضة، ترجمة سيئة | GitHub Discussions أو Issues في `aristonis/diwan-database-docs` |
-| مهارة أو قواعد `AGENTS.md`: قاعدة أعطت الـ agent كودًا خاطئًا، أو مزلق ناقص | GitHub Issues في `aristonis/diwan-database` |
+| هذا الموقع: مثال خاطئ، صفحة ناقصة، جملة غامضة، ترجمة سيئة | GitHub Discussions أو Issues في `diwan-dev/diwan-docs` |
+| مهارة أو قواعد `AGENTS.md`: قاعدة أعطت الـ agent كودًا خاطئًا، أو مزلق ناقص | GitHub Issues في `diwan-dev/diwan-database` |
 | خلل في المكتبة | [الإبلاغ عن مشكلة](report-issue.md) |
-| مشكلة أمنية في المكتبة أو مهارة أو هذا الموقع | بسرية على https://github.com/aristonis/diwan-database/security/advisories/new. لا تفتح issue عامة أبدًا. |
+| مشكلة أمنية في المكتبة أو مهارة أو هذا الموقع | بسرية على https://github.com/diwan-dev/diwan-database/security/advisories/new. لا تفتح issue عامة أبدًا. |
 
-المستودعان github.com/aristonis/diwan-database وgithub.com/aristonis/diwan-database-docs عامّان.
+المستودعان github.com/diwan-dev/diwan-database وgithub.com/diwan-dev/diwan-docs عامّان.
 
 ## ما الذي يفيد { #what-helps }
 

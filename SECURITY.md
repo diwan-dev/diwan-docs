@@ -1,14 +1,15 @@
 # Security policy
 
-This repository holds the documentation site for Diwan Database.
+This repository holds the documentation site for every Diwan package.
 
 ## Reporting a vulnerability
 
 Report a security problem privately. Do not open a public issue, a public discussion or a pull
 request for it.
 
-- A problem in the library itself: use GitHub private vulnerability reporting at
-  <https://github.com/aristonis/diwan-database/security/advisories/new>.
+- A problem in a library: use GitHub private vulnerability reporting in that package's
+  repository, for example
+  <https://github.com/diwan-dev/diwan-database/security/advisories/new>.
 - A problem in this site (for example a script injection in a page or an unsafe example that
   teaches a vulnerable pattern): use the same channel and name the page.
 

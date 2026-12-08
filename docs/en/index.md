@@ -1,0 +1,25 @@
+# Diwan
+
+**Diwan** (ديوان) is an old name for a register, and for the office that kept it. Every operation
+was written into the diwan: what it was, when it was registered, its status and where it was now.
+An operation that was not in the diwan did not exist.
+
+Diwan libraries play that role in your app. Database work, collections and shared contracts go
+through Diwan, and each operation is logged, checked and has a status.
+
+## Packages
+
+| Package | What it is | Status |
+|---|---|---|
+| [Database](database/index.md) | A database layer for Java: connections, nested transactions, schema and query builders, migrations, models with relations. SQLite, PostgreSQL, Android. | 0.6.0 on Maven Central |
+| [Collections](collections/index.md) | Read-only sequences that turn into plain JDK collections. | in progress |
+| [Contracts](contracts/index.md) | Shared interfaces the Diwan libraries implement and accept. | in progress |
+
+All Java packages use the groupId `org.aristonis`, need Java 17 or later and have no runtime
+dependency.
+
+## Source
+
+Each package lives in its own repository in the
+[diwan-dev](https://github.com/diwan-dev) organization. Diwan is a project of
+[Aristonis](https://aristonis.org).

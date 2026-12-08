@@ -1,10 +1,10 @@
 # Report an issue
 
-File a library bug at https://github.com/aristonis/diwan-database/issues.
+File a library bug at https://github.com/diwan-dev/diwan-database/issues.
 
 ## Security problems
 
-A security problem is not filed as a public issue. Report it privately at https://github.com/aristonis/diwan-database/security/advisories/new (GitHub private vulnerability reporting), with the same details as below. Never use `gh issue create` for it, and an agent must not either.
+A security problem is not filed as a public issue. Report it privately at https://github.com/diwan-dev/diwan-database/security/advisories/new (GitHub private vulnerability reporting), with the same details as below. Never use `gh issue create` for it, and an agent must not either.
 
 ## Before you file
 
@@ -42,7 +42,7 @@ The full error matters. A top-line message alone often hides the database error 
 Write the report to a file, then:
 
 ```bash
-gh issue create --repo aristonis/diwan-database \
+gh issue create --repo diwan-dev/diwan-database \
   --title "paginate returns the wrong total with a group by" \
   --body-file issue.md
 ```

@@ -1,8 +1,8 @@
 # Releases
 
 The full list of changes in each version is in the
-[changelog](https://github.com/aristonis/diwan-database/blob/main/CHANGELOG.md). Each tagged version
-also has a page on [GitHub Releases](https://github.com/aristonis/diwan-database/releases), with the
+[changelog](https://github.com/diwan-dev/diwan-database/blob/main/CHANGELOG.md). Each tagged version
+also has a page on [GitHub Releases](https://github.com/diwan-dev/diwan-database/releases), with the
 same notes and the release files.
 
 ## 0.6.0 (2026-12-07)

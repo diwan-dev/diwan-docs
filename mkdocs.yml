@@ -1,9 +1,9 @@
-site_name: Diwan Database
-site_description: Diwan Database is a Java database layer with a query builder, schema builder, migrations and models for SQLite, PostgreSQL and Android.
+site_name: Diwan
+site_description: "Diwan is a family of Java libraries for your app: a database layer, collections and shared contracts."
 # Set this to your documentation site's public URL once it is live.
 site_url: https://aristonis.org/open-source/diwan-database/docs/main/home
-repo_url: https://github.com/aristonis/diwan-database
-repo_name: aristonis/diwan-database
+repo_url: https://github.com/diwan-dev
+repo_name: diwan-dev
 
 theme:
   name: material
@@ -23,6 +23,7 @@ theme:
         icon: material/brightness-4
         name: Switch to light mode
   features:
+    - navigation.tabs
     - navigation.sections
     - navigation.expand
     - navigation.indexes
@@ -36,36 +37,42 @@ theme:
     repo: fontawesome/brands/github
 
 # Explicit nav — paths are language-agnostic; the i18n plugin resolves each
-# entry to docs/en/... or docs/ar/... per the active locale.
+# entry to docs/en/... or docs/ar/... per the active locale. One section per package.
 nav:
   - Home: index.md
-  - Getting started: getting-started.md
-  - Guides:
-      - Connections and transactions: connections.md
-      - Configuration: configuration.md
-      - Query builder: query-builder.md
-      - Schema builder: schema.md
-      - Migrations: migrations.md
-      - Models: models.md
-      - Factories: factories.md
-      - Factory relations: factory-relations.md
-      - Relations: relations.md
-      - Testing: testing.md
-      - Android: android.md
-  - Glossary: glossary.md
-  - AI agents:
-      - AI agents overview: ai/index.md
-      - Agent rules file: ai/agent.md
-      - Skills: ai/skills.md
-      - Rules: ai/rules.md
-      - Feedback: ai/feedback.md
-      - Report an issue: ai/report-issue.md
-  - Design choices: differences.md
-  - Errors and exceptions: errors.md
-  - API reference: api-reference.md
-  - Upgrade guide: upgrade.md
-  - Releases: releases.md
-  - Roadmap: roadmap.md
+  - Database:
+      - database/index.md
+      - Getting started: database/getting-started.md
+      - Guides:
+          - Connections and transactions: database/connections.md
+          - Configuration: database/configuration.md
+          - Query builder: database/query-builder.md
+          - Schema builder: database/schema.md
+          - Migrations: database/migrations.md
+          - Models: database/models.md
+          - Factories: database/factories.md
+          - Factory relations: database/factory-relations.md
+          - Relations: database/relations.md
+          - Testing: database/testing.md
+          - Android: database/android.md
+      - Glossary: database/glossary.md
+      - AI agents:
+          - AI agents overview: database/ai/index.md
+          - Agent rules file: database/ai/agent.md
+          - Skills: database/ai/skills.md
+          - Rules: database/ai/rules.md
+          - Feedback: database/ai/feedback.md
+          - Report an issue: database/ai/report-issue.md
+      - Design choices: database/differences.md
+      - Errors and exceptions: database/errors.md
+      - API reference: database/api-reference.md
+      - Upgrade guide: database/upgrade.md
+      - Releases: database/releases.md
+      - Roadmap: database/roadmap.md
+  - Collections:
+      - collections/index.md
+  - Contracts:
+      - contracts/index.md
 
 extra_css:
   - stylesheets/brand.css
@@ -86,9 +93,12 @@ plugins:
         - name: العربية
           locale: ar
           build: true
-          site_description: Diwan Database هي طبقة قواعد بيانات لـ Java فيها query builder وschema builder وmigrations وmodels لقواعد SQLite وPostgreSQL ولـ Android.
+          site_description: "Diwan مجموعة مكتبات Java لتطبيقك: طبقة قواعد بيانات ومجموعات (collections) وعقود مشتركة (contracts)."
           nav_translations:
             Home: "الرئيسية"
+            Database: "قاعدة البيانات (Database)"
+            Collections: "المجموعات (Collections)"
+            Contracts: "العقود (Contracts)"
             Getting started: "البدء"
             Guides: "الأدلة"
             Connections and transactions: "الاتصالات والمعاملات"
@@ -127,7 +137,7 @@ extra:
   generator: false
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/aristonis/diwan-database
+      link: https://github.com/diwan-dev
     - icon: fontawesome/solid/box
       link: https://central.sonatype.com/artifact/org.aristonis/diwan-database
 

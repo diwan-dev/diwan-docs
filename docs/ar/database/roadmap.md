@@ -1,7 +1,7 @@
 # خارطة الطريق
 
 ما هو مخطط بعد 0.6.0. قد يتغير الترتيب والنطاق، وأي بند يطلبه مستخدم يتقدم في القائمة. لطلب بند، افتح
-[طلب ميزة](https://github.com/aristonis/diwan-database/issues/new/choose).
+[طلب ميزة](https://github.com/diwan-dev/diwan-database/issues/new/choose).
 
 ## الإصدارات { #versions }
 

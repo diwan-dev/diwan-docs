@@ -1,10 +1,10 @@
 # الإبلاغ عن مشكلة
 
-بلّغ عن خلل في المكتبة على https://github.com/aristonis/diwan-database/issues.
+بلّغ عن خلل في المكتبة على https://github.com/diwan-dev/diwan-database/issues.
 
 ## المشكلات الأمنية { #security-problems }
 
-المشكلة الأمنية لا تُقدَّم كـ issue عامة. بلّغ عنها بسرية على https://github.com/aristonis/diwan-database/security/advisories/new (الإبلاغ الخاص عن الثغرات في GitHub)، بالتفاصيل نفسها أدناه. لا تستعمل `gh issue create` لها أبدًا، ولا يجوز للـ agent ذلك.
+المشكلة الأمنية لا تُقدَّم كـ issue عامة. بلّغ عنها بسرية على https://github.com/diwan-dev/diwan-database/security/advisories/new (الإبلاغ الخاص عن الثغرات في GitHub)، بالتفاصيل نفسها أدناه. لا تستعمل `gh issue create` لها أبدًا، ولا يجوز للـ agent ذلك.
 
 ## قبل أن تبلّغ { #before-you-file }
 
@@ -42,7 +42,7 @@
 اكتب البلاغ في ملف ثم:
 
 ```bash
-gh issue create --repo aristonis/diwan-database \
+gh issue create --repo diwan-dev/diwan-database \
   --title "paginate returns the wrong total with a group by" \
   --body-file issue.md
 ```

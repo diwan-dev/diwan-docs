@@ -48,7 +48,7 @@ Diwan Database هي طبقة قواعد بيانات لـ Java: باني است�
 
 ## الأمان { #security }
 
-بلّغ عن الثغرات بسرية عبر [الإبلاغ الخاص عن الثغرات في GitHub](https://github.com/aristonis/diwan-database/security/advisories/new). لا تفتح أبدًا issue عامة بخصوصها.
+بلّغ عن الثغرات بسرية عبر [الإبلاغ الخاص عن الثغرات في GitHub](https://github.com/diwan-dev/diwan-database/security/advisories/new). لا تفتح أبدًا issue عامة بخصوصها.
 
 ## إلى أين تذهب بعد ذلك { #where-to-go-next }
 

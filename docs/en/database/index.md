@@ -48,7 +48,7 @@ Diwan ships an agent rules file and skills in the `ai/` folder of the code repos
 
 ## Security
 
-Report a vulnerability privately, through [GitHub private vulnerability reporting](https://github.com/aristonis/diwan-database/security/advisories/new). Never open a public issue for it.
+Report a vulnerability privately, through [GitHub private vulnerability reporting](https://github.com/diwan-dev/diwan-database/security/advisories/new). Never open a public issue for it.
 
 ## Where to go next
 

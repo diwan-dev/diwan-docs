@@ -1,8 +1,8 @@
 # الإصدارات
 
 القائمة الكاملة لتغييرات كل إصدار موجودة في
-[سجل التغييرات](https://github.com/aristonis/diwan-database/blob/main/CHANGELOG.md). ولكل إصدار موسوم
-صفحة على [GitHub Releases](https://github.com/aristonis/diwan-database/releases) فيها الملاحظات نفسها
+[سجل التغييرات](https://github.com/diwan-dev/diwan-database/blob/main/CHANGELOG.md). ولكل إصدار موسوم
+صفحة على [GitHub Releases](https://github.com/diwan-dev/diwan-database/releases) فيها الملاحظات نفسها
 وملفات الإصدار.
 
 ## 0.6.0 (2026-12-07) { #060-2026-12-07 }
