@@ -19,7 +19,6 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 
 | Rule | Why | Read |
 |---|---|---|
-| Import from `org.aristonis.diwan.collection.internal`. | It is not public API. The module exports it only to the Diwan database modules, and it can change in any release. | [Getting started](../getting-started.md#modules) |
 | Cast an `EnumerableList` to a writable list, or wrap it to write through. | It does not accept writes. | [Lists](../lists.md#read-it) |
 | Override a change method in an `AbstractEnumerableList` subclass. | They are `final`, so a subclass cannot make the list writable. | [Custom lists](../custom-lists.md#abstractenumerablelist) |
 | Rely on a `null` item coming back inside an `Optional`. | An `Optional` cannot hold `null`, so the result is empty. `firstOrFail` and `sole` return the item as `null`. | [Lists](../lists.md#find-items) |

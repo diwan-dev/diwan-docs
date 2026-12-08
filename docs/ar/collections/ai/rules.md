@@ -19,7 +19,6 @@
 
 | القاعدة | السبب | اقرأ |
 |---|---|---|
-| لا تستورد من `org.aristonis.diwan.collection.internal`. | ليست واجهة عامة. تصدّرها الوحدة لوحدات Diwan database فقط، وقد تتغير في أي إصدار. | [البدء](../getting-started.md#modules) |
 | لا تحوّل `EnumerableList` إلى قائمة قابلة للكتابة، ولا تغلّفها لتكتب عبرها. | لا تقبل الكتابة. | [القوائم](../lists.md#read-it) |
 | لا تُعِد تعريف دالة تغيير في صنف فرعي من `AbstractEnumerableList`. | هي `final`، فلا يستطيع الصنف الفرعي جعل القائمة قابلة للكتابة. | [قوائم مخصّصة](../custom-lists.md#abstractenumerablelist) |
 | لا تعتمد على عودة عنصر `null` داخل `Optional`. | لا يستطيع `Optional` أن يحمل `null`، فتكون النتيجة فارغة. أما `firstOrFail` و`sole` فتعيدان العنصر `null`. | [القوائم](../lists.md#find-items) |
