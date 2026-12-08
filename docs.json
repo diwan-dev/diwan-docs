@@ -71,7 +71,7 @@
         },
         {
           "name": "0.x",
-          "title": "0.1.0",
+          "title": "0.2.0",
           "ref": "contracts/0.x"
         }
       ],
