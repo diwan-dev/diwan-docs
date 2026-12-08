@@ -153,6 +153,212 @@ An `Optional` cannot hold `null`, so an `Optional` lookup whose item is `null` r
 `Optional`. `firstOrFail` and `sole` return a `null` item as it is. Use them, or read the item by
 index, when the list may hold `null`.
 
+## Sort
+
+`sortBy` orders the list by a key, smallest first. `sortUsing` takes a `Comparator` when you need a
+descending, multi-key or null-aware order:
+
+=== "Java"
+
+    ```java
+    import java.util.Comparator;
+    import org.aristonis.diwan.collection.SortDirection;
+
+    EnumerableList<String> words = EnumerableList.make("pear", "fig", "apple", "kiwi");
+
+    EnumerableList<String> byLength = words.sortBy(String::length);
+    // [fig, pear, kiwi, apple]
+    EnumerableList<String> longestFirst = words.sortBy(String::length, SortDirection.DESC);
+    // [apple, pear, kiwi, fig]
+    EnumerableList<String> lengthThenName = words.sortUsing(
+            Comparator.comparing(String::length).thenComparing(Comparator.naturalOrder()));
+    // [fig, kiwi, pear, apple]
+    EnumerableList<String> longestThenName = words.sortUsing(
+            Comparator.comparing(String::length).reversed().thenComparing(Comparator.naturalOrder()));
+    // [apple, kiwi, pear, fig]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.SortDirection
+
+    val words = EnumerableList.make("pear", "fig", "apple", "kiwi")
+
+    val byLength = words.sortBy { it.length }
+    // [fig, pear, kiwi, apple]
+    val longestFirst = words.sortBy({ it.length }, SortDirection.DESC)
+    // [apple, pear, kiwi, fig]
+    val lengthThenName = words.sortUsing(compareBy<String>({ it.length }, { it }))
+    // [fig, kiwi, pear, apple]
+    val longestThenName = words.sortUsing(compareByDescending<String> { it.length }.thenBy { it })
+    // [apple, kiwi, pear, fig]
+    ```
+
+| Method | Result |
+|---|---|
+| `sortBy(key)` | A new list in ascending key order. The key type must be `Comparable`. |
+| `sortBy(key, direction)` | A new list in the key order of `direction`, `SortDirection.ASC` or `SortDirection.DESC`. |
+| `sortUsing(comparator)` | A new list in the order of `comparator`. |
+
+The sort is stable: items with equal keys keep their order, also with `SortDirection.DESC`. `sortBy`
+computes the key once per item. If the key is `null` for an item, `sortBy` throws
+`NullPointerException` and the message names the index of that item. To sort `null` items, pass a
+comparator such as `Comparator.nullsFirst(Comparator.naturalOrder())` to `sortUsing`; the comparator
+decides where `null` goes.
+
+Every method in this and the next sections returns a new read-only list and leaves the original
+unchanged. On a subtype of `EnumerableList`, the result is a plain `EnumerableList` and keeps none of
+the subtype's extra members.
+
+## Remove and find repeats
+
+Two items are the same when `equals` and `hashCode` agree, so the `Integer` `1` and the `Long` `1`
+differ, and a `null` item counts as one value:
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> words = EnumerableList.make("pear", "fig", "kiwi", "plum");
+
+    EnumerableList<String> uniqueLengths = words.unique(String::length); // [pear, fig]
+    EnumerableList<Integer> repeats = words.duplicates(String::length);  // [4, 4]
+    EnumerableList<Integer> once = EnumerableList.make(1, 2, 2, 3, 2).unique();    // [1, 2, 3]
+    EnumerableList<Integer> again = EnumerableList.make(1, 2, 2, 3, 2).duplicates(); // [2, 2]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val words = EnumerableList.make("pear", "fig", "kiwi", "plum")
+
+    val uniqueLengths = words.unique { it.length }  // [pear, fig]
+    val repeats = words.duplicates { it.length }    // [4, 4]
+    val once = EnumerableList.make(1, 2, 2, 3, 2).unique()      // [1, 2, 3]
+    val again = EnumerableList.make(1, 2, 2, 3, 2).duplicates() // [2, 2]
+    ```
+
+| Method | Result |
+|---|---|
+| `unique()` | Each item once, at the place of its first occurrence. |
+| `unique(key)` | The first item for each distinct key. The result holds the original items. |
+| `duplicates()` | Every occurrence after the first of an item, in order. |
+| `duplicates(key)` | The mapped values of every occurrence after the first. The result holds the keys, not the items. |
+
+## Compare with another list
+
+`diff` keeps the items that are not in another collection. `intersection` keeps the items that are.
+Both take any `Iterable`, keep the order and the repeats of the list, and match with `equals` and
+`hashCode`:
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+
+    EnumerableList<Integer> left = EnumerableList.make(1, 2, 2, 3, 4).diff(List.of(2, 4));
+    // [1, 3]
+    EnumerableList<String> both = EnumerableList.make("a", "b", "b", "c")
+            .intersection(List.of("b", "c", "d"));
+    // [b, b, c]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val left = EnumerableList.make(1, 2, 2, 3, 4).diff(listOf(2, 4))
+    // [1, 3]
+    val both = EnumerableList.make("a", "b", "b", "c")
+        .intersection(listOf("b", "c", "d"))
+    // [b, b, c]
+    ```
+
+The argument is walked once. A `null` in it matches `null` items. `null` as the argument throws
+`NullPointerException`.
+
+## Split
+
+`partition` splits the list by a test into the items that pass and the items that fail. Both parts
+keep the original order and both always exist, even when one is empty:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.collection.Partition;
+
+    Partition<Integer> parts = EnumerableList.range(1, 6).partition(i -> i % 2 == 0);
+
+    EnumerableList<Integer> passed = parts.passed(); // [2, 4, 6]
+    EnumerableList<Integer> failed = parts.failed(); // [1, 3, 5]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.Partition
+
+    val parts: Partition<Int> = EnumerableList.range(1, 6).partition { it % 2 == 0 }
+
+    val passed = parts.passed() // [2, 4, 6]
+    val failed = parts.failed() // [1, 3, 5]
+    ```
+
+`Partition` has two members, `passed()` and `failed()`. The test is called once per item.
+
+## Take one property
+
+`pluck` reads one value from every item and keeps the results in order. A `null` result stays in the
+list:
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> lengths = EnumerableList.make("Ada", "Grace", "Alan").pluck(String::length);
+    // [3, 5, 4]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val lengths = EnumerableList.make("Ada", "Grace", "Alan").pluck { it.length }
+    // [3, 5, 4]
+    ```
+
+## Join into text
+
+`implode` writes every item as text with one glue between neighbours. `join` uses a different glue
+before the last item:
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    String all = names.implode(", ");                        // "Ada, Grace, Alan"
+    String initials = names.implode(n -> n.substring(0, 1), ""); // "AGA"
+    String sentence = names.join(", ", " and ");             // "Ada, Grace and Alan"
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val names = EnumerableList.make("Ada", "Grace", "Alan")
+
+    val all = names.implode(", ")                           // "Ada, Grace, Alan"
+    val initials = names.implode({ it.substring(0, 1) }, "") // "AGA"
+    val sentence = names.join(", ", " and ")                // "Ada, Grace and Alan"
+    ```
+
+| Method | Result |
+|---|---|
+| `implode(glue)` | The text of every item, joined with `glue`. |
+| `implode(text, glue)` | The text that `text` gives for every item, joined with `glue`. |
+| `join(glue, finalGlue)` | Like `implode(glue)`, but `finalGlue` goes before the last item. |
+
+A `null` item, or a `null` result of `text`, is written as the text `null`. An empty list gives an
+empty string and one item gives its own text. `join` uses the final glue as given, even when it is
+empty, so it adds no spaces or commas of its own. A `null` glue throws `NullPointerException`.
+
 ## Errors
 
 Both exceptions extend `RuntimeException`:
@@ -196,6 +402,31 @@ The Kotlin standard library functions with other names stay available and do not
 `findLast { }`. `first()` on an empty list throws `NoSuchElementException`, not
 `ItemNotFoundException`. Use `firstOrFail`, `sole`, `findFirst` and `lastWhere` for the library
 behavior. The library lookups return `Optional`, not a nullable value.
+
+`sortBy` and `partition` share a name with a Kotlin function, and the library member answers. `sortBy`
+returns a sorted `EnumerableList` and does not sort in place. `partition` returns a `Partition`, which
+destructures with `component1()` and `component2()`:
+
+=== "Java"
+
+    ```java
+    Partition<Integer> parts = EnumerableList.range(1, 6).partition(i -> i % 2 == 0);
+    EnumerableList<Integer> even = parts.passed();
+    EnumerableList<Integer> odd = parts.failed();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val (even, odd) = EnumerableList.range(1, 6).partition { it % 2 == 0 }
+    // even is [2, 4, 6], odd is [1, 3, 5]
+    ```
+
+The library names the set operations `intersection` and `unique`, so Kotlin's `intersect` (which
+returns a `Set`) and `distinct` (which returns a `List`) still answer. To call the Kotlin standard
+library version of a shared name, import it under another name, for example
+`import kotlin.collections.partition as kotlinPartition`, and call `list.kotlinPartition { }`. That
+call returns a Kotlin `Pair` of plain lists.
 
 ## Next steps
 
