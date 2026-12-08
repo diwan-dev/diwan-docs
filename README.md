@@ -43,6 +43,23 @@ When a package is released:
 3. In `docs.json`, point that package's `X.x` entry to the new tag and title (add a new entry for a
    new major line).
 
+## Page URLs
+
+The site builds each page URL from its English nav title in `mkdocs.yml`, not from the file name:
+`Query builder: database/query-builder.md` becomes
+`/open-source/diwan-database/docs/main/query-builder`. Renaming a title changes the URL, and the old
+URL returns 404: the site has no redirects, so links in READMEs, agent files, skills, published
+Javadoc and search engines break. Keep titles stable; change one only when you accept the new URL.
+Arabic labels in `nav_translations` are display only and safe to change.
+
+| Change | URL breaks? |
+|---|---|
+| Rename the English nav title | Yes |
+| Rename the `.md` file (and update the nav path) | No |
+| Edit the Arabic title in `nav_translations` | No |
+| Move a page to another section | No (sections are flattened) |
+| Edit the page content or its H1 | No |
+
 ## Local preview
 
 ```bash
