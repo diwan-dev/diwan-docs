@@ -41,7 +41,7 @@ nav:
   - Home: index.md
   - AI agents: ai/index.md
   - Database:
-      - database/index.md
+      - Home: database/index.md
       - Getting started: database/getting-started.md
       - Guides:
           - Connections and transactions: database/connections.md
@@ -70,7 +70,7 @@ nav:
       - Releases: database/releases.md
       - Roadmap: database/roadmap.md
   - Collections:
-      - collections/index.md
+      - Home: collections/index.md
       - Getting started: collections/getting-started.md
       - Lists: collections/lists.md
       - Custom lists: collections/custom-lists.md
@@ -82,7 +82,7 @@ nav:
           - Feedback: collections/ai/feedback.md
           - Report an issue: collections/ai/report-issue.md
   - Contracts:
-      - contracts/index.md
+      - Home: contracts/index.md
       - Getting started: contracts/getting-started.md
       - Arrayable: contracts/arrayable.md
       - AI agents:
