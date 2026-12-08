@@ -72,6 +72,16 @@ nav:
       - Roadmap: database/roadmap.md
   - Collections:
       - collections/index.md
+      - Getting started: collections/getting-started.md
+      - Lists: collections/lists.md
+      - Custom lists: collections/custom-lists.md
+      - AI agents:
+          - AI agents overview: collections/ai/index.md
+          - Agent rules file: collections/ai/agent.md
+          - Skills: collections/ai/skills.md
+          - Rules: collections/ai/rules.md
+          - Feedback: collections/ai/feedback.md
+          - Report an issue: collections/ai/report-issue.md
   - Contracts:
       - contracts/index.md
       - Getting started: contracts/getting-started.md
@@ -112,6 +122,8 @@ plugins:
             Database: "قاعدة البيانات (Database)"
             Collections: "المجموعات (Collections)"
             Contracts: "العقود (Contracts)"
+            Lists: "القوائم (Lists)"
+            Custom lists: "قوائم مخصّصة"
             Getting started: "البدء"
             Guides: "الأدلة"
             Connections and transactions: "الاتصالات والمعاملات"

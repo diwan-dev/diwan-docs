@@ -15,7 +15,7 @@
 | الحزمة | المستودع | المهارات | التفاصيل |
 |---|---|---|---|
 | Database | [diwan-database](https://github.com/diwan-dev/diwan-database) | `diwan-usage`، `diwan-query-builder`، `diwan-migrations`، `diwan-models-relations`، `diwan-android`، `diwan-report-issue` | [وكلاء الذكاء الاصطناعي](../database/ai/index.md) |
-| Collections | [diwan-collections](https://github.com/diwan-dev/diwan-collections) | `diwan-collections-usage`، `diwan-collections-report-issue` | [Collections](../collections/index.md) |
+| Collections | [diwan-collections](https://github.com/diwan-dev/diwan-collections) | `diwan-collections-usage`، `diwan-collections-report-issue` | [وكلاء الذكاء الاصطناعي](../collections/ai/index.md) |
 | Contracts | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) | `diwan-contracts-usage`، `diwan-contracts-report-issue` | [وكلاء الذكاء الاصطناعي](../contracts/ai/index.md) |
 
 لا يتكرر اسم مهارة بين الحزم، فتستطيع مهارات كل الحزم أن تجتمع في مجلد مهارات واحد.
