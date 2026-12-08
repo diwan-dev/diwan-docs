@@ -30,8 +30,9 @@ Before 1.0, each package keeps one set of docs for its 0.x line.
 
 ## Versions and links
 
-Pages are published at `/diwan/{lang}{package}/{version}/{page}`. `{version}` is `main` or one entry
-per major line, `X.x`, titled with the newest release in that line (for example `0.x` shows `0.6.0`).
+Pages are published at `/open-source/diwan-{package}/docs/{version}/{page}`. `{version}` is `main`
+or one entry per major line, `X.x`, titled with the newest release in that line (for example `0.x`
+shows `0.6.0`).
 `docs.json` lists the packages, each package's default page and versions, and the git ref behind each
 version. The site reads it for the package and version dropdowns.
 

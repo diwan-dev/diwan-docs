@@ -2,7 +2,7 @@
 
 The pages live in docs/<lang>/<package>/ with no version folder, because one branch holds one
 version. This hook moves them in the built site to <package>/main/ (the version the branch
-builds), so the local preview uses the same links as the published site: /diwan/<package>/<version>/.
+builds), so the local preview keeps one folder per package and version, as the published site does.
 It also copies docs.json into the site root, where the package and version switcher reads it.
 """
 import json

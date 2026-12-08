@@ -1,23 +1,20 @@
 {
   "name": "Diwan",
-  "base": "/diwan/",
-  "url": "/diwan/{lang}{package}/{version}/{page}",
+  "url": "/open-source/diwan-{package}/docs/{version}/{page}",
   "languages": [
     {
       "code": "en",
       "title": "English",
-      "prefix": "",
       "default": true
     },
     {
       "code": "ar",
-      "title": "العربية",
-      "prefix": "ar/"
+      "title": "العربية"
     }
   ],
   "home": {
     "source": "docs/{lang}/index.md",
-    "url": "/diwan/{lang}"
+    "url": "/open-source/diwan"
   },
   "packages": [
     {
@@ -74,6 +71,6 @@
   "versioning": {
     "main": "The main branch: the docs of the latest release, updated between releases.",
     "lines": "One entry per major version X, named 'X.x' in the URL and titled with the newest release in that line (X.y.z). Its ref is the release tag <package>-vX.y.z. When a newer release in the same line ships, the entry's title and ref move to it; older releases in the line are not listed.",
-    "url": "/diwan/{lang}{package}/{version}/{page}, where {version} is 'main' or 'X.x'."
+    "url": "/open-source/diwan-{package}/docs/{version}/{page}, where {version} is 'main' or 'X.x'."
   }
 }
