@@ -11,7 +11,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Use `findFirst`, `findLast` and `lastWhere` when no match is a normal result; use `firstOrFail` or `sole` when it is an error. | The first group returns an empty `Optional`; the second throws. | [Lists](../lists.md#find-items) |
 | Catch `ItemNotFoundException` and `MultipleItemsFoundException`. | Both are unchecked, so the compiler does not remind you. `getCount()` says how many items `sole` found. | [Lists](../lists.md#errors) |
 | Pass a non-null test or function. | A `null` one throws `NullPointerException`. | [Lists](../lists.md#find-items) |
-| In Kotlin, use `firstOrFail`, `sole`, `findFirst` and `lastWhere`. | Kotlin's `first()`, `last()` and `single()` are standard library functions: they throw `NoSuchElementException`, not the library exceptions. | [Lists](../lists.md#from-kotlin) |
+| In Kotlin, use `firstOrFail`, `sole`, `findFirst` and `lastWhere`. | Kotlin's `first()`, `last()` and `single()` are standard library functions: on an empty list they throw `NoSuchElementException`, not the library exceptions. | [Lists](../lists.md#from-kotlin) |
 | Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant time. | Code that sees `RandomAccess` reads the list by index in loops. | [Custom lists](../custom-lists.md#abstractenumerablelist) |
 | Import only from `org.aristonis.diwan.collection`. | It is the only package the module exports to your code. | [Getting started](../getting-started.md#modules) |
 

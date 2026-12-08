@@ -48,8 +48,8 @@ Always:
   than one; `getCount()` gives how many). Both are unchecked and in the public package.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`.
 - In Kotlin, use the library names `firstOrFail`, `sole`, `findFirst` and `lastWhere`. Kotlin's
-  `first()`, `last()` and `single()` are stdlib extensions: they throw `NoSuchElementException`, not
-  the library exceptions.
+  `first()`, `last()` and `single()` are stdlib extensions: on an empty list they throw
+  `NoSuchElementException`, not the library exceptions.
 - Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant
   time.
 - Import only from `org.aristonis.diwan.collection`.

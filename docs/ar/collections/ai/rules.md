@@ -11,7 +11,7 @@
 | استعمل `findFirst` و`findLast` و`lastWhere` حين يكون غياب التطابق نتيجة عادية، و`firstOrFail` أو `sole` حين يكون خطأ. | المجموعة الأولى تعيد `Optional` فارغًا، والثانية ترمي استثناء. | [القوائم](../lists.md#find-items) |
 | التقط `ItemNotFoundException` و`MultipleItemsFoundException`. | كلاهما غير مفحوص (unchecked)، فلا يذكّرك المترجم بهما. وتقول `getCount()` كم عنصرًا وجدت `sole`. | [القوائم](../lists.md#errors) |
 | مرّر اختبارًا أو دالة غير `null`. | تمرير `null` يرمي `NullPointerException`. | [القوائم](../lists.md#find-items) |
-| في Kotlin استعمل `firstOrFail` و`sole` و`findFirst` و`lastWhere`. | `first()` و`last()` و`single()` دوال من مكتبة Kotlin القياسية: ترمي `NoSuchElementException` لا استثناءات المكتبة. | [القوائم](../lists.md#from-kotlin) |
+| في Kotlin استعمل `firstOrFail` و`sole` و`findFirst` و`lastWhere`. | `first()` و`last()` و`single()` دوال من مكتبة Kotlin القياسية: ترمي على قائمة فارغة `NoSuchElementException` لا استثناءات المكتبة. | [القوائم](../lists.md#from-kotlin) |
 | صرّح بـ `RandomAccess` في صنف فرعي من `AbstractEnumerableList` فقط حين تعمل `get` في زمن ثابت. | الكود الذي يرى `RandomAccess` يقرأ القائمة بالموضع داخل الحلقات. | [قوائم مخصّصة](../custom-lists.md#abstractenumerablelist) |
 | استورد من `org.aristonis.diwan.collection` فقط. | هي الحزمة الوحيدة التي تصدّرها الوحدة إلى كودك. | [البدء](../getting-started.md#modules) |
 
