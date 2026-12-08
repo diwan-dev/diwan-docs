@@ -11,6 +11,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | الوحدة (artifact) | أضفها حين | أهم الأصناف |
 |---|---|---|
 | `diwan-database` | دائمًا | `Connection` و`TransactionScope` و`Migrator` و`Migration` و`Schema` و`Blueprint` و`QueryFactory` و`Builder` و`QueryCursor` و`DatabaseManager` |
+| `diwan-collections` | دائمًا، يجلبه `diwan-database` | `Enumerable` و`EnumerableList` و`AbstractEnumerableList` |
 | `diwan-database-sqlite` | تستعمل SQLite أو Android | `SQLiteSchema.of(db)` و`SQLiteQuery.of(db)` |
 | `diwan-database-pgsql` | تستعمل PostgreSQL | `PostgresSchema.of(db)` و`PostgresQuery.of(db)` و`PostgresMigrationLock` |
 | `diwan-database-android` | تعمل على Android | `AndroidSqliteDriver` و`AndroidConnector` |

@@ -13,6 +13,7 @@ All modules use the group `org.aristonis` and the version `0.5.0`. The packages 
 | Module (artifact) | Add it when | Main entry classes |
 |---|---|---|
 | `diwan-database` | always | `Connection`, `TransactionScope`, `Migrator`, `Migration`, `Schema`, `Blueprint`, `QueryFactory`, `Builder`, `QueryCursor`, `DatabaseManager` |
+| `diwan-collections` | always, brought in by `diwan-database` | `Enumerable`, `EnumerableList`, `AbstractEnumerableList` |
 | `diwan-database-sqlite` | you use SQLite or Android | `SQLiteSchema.of(db)`, `SQLiteQuery.of(db)` |
 | `diwan-database-pgsql` | you use PostgreSQL | `PostgresSchema.of(db)`, `PostgresQuery.of(db)`, `PostgresMigrationLock` |
 | `diwan-database-android` | you run on Android | `AndroidSqliteDriver`, `AndroidConnector` |
