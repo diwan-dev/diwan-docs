@@ -112,3 +112,105 @@
 - تعيد `subList` عرضًا للقراءة فقط.
 - على Java 21 وما بعدها، ترفض `removeFirst` و`removeLast` كبقية دوال التغيير، وتعيد `reversed()` عرض `List` عاديًا للقراءة فقط، لا `EnumerableList`.
 - الصنف ليس `RandomAccess`. أضفه، كما في المثال، حين تعمل `get` عندك في زمن ثابت.
+
+## احتفظ بنوعك وحدّد ما يُعدّ متماثلًا { #keep-your-own-type }
+
+افتراضيًا تعيد الدالة التي تُبقي العناصر `EnumerableList` عاديًا للقراءة فقط. دالتان محميتان في `AbstractEnumerableList<T>` تغيّران ذلك. لا توجد أيّ منهما في الواجهة `EnumerableList`، والصنف الفرعي الذي لا يعيد تعريف أيٍّ منهما يعمل كما كان.
+
+- `newList(List<T> elements)` تبني نتيجة العملية، فيمكن أن تكون النتيجة من نوعك أنت.
+- `sameness(Object element)` تعيد المفتاح الذي يقرّر هل يُعدّ عنصران متماثلين.
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import org.aristonis.diwan.collection.AbstractEnumerableList;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    public final class Names extends AbstractEnumerableList<String> {
+        private final List<String> values;
+
+        public Names(List<String> values) {
+            this.values = List.copyOf(values);
+        }
+
+        @Override
+        public String get(int index) {
+            return values.get(index);
+        }
+
+        @Override
+        public int size() {
+            return values.size();
+        }
+
+        @Override
+        protected EnumerableList<String> newList(List<String> elements) {
+            return new Names(elements);
+        }
+
+        @Override
+        protected Object sameness(Object element) {
+            if (element instanceof String text) {
+                return text.toLowerCase();
+            }
+            return super.sameness(element);
+        }
+    }
+
+    EnumerableList<String> unique = new Names(List.of("a", "A", "b")).unique();
+    // [a, b], and unique is a Names
+
+    EnumerableList<String> rest = new Names(List.of("a", "B", "c")).diff(List.of("A", "b"));
+    // [c], and rest is a Names
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.AbstractEnumerableList
+    import org.aristonis.diwan.collection.EnumerableList
+
+    class Names(values: List<String>) : AbstractEnumerableList<String>() {
+        private val values = values.toList()
+
+        override fun get(index: Int): String = values[index]
+
+        override val size: Int
+            get() = values.size
+
+        override fun newList(elements: MutableList<String>): EnumerableList<String> {
+            return Names(elements)
+        }
+
+        override fun sameness(element: Any?): Any? {
+            if (element is String) {
+                return element.lowercase()
+            }
+            return super.sameness(element)
+        }
+    }
+
+    val unique = Names(listOf("a", "A", "b")).unique()
+    // [a, b], and unique is a Names
+
+    val rest = Names(listOf("a", "B", "c")).diff(listOf("A", "b"))
+    // [c], and rest is a Names
+    ```
+
+### أي العمليات تستخدم الدالتين { #which-operations-use-the-hooks }
+
+تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition`. تستدعيها `partition` مرة لكل نصف.
+
+تُستخدم `sameness` في `unique()` و`duplicates()` و`diff` و`intersection`.
+
+لا تستدعي هذه العمليات `newList` أبدًا: `pad` و`map` و`pluck` و`flatMap` و`zip` و`duplicates(function)`. ولا تستدعي `unique(function)` و`duplicates(function)` الدالة `sameness`، وكذلك `contains` و`indexOf` و`equals`.
+
+### القواعد { #rules }
+
+- تستلم `newList` قائمة عمل فيها عناصر النتيجة بالضبط وبترتيبها، وقد تتضمن `null`. أعد قائمة للقراءة فقط فيها هذه العناصر بالضبط وبهذا الترتيب. لا تعد القائمة نفسها، ولا تغيّرها، ولا تحتفظ بالوسيط.
+- يجب ألا تعيد `newList` القيمة `null`. النتيجة `null` ترمي `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`، ويُضبط العضو على اسم العملية والوسيط على `newList`.
+- `sameness` دالة نقية لا تعتمد إلا على العنصر. تقبل أي كائن، بما فيه `null` وكائنات من أنواع أخرى.
+- تُقارن المفاتيح بـ`equals` و`hashCode`. المفتاح `null` يُستبدل بالعنصر نفسه.
+- تُبقي `unique` أول عنصر من كل مجموعة مفاتيح متماثلة.
+- تطبّق `diff` و`intersection` الدالة `sameness` على عناصر المجموعة الأخرى أيضًا.

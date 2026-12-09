@@ -43,7 +43,7 @@
 | `times(count, factory)` | من `factory(1)` إلى `factory(count)` بالترتيب. و`count` أقل من واحد يعطي قائمة فارغة. |
 | `range(from, to)` | الأعداد الصحيحة من `from` إلى `to`، والطرفان داخلان. وتعدّ تنازليًا حين يكون `from` أكبر من `to`. |
 
-كل دالة إنشاء تنسخ مدخلها، فلا يظهر في النتيجة أي تغيير لاحق على القائمة أو المصفوفة المصدر. وتبقى عناصر `null`. وترمي `range` الاستثناء `IllegalArgumentException` حين يزيد المدى على `Integer.MAX_VALUE` قيمة.
+كل دالة إنشاء تنسخ مدخلها، فلا يظهر في النتيجة أي تغيير لاحق على القائمة أو المصفوفة المصدر. وتبقى عناصر `null`. وترمي `range` الاستثناء `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE` حين يزيد المدى على `Integer.MAX_VALUE` قيمة. والرسالة `Range from <from> to <to> has more than 2147483647 values.`
 
 ## اقرأها { #read-it }
 
@@ -188,7 +188,7 @@
 | `sortBy(key, direction)` | قائمة جديدة بترتيب المفتاح وفق `direction`، أي `SortDirection.ASC` أو `SortDirection.DESC`. |
 | `sortUsing(comparator)` | قائمة جديدة بترتيب `comparator`. |
 
-الفرز مستقر: العناصر ذات المفاتيح المتساوية تحتفظ بترتيبها، حتى مع `SortDirection.DESC`. وتحسب `sortBy` المفتاح مرة واحدة لكل عنصر. وإن كان المفتاح `null` لعنصر ما ترمي `sortBy` الاستثناء `NullPointerException` وتذكر رسالته موضع ذلك العنصر. ولفرز عناصر `null` مرّر إلى `sortUsing` مقارنًا مثل `Comparator.nullsFirst(Comparator.naturalOrder())`؛ فالمقارن يقرّر أين يقع `null`.
+الفرز مستقر: العناصر ذات المفاتيح المتساوية تحتفظ بترتيبها، حتى مع `SortDirection.DESC`. وتحسب `sortBy` المفتاح مرة واحدة لكل عنصر. وإن كان المفتاح `null` لعنصر ما ترمي `sortBy` الاستثناء `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`، وتذكر رسالته `sortBy key is null at index N` موضع ذلك العنصر. ولفرز عناصر `null` مرّر إلى `sortUsing` مقارنًا مثل `Comparator.nullsFirst(Comparator.naturalOrder())`؛ فالمقارن يقرّر أين يقع `null`.
 
 كل دالة في هذا القسم والأقسام التالية تعيد قائمة جديدة للقراءة فقط وتترك الأصلية دون تغيير. وعلى نوع فرعي من `EnumerableList` تكون النتيجة `EnumerableList` عادية، ولا تحتفظ بأي من الأعضاء الإضافية للنوع الفرعي.
 
@@ -370,7 +370,7 @@
 | `map(mapper)` | نتيجة `mapper(item)` لكل عنصر، بالترتيب. وهي نفسها `pluck`. |
 | `flatMap(mapper)` | عناصر كل كائن قابل للتكرار تعيده `mapper(item)`، بالترتيب. يُقرأ كل واحد منها مرة واحدة. |
 
-عنصر `null` يذهب إلى الاختبار أو الدالة مثل أي عنصر آخر. ونتيجة `null` من `map` تبقى في القائمة. وكائن `null` قابل للتكرار من `flatMap` يرمي `NullPointerException` برسالة `flatMap result is null at index N`، حيث `N` فهرس العنصر بدءًا من الصفر.
+عنصر `null` يذهب إلى الاختبار أو الدالة مثل أي عنصر آخر. ونتيجة `null` من `map` تبقى في القائمة. وكائن `null` قابل للتكرار من `flatMap` يرمي `DiwanCollectionsException` بالرمز `NULL_FLAT_MAP_RESULT` وبرسالة `flatMap result is null at index N`، حيث `N` فهرس العنصر بدءًا من الصفر.
 
 ## كرّر على العناصر { #loop-over-items }
 
@@ -471,7 +471,7 @@
 | `applyUnless(condition, callback)` | `callback(list)` عندما يكون `condition` هو `false`، وإلا القائمة نفسها. |
 | `applyUnless(condition, callback, otherwise)` | `callback(list)` عندما يكون `condition` هو `false`، وإلا `otherwise(list)`. |
 
-يجب أن تعيد الدالة قائمة. وعندما تعيد الدالة التي تعمل `null` يرمي الاستدعاء `NullPointerException` برسالة `applyWhen callback returned null` (و`applyUnless callback returned null` مع `applyUnless`)، أو `... otherwise returned null` للدالة الثانية. وللآثار الجانبية استعمل `tap`. وتُفحص الدوال بحثًا عن `null` قبل قراءة الشرط، فدالة `null` ترمي حتى في الفرع الذي لن يعمل.
+يجب أن تعيد الدالة قائمة. وعندما تعيد الدالة التي تعمل `null` يرمي الاستدعاء `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT` وبرسالة `applyWhen callback returned null` (و`applyUnless callback returned null` مع `applyUnless`)، أو `applyWhen otherwise returned null` (و`applyUnless otherwise returned null`) للدالة الثانية. وللآثار الجانبية استعمل `tap`. وتُفحص الدوال بحثًا عن `null` قبل قراءة الشرط، فدالة `null` ترمي حتى في الفرع الذي لن يعمل.
 
 الاسم `applyWhen` وليس `when`، حتى تستدعيه Kotlin دون علامات الاقتباس العكسية.
 
@@ -541,14 +541,19 @@
 | `reverse()` | قائمة جديدة بالعناصر، من الأخير إلى الأول. |
 | `pad(size, value)` | قائمة فيها على الأقل عدد من العناصر يساوي القيمة المطلقة لـ `size`. الحجم الموجب يضيف `value` في النهاية، والسالب يضيفها في البداية. |
 
-عندما لا يكون `size`، دون إشارته، أكبر من القائمة، تعطي `pad` نسخة. و`value` قد تكون `null`. وحجم أكبر مما تتسع له قائمة، مثل `Integer.MIN_VALUE` أو `Integer.MAX_VALUE`، يرمي `IllegalArgumentException` برسالة مثل `pad size 2147483647 is too large`.
+عندما لا يكون `size`، دون إشارته، أكبر من القائمة، تعطي `pad` نسخة. و`value` قد تكون `null`. وحجم أكبر مما تتسع له قائمة، مثل `Integer.MIN_VALUE` أو `Integer.MAX_VALUE`، يرمي `DiwanCollectionsException` بالرمز `PAD_SIZE_TOO_LARGE` وبرسالة مثل `pad size 2147483647 is too large`.
 
 ## الأخطاء { #errors }
 
-كلا الاستثناءين يرث `RuntimeException`:
+كل خطأ تثيره القائمة هو `DiwanCollectionsException`، وهو يرث `DiwanException`. وهو يحمل رمزًا من `DiwanCollectionsErrorCode` ورسالة وقيم سياق. وتجد الرموز ومفاتيح سياقها في صفحة [رموز الأخطاء](error-codes.md).
 
-- `ItemNotFoundException`: لم يوجد أي عنصر. ورسالته `No item was found.`
-- `MultipleItemsFoundException`: وجدت `sole` أكثر من عنصر. تعيد `getCount()` عددها، والرسالة `<count> items were found.`
+- `ItemNotFoundException` (`ITEM_NOT_FOUND`): لم يوجد أي عنصر. ورسالته `No item was found.`
+- `MultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): وجدت `sole` أكثر من عنصر. تعيد `getCount()` عددها، والرسالة `<count> items were found.`
+- `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE`: في `range` قيم أكثر من اللازم.
+- `DiwanCollectionsException` بالرمز `PAD_SIZE_TOO_LARGE`: حجم `pad` كبير جدًا.
+- `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`: مفتاح `sortBy` يساوي `null`.
+- `DiwanCollectionsException` بالرمز `NULL_FLAT_MAP_RESULT`: نتيجة `flatMap` تساوي `null`.
+- `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` القيمة `null`.
 
 === "Java"
 

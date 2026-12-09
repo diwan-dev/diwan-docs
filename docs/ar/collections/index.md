@@ -1,6 +1,6 @@
 # Diwan Collections
 
-تقدّم Diwan Collections قوائم وتسلسلات للقراءة فقط تتحوّل إلى مجموعات JDK عادية حين تحتاجها. ولا تعتمد إلا على الـ JDK.
+تقدّم Diwan Collections قوائم وتسلسلات للقراءة فقط تتحوّل إلى مجموعات JDK عادية حين تحتاجها. ولا تعتمد إلا على الـ JDK وعلى diwan-contracts.
 
 ## الأنواع { #types }
 
@@ -11,8 +11,8 @@
 | [`EnumerableList<T>`](lists.md) | قائمة `List` للقراءة فقط، وهي `Enumerable` أيضًا، فيها دوال إنشاء (factories) ودوال بحث. |
 | [`Enumerable<T>`](custom-lists.md#enumerable) | تسلسل للقراءة فقط يتحوّل إلى قائمة أو مجموعة (set) أو خريطة (map). |
 | [`AbstractEnumerableList<T>`](custom-lists.md#abstractenumerablelist) | صنف أساس لقائمة `EnumerableList` خاصة بك للقراءة فقط. |
-| [`ItemNotFoundException`](lists.md#errors) | يُرمى حين لا يجد البحث أي عنصر. |
-| [`MultipleItemsFoundException`](lists.md#errors) | يُرمى حين تجد `sole` أكثر من عنصر. |
+| [`ItemNotFoundException`](error-codes.md) | نوع `DiwanCollectionsException`، يُرمى حين لا يجد البحث أي عنصر. |
+| [`MultipleItemsFoundException`](error-codes.md) | نوع `DiwanCollectionsException`، يُرمى حين تجد `sole` أكثر من عنصر. |
 
 مثال قصير:
 

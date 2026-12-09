@@ -1,0 +1,80 @@
+# رموز الأخطاء
+
+كل خطأ ترميه حزمة collections عن قصد هو `DiwanCollectionsException`، وهو بدوره `DiwanException`. يكفي `catch` واحد لأيٍّ من النوعين ليشملها كلها. ويأتي الرمز والنوع والسياق من الأساس المشترك: `errorCode()` تعيد الرمز، و`errorCode().code()` نصه الكامل، و`context()` القيم التي يعلنها الرمز.
+
+## الرموز { #the-codes }
+
+كل رمز يبدأ بـ `diwan.collections.`.
+
+| الرمز | النوع | مفاتيح السياق | يرميه |
+|---|---|---|---|
+| `diwan.collections.ITEM_NOT_FOUND` | بيانات | لا شيء | `firstOrFail()` و`sole()` على قائمة فارغة، و`firstOrFail(Predicate)` و`sole(Predicate)` حين لا يطابق أي عنصر. ويُرمى بصيغة `ItemNotFoundException`. |
+| `diwan.collections.MULTIPLE_ITEMS_FOUND` | بيانات | `count` | `sole()` حين تحوي القائمة أكثر من عنصر، و`sole(Predicate)` حين يطابق أكثر من عنصر. ويُرمى بصيغة `MultipleItemsFoundException`. |
+| `diwan.collections.RANGE_TOO_LARGE` | استخدام | `from`, `to` | `range(from, to)` حين يحوي المدى قيمًا أكثر مما تتسع له قائمة. |
+| `diwan.collections.PAD_SIZE_TOO_LARGE` | استخدام | `size` | `pad(size, value)` حين يكون الحجم المطلوب أكبر من أن يُبنى. |
+| `diwan.collections.NULL_SORT_KEY` | استخدام | `index` | `sortBy` حين ترجع دالة المفتاح `null` لعنصر. و`index` موضع ذلك العنصر. |
+| `diwan.collections.NULL_FLAT_MAP_RESULT` | استخدام | `index` | `flatMap` حين ترجع الدالة `null` لعنصر. و`index` موضع ذلك العنصر. |
+| `diwan.collections.NULL_CALLBACK_RESULT` | استخدام | `member`, `argument` | `applyWhen` و`applyUnless` حين ترجع الدالة أو `otherwise` القيمة `null`، وأي عملية قائمة في قائمة مخصصة ترجع دالة `newList` فيها `null`. و`member` هو العملية و`argument` الدالة المرجعة. |
+
+قيم السياق أعداد أو أسماء، ولا تكون أبدًا عنصرًا من القائمة.
+
+## الرسالة { #the-message }
+
+رسالة كل خطأ بالصيغة `<code>: <text>`. ولا يحوي النص أي عنصر من القائمة. مثال:
+
+```text
+diwan.collections.PAD_SIZE_TOO_LARGE: pad size 2147483647 is too large
+```
+
+## أخطاء تبقى من أنواع JDK { #errors-that-stay-jdk-types }
+
+بعض حالات الفشل تبقى بالنوع القياسي لأنها من عقد `java.util.List` أو من فحوص الوسائط البسيطة:
+
+- أي تغيير في القائمة (`add` و`remove` و`set` و`clear` وما شابهها) يرمي `UnsupportedOperationException`، لأن `EnumerableList` للقراءة فقط.
+- `get` و`subList` بفهرس أو مدى غير صالح ترميان `IndexOutOfBoundsException` الخاص بـ `java.util.List`.
+- وسيط `null` حيث تلزم قيمة يرمي `NullPointerException`.
+
+## التقط خطأ { #catch-an-error }
+
+التقط `DiwanCollectionsException` واقرأ الرمز والسياق:
+
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.collection.DiwanCollectionsException;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    try {
+        EnumerableList.<String>empty().sole();
+    } catch (DiwanCollectionsException e) {
+        String code = e.errorCode().code();   // diwan.collections.ITEM_NOT_FOUND
+        Object context = e.context();         // {}
+    }
+
+    try {
+        EnumerableList.make(1, 2, 3).sole();
+    } catch (DiwanCollectionsException e) {
+        Object count = e.context().get("count"); // 3
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.DiwanCollectionsException
+    import org.aristonis.diwan.collection.EnumerableList
+
+    try {
+        EnumerableList.empty<String>().sole()
+    } catch (e: DiwanCollectionsException) {
+        val code = e.errorCode().code()   // diwan.collections.ITEM_NOT_FOUND
+        val context = e.context()         // {}
+    }
+
+    try {
+        EnumerableList.make(1, 2, 3).sole()
+    } catch (e: DiwanCollectionsException) {
+        val count = e.context()["count"]  // 3
+    }
+    ```

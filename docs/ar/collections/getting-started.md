@@ -30,7 +30,7 @@
     </dependency>
     ```
 
-لا تعتمد الحزمة على أي مكتبة وقت التشغيل. تجلبها Diwan Database معها، فلا تضيفها بنفسك إلا حين يستعملها كودك دون Diwan Database.
+تعتمد الحزمة على `diwan-contracts` فقط، ويجلبها Gradle وMaven معها. تجلبها Diwan Database معها، فلا تضيفها بنفسك إلا حين يستعملها كودك دون Diwan Database.
 
 ## الوحدات (Modules) { #modules }
 

@@ -46,8 +46,9 @@ Copy an existing list with `of`, or build one with a factory:
 | `range(from, to)` | The integers from `from` to `to`, both included. It counts down when `from` is above `to`. |
 
 Every factory copies its input, so a later change to the source list or array does not show in the
-result. `null` items are kept. `range` throws `IllegalArgumentException` when the range has more
-than `Integer.MAX_VALUE` values.
+result. `null` items are kept. `range` throws `DiwanCollectionsException` with code `RANGE_TOO_LARGE` when the
+range has more than `Integer.MAX_VALUE` values. The message is
+`Range from <from> to <to> has more than 2147483647 values.`
 
 ## Read it
 
@@ -203,7 +204,8 @@ descending, multi-key or null-aware order:
 
 The sort is stable: items with equal keys keep their order, also with `SortDirection.DESC`. `sortBy`
 computes the key once per item. If the key is `null` for an item, `sortBy` throws
-`NullPointerException` and the message names the index of that item. To sort `null` items, pass a
+`DiwanCollectionsException` with code `NULL_SORT_KEY`, and the message `sortBy key is null at index N`
+names the index of that item. To sort `null` items, pass a
 comparator such as `Comparator.nullsFirst(Comparator.naturalOrder())` to `sortUsing`; the comparator
 decides where `null` goes.
 
@@ -401,8 +403,9 @@ Every result in this section is a new read-only list, except where a member says
 | `flatMap(mapper)` | The items of every iterable that `mapper(item)` returns, in order. Each iterable is read once. |
 
 A `null` item goes to the test or function like any other. A `null` result of `map` stays in the
-list. A `null` iterable from `flatMap` throws `NullPointerException` with the message
-`flatMap result is null at index N`, where `N` is the zero-based index of the item.
+list. A `null` iterable from `flatMap` throws `DiwanCollectionsException` with code
+`NULL_FLAT_MAP_RESULT` and the message `flatMap result is null at index N`, where `N` is the
+zero-based index of the item.
 
 ## Loop over items
 
@@ -510,8 +513,9 @@ back. A third argument gives the step to run on the other branch:
 | `applyUnless(condition, callback, otherwise)` | `callback(list)` when `condition` is `false`, otherwise `otherwise(list)`. |
 
 A callback must return a list. When the callback that runs returns `null`, the call throws
-`NullPointerException` with the message `applyWhen callback returned null` (`applyUnless callback
-returned null` for `applyUnless`), or `... otherwise returned null` for the second callback. For side
+`DiwanCollectionsException` with code `NULL_CALLBACK_RESULT` and the message `applyWhen callback returned null` (`applyUnless callback
+returned null` for `applyUnless`), or `applyWhen otherwise returned null` (`applyUnless otherwise returned null`) for the second
+callback. For side
 effects, use `tap`. The callbacks are checked for `null` before the condition is read, so a
 `null` callback throws even on the branch that would not run.
 
@@ -588,15 +592,24 @@ positive size adds at the end and a negative size adds at the start:
 
 When `size`, taken without its sign, is not larger than the list, `pad` gives a copy. `value` may be
 `null`. A size that is too large for a list, such as `Integer.MIN_VALUE` or `Integer.MAX_VALUE`,
-throws `IllegalArgumentException` with a message such as `pad size 2147483647 is too large`.
+throws `DiwanCollectionsException` with code `PAD_SIZE_TOO_LARGE` and a message such as
+`pad size 2147483647 is too large`.
 
 ## Errors
 
-Both exceptions extend `RuntimeException`:
+Every error the list raises is a `DiwanCollectionsException`, which extends `DiwanException`. It
+carries a code from `DiwanCollectionsErrorCode`, a message, and context values. The codes and their
+context keys are listed on the [error codes](error-codes.md) page.
 
-- `ItemNotFoundException`: no item was found. Its message is `No item was found.`
-- `MultipleItemsFoundException`: `sole` found more than one item. `getCount()` returns how many,
-  and the message is `<count> items were found.`
+- `ItemNotFoundException` (`ITEM_NOT_FOUND`): no item was found. Its message is `No item was found.`
+- `MultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): `sole` found more than one item.
+  `getCount()` returns how many, and the message is `<count> items were found.`
+- `DiwanCollectionsException` with `RANGE_TOO_LARGE`: `range` has too many values.
+- `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`: `pad` size is too large.
+- `DiwanCollectionsException` with `NULL_SORT_KEY`: a `sortBy` key is `null`.
+- `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT`: a `flatMap` result is `null`.
+- `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`: an `applyWhen` or `applyUnless`
+  callback returned `null`.
 
 === "Java"
 

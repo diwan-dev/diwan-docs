@@ -118,3 +118,116 @@ What the base class does:
 - On Java 21 and later, `removeFirst` and `removeLast` refuse like the other change methods, and
   `reversed()` returns a plain read-only `List` view, not an `EnumerableList`.
 - The class is not `RandomAccess`. Add it, as above, when your `get` runs in constant time.
+
+## Keep your own type and decide what is the same
+
+By default an operation that keeps elements returns a plain read-only `EnumerableList`. Two
+protected methods of `AbstractEnumerableList<T>` change that. Neither is on the `EnumerableList`
+interface, and a subclass that overrides neither behaves as before.
+
+- `newList(List<T> elements)` builds the result of an operation, so the result can be your own type.
+- `sameness(Object element)` returns the key that decides whether two elements count as the same.
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import org.aristonis.diwan.collection.AbstractEnumerableList;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    public final class Names extends AbstractEnumerableList<String> {
+        private final List<String> values;
+
+        public Names(List<String> values) {
+            this.values = List.copyOf(values);
+        }
+
+        @Override
+        public String get(int index) {
+            return values.get(index);
+        }
+
+        @Override
+        public int size() {
+            return values.size();
+        }
+
+        @Override
+        protected EnumerableList<String> newList(List<String> elements) {
+            return new Names(elements);
+        }
+
+        @Override
+        protected Object sameness(Object element) {
+            if (element instanceof String text) {
+                return text.toLowerCase();
+            }
+            return super.sameness(element);
+        }
+    }
+
+    EnumerableList<String> unique = new Names(List.of("a", "A", "b")).unique();
+    // [a, b], and unique is a Names
+
+    EnumerableList<String> rest = new Names(List.of("a", "B", "c")).diff(List.of("A", "b"));
+    // [c], and rest is a Names
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.AbstractEnumerableList
+    import org.aristonis.diwan.collection.EnumerableList
+
+    class Names(values: List<String>) : AbstractEnumerableList<String>() {
+        private val values = values.toList()
+
+        override fun get(index: Int): String = values[index]
+
+        override val size: Int
+            get() = values.size
+
+        override fun newList(elements: MutableList<String>): EnumerableList<String> {
+            return Names(elements)
+        }
+
+        override fun sameness(element: Any?): Any? {
+            if (element is String) {
+                return element.lowercase()
+            }
+            return super.sameness(element)
+        }
+    }
+
+    val unique = Names(listOf("a", "A", "b")).unique()
+    // [a, b], and unique is a Names
+
+    val rest = Names(listOf("a", "B", "c")).diff(listOf("A", "b"))
+    // [c], and rest is a Names
+    ```
+
+### Which operations use the hooks
+
+`newList` builds the result of `sortBy`, `sortUsing`, `unique` (both forms), `duplicates()`,
+`diff`, `intersection`, `filter`, `reject`, `concat`, `reverse` and `partition`. `partition` calls
+it once for each half.
+
+`sameness` is used by `unique()`, `duplicates()`, `diff` and `intersection`.
+
+These operations never call `newList`: `pad`, `map`, `pluck`, `flatMap`, `zip` and
+`duplicates(function)`. `unique(function)` and `duplicates(function)` never call `sameness`, and
+neither do `contains`, `indexOf` and `equals`.
+
+### Rules
+
+- `newList` receives a working list that holds exactly the result elements in order, possibly
+  including `null`. Return a read-only list with exactly those elements in that order. Do not
+  return this list, change it, or keep the argument.
+- `newList` must not return `null`. A `null` result throws a `DiwanCollectionsException` with the
+  code `NULL_CALLBACK_RESULT`, the member set to the operation name and the argument set to
+  `newList`.
+- `sameness` is a pure function of the element. It accepts any object, including `null` and objects
+  of other types.
+- Keys are compared with `equals` and `hashCode`. A `null` key is replaced by the element itself.
+- `unique` keeps the first element of each group of the same key.
+- `diff` and `intersection` apply `sameness` to the elements of the other iterable too.

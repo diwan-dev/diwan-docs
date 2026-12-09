@@ -1,7 +1,7 @@
 # Diwan Collections
 
 Diwan Collections gives read-only lists and sequences that turn into plain JDK collections when you
-need them. It depends on the JDK only.
+need them. It depends on the JDK and diwan-contracts.
 
 ## Types
 
@@ -12,8 +12,8 @@ Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:
 | [`EnumerableList<T>`](lists.md) | A read-only `List` that is also an `Enumerable`, with factories and lookups. |
 | [`Enumerable<T>`](custom-lists.md#enumerable) | A read-only sequence that converts to a list, set or map. |
 | [`AbstractEnumerableList<T>`](custom-lists.md#abstractenumerablelist) | A base class for your own read-only `EnumerableList`. |
-| [`ItemNotFoundException`](lists.md#errors) | Thrown when a lookup finds no item. |
-| [`MultipleItemsFoundException`](lists.md#errors) | Thrown when `sole` finds more than one item. |
+| [`ItemNotFoundException`](error-codes.md) | A `DiwanCollectionsException` thrown when a lookup finds no item. |
+| [`MultipleItemsFoundException`](error-codes.md) | A `DiwanCollectionsException` thrown when `sole` finds more than one item. |
 
 A short example:
 

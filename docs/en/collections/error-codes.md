@@ -1,0 +1,86 @@
+# Error codes
+
+Every error the collections package throws on purpose is a `DiwanCollectionsException`, which is a
+`DiwanException`. One catch of either type covers all of them. The code, the kind and the context
+come from the shared base: `errorCode()` returns the code, `errorCode().code()` its full text, and
+`context()` the values the code declares.
+
+## The codes
+
+Every code starts with `diwan.collections.`.
+
+| Code | Kind | Context keys | Thrown by |
+|---|---|---|---|
+| `diwan.collections.ITEM_NOT_FOUND` | data | none | `firstOrFail()` and `sole()` on an empty list, `firstOrFail(Predicate)` and `sole(Predicate)` when no item matches. It is thrown as `ItemNotFoundException`. |
+| `diwan.collections.MULTIPLE_ITEMS_FOUND` | data | `count` | `sole()` when the list holds more than one item, `sole(Predicate)` when more than one item matches. It is thrown as `MultipleItemsFoundException`. |
+| `diwan.collections.RANGE_TOO_LARGE` | usage | `from`, `to` | `range(from, to)` when the range holds more values than a list can contain. |
+| `diwan.collections.PAD_SIZE_TOO_LARGE` | usage | `size` | `pad(size, value)` when the requested size is too large to build. |
+| `diwan.collections.NULL_SORT_KEY` | usage | `index` | `sortBy` when the key function returns null for an item. `index` is the position of that item. |
+| `diwan.collections.NULL_FLAT_MAP_RESULT` | usage | `index` | `flatMap` when the function returns null for an item. `index` is the position of that item. |
+| `diwan.collections.NULL_CALLBACK_RESULT` | usage | `member`, `argument` | `applyWhen` and `applyUnless` when the callback or `otherwise` returns null, and any list operation of a custom list whose `newList` hook returns null. `member` is the operation and `argument` the callback. |
+
+Context values are numbers or names, never an item of the list.
+
+## The message
+
+The message of every error reads `<code>: <text>`. The text never holds an item of the list. For
+example:
+
+```text
+diwan.collections.PAD_SIZE_TOO_LARGE: pad size 2147483647 is too large
+```
+
+## Errors that stay JDK types
+
+Some failures keep the standard type because they are the contract of `java.util.List` or plain
+argument checks:
+
+- A change to the list (`add`, `remove`, `set`, `clear` and the like) throws
+  `UnsupportedOperationException`, because an `EnumerableList` is read-only.
+- `get` and `subList` with a bad index or range throw the `IndexOutOfBoundsException` of
+  `java.util.List`.
+- A null argument where a value is required throws `NullPointerException`.
+
+## Catch an error
+
+Catch `DiwanCollectionsException` and read the code and the context:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.collection.DiwanCollectionsException;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    try {
+        EnumerableList.<String>empty().sole();
+    } catch (DiwanCollectionsException e) {
+        String code = e.errorCode().code();   // diwan.collections.ITEM_NOT_FOUND
+        Object context = e.context();         // {}
+    }
+
+    try {
+        EnumerableList.make(1, 2, 3).sole();
+    } catch (DiwanCollectionsException e) {
+        Object count = e.context().get("count"); // 3
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.DiwanCollectionsException
+    import org.aristonis.diwan.collection.EnumerableList
+
+    try {
+        EnumerableList.empty<String>().sole()
+    } catch (e: DiwanCollectionsException) {
+        val code = e.errorCode().code()   // diwan.collections.ITEM_NOT_FOUND
+        val context = e.context()         // {}
+    }
+
+    try {
+        EnumerableList.make(1, 2, 3).sole()
+    } catch (e: DiwanCollectionsException) {
+        val count = e.context()["count"]  // 3
+    }
+    ```

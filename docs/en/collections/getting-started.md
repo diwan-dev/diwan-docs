@@ -30,8 +30,9 @@ This page adds Diwan Collections to your project.
     </dependency>
     ```
 
-The package has no runtime dependency. Diwan Database brings it along, so you add it yourself only
-when your own code uses it without Diwan Database.
+The package depends on `diwan-contracts`, which Gradle and Maven bring in with it. Diwan Database
+brings the package along, so you add it yourself only when your own code uses it without Diwan
+Database.
 
 ## Modules
 

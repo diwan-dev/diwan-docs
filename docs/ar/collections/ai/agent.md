@@ -14,8 +14,8 @@
 Diwan Collections (`org.aristonis:diwan-collections`) gives Java read-only sequences and lists that
 turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>` and
 `AbstractEnumerableList<T>`, with two exceptions, `ItemNotFoundException` and
-`MultipleItemsFoundException`. It runs on Java 17 or later and on Android 9 (API 28) or later, has
-no runtime dependencies, and works from Kotlin. All public types are in the package
+`MultipleItemsFoundException`. It runs on Java 17 or later and on Android 9 (API 28) or later, depends
+only on `diwan-contracts`, which Gradle and Maven bring in, and works from Kotlin. All public types are in the package
 `org.aristonis.diwan.collection`.
 
 ## Entry points
