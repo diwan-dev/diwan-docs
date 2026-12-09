@@ -13,10 +13,12 @@
 
 Diwan Collections (`org.aristonis:diwan-collections`) gives Java read-only sequences and lists that
 turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>` and
-`AbstractEnumerableList<T>`, with two exceptions, `ItemNotFoundException` and
-`MultipleItemsFoundException`. It runs on Java 17 or later and on Android 9 (API 28) or later, depends
-only on `diwan-contracts`, which Gradle and Maven bring in, and works from Kotlin. All public types are in the package
-`org.aristonis.diwan.collection`.
+`AbstractEnumerableList<T>`, with the sort direction `SortDirection`, the split result
+`Partition<T>`, the error type `DiwanCollectionsException` with its code enum
+`DiwanCollectionsErrorCode`, and two subtypes, `ItemNotFoundException` and
+`MultipleItemsFoundException`. It runs on Java 17 or later and on Android 9 (API 28) or later,
+works from Kotlin, and has no runtime dependencies except `org.aristonis:diwan-contracts` (the
+shared `DiwanException` base type and error code interfaces). All public types are in the package `org.aristonis.diwan.collection`.
 
 ## Entry points
 
@@ -25,10 +27,19 @@ read-only.
 
 ```java
 EnumerableList<String> copy = EnumerableList.of(someList);       // read-only copy of any List
+EnumerableList<String> view = EnumerableList.adopt(builtList);   // read-only view, no copy: hand the list over, never change it again
 EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 EnumerableList<Integer> tens = EnumerableList.times(3, i -> i * 10);   // i counts from 1
 EnumerableList<Integer> down = EnumerableList.range(3, 1);             // [3, 2, 1]
 String grace = names.sole(n -> n.startsWith("G"));
+EnumerableList<String> byLengthDesc = names.sortBy(String::length, SortDirection.DESC);
+EnumerableList<String> distinct = names.unique();                      // first of each value
+Partition<String> split = names.partition(n -> n.startsWith("A"));     // split.passed(), split.failed()
+String text = names.implode(", ");                                     // "Ada, Grace, Alan"
+EnumerableList<String> shout = names.filter(n -> n.length() > 3).map(String::toUpperCase);  // [GRACE, ALAN]
+EnumerableList<String> shown = names.applyWhen(true, l -> l.concat(List.of("Linus")));
+EnumerableList<String> tagged = names.zip(List.of(1, 2, 3), (n, i) -> i + ":" + n);  // 1:Ada ...
+EnumerableList<String> padded = names.pad(5, "-");                     // Ada, Grace, Alan, -, -
 ```
 
 `Enumerable<T>` is the smaller contract: implement `iterator()` and you get `stream`, `toList`,
@@ -41,17 +52,88 @@ Always:
 
 - Treat every `EnumerableList` as read-only. `add`, `remove`, `set`, `sort`, `clear` and the other
   change methods throw `UnsupportedOperationException`. Copy to a new list to change data.
+- Use `adopt` only for a list you just built and will not touch again; use `of` when you keep the
+  list.
 - Expect `toList`, `toSet`, `toMap` and `groupBy` to return unmodifiable copies, not live views.
 - Use `findFirst`, `findLast` and `lastWhere` when "no match" is a normal result (they return an
   `Optional`). Use `firstOrFail` or `sole` when "no match" is an error.
-- Catch `ItemNotFoundException` (nothing found) and `MultipleItemsFoundException` (`sole` found more
-  than one; `getCount()` gives how many). Both are unchecked and in the public package.
-- Pass a non-null predicate or function. A null one throws `NullPointerException`.
+- Catch `DiwanCollectionsException` for every error the library throws on purpose, or
+  `DiwanException` (from diwan-contracts) for the errors of every Diwan package. Read
+  `errorCode()` (a `DiwanCollectionsErrorCode`, full name such as `diwan.collections.RANGE_TOO_LARGE`)
+  and `context()`. All are unchecked. The subtypes `ItemNotFoundException` (nothing found) and
+  `MultipleItemsFoundException` (`sole` found more than one; `getCount()` gives how many) stay.
+  The codes, with the context keys:
+  `ITEM_NOT_FOUND`; `MULTIPLE_ITEMS_FOUND` (`count`); `RANGE_TOO_LARGE` (`from`, `to`);
+  `PAD_SIZE_TOO_LARGE` (`size`); `NULL_SORT_KEY` (`index`); `NULL_FLAT_MAP_RESULT` (`index`);
+  `NULL_CALLBACK_RESULT` (`member`, `argument`); `GROUP_COUNT_TOO_SMALL` (`groups`);
+  `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`); `SUM_OVERFLOW` (no keys);
+  `SCALE_TOO_SMALL` (`scale`). That is all twelve. Match on the code, not the message text.
+- Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
+  argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
+  `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
+  `applyUnless`, `concat` and `zip`.
+- Expect `sortBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` to return
+  new read-only lists, and `Partition` to hold two read-only lists (`passed()`, `failed()`).
+  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip` and `pad` also return new
+  read-only lists; `each`, `eachWhile` and `tap` return the receiver itself.
+- `applyWhen` and `applyUnless` callbacks must not return null: it throws
+  `DiwanCollectionsException` with `NULL_CALLBACK_RESULT` (use `tap` for side effects). The
+  names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT` and
+  the context key `index` when the function returns null. `zip` is as long as the longer side, with null for the missing side. `pad`
+  adds at the end for a positive size and at the start for a negative size; a size no list can
+  hold throws `PAD_SIZE_TOO_LARGE`, and a `range` of more than `Integer.MAX_VALUE` values throws
+  `RANGE_TOO_LARGE`.
+- Slice and group with `take`, `skip`, `slice(offset)`, `slice(offset, length)`, `nth(step)`,
+  `nth(step, offset)`, `forPage(page, perPage)`, `takeUntil`, `takeWhile`, `skipUntil`,
+  `skipWhile`, `chunk(size)`, `chunkWhile(test)`, `split(groups)`, `splitIn(groups)`,
+  `sliding(size)` and `sliding(size, step)`. A negative count or offset counts from the end and
+  does not throw, so a computed negative number reads from the end. `forPage` pages start at 1.
+  `split` and `splitIn` give at most `groups` lists and never an empty one. Each returns a new
+  read-only list; the nested ones return a plain outer list of read-only inner lists, built by
+  `newList` on an `AbstractEnumerableList` subclass. A size or page size below 1 throws
+  `SIZE_TOO_SMALL`, a group count below 1 `GROUP_COUNT_TOO_SMALL`, a step below 1
+  `STEP_TOO_SMALL`. `sliding` copies each window (memory is about windows times size), and the
+  position members read the list from the start.
+- Expect `sortBy` to be stable, and to throw `DiwanCollectionsException` with `NULL_SORT_KEY` and
+  the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
+  `Comparator`.
+- Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
+- On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
+  subtype's extra members.
+- In Kotlin, `sortBy` and `partition` answer from the library, and a `Partition` destructures:
+  `val (passed, failed) = names.partition { ... }`. `intersect` and `distinct` stay the stdlib
+  extensions; use `intersection` and `unique` for the library.
+- In Kotlin, `filter`, `map`, `flatMap`, `zip` and `reverse` answer from the library and return an
+  `EnumerableList`; `reverse()` returns a new list, not `Unit`.
+- In Kotlin, `take(2)`, `takeWhile { }` and `take(-1)` answer from the library and return an
+  `EnumerableList` (confirmed by a Kotlin run); `take(-1)` returns the last element and does not
+  throw.
 - In Kotlin, use the library names `firstOrFail`, `sole`, `findFirst` and `lastWhere`. Kotlin's
   `first()`, `last()` and `single()` are stdlib extensions: on an empty list they throw
   `NoSuchElementException`, not the library exceptions.
+- To shape the results of your own `AbstractEnumerableList` subclass, override the two protected
+  hooks. `newList(List<T> elements)` builds the result of `sortBy`, `sortUsing`, `unique`,
+  `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse` and `partition`
+  (twice); return a read-only list with exactly those elements in order, never `this`. The
+  default keeps the argument as the storage of the result, so do not keep another reference that
+  changes it, and pass `super.newList` only a list nothing else changes. A null return throws
+  `NULL_CALLBACK_RESULT` with `argument` set to `newList`.
+  `sameness(Object element)` returns the key that `unique()`, `duplicates()`, `diff` and
+  `intersection` compare with `equals` and `hashCode`; it must be pure, accept null and any type,
+  and a null result means the element itself. `map`, `pluck`, `flatMap`, `zip`, `pad`, `unique(key)`
+  and `duplicates(function)` never call them. Both hooks exist only on the abstract class, not on
+  the `EnumerableList` interface.
 - Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant
   time.
+- Expect `sum` to be exact; an overflow throws `SUM_OVERFLOW`. Use `sumDouble` only for IEEE
+  floating-point sums, and send money to `sumDecimal`.
+- Expect `avg` and `median` to return `OptionalDouble`.
+- Expect `min` and `max` to return the key of the element and to skip nulls.
+- Expect `mode` to skip nulls and to return all tied values.
+- Pass a scale to `percentage`; a negative scale throws `SCALE_TOO_SMALL`. `percentageDecimal`
+  returns the exact `BigDecimal` form, is not capped, and throws `SCALE_TOO_SMALL` too.
+- Pass an initial value to `reduce`.
+- Expect `every` to be true for an empty list.
 - Import only from `org.aristonis.diwan.collection`.
 
 Never:

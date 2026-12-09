@@ -6,7 +6,7 @@
 
 ## أنشئ قائمة { #create-a-list }
 
-انسخ قائمة موجودة بـ `of`، أو ابنِ واحدة بدالة إنشاء (factory):
+انسخ قائمة موجودة بـ `of`، أو سلّم قائمة بـ `adopt`، أو ابنِ واحدة بدالة إنشاء (factory):
 
 === "Java"
 
@@ -38,12 +38,68 @@
 | دالة الإنشاء | النتيجة |
 |---|---|
 | `of(list)` | نسخة للقراءة فقط من `list`. وتمرير قائمة أعادتها `of` من قبل يعيدها نفسها دون نسخ. |
+| `adopt(list)` | قائمة للقراءة فقط تقرأ من `list` دون نسخها. أنت تسلّم القائمة: لا تغيّرها بعد ذلك. وقائمة صنعتها المكتبة، أو نتيجة `adopt` سابقة، تعود كما هي. |
 | `make(items...)` | قائمة للقراءة فقط بالعناصر المعطاة بترتيبها. ودون عناصر تكون فارغة. |
 | `empty()` | قائمة للقراءة فقط بلا عناصر. |
 | `times(count, factory)` | من `factory(1)` إلى `factory(count)` بالترتيب. و`count` أقل من واحد يعطي قائمة فارغة. |
 | `range(from, to)` | الأعداد الصحيحة من `from` إلى `to`، والطرفان داخلان. وتعدّ تنازليًا حين يكون `from` أكبر من `to`. |
 
-كل دالة إنشاء تنسخ مدخلها، فلا يظهر في النتيجة أي تغيير لاحق على القائمة أو المصفوفة المصدر. وتبقى عناصر `null`. وترمي `range` الاستثناء `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE` حين يزيد المدى على `Integer.MAX_VALUE` قيمة. والرسالة `Range from <from> to <to> has more than 2147483647 values.`
+الدوال `of` و`make` و`times` و`range` تنسخ مدخلها، فلا يظهر في النتيجة أي تغيير لاحق على القائمة أو المصفوفة المصدر. وتبقى عناصر `null`. وترمي `range` الاستثناء `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE` حين يزيد المدى على `Integer.MAX_VALUE` قيمة. والرسالة `Range from <from> to <to> has more than 2147483647 values.`
+
+### سلّم قائمة { #hand-over-a-list }
+
+حين تبني قائمة للتو ولن تلمسها بعد ذلك، تقرأ `adopt` منها دون نسخة ثانية:
+
+=== "Java"
+
+    ```java
+    import java.util.ArrayList;
+    import java.util.List;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    List<Integer> built = new ArrayList<>(List.of(1, 2, 3));
+    EnumerableList<Integer> handedOver = EnumerableList.adopt(built); // [1, 2, 3]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableList
+
+    val handedOver = EnumerableList.adopt(arrayListOf(1, 2, 3)) // [1, 2, 3]
+    ```
+
+تحتفظ النتيجة بنوع عناصر القائمة التي تمرّرها. تأخذ `adopt` قائمة `List<T>` وتعيد `EnumerableList<T>`؛ ولتحصل على `EnumerableList<Number>` من `List<Integer>` استعمل `of`، فهي تنسخ. القواعد:
+
+- لا تغيّر القائمة بعد الاستدعاء.
+- لا تحتفظ بمرجع يغيّرها.
+- لا تمرّر عرضًا (view) لقائمة أخرى، مثل `subList`.
+- أي تغيير لاحق في القائمة يظهر في النتيجة، وما تعيده النتيجة عندها غير محدّد. ولا يُرمى `ConcurrentModificationException`.
+- استعمل `of` حين تحتفظ بالقائمة.
+- مرّر قائمة مدعومة بمصفوفة مثل `ArrayList`. و`LinkedList` تعمل، لكن كل قراءة بطيئة.
+- عناصر `null` تبقى.
+- قائمة `null` ترمي `NullPointerException` باسم `elements`.
+- لاستعمال النتيجة في خيط (thread) آخر، سلّمها عبر نشر آمن (safe publication).
+
+مصفوفة ملفوفة بـ `Arrays.asList` تعمل أيضًا. تكتب النتيجة عبرها إلى المصفوفة، فيجب ألا تتغير المصفوفة بعد ذلك:
+
+=== "Java"
+
+    ```java
+    import java.util.Arrays;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    String[] array = {"Ada", "Grace"};
+    EnumerableList<String> fromArray = EnumerableList.adopt(Arrays.asList(array)); // [Ada, Grace]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableList
+
+    val fromArray = EnumerableList.adopt(java.util.Arrays.asList("Ada", "Grace")) // [Ada, Grace]
+    ```
 
 ## اقرأها { #read-it }
 

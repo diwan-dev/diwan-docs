@@ -233,7 +233,10 @@ do the scalar aggregates, `contains`, `indexOf` and `equals`.
 
 - `newList` receives a working list that holds exactly the result elements in order, possibly
   including `null`. Return a read-only list with exactly those elements in that order. Do not
-  return this list, change it, or keep the argument.
+  return this list or change it. The default `newList` keeps the argument as the storage of the
+  result, without a copy. If you call `super.newList(list)`, pass a list that nothing else changes.
+  An override may use the argument as its own storage, but must not keep another reference that
+  changes it later.
 - `newList` must not return `null`. A `null` result throws a `DiwanCollectionsException` with the
   code `NULL_CALLBACK_RESULT`, the member set to the operation name and the argument set to
   `newList`.

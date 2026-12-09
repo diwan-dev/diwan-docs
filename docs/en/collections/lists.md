@@ -8,7 +8,7 @@ It lives in package `org.aristonis.diwan.collection`.
 
 ## Create a list
 
-Copy an existing list with `of`, or build one with a factory:
+Copy an existing list with `of`, hand over a list with `adopt`, or build one with a factory:
 
 === "Java"
 
@@ -40,15 +40,74 @@ Copy an existing list with `of`, or build one with a factory:
 | Factory | Result |
 |---|---|
 | `of(list)` | A read-only copy of `list`. Passing a list that `of` already returned gives it back without copying. |
+| `adopt(list)` | A read-only list that reads from `list` without copying it. You hand the list over: do not change it afterwards. A list the library made, or an earlier `adopt` result, comes back unchanged. |
 | `make(items...)` | A read-only list of the given items, in order. With no items it is empty. |
 | `empty()` | A read-only list with no items. |
 | `times(count, factory)` | `factory(1)` up to `factory(count)`, in order. A `count` below one gives an empty list. |
 | `range(from, to)` | The integers from `from` to `to`, both included. It counts down when `from` is above `to`. |
 
-Every factory copies its input, so a later change to the source list or array does not show in the
+The factories `of`, `make`, `times` and `range` copy their input, so a later change to the source list or array does not show in the
 result. `null` items are kept. `range` throws `DiwanCollectionsException` with code `RANGE_TOO_LARGE` when the
 range has more than `Integer.MAX_VALUE` values. The message is
 `Range from <from> to <to> has more than 2147483647 values.`
+
+### Hand over a list
+
+When you have just built a list and will not touch it again, `adopt` reads from it without a
+second copy:
+
+=== "Java"
+
+    ```java
+    import java.util.ArrayList;
+    import java.util.List;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    List<Integer> built = new ArrayList<>(List.of(1, 2, 3));
+    EnumerableList<Integer> handedOver = EnumerableList.adopt(built); // [1, 2, 3]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableList
+
+    val handedOver = EnumerableList.adopt(arrayListOf(1, 2, 3)) // [1, 2, 3]
+    ```
+
+The result keeps the element type of the list you pass. `adopt` takes a `List<T>` and returns an `EnumerableList<T>`; to get an `EnumerableList<Number>` from a `List<Integer>`, use `of`, which copies. The rules:
+
+- Do not change the list after the call.
+- Do not keep a reference that changes it.
+- Do not pass a view of another list, such as `subList`.
+- A later change to the list shows through in the result, and what the result returns then is
+  unspecified. There is no `ConcurrentModificationException`.
+- Use `of` when you keep the list.
+- Pass an array-backed list such as `ArrayList`. A `LinkedList` works, but every read is slow.
+- `null` elements are kept.
+- A `null` list throws `NullPointerException` named `elements`.
+- To use the result in another thread, hand it over through a safe publication.
+
+An array wrapped with `Arrays.asList` works too. The result writes through to the array, so the
+array must not change afterwards:
+
+=== "Java"
+
+    ```java
+    import java.util.Arrays;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    String[] array = {"Ada", "Grace"};
+    EnumerableList<String> fromArray = EnumerableList.adopt(Arrays.asList(array)); // [Ada, Grace]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableList
+
+    val fromArray = EnumerableList.adopt(java.util.Arrays.asList("Ada", "Grace")) // [Ada, Grace]
+    ```
 
 ## Read it
 
