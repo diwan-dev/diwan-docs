@@ -848,7 +848,9 @@ public interface RetryPolicy {
 | الاستدعاء | الاستعمال |
 |---|---|
 | `listen(handler)` | lambda (دالة مجهولة مختصرة) للحدث `QueryExecuted`. |
-| `addListener(ConnectionListener)` | تجاوز `queryExecuted` و`queryFailed` و`transactionBeginning` و`transactionCommitting` و`transactionCommitted` و`transactionRolledBack`. |
+| `addListener(ConnectionListener)` | تجاوز `queryExecuted` و`queryFailed` و`transactionBeginning` و`transactionCommitting` و`transactionCommitted` و`transactionRolledBack` و`tablesChanged`. |
+| `onTablesChanged(handler)` | يعمل لكل تغيير في الجداول. انظر [تغييرات الجداول](#table-changes). |
+| `onTablesChanged(tables, handler)` | يعمل فقط حين يتغيّر أحد الجداول المسمّاة. |
 | `whenQueryTakesLongerThan(Duration, handler)` | يعمل لكل عبارة بطيئة. |
 | `whenQueryingForLongerThan(Duration, handler)` | يعمل مرة واحدة حين يتجاوز المجموع الحد. استدعِ `resetTotalQueryDuration()` لإعادة التسليح. |
 
@@ -879,6 +881,61 @@ public interface RetryPolicy {
     ```
 
 السجل مُطفأ افتراضيًا ومحدود الحجم. وعندما يكون `showBindingsInErrors` مُطفأ يخزّن السجل `?` بدل كل binding (معامل مربوط بالاستعلام). فعّله في نسخة debug فقط.
+
+### تغييرات الجداول { #table-changes }
+
+بعد تغيّر بيانات جدول عبر query builder (بما فيه الـ models والعلاقات)، يخبر Diwan المستمعين أي الجداول تغيّرت وكيف: `TableChangeKind.INSERTED` أو `UPDATED` أو `DELETED`. استعمله لتحديث شاشة أو cache حين يتغيّر جدول تعرضه.
+
+=== "Java"
+
+    ```java
+    Registration live = db.events().onTablesChanged(List.of("bookings"), change -> {
+        if (change.touches("bookings")) {
+            reload(change.kinds("bookings"));   // a Set<TableChangeKind>
+        }
+    });
+    // change.tables() lists every changed table, in change order
+    live.remove();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val live = db.events().onTablesChanged(listOf("bookings")) { change ->
+        if (change.touches("bookings")) {
+            reload(change.kinds("bookings"))   // a Set<TableChangeKind>
+        }
+    }
+    // change.tables() lists every changed table, in change order
+    live.remove()
+    ```
+
+المعالج الذي يأخذ قائمة جداول يعمل فقط حين يتغيّر أحد تلك الجداول. والمعالج بلا قائمة يعمل لكل تغيير.
+
+| أين تجري الكتابة | متى يُطلق الحدث |
+|---|---|
+| خارج transaction | مباشرة بعد العبارة. |
+| داخل `transaction()` | حدث واحد بعد commit الخارجي الأخير، يحمل كل الجداول المتغيّرة. |
+| transaction جرى عليها rollback | لا شيء. |
+| savepoint جرى عليها rollback | تُستبعد جداولها. |
+| إعادة محاولة transaction | تُحتسب فقط المحاولة التي نجح commit فيها. |
+| transaction فتحها كودك بنفسه على الـ driver (transaction خارجية، مثل `SQLiteDatabase.beginTransaction` على Android) | مباشرة بعد العبارة. الحدث يعني أن العبارة نُفذت، لا أنها committed. |
+
+عند commit يكون الترتيب: مستمعو `transactionCommitted`، ثم `tablesChanged`، ثم callbacks الـ `afterCommit`. ويعمل الحدث على thread التي أجرت commit، بعد إعادة الاتصال إلى مصدره، فيستطيع المعالج أن يستعلم.
+
+هذه لا تطلق شيئًا:
+
+- كتابة لم تغيّر أي صف: update أو delete طابق 0 صفوف، أو insert فارغ. أما `truncate` فتُحتسب دائمًا.
+- SQL الخام: `statement` و`unprepared` و`insert` و`update` و`delete` الخام على `Connection`.
+- تغييرات المخطط (schema) وجدول الـ migrations.
+- وضع pretend، والعبارات التي تُنفَّذ داخل مستمع.
+- تغييرات تجريها قاعدة البيانات بنفسها، مثل المفاتيح الأجنبية بـ `on delete cascade` أو `set null`، و`truncate ... cascade` والـ triggers. يُبلَّغ فقط عن الجدول الذي سمّاه الـ builder.
+
+أسماء الجداول كما كُتبت في `table(...)`: يُزال الـ alias، ويبقى جزء الـ schema، ولا تُضاف بادئة الجدول. و`touches` و`kinds` يتجاهلان حالة الأحرف.
+
+معالج يرمي يسبب `ListenerFailedException` بعد أن تعمل كل المعالجات. وتبقى البيانات committed. وخارج transaction يأتي الاستثناء من استدعاء الكتابة نفسه، فيفقد `insertGetId` معرّفه.
+
+لاستعمال الحدث من `ConnectionListener` تجاوز `tablesChanged(TablesChanged)` وسجّله بـ `DatabaseManager.builder().listener(...)`؛ فيبقى بعد `purge`. وفي وضع `rollback` من `RefreshDatabase` يجري rollback على transaction الاختبار، فلا يُطلق أي حدث (انظر [الاختبار](testing.md#rollback-or-truncate)).
 
 ## وضع pretend { #pretend-mode }
 

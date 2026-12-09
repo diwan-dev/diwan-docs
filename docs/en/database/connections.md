@@ -874,7 +874,9 @@ Register listeners on the connection's `events()`:
 | Call | Use |
 |---|---|
 | `listen(handler)` | A lambda for `QueryExecuted`. |
-| `addListener(ConnectionListener)` | Override `queryExecuted`, `queryFailed`, `transactionBeginning`, `transactionCommitting`, `transactionCommitted`, `transactionRolledBack`. |
+| `addListener(ConnectionListener)` | Override `queryExecuted`, `queryFailed`, `transactionBeginning`, `transactionCommitting`, `transactionCommitted`, `transactionRolledBack`, `tablesChanged`. |
+| `onTablesChanged(handler)` | Fires for every table change. See [Table changes](#table-changes). |
+| `onTablesChanged(tables, handler)` | Fires only when one of the named tables changed. |
 | `whenQueryTakesLongerThan(Duration, handler)` | Fires for each slow statement. |
 | `whenQueryingForLongerThan(Duration, handler)` | Fires once when the total passes the limit. Call `resetTotalQueryDuration()` to re-arm. |
 
@@ -905,6 +907,61 @@ A listener that throws after a successful statement raises `ListenerFailedExcept
     ```
 
 The log is off by default and bounded. With `showBindingsInErrors` off, it stores `?` for every binding. Turn that on only in a debug build.
+
+### Table changes
+
+After data in a table changes through the query builder (models and relations included), Diwan tells listeners which tables changed and how: `TableChangeKind.INSERTED`, `UPDATED` or `DELETED`. Use it to refresh a screen or a cache when a table it shows changes.
+
+=== "Java"
+
+    ```java
+    Registration live = db.events().onTablesChanged(List.of("bookings"), change -> {
+        if (change.touches("bookings")) {
+            reload(change.kinds("bookings"));   // a Set<TableChangeKind>
+        }
+    });
+    // change.tables() lists every changed table, in change order
+    live.remove();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val live = db.events().onTablesChanged(listOf("bookings")) { change ->
+        if (change.touches("bookings")) {
+            reload(change.kinds("bookings"))   // a Set<TableChangeKind>
+        }
+    }
+    // change.tables() lists every changed table, in change order
+    live.remove()
+    ```
+
+The handler with a table list runs only when one of those tables changed. The handler without a list runs for every change.
+
+| Where the write runs | When the event fires |
+|---|---|
+| Outside a transaction | Right after the statement. |
+| Inside `transaction()` | One event after the outermost commit, with every changed table. |
+| A rolled-back transaction | Nothing. |
+| A rolled-back savepoint | Its tables are left out. |
+| A transaction retry | Only the attempt that committed counts. |
+| A transaction your code opened itself on the driver (an external transaction, such as `SQLiteDatabase.beginTransaction` on Android) | Right after the statement. The event means the statement ran, not that it is committed. |
+
+On commit the order is: `transactionCommitted` listeners, then `tablesChanged`, then `afterCommit` callbacks. The event runs on the thread that committed, after the connection is given back, so the handler may query.
+
+These fire nothing:
+
+- A write that changed no row: an update or delete that matched 0 rows, an empty insert. `truncate` always counts.
+- Raw SQL: `statement`, `unprepared`, and raw `insert`, `update` and `delete` on the `Connection`.
+- Schema changes and the migrations table.
+- Pretend mode, and statements run inside a listener.
+- Changes the database makes on its own, such as foreign keys with `on delete cascade` or `set null`, `truncate ... cascade` and triggers. Only the table the builder named is reported.
+
+Table names are as written in `table(...)`: an alias is removed, a schema part is kept, and the table prefix is not added. `touches` and `kinds` ignore letter case.
+
+A handler that throws raises `ListenerFailedException` after every handler ran. The data stays committed. Outside a transaction the exception comes from the write call itself, so `insertGetId` loses its id.
+
+To use the event from a `ConnectionListener`, override `tablesChanged(TablesChanged)` and register it with `DatabaseManager.builder().listener(...)`; it then survives `purge`. With the `rollback` mode of `RefreshDatabase` the test transaction rolls back, so no event fires (see [Testing](testing.md#rollback-or-truncate)).
 
 ## Pretend mode
 
