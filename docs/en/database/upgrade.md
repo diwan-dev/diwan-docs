@@ -3,6 +3,52 @@
 This page lists the changes between releases, with the steps to take.
 Start from [Getting started](getting-started.md).
 
+## 0.7.0 to 0.8.0
+
+This release changes the exception types (breaking). Every Diwan error now carries a stable code. Read [Errors](errors.md) and the [Error codes](reference/error-codes.md) page.
+
+- `diwan-database` 0.8.0 requires `diwan-contracts` 0.2.0, which holds `DiwanException`. Gradle and Maven bring it in with the database artifact.
+- `DatabaseException` and `EloquentException` are removed. Catch `DiwanException` for every Diwan error, or one of the two roots: `DiwanDatabaseException` for package errors and `DiwanDatabaseDriverException` for driver failures (`QueryException` and its subclasses, `DriverException`).
+- `DatabaseConfigException`, `InvalidCastException`, `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` no longer extend `IllegalArgumentException` or `IllegalStateException`. A `catch` of those JDK types no longer catches them; catch the exception itself or a root.
+- Every message starts with its code, for example `diwan.database.MODEL_NOT_FOUND: ...`. Code that matches on the start of a message must change; read `errorCode().code()` instead.
+- The message of `ModelNotFoundException` no longer lists the ids. It gives their count. Read the ids with `getIds()`.
+- The constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed. The first takes the table and the message. The second takes the model class and the list of attribute names.
+- `QueryException.error()` returns the `DiwanError` directly, so `((DriverException) e.getCause()).error()` becomes `e.error()`.
+- Error codes were added: 28 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        migrator.run();
+    } catch (DatabaseException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        migrator.run();
+    } catch (DiwanException e) {
+        report(e.errorCode().code());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        migrator.run()
+    } catch (e: DatabaseException) {
+        report(e)
+    }
+
+    // After
+    try {
+        migrator.run()
+    } catch (e: DiwanException) {
+        report(e.errorCode().code())
+    }
+    ```
+
 ## 0.6.0 to 0.7.0
 
 There is nothing to change in your code.

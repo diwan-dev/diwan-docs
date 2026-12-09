@@ -69,6 +69,8 @@ nav:
       - Upgrade guide: database/upgrade.md
       - Releases: database/releases.md
       - Roadmap: database/roadmap.md
+      - Reference:
+          - Error codes: database/reference/error-codes.md
   - Collections:
       - Home: collections/index.md
       - Getting started: collections/getting-started.md
@@ -150,6 +152,8 @@ plugins:
             Upgrade guide: "دليل الترقية"
             Releases: "الإصدارات"
             Roadmap: "خارطة الطريق"
+            Reference: "المرجع"
+            Error codes: "رموز الأخطاء"
 
 exclude_docs: |
   api/

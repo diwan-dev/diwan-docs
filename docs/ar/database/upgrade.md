@@ -2,6 +2,52 @@
 
 تسرد هذه الصفحة التغييرات بين الإصدارات مع الخطوات المطلوبة. ابدأ من [البدء](getting-started.md).
 
+## من 0.7.0 إلى 0.8.0 { #070-to-080 }
+
+يغيّر هذا الإصدار أنواع الاستثناءات (كسر). كل خطأ من Diwan يحمل الآن رمزًا ثابتًا. اقرأ [الأخطاء](errors.md) وصفحة [رموز الأخطاء](reference/error-codes.md).
+
+- يتطلب `diwan-database` 0.8.0 الوحدة `diwan-contracts` 0.2.0 التي فيها `DiwanException`. يجلبها Gradle وMaven مع وحدة قاعدة البيانات.
+- حُذف `DatabaseException` و`EloquentException`. التقط `DiwanException` لكل خطأ من Diwan، أو أحد الجذرين: `DiwanDatabaseException` لأخطاء الحزمة و`DiwanDatabaseDriverException` لأخطاء المشغّل (`QueryException` وفئاتها الفرعية و`DriverException`).
+- `DatabaseConfigException` و`InvalidCastException` و`MigrationChecksumException` و`MissingMigrationsException` و`ForeignKeysOffRequiredException` و`InvalidRelationException` و`UnregisteredModelException` لم تعد ترث `IllegalArgumentException` ولا `IllegalStateException`. فـ `catch` لنوعي JDK هذين لم يعد يلتقطها؛ التقط الاستثناء نفسه أو أحد الجذرين.
+- كل رسالة تبدأ برمزها، مثل `diwan.database.MODEL_NOT_FOUND: ...`. الشيفرة التي تطابق بداية الرسالة يجب أن تتغيّر؛ اقرأ `errorCode().code()` بدلًا منها.
+- رسالة `ModelNotFoundException` لم تعد تسرد المعرّفات. صارت تعطي عددها. اقرأ المعرّفات بـ `getIds()`.
+- تغيّرت دوال البناء (constructors) في `ForeignKeysOffRequiredException` و`MassAssignmentException`. الأولى تأخذ الجدول والرسالة. والثانية تأخذ صنف النموذج وقائمة أسماء السمات.
+- تعيد `QueryException.error()` الـ `DiwanError` مباشرة، فيصير `((DriverException) e.getCause()).error()` هو `e.error()`.
+- أُضيفت رموز أخطاء: 28 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        migrator.run();
+    } catch (DatabaseException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        migrator.run();
+    } catch (DiwanException e) {
+        report(e.errorCode().code());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        migrator.run()
+    } catch (e: DatabaseException) {
+        report(e)
+    }
+
+    // After
+    try {
+        migrator.run()
+    } catch (e: DiwanException) {
+        report(e.errorCode().code())
+    }
+    ```
+
 ## من 0.6.0 إلى 0.7.0 { #060-to-070 }
 
 لا شيء يلزم تغييره في كودك.

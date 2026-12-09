@@ -1,15 +1,22 @@
 # Errors
 
-Every exception in Diwan Database is unchecked. Database failures arrive as `QueryException` or one of its subclasses. The other areas throw their own types, listed below.
+Every exception in Diwan Database is unchecked and carries a stable error code. Database failures arrive as `QueryException` or one of its subclasses. The other areas throw their own types, listed below.
 
 ## Where they live
 
 | Package | Holds |
 |---|---|
-| `org.aristonis.diwan.database.exception` | Every core exception, and their parent `DatabaseException`. |
-| `org.aristonis.diwan.database.eloquent.exception` | Every model exception, and their parent `EloquentException` (which extends `DatabaseException`). |
+| `org.aristonis.diwan.database.exception` | Every core exception, and the two roots `DiwanDatabaseException` and `DiwanDatabaseDriverException`. |
+| `org.aristonis.diwan.database.eloquent.exception` | Every model exception. They extend `DiwanDatabaseException`. |
 
-Catch `DatabaseException` to handle most failures from the database, a driver, a migration or a model in one place. Some exceptions do not extend it. `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` extend `IllegalStateException`. `DatabaseConfigException` and `InvalidCastException` extend `IllegalArgumentException`. Mistakes in your own code, such as a wrong argument or a call in the wrong state, are reported with the JDK's `IllegalArgumentException` and `IllegalStateException` instead, so `DatabaseException` does not catch them.
+Two roots, both under `DiwanException` from diwan-contracts:
+
+- `DiwanDatabaseException` is the root of package errors: a bad configuration, a failed migration, a model that was not found, a misused relation.
+- `DiwanDatabaseDriverException` is the root of driver failures: `DriverException`, `QueryException`, `UniqueConstraintViolationException` and `ForeignKeyViolationException`.
+
+Catch `DiwanException` to handle every Diwan error in one place, or one of the two roots for one group. Read `errorCode().code()`, the kind and `context()` from it. The context holds names and counts only, never row values. Every message starts with its code, for example `diwan.database.MODEL_NOT_FOUND: ...`. The codes are listed on the [Error codes](reference/error-codes.md) page.
+
+No Diwan exception extends `IllegalArgumentException` or `IllegalStateException`. Plain JDK checks that have no code yet, such as an unknown connection name, still throw those JDK types, so the roots do not catch them.
 
 ## QueryException
 
@@ -23,6 +30,7 @@ A `QueryException` means the database refused a statement. It carries:
 | `sqlState()` | An `Optional<String>` with the SQL state, empty when the database gave none. |
 | `vendorCode()` | The database's own error code. |
 | `isConcurrencyFailure()` | `true` for a deadlock, serialization failure or busy database. |
+| `error()` | The `DiwanError` of the failure, read directly with no cast. |
 | `getCause()` | The `DriverException` from the driver. |
 
 ### Kinds
@@ -61,10 +69,10 @@ The subclasses extend `QueryException`, so one `catch` covers all of them. Catch
 
 The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). Set a [retry policy](connections.md#retry-policy) to stop or narrow a retry. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
 
-The `getCause()` of a `QueryException` is a `DriverException`. Its message has a fixed form:
+The `getCause()` of a `QueryException` is a `DriverException`. Its message starts with the code and then has a fixed form:
 
 ```text
-Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY
+diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY
 ```
 
 The first part always appears. The kinds the driver recognised follow after `: `, as lower-case
@@ -75,7 +83,7 @@ and column names.
 
 ## A transaction aborted by a failed statement
 
-On PostgreSQL a failed statement aborts its transaction. Diwan then refuses the next statement, commit or savepoint release with an `IllegalStateException`, not a `QueryException`, whose message is:
+On PostgreSQL a failed statement aborts its transaction. Diwan then refuses the next statement, commit or savepoint release with an `IllegalStateException`, not a `QueryException` (a plain JDK check with no code), whose message is:
 
 ```text
 The transaction was aborted by a failed statement; roll back (or roll back to the savepoint) first
@@ -88,7 +96,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 The message of a `QueryException` reads like this:
 
 ```text
-SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, vendor code 0)
+diwan.database.UNIQUE_VIOLATION: SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, vendor code 0)
 ```
 
 By default it holds no binding values and no database error text, because both can hold personal data. That text stays in `getCause()`.
@@ -134,15 +142,14 @@ driver's exception as the cause.
 ## Diwan error codes
 
 `DriverException.error()` gives the unified error of a failure: a stable code, the constraint or
-index name, and the columns involved. From a `QueryException`, reach the driver exception with
-`getCause()`:
+index name, and the columns involved. `QueryException` has the same `error()`, so no cast of the cause is needed:
 
 === "Java"
     ```java
     try {
         db.insert("insert into users (email) values (?)", email);
     } catch (QueryException e) {
-        DiwanError error = ((DriverException) e.getCause()).error();
+        DiwanError error = e.error();
         switch (error.code()) {
             case "DWN-CST-0001":
                 return "That email is already registered.";
@@ -158,7 +165,7 @@ index name, and the columns involved. From a `QueryException`, reach the driver 
     try {
         db.insert("insert into users (email) values (?)", email)
     } catch (e: QueryException) {
-        val error = (e.cause as DriverException).error()
+        val error = e.error()
         return when (error.code()) {
             "DWN-CST-0001" -> "That email is already registered."
             "DWN-TXN-0001" -> "Please try again."
@@ -167,25 +174,13 @@ index name, and the columns involved. From a `QueryException`, reach the driver 
     }
     ```
 
-| Code | Kind | Meaning |
-|---|---|---|
-| `DWN-CST-0001` | `UNIQUE_VIOLATION` | A unique or primary key was broken. |
-| `DWN-CST-0002` | `FOREIGN_KEY_VIOLATION` | A foreign key was broken. On PostgreSQL this covers SQL state 23503 and 23001 (`restrict_violation`, raised for a key declared `restrictOnDelete()`); both carry the constraint name in `key()`. |
-| `DWN-CST-0003` | `CHECK_VIOLATION` | A check constraint was broken. |
-| `DWN-CST-0004` | `NOT_NULL_VIOLATION` | A NOT NULL column received null. |
-| `DWN-TXN-0001` | `CONCURRENCY` | A deadlock, a serialization failure or a busy database. Run the work again. |
-| `DWN-TXN-0002` | none | Reserved for a lock wait failure. No failure reports it yet. |
-| `DWN-TXN-0003` | `COMMIT_OUTCOME_UNKNOWN` | A commit failed on a lost connection, so it may have landed. Check the database. |
-| `DWN-CNX-0001` | `CONNECTION_LOST` | The connection to the database was lost. A read outside a transaction is run once more and a write is not repeated; see [Lost connections](connections.md#lost-connections). |
-| `DWN-QRY-0001` | `CANCELLED` | The statement was cancelled. |
-| `DWN-UNK-0000` | none | The driver did not recognise the failure. |
+Each `DWN-` code maps to a Diwan code: `DWN-CST-0001` is `diwan.database.UNIQUE_VIOLATION`, `DWN-TXN-0001` is `diwan.database.CONCURRENCY_FAILURE`, and so on. `e.errorCode().code()` returns the Diwan code, and `e.error().code()` returns the `DWN-` code. A failure Diwan cannot map reports `diwan.core.UNKNOWN` and `DWN-UNK-0000`, with the cause's class name in the context under `causeType`. The full table of codes, with the `DWN-` code of each, is on the [Error codes](reference/error-codes.md) page.
 
-A failure can have more than one kind. Its code is the first row of this table whose kind it has,
-so the table runs in precedence order from top to bottom. For example, a failure with both
+A failure can have more than one kind. Its code is the first of these whose kind it has: unique, foreign key, check, not null, concurrency, commit outcome unknown, connection lost, cancelled. For example, a failure with both
 `CONCURRENCY` and `CONNECTION_LOST` reports `DWN-TXN-0001`.
 
 Codes are public API. A code never changes its meaning, is never renumbered and is never reused. A
-new failure gets a new code, and a new driver only maps its own errors to the existing codes. Write
+new failure gets a new code, and a new driver only maps its own errors to the existing codes. New Diwan codes are added at the end of the list. Write
 code against `code()`, not against the message text or the vendor code.
 
 `key()` is the name of the constraint or index, and `columns()` lists the columns involved. Both
@@ -206,7 +201,7 @@ text, so they do not depend on the server's language.
 `table()` is empty when the driver cannot name a table. A serialized `DiwanError` written by an older
 version reads `table()` as empty.
 
-The message of a `DriverException` and of a `QueryException` ends with the code, the words of its
+The message of a `DriverException` and of a `QueryException` starts with the Diwan code and ends with the `DWN-` code, the words of its
 kind, and then the key and columns when they are known:
 
 ```text
@@ -227,9 +222,9 @@ unchanged.
 | `IllegalStateException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | `scalar` read a row with several columns. |
 | `ListenerFailedException` | A listener threw after the statement succeeded. The statement is not undone. The cause is the first listener failure. |
-| `DatabaseConfigException` | A bad configuration. Extends `IllegalArgumentException`. |
-| `IllegalArgumentException` | An unknown connection name, a driver with no connector, or `attempts` below 1. |
-| `IllegalStateException` | The manager is closed, or a listener asked for the connection being built. |
+| `DatabaseConfigException` | A bad configuration. Code `INVALID_CONFIG`. |
+| `IllegalArgumentException` | An unknown connection name, a driver with no connector, or `attempts` below 1. A plain JDK check with no code. |
+| `IllegalStateException` | The manager is closed, or a listener asked for the connection being built. A plain JDK check with no code. |
 
 ### Schema and migrations
 
@@ -245,13 +240,13 @@ unchanged.
 
 | Exception | Meaning |
 |---|---|
-| `ModelNotFoundException` | `findOrFail` and similar found no row. Message: `No query results for model [app.User] 1`. |
+| `ModelNotFoundException` | `findOrFail` and similar found no row. Message: `diwan.database.MODEL_NOT_FOUND: No query results for model [app.User] (2 ids).` The ids are not in the message; read them with `getIds()`. |
 | `MultipleRecordsFoundException` | `sole()` matched more than one row. |
 | `MassAssignmentException` | `fill` named a key the model does not allow. |
 | `RelationNotFoundException` | A relation name the class does not have. The message lists known names. |
 | `LazyLoadingViolationException` | A relation was lazy loaded while `preventLazyLoading(true)` is set. |
 | `ClassMorphViolationException` | A polymorphic relation met a class with no alias, or a stored type string that names no alias, a missing class or a class that is not a `Model`, while the morph map is required. Add it to the map. |
-| `UnregisteredModelException` | A relation names a model class with no `ModelQuery.of(...)` entry. It extends `IllegalStateException`. |
+| `UnregisteredModelException` | A relation names a model class with no `ModelQuery.of(...)` entry. |
 | `InvalidCastException`, `InvalidRelationException`, `JsonException` | A cast, a relation definition or JSON handling failed. |
 
 The messages of the model exceptions name the class and the relation, never an attribute value.
