@@ -595,6 +595,174 @@ When `size`, taken without its sign, is not larger than the list, `pad` gives a 
 throws `DiwanCollectionsException` with code `PAD_SIZE_TOO_LARGE` and a message such as
 `pad size 2147483647 is too large`.
 
+## Take, skip and slice
+
+These methods keep or leave out a part of the list. Each one returns a new read-only list and never
+changes the original. A `null` item is kept.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5, 6);
+
+    numbers.take(2);                 // [1, 2]
+    numbers.skip(2);                 // [3, 4, 5, 6]
+    numbers.slice(1, 2);             // [2, 3]
+    numbers.slice(2);                // [3, 4, 5, 6]
+    numbers.nth(4);                  // [1, 5]
+    numbers.nth(4, 1);               // [2, 6]
+    numbers.forPage(2, 2);           // [3, 4]
+    numbers.takeUntil(x -> x == 3);  // [1, 2]
+    numbers.takeWhile(x -> x < 4);   // [1, 2, 3]
+    numbers.skipUntil(x -> x == 3);  // [3, 4, 5, 6]
+    numbers.skipWhile(x -> x < 4);   // [4, 5, 6]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5, 6)
+
+    numbers.take(2)                // [1, 2]
+    numbers.skip(2)                // [3, 4, 5, 6]
+    numbers.slice(1, 2)            // [2, 3]
+    numbers.slice(2)               // [3, 4, 5, 6]
+    numbers.nth(4)                 // [1, 5]
+    numbers.nth(4, 1)              // [2, 6]
+    numbers.forPage(2, 2)          // [3, 4]
+    numbers.takeUntil { it == 3 }  // [1, 2]
+    numbers.takeWhile { it < 4 }   // [1, 2, 3]
+    numbers.skipUntil { it == 3 }  // [3, 4, 5, 6]
+    numbers.skipWhile { it < 4 }   // [4, 5, 6]
+    ```
+
+| Method | Result |
+|---|---|
+| `take(count)` | The first `count` items, or fewer when the list is shorter. |
+| `skip(count)` | The list without its first `count` items. |
+| `slice(offset)` | The items from `offset` to the end. |
+| `slice(offset, length)` | At most `length` items from `offset`. |
+| `nth(step)` | Every `step`-th item: positions 0, `step`, 2 * `step` and so on. |
+| `nth(step, offset)` | The same, starting at `offset`. |
+| `forPage(page, perPage)` | The items of one page of `perPage` items. |
+| `takeUntil(test)` | The items before the first one the test accepts. |
+| `takeWhile(test)` | The leading items the test accepts. |
+| `skipUntil(test)` | The first item the test accepts and everything after it. |
+| `skipWhile(test)` | The list without its leading items the test accepts. |
+
+`slice` follows one rule for both arguments:
+
+- An `offset` below 0 counts from the end of the list.
+- A `length` below 0 stops that many items before the end.
+- A value past either end is clamped, so `slice` never throws for its position or length.
+
+`take` and `skip` take a negative count too: `take(-2)` gives the last two items and `skip(-2)`
+keeps only the last two. A negative `offset` in `nth` counts from the end, as in `slice`.
+
+!!! warning
+    A computed negative number reads from the end of the list. It is not an error. If `count`,
+    `offset` or `length` comes from a calculation that can go below 0, check it first, or
+    `take(-1)` returns the last item where you expected nothing.
+
+A page starts at 1. A `page` of 0 or less gives the first page, so `forPage(0, 2)` equals
+`forPage(1, 2)`. The last page may be shorter, and a page past the end is an empty list.
+
+`nth` and `forPage` reject a size below 1. They throw `DiwanCollectionsException`:
+
+| Method | Code | Message |
+|---|---|---|
+| `nth(step)` | `STEP_TOO_SMALL` | `nth step must be at least 1: 0` |
+| `forPage(page, perPage)` | `SIZE_TOO_SMALL` | `forPage perPage must be at least 1: 0` |
+
+The test of `takeUntil`, `takeWhile`, `skipUntil` and `skipWhile` is called once per item, in
+order, and stops being called as soon as the result is known. A `null` test throws
+`NullPointerException`.
+
+Every method here reads the list from the start to find its position, so the cost grows with the
+offset or count you give.
+
+## Group and window
+
+These methods cut a list into smaller lists. Each one returns an `EnumerableList<EnumerableList<T>>`:
+a new read-only outer list that holds new read-only inner lists. Nothing changes in the original,
+and a `null` item is kept. An empty list gives an empty list.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.range(1, 7);
+    EnumerableList<Integer> gaps = EnumerableList.make(1, 2, 4, 5, 6, 9);
+
+    numbers.chunk(3);       // [[1, 2, 3], [4, 5, 6], [7]]
+    numbers.split(3);       // [[1, 2, 3], [4, 5], [6, 7]]
+    numbers.splitIn(3);     // [[1, 2, 3], [4, 5, 6], [7]]
+    gaps.chunkWhile((value, chunk) -> value == chunk.get(chunk.size() - 1) + 1);
+                            // [[1, 2], [4, 5, 6], [9]]
+    EnumerableList.range(1, 5).sliding(2, 3);  // [[1, 2], [4, 5]]
+    EnumerableList.range(1, 5).sliding(2);     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.range(1, 7)
+    val gaps = EnumerableList.make(1, 2, 4, 5, 6, 9)
+
+    numbers.chunk(3)       // [[1, 2, 3], [4, 5, 6], [7]]
+    numbers.split(3)       // [[1, 2, 3], [4, 5], [6, 7]]
+    numbers.splitIn(3)     // [[1, 2, 3], [4, 5, 6], [7]]
+    gaps.chunkWhile { value, chunk -> value == chunk.last() + 1 }
+                           // [[1, 2], [4, 5, 6], [9]]
+    EnumerableList.range(1, 5).sliding(2, 3)  // [[1, 2], [4, 5]]
+    EnumerableList.range(1, 5).sliding(2)     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    ```
+
+| Method | Result |
+|---|---|
+| `chunk(size)` | Lists of `size` items. The last one is smaller when the items do not divide evenly. |
+| `chunkWhile(test)` | One list per run. The test gets the next item and the chunk so far. |
+| `split(groups)` | At most `groups` lists, the larger ones first. |
+| `splitIn(groups)` | At most `groups` lists of equal size, filled from the front. |
+| `sliding(size)` | Overlapping windows of `size` items, moving one item each time. |
+| `sliding(size, step)` | Windows of `size` items that start every `step` items. |
+
+`split` and `splitIn` give at most `groups` lists, never an empty one, so a list with fewer items
+than `groups` gives one list per item. They differ in how they spread the items. For 10 items:
+
+| Call | List sizes |
+|---|---|
+| `split(3)` | 4, 3, 3 |
+| `splitIn(3)` | 4, 4, 2 |
+| `split(6)` | 2, 2, 2, 2, 1, 1 |
+| `splitIn(6)` | 2, 2, 2, 2, 2 (five lists, not six) |
+
+`split` shares the items out so the lists differ by at most one item. `splitIn` fills each list to
+`ceil(count / groups)` items from the front, so it can give fewer lists than you asked for.
+
+`chunkWhile` closes a chunk when the test returns `false` for the next item, and that item starts the
+next chunk. The first item only starts a chunk, so the test is not called for it. The second argument
+is an unmodifiable view of the chunk so far, not a copy, and it grows as items are added. Read it
+inside the test and do not keep it.
+
+`sliding` gives full windows only. A list shorter than `size` gives no windows, and a window that
+would run past the end is left out. With the default step of 1 a list of `count` items gives
+`count - size + 1` windows. With a step it gives `(count - size) / step + 1`.
+
+Each window is a copy, so `sliding` uses memory for about the number of windows times `size`.
+
+`chunk` and `sliding` reject a size below 1, `split` and `splitIn` reject a group count below 1, and
+`sliding` rejects a step below 1. They throw `DiwanCollectionsException`:
+
+| Method | Code | Message |
+|---|---|---|
+| `chunk(size)` | `SIZE_TOO_SMALL` | `chunk size must be at least 1: 0` |
+| `sliding(size)`, `sliding(size, step)` | `SIZE_TOO_SMALL` | `sliding size must be at least 1: 0` |
+| `split(groups)` | `GROUP_COUNT_TOO_SMALL` | `split groups must be at least 1: 0` |
+| `splitIn(groups)` | `GROUP_COUNT_TOO_SMALL` | `splitIn groups must be at least 1: 0` |
+| `sliding(size, step)` | `STEP_TOO_SMALL` | `sliding step must be at least 1: 0` |
+
+`sliding` checks `size` before `step`. A `null` test in `chunkWhile` throws `NullPointerException`.
+
 ## Errors
 
 Every error the list raises is a `DiwanCollectionsException`, which extends `DiwanException`. It
@@ -606,6 +774,12 @@ context keys are listed on the [error codes](error-codes.md) page.
   `getCount()` returns how many, and the message is `<count> items were found.`
 - `DiwanCollectionsException` with `RANGE_TOO_LARGE`: `range` has too many values.
 - `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`: `pad` size is too large.
+- `DiwanCollectionsException` with `SIZE_TOO_SMALL`: `chunk`, `sliding` or `forPage` got a size below
+  1. The message is `<method> <argument> must be at least 1: <value>`, and the context key is `size`.
+- `DiwanCollectionsException` with `STEP_TOO_SMALL`: `nth` or `sliding` got a step below 1. The
+  context key is `step`.
+- `DiwanCollectionsException` with `GROUP_COUNT_TOO_SMALL`: `split` or `splitIn` got a group count
+  below 1. The context key is `groups`.
 - `DiwanCollectionsException` with `NULL_SORT_KEY`: a `sortBy` key is `null`.
 - `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT`: a `flatMap` result is `null`.
 - `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`: an `applyWhen` or `applyUnless`
@@ -689,6 +863,16 @@ val names = EnumerableList.make("Ada", "Grace")
 val asList: List<String> = names
 val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
 ```
+
+`take(Int)` and `takeWhile { }` are members of `EnumerableList`, so on an
+`EnumerableList` receiver Kotlin calls the library members, not its own functions of the same name.
+`take(2)` and `takeWhile { }` return an `EnumerableList`. `take(-n)`
+returns the last `n` items, where Kotlin's own `take` throws, so `take(-1)` on a list gives the last
+item and does not throw. `slice(IntRange)` and `slice(Iterable)` are not members and stay on the
+Kotlin standard library, and they return a plain Kotlin list. The other new names, `skip`,
+`takeUntil`, `skipUntil`, `skipWhile`, `nth`, `forPage`, `chunk`, `chunkWhile`, `split`, `splitIn`
+and `sliding`, have no Kotlin clash. Kotlin's `drop`, `dropWhile`, `chunked` and `windowed` are
+different names and stay available.
 
 ## Next steps
 

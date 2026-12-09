@@ -543,6 +543,156 @@
 
 عندما لا يكون `size`، دون إشارته، أكبر من القائمة، تعطي `pad` نسخة. و`value` قد تكون `null`. وحجم أكبر مما تتسع له قائمة، مثل `Integer.MIN_VALUE` أو `Integer.MAX_VALUE`، يرمي `DiwanCollectionsException` بالرمز `PAD_SIZE_TOO_LARGE` وبرسالة مثل `pad size 2147483647 is too large`.
 
+## خذ وتخطَّ وقطّع { #take-skip-and-slice }
+
+تُبقي هذه الدوال جزءًا من القائمة أو تستبعده. كل دالة تعيد قائمة جديدة للقراءة فقط ولا تغيّر الأصلية. وعنصر `null` يبقى.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5, 6);
+
+    numbers.take(2);                 // [1, 2]
+    numbers.skip(2);                 // [3, 4, 5, 6]
+    numbers.slice(1, 2);             // [2, 3]
+    numbers.slice(2);                // [3, 4, 5, 6]
+    numbers.nth(4);                  // [1, 5]
+    numbers.nth(4, 1);               // [2, 6]
+    numbers.forPage(2, 2);           // [3, 4]
+    numbers.takeUntil(x -> x == 3);  // [1, 2]
+    numbers.takeWhile(x -> x < 4);   // [1, 2, 3]
+    numbers.skipUntil(x -> x == 3);  // [3, 4, 5, 6]
+    numbers.skipWhile(x -> x < 4);   // [4, 5, 6]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5, 6)
+
+    numbers.take(2)                // [1, 2]
+    numbers.skip(2)                // [3, 4, 5, 6]
+    numbers.slice(1, 2)            // [2, 3]
+    numbers.slice(2)               // [3, 4, 5, 6]
+    numbers.nth(4)                 // [1, 5]
+    numbers.nth(4, 1)              // [2, 6]
+    numbers.forPage(2, 2)          // [3, 4]
+    numbers.takeUntil { it == 3 }  // [1, 2]
+    numbers.takeWhile { it < 4 }   // [1, 2, 3]
+    numbers.skipUntil { it == 3 }  // [3, 4, 5, 6]
+    numbers.skipWhile { it < 4 }   // [4, 5, 6]
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `take(count)` | أول `count` عنصر، أو أقل حين تكون القائمة أقصر. |
+| `skip(count)` | القائمة دون أول `count` عنصر. |
+| `slice(offset)` | العناصر من `offset` إلى النهاية. |
+| `slice(offset, length)` | `length` عنصر على الأكثر بدءًا من `offset`. |
+| `nth(step)` | كل عنصر رقمه من مضاعفات `step`: المواضع 0 و`step` و2 * `step` وهكذا. |
+| `nth(step, offset)` | الشيء نفسه، بدءًا من `offset`. |
+| `forPage(page, perPage)` | عناصر صفحة واحدة من `perPage` عنصر. |
+| `takeUntil(test)` | العناصر التي قبل أول عنصر يقبله الاختبار. |
+| `takeWhile(test)` | العناصر الأولى التي يقبلها الاختبار. |
+| `skipUntil(test)` | أول عنصر يقبله الاختبار وكل ما بعده. |
+| `skipWhile(test)` | القائمة دون عناصرها الأولى التي يقبلها الاختبار. |
+
+تتبع `slice` قاعدة واحدة للوسيطين:
+
+- `offset` أقل من 0 يُعدّ من نهاية القائمة.
+- `length` أقل من 0 يتوقف قبل النهاية بهذا العدد من العناصر.
+- القيمة التي تتجاوز أحد الطرفين تُقصّ إلى الحد، فلا ترمي `slice` أبدًا بسبب الموضع أو الطول.
+
+وتقبل `take` و`skip` عددًا سالبًا أيضًا: `take(-2)` تعطي آخر عنصرين، و`skip(-2)` تُبقي آخر عنصرين فقط. و`offset` سالب في `nth` يُعدّ من النهاية، كما في `slice`.
+
+!!! warning
+    الرقم السالب الناتج عن حساب يقرأ من نهاية القائمة، وليس خطأ. إذا كان `count` أو `offset` أو `length` ناتجًا عن حساب قد ينزل عن 0، فافحصه أولًا، وإلا أعادت `take(-1)` آخر عنصر حيث توقعت لا شيء.
+
+تبدأ الصفحات من 1. و`page` يساوي 0 أو أقل يعطي الصفحة الأولى، فـ `forPage(0, 2)` تساوي `forPage(1, 2)`. وقد تكون الصفحة الأخيرة أقصر، والصفحة بعد النهاية قائمة فارغة.
+
+ترفض `nth` و`forPage` حجمًا أقل من 1. وترميان `DiwanCollectionsException`:
+
+| الدالة | الرمز | الرسالة |
+|---|---|---|
+| `nth(step)` | `STEP_TOO_SMALL` | `nth step must be at least 1: 0` |
+| `forPage(page, perPage)` | `SIZE_TOO_SMALL` | `forPage perPage must be at least 1: 0` |
+
+يُستدعى اختبار `takeUntil` و`takeWhile` و`skipUntil` و`skipWhile` مرة واحدة لكل عنصر، بالترتيب، ويتوقف الاستدعاء بمجرد أن تُعرف النتيجة. واختبار `null` يرمي `NullPointerException`.
+
+كل دالة هنا تقرأ القائمة من بدايتها لتجد موضعها، فتزداد الكلفة مع الموضع أو العدد الذي تعطيه.
+
+## جمّع ونوافذ { #group-and-window }
+
+تقطع هذه الدوال القائمة إلى قوائم أصغر. كل دالة تعيد `EnumerableList<EnumerableList<T>>`: قائمة خارجية جديدة للقراءة فقط تحوي قوائم داخلية جديدة للقراءة فقط. ولا يتغير شيء في الأصلية، وعنصر `null` يبقى. والقائمة الفارغة تعطي قائمة فارغة.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.range(1, 7);
+    EnumerableList<Integer> gaps = EnumerableList.make(1, 2, 4, 5, 6, 9);
+
+    numbers.chunk(3);       // [[1, 2, 3], [4, 5, 6], [7]]
+    numbers.split(3);       // [[1, 2, 3], [4, 5], [6, 7]]
+    numbers.splitIn(3);     // [[1, 2, 3], [4, 5, 6], [7]]
+    gaps.chunkWhile((value, chunk) -> value == chunk.get(chunk.size() - 1) + 1);
+                            // [[1, 2], [4, 5, 6], [9]]
+    EnumerableList.range(1, 5).sliding(2, 3);  // [[1, 2], [4, 5]]
+    EnumerableList.range(1, 5).sliding(2);     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.range(1, 7)
+    val gaps = EnumerableList.make(1, 2, 4, 5, 6, 9)
+
+    numbers.chunk(3)       // [[1, 2, 3], [4, 5, 6], [7]]
+    numbers.split(3)       // [[1, 2, 3], [4, 5], [6, 7]]
+    numbers.splitIn(3)     // [[1, 2, 3], [4, 5, 6], [7]]
+    gaps.chunkWhile { value, chunk -> value == chunk.last() + 1 }
+                           // [[1, 2], [4, 5, 6], [9]]
+    EnumerableList.range(1, 5).sliding(2, 3)  // [[1, 2], [4, 5]]
+    EnumerableList.range(1, 5).sliding(2)     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `chunk(size)` | قوائم من `size` عنصر. والأخيرة أصغر حين لا تنقسم العناصر بالتساوي. |
+| `chunkWhile(test)` | قائمة لكل تتابع. يستلم الاختبار العنصر التالي والجزء المبني حتى الآن. |
+| `split(groups)` | `groups` قائمة على الأكثر، الأكبر أولًا. |
+| `splitIn(groups)` | `groups` قائمة على الأكثر بحجم متساوٍ، تُملأ من الأمام. |
+| `sliding(size)` | نوافذ متداخلة من `size` عنصر، تتحرك عنصرًا واحدًا كل مرة. |
+| `sliding(size, step)` | نوافذ من `size` عنصر تبدأ كل `step` عنصر. |
+
+تعطي `split` و`splitIn` `groups` قائمة على الأكثر، ولا تعطيان قائمة فارغة أبدًا، فالقائمة التي عناصرها أقل من `groups` تعطي قائمة لكل عنصر. وتختلفان في طريقة توزيع العناصر. لعشرة عناصر:
+
+| الاستدعاء | أحجام القوائم |
+|---|---|
+| `split(3)` | 4, 3, 3 |
+| `splitIn(3)` | 4, 4, 2 |
+| `split(6)` | 2, 2, 2, 2, 1, 1 |
+| `splitIn(6)` | 2, 2, 2, 2, 2 (خمس قوائم لا ست) |
+
+توزّع `split` العناصر بحيث تختلف القوائم بعنصر واحد على الأكثر. أما `splitIn` فتملأ كل قائمة حتى `ceil(count / groups)` عنصر من الأمام، فقد تعطي قوائم أقل مما طلبت.
+
+تغلق `chunkWhile` الجزء حين يعيد الاختبار `false` للعنصر التالي، ويبدأ ذلك العنصر الجزء الذي بعده. والعنصر الأول يبدأ جزءًا فقط، فلا يُستدعى الاختبار له. والوسيط الثاني عرض غير قابل للتعديل للجزء المبني حتى الآن، وليس نسخة، ويكبر كلما أُضيفت عناصر. اقرأه داخل الاختبار ولا تحتفظ به.
+
+تعطي `sliding` نوافذ كاملة فقط. والقائمة الأقصر من `size` لا تعطي نوافذ، والنافذة التي تتجاوز النهاية تُترك. ومع الخطوة الافتراضية 1 تعطي قائمة من `count` عنصر `count - size + 1` نافذة. ومع خطوة تعطي `(count - size) / step + 1`.
+
+كل نافذة نسخة، فتستهلك `sliding` ذاكرة بقدر عدد النوافذ مضروبًا في `size` تقريبًا.
+
+ترفض `chunk` و`sliding` حجمًا أقل من 1، وترفض `split` و`splitIn` عدد مجموعات أقل من 1، وترفض `sliding` خطوة أقل من 1. وترمي `DiwanCollectionsException`:
+
+| الدالة | الرمز | الرسالة |
+|---|---|---|
+| `chunk(size)` | `SIZE_TOO_SMALL` | `chunk size must be at least 1: 0` |
+| `sliding(size)`, `sliding(size, step)` | `SIZE_TOO_SMALL` | `sliding size must be at least 1: 0` |
+| `split(groups)` | `GROUP_COUNT_TOO_SMALL` | `split groups must be at least 1: 0` |
+| `splitIn(groups)` | `GROUP_COUNT_TOO_SMALL` | `splitIn groups must be at least 1: 0` |
+| `sliding(size, step)` | `STEP_TOO_SMALL` | `sliding step must be at least 1: 0` |
+
+تفحص `sliding` قيمة `size` قبل `step`. واختبار `null` في `chunkWhile` يرمي `NullPointerException`.
+
 ## الأخطاء { #errors }
 
 كل خطأ تثيره القائمة هو `DiwanCollectionsException`، وهو يرث `DiwanException`. وهو يحمل رمزًا من `DiwanCollectionsErrorCode` ورسالة وقيم سياق. وتجد الرموز ومفاتيح سياقها في صفحة [رموز الأخطاء](error-codes.md).
@@ -551,6 +701,9 @@
 - `MultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): وجدت `sole` أكثر من عنصر. تعيد `getCount()` عددها، والرسالة `<count> items were found.`
 - `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE`: في `range` قيم أكثر من اللازم.
 - `DiwanCollectionsException` بالرمز `PAD_SIZE_TOO_LARGE`: حجم `pad` كبير جدًا.
+- `DiwanCollectionsException` بالرمز `SIZE_TOO_SMALL`: أخذت `chunk` أو `sliding` أو `forPage` حجمًا أقل من 1. والرسالة `<method> <argument> must be at least 1: <value>`، ومفتاح السياق `size`.
+- `DiwanCollectionsException` بالرمز `STEP_TOO_SMALL`: أخذت `nth` أو `sliding` خطوة أقل من 1. ومفتاح السياق `step`.
+- `DiwanCollectionsException` بالرمز `GROUP_COUNT_TOO_SMALL`: أخذت `split` أو `splitIn` عدد مجموعات أقل من 1. ومفتاح السياق `groups`.
 - `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`: مفتاح `sortBy` يساوي `null`.
 - `DiwanCollectionsException` بالرمز `NULL_FLAT_MAP_RESULT`: نتيجة `flatMap` تساوي `null`.
 - `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` القيمة `null`.
@@ -615,6 +768,8 @@ val names = EnumerableList.make("Ada", "Grace")
 val asList: List<String> = names
 val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
 ```
+
+`take(Int)` و`takeWhile { }` عضوان في `EnumerableList`، فعلى مستقبِل من نوع `EnumerableList` يستدعي Kotlin أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها. و`take(2)` و`takeWhile { }` تعيدان `EnumerableList`. وتعيد `take(-n)` آخر `n` عنصر، بينما ترمي `take` الخاصة بـ Kotlin، فـ `take(-1)` على قائمة تعطي آخر عنصر ولا ترمي. أما `slice(IntRange)` و`slice(Iterable)` فليستا عضوين وتبقيان على مكتبة Kotlin القياسية، وتعيدان قائمة Kotlin عادية. والأسماء الجديدة الأخرى، وهي `skip` و`takeUntil` و`skipUntil` و`skipWhile` و`nth` و`forPage` و`chunk` و`chunkWhile` و`split` و`splitIn` و`sliding`، لا تتعارض مع شيء في Kotlin. و`drop` و`dropWhile` و`chunked` و`windowed` في Kotlin أسماء مختلفة وتبقى متاحة.
 
 ## الخطوات التالية { #next-steps }
 

@@ -18,6 +18,9 @@ Every code starts with `diwan.collections.`.
 | `diwan.collections.NULL_SORT_KEY` | usage | `index` | `sortBy` when the key function returns null for an item. `index` is the position of that item. |
 | `diwan.collections.NULL_FLAT_MAP_RESULT` | usage | `index` | `flatMap` when the function returns null for an item. `index` is the position of that item. |
 | `diwan.collections.NULL_CALLBACK_RESULT` | usage | `member`, `argument` | `applyWhen` and `applyUnless` when the callback or `otherwise` returns null, and any list operation of a custom list whose `newList` hook returns null. `member` is the operation and `argument` the callback. |
+| `diwan.collections.GROUP_COUNT_TOO_SMALL` | usage | `groups` | `split(groups)` and `splitIn(groups)` when `groups` is below 1. `groups` holds the value you passed. |
+| `diwan.collections.STEP_TOO_SMALL` | usage | `step` | `nth(step)` when `step` is below 1, and `sliding(size, step)` when `step` is below 1 and `size` is valid. `step` holds the value you passed. |
+| `diwan.collections.SIZE_TOO_SMALL` | usage | `size` | `chunk(size)` and `sliding(size, step)` when `size` is below 1, and `forPage(page, perPage)` when `perPage` is below 1. `size` holds that value. |
 
 Context values are numbers or names, never an item of the list.
 
@@ -28,6 +31,13 @@ example:
 
 ```text
 diwan.collections.PAD_SIZE_TOO_LARGE: pad size 2147483647 is too large
+```
+
+A code that rejects a number below 1 uses the form `<member> <argument> must be at least 1: <value>`.
+For example:
+
+```text
+diwan.collections.GROUP_COUNT_TOO_SMALL: split groups must be at least 1: 0
 ```
 
 ## Errors that stay JDK types
