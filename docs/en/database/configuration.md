@@ -12,7 +12,7 @@ A `ConfigSource` answers one question: what is the value of this key. `DatabaseC
 
 | Source | Reads from | Notes |
 |---|---|---|
-| `PropertiesConfigSource` | A `.properties` file: a `Path`, an `InputStream` or a classpath resource | Read as UTF-8. A missing file throws `UncheckedIOException`. |
+| `PropertiesConfigSource` | A `.properties` file: a `Path`, an `InputStream` or a classpath resource | Read as UTF-8. A missing file throws `DiwanDatabaseException`. |
 | `EnvConfigSource` | Environment variables (`EnvConfigSource.system()`) or a map you give it (`EnvConfigSource.of(map)`) | A key is looked up as written first, then as its upper-case form with each `.` replaced by `_`. `database.connections.main.password` reads `DATABASE_CONNECTIONS_MAIN_PASSWORD`. |
 | `MapConfigSource` | A `Map<String, String>` | The map is copied; a `null` key or value is refused. |
 | `LayeredConfigSource` | Several sources | The first source that has the key wins: `LayeredConfigSource.of(first, second, ...)`. |
@@ -221,7 +221,7 @@ These are not read from a file. You set them on the builder when you create a co
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
 | `name(...)` | text | none, required | The connection name shown in every `QueryException`. A blank name throws. |
-| `tablePrefix(...)` | text | empty | Same as the `prefix` key. Anything but ASCII letters, digits and underscores throws `IllegalArgumentException`. |
+| `tablePrefix(...)` | text | empty | Same as the `prefix` key. Anything but ASCII letters, digits and underscores throws `DiwanDatabaseException`. |
 | `strictTransactions(...)` | `boolean` | `true` | Same as the `strict_transactions` key. |
 | `threadBoundTransactions(...)` | `boolean` | `true` | Same as the `thread_bound_transactions` key. |
 | `showBindingsInErrors(...)` | `boolean` | `false` | Appends binding values to `QueryException` messages. Bindings can hold personal data, so it is off; the exception carries them in `getBindings()` either way. |

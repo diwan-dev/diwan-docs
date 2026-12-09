@@ -47,7 +47,7 @@ Classes in packages named `internal` are not part of the public API.
 
 | Type | Package | Contents |
 |---|---|---|
-| `Row` | `org.aristonis.diwan.database` | One read-only result row: `get`, `get(column, Class)`, `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getBoolean`, `has`, `columns`, `toMap`, and `Row.of(map)`. A missing column throws `IllegalArgumentException`; SQL `NULL` reads as `null`. |
+| `Row` | `org.aristonis.diwan.database` | One read-only result row: `get`, `get(column, Class)`, `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getBoolean`, `has`, `columns`, `toMap`, and `Row.of(map)`. A missing column throws `DiwanDatabaseException`; SQL `NULL` reads as `null`. |
 | `Rows` | `org.aristonis.diwan.database` | A read-only `List<Row>` and an `Enumerable<Row>`: `values(column)`, `keyed(keyColumn, valueColumn)`, `toMaps()`, and `Rows.of(list)`. Returned by `get()`, `Connection.select` and the page `items()`. |
 | `Enumerable<T>` | `org.aristonis.diwan.collection` | A read-only sequence of results: `stream`, `toList`, `toSet`, `toMap(key)`, `toMap(key, value)`, `groupBy(key)`, `findFirst`, `count`, `isEmpty`. Only `iterator()` is abstract. |
 | `EnumerableList<T>` | `org.aristonis.diwan.collection` | A read-only `List<T>` that is also an `Enumerable<T>`; every change throws `UnsupportedOperationException`. `EnumerableList.of(list)` makes a read-only copy. Returned by `pluck(column)`, `Rows.values(column)` and `modelKeys()`. |

@@ -141,7 +141,7 @@
 
 ترى `Function` المفاتيح التي تسبقها في الـ map نفسه، فاستعمل map بترتيب مفاتيح ثابت (`LinkedHashMap` أو `linkedMapOf`) حين تعتمد قيمة على أخرى. لا ترتيب ثابت في `Map.of`؛ فضع القيمة التابعة في حالة لاحقة.
 
-إذا توقّعت `Function` نوع إدخال آخر، يُعاد رمي الـ `ClassCastException` الناتج على صورة `IllegalArgumentException` تسمّي الخاصية وصنف النموذج، ولا تذكر القيمة أبدًا. والاستثناء الأصلي هو السبب (cause).
+إذا توقّعت `Function` نوع إدخال آخر، يُعاد رمي الـ `ClassCastException` الناتج على صورة `DiwanDatabaseException` تسمّي الخاصية وصنف النموذج، ولا تذكر القيمة أبدًا. والاستثناء الأصلي هو السبب (cause).
 
 ### بياناتك أنت { #your-own-data }
 
@@ -205,7 +205,7 @@
     val silent: List<User> = users.createManyQuietly(3)   // no model event fires
     ```
 
-ترمي `create()` الاستثناء `IllegalStateException` حين يوقف hook حدث نموذج الحفظ أو حين لا يُخزَّن أي صف. تسمّي الرسالة صنف النموذج. وخطأ الحفظ نفسه يصلك كما هو، ولا تعمل hooks الـ `afterCreating` لذلك النموذج.
+ترمي `create()` الاستثناء `DiwanDatabaseException` حين يوقف hook حدث نموذج الحفظ أو حين لا يُخزَّن أي صف. تسمّي الرسالة صنف النموذج. وخطأ الحفظ نفسه يصلك كما هو، ولا تعمل hooks الـ `afterCreating` لذلك النموذج.
 
 ## الخصائص الخام { #raw-attributes }
 
@@ -241,7 +241,7 @@
 
 تمرّ العبارة عبر مسار الإدراج في النموذج، فتُطبَّق الـ casts والـ timestamps. ولا يُبنى أي نموذج، فلا تعمل hooks الـ `afterMaking` أو `afterCreating`، ولا يُطلق حدث نموذج، لكن `beforeWrite()` يعمل على كل صف. وإذا كان العدد أقل من واحد لا يُكتب شيء.
 
-للعبارة الواحدة حد ربط (الحد الافتراضي في SQLite هو 999 قبل الإصدار 3.32، وقد يكون SQLite المضمَّن في Android القديم أقدم من ذلك)، فقسّم الإدراج الكبير جدًا إلى دفعات. ويجب أن تحمل الصفوف كلها المفاتيح نفسها. الحالة التي تضيف مفتاحًا إلى بعض الصفوف فقط (تسلسل تختلف مفاتيح مدخلاته) تفشل بـ `IllegalArgumentException`.
+للعبارة الواحدة حد ربط (الحد الافتراضي في SQLite هو 999 قبل الإصدار 3.32، وقد يكون SQLite المضمَّن في Android القديم أقدم من ذلك)، فقسّم الإدراج الكبير جدًا إلى دفعات. ويجب أن تحمل الصفوف كلها المفاتيح نفسها. الحالة التي تضيف مفتاحًا إلى بعض الصفوف فقط (تسلسل تختلف مفاتيح مدخلاته) تفشل بـ `DiwanDatabaseException`.
 
 ## الـ Hooks { #hooks }
 
@@ -290,7 +290,7 @@
     val gone: Post = postFactory.trashed(Instant.parse("2026-01-01T00:00:00Z")).create()
     ```
 
-على نموذج بلا soft deletes ترمي `trashed()` الاستثناء `IllegalStateException` عند بناء الصفوف (في `make` أو `create` أو `raw` أو `insert`)، ولا تفشل بصمت أبدًا. أما بناء المصنع نفسه فلا ينفّذ شيئًا.
+على نموذج بلا soft deletes ترمي `trashed()` الاستثناء `DiwanDatabaseException` عند بناء الصفوف (في `make` أو `create` أو `raw` أو `insert`)، ولا تفشل بصمت أبدًا. أما بناء المصنع نفسه فلا ينفّذ شيئًا.
 
 ## التسلسلات (Sequences) { #sequences }
 
@@ -363,12 +363,12 @@
 
 | الحالة | الاستثناء |
 |---|---|
-| `create` وأوقف hook الحفظ أو لم يُخزَّن صف | `IllegalStateException` |
-| `trashed` على نموذج بلا soft deletes | `IllegalStateException` |
-| `ClassCastException` أثناء حل قيمة | `IllegalArgumentException` تسمّي الخاصية وصنف النموذج، والأصلي هو السبب |
-| `Sequence.of()` أو `byIndex()` بلا مدخلة | `IllegalArgumentException` |
-| `crossJoin` بلا قائمة، أو بقائمة فارغة، أو بنتيجة أكبر من اللازم | `IllegalArgumentException` |
-| `insert` بصفوف مفاتيحها مختلفة | `IllegalArgumentException` |
+| `create` وأوقف hook الحفظ أو لم يُخزَّن صف | `DiwanDatabaseException` |
+| `trashed` على نموذج بلا soft deletes | `DiwanDatabaseException` |
+| `ClassCastException` أثناء حل قيمة | `DiwanDatabaseException` تسمّي الخاصية وصنف النموذج، والأصلي هو السبب |
+| `Sequence.of()` أو `byIndex()` بلا مدخلة | `DiwanDatabaseException` |
+| `crossJoin` بلا قائمة، أو بقائمة فارغة، أو بنتيجة أكبر من اللازم | `DiwanDatabaseException` |
+| `insert` بصفوف مفاتيحها مختلفة | `DiwanDatabaseException` |
 | وسيط `null` أو مفتاح `null` أو مدخلة تسلسل `null` | `NullPointerException` |
 
 ## النماذج المرتبطة { #related-models }

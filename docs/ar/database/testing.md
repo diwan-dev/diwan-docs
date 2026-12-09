@@ -134,7 +134,7 @@ PostgreSQL:
 - تُقرأ قائمة الجداول مرة واحدة في كل تشغيل، بعد أول اختبار، فجدول ينشئه اختبار لاحقًا لا يُفرَّغ.
 - تُزال بادئة الجداول (table prefix) الخاصة بالاتصال من الأسماء المسردة، وتُفرَّغ فقط الجداول التي تحملها. وعلى PostgreSQL تُكتب الجداول خارج `current_schema()` مع اسم الـ schema.
 - الجداول الداخلية تُترك: `spatial_ref_sys` على PostgreSQL، و`android_metadata` و`room_master_table` وجداول FTS المساعدة على SQLite.
-- يفشل الـ extension بـ `IllegalStateException` تحت `ExecutionMode.CONCURRENT`. استعمل وضع rollback، أو ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)`.
+- يفشل الـ extension بـ `DiwanDatabaseException` تحت `ExecutionMode.CONCURRENT`. استعمل وضع rollback، أو ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)`.
 
 ## وضع Template { #template-mode }
 
@@ -265,15 +265,15 @@ PostgreSQL:
 
 ### PostgreSQL { #postgresql }
 
-- يحتاج الدور إلى `CREATEDB`. بدونه يفشل التشغيل قبل الاختبار الأول، بـ `IllegalStateException` تسمّي الدور وتذكر منحة `ALTER ROLE ... CREATEDB`.
-- لا يجوز أن يكون أي session آخر متصلًا بالقالب حين تُنشأ نسخة. يغلق الـ extension جلساته على القالب بعد بنائه. والنسخة تنتظر نحو ثانيتين لـ session يُغلق للتو؛ فإن بقي الـ session مفتوحًا فشلت النسخة بـ `IllegalStateException` تسمّي القالب.
+- يحتاج الدور إلى `CREATEDB`. بدونه يفشل التشغيل قبل الاختبار الأول، بـ `DiwanDatabaseException` تسمّي الدور وتذكر منحة `ALTER ROLE ... CREATEDB`.
+- لا يجوز أن يكون أي session آخر متصلًا بالقالب حين تُنشأ نسخة. يغلق الـ extension جلساته على القالب بعد بنائه. والنسخة تنتظر نحو ثانيتين لـ session يُغلق للتو؛ فإن بقي الـ session مفتوحًا فشلت النسخة بـ `DiwanDatabaseException` تسمّي القالب.
 - يضبط `strategy(CopyStrategy)` استراتيجية كل نسخة. تنسخ `FILE_COPY` ملفات القالب وتفرض نقطتي checkpoint. وتعيد `WAL_LOG` تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. الافتراضي هو `FILE_COPY` في PostgreSQL 15 أو أحدث، وبلا جملة في الخوادم الأقدم. والاستراتيجية الصريحة على خادم أقدم تفشل حين تُنشأ أول نسخة.
 - تُشغّل `FILE_COPY` نقطة checkpoint قبل كل نسخة وبعدها، وهذا يكلّف أكثر على خادم مشترك مشغول. وتناسب `WAL_LOG` القوالب الصغيرة.
 - تُحذف النسخة بـ `FORCE` في PostgreSQL 13 أو أحدث، فتنهي أي session ما زال عليها.
 
 ### SQLite { #sqlite }
 
-- يسمّي `directory(Path)` مجلد القالب والنسخ. وبدونه يرفض وضع template البدء بـ `IllegalStateException`. وعلى هدف PostgreSQL يُرفض `directory(Path)` بـ `IllegalStateException`.
+- يسمّي `directory(Path)` مجلد القالب والنسخ. وبدونه يرفض وضع template البدء بـ `DiwanDatabaseException`. وعلى هدف PostgreSQL يُرفض `directory(Path)` بـ `DiwanDatabaseException`.
 - تُنشئ الإضافة مجلد النسخ. أما مجلد ملف الـ DataSource الجذري نفسه فيجب أن يكون موجودًا قبل التشغيل.
 - كل قاعدة هي الملف `<directory>/<name>.db`. يتلقى `perDatabase` المسار المطلق لذلك الملف، ويجب أن يفتح هذا المسار بالضبط. وإلا فشل التشغيل، والرسالة تذكر المسار المتوقع والمسار المفتوح.
 - يُطبَّق الـ migrate على القالب في ملف خاص به، ثم يُنفَّذ عليه checkpoint ويُنقل إلى مكانه. وينسخ كل اختبار هذا الملف، ويحذف النسخة بعد الاختبار مع ملفات `-wal` و`-shm` و`-journal` الخاصة بها.
@@ -281,7 +281,7 @@ PostgreSQL:
 
 ### الخيارات { #options }
 
-كل خيار يعيد extension جديدًا، والخيار خارج وضع template يرمي `IllegalStateException`.
+كل خيار يعيد extension جديدًا، والخيار خارج وضع template يرمي `DiwanDatabaseException`.
 
 - `strategy(CopyStrategy)`: استراتيجية النسخ في PostgreSQL. انظر أعلاه.
 - `directory(Path)`: المجلد الخاص بـ SQLite. وهو مطلوب هناك.
@@ -342,7 +342,7 @@ PostgreSQL:
 - يحتاج إلى PostgreSQL بإصدار 10 أو أحدث.
 - يضبط فقط الـ sequences التي يملكها عمود من الجداول، مثل عمود الهوية (identity) أو عمود `serial`. الـ sequence الذي لا يملكه أي عمود، مثل واحد أُنشئ وحده واستُعمل كقيمة افتراضية، يُترك كما هو.
 - يرسل قبل كل اختبار استعلامًا لسرد الـ sequences التي يملكها، ثم استعلامًا لكل sequence. ويحتاج إلى صلاحية تغيير الـ sequence، ومالك الجدول يملكها.
-- يُرفض بـ `IllegalStateException` في وضع truncate، لأنه يعيد ضبط الهويات أصلًا، وفي وضع template، لأن كل اختبار يبدأ على نسخة جديدة.
+- يُرفض بـ `DiwanDatabaseException` في وضع truncate، لأنه يعيد ضبط الهويات أصلًا، وفي وضع template، لأن كل اختبار يبدأ على نسخة جديدة.
 - يُرفض تحت `ExecutionMode.CONCURRENT`، لأن الاختبارات تشترك في الـ sequences. ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)` بدلًا من ذلك.
 - الفحص يرى JVM واحدة. لا تُكتشف forks الخاصة بـ Gradle (`maxParallelForks` أكبر من 1) التي تشترك في قاعدة بيانات واحدة. أعطِ كل fork قاعدة بيانات خاصة بها.
 - يدفع كل اختبار استعلامًا واحدًا على الـ catalog و`setval` واحدًا لكل sequence. البحث عن أعلى id يمسح الجدول كله إن لم يكن لعمود الـ id فهرس، فاستعمل الخيار في الأصناف التي تعتمد على أرقام الـ id فقط.
@@ -361,7 +361,7 @@ PostgreSQL:
 
 أول صنف اختبار يستعمل الـ extension ينفذ `Migrator.fresh()`: يحذف كل الـ views والجداول، ثم يشغّل الـ migrations. الأصناف اللاحقة التي لها نسخة الاتصال نفسها وقائمة الـ migrations نفسها تعيد استعمال ذلك المخطط. يُحفظ السجل في المخزن الجذري لتشغيل JUnit، فهو مشترك بين الأصناف.
 
-الاتصال نفسه مع قائمة migrations مختلفة في التشغيل نفسه يُرفض بـ `IllegalStateException`، لأن إعادة الـ migrate ستحذف جداول الأصناف التي عملت من قبل. تُقارن الـ migrations بالصنف والاسم، فتعديل محتوى migration داخل تشغيل واحد لا يُلاحَظ.
+الاتصال نفسه مع قائمة migrations مختلفة في التشغيل نفسه يُرفض بـ `DiwanDatabaseException`، لأن إعادة الـ migrate ستحذف جداول الأصناف التي عملت من قبل. تُقارن الـ migrations بالصنف والاسم، فتعديل محتوى migration داخل تشغيل واحد لا يُلاحَظ.
 
 ## قاعدة بيانات واحدة، طريقة migrate واحدة { #one-database-one-way-to-migrate }
 
@@ -380,7 +380,7 @@ PostgreSQL:
 | `assertSoftDeleted(model)` | الصف موجود وعمود الحذف (deleted-at) معبّأ. |
 | `assertNotSoftDeleted(model)` | الصف موجود وعمود الحذف null. |
 
-كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة. تعرض `assertHas` حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. وتعرض `assertMissing` حتى ثلاثة من الصفوف المطابقة. وتقول `assertCount` `Expected [users] to have 2 row(s), found 3.` أما `assertEmpty` فهي `assertCount` مع 0، فتقول `Expected [users] to have 0 row(s), found 3.` وترمي `assertHas` و`assertMissing` و`assertCount` و`assertEmpty` الاستثناء `IllegalArgumentException` عند اسم جدول فارغ، وترميه `assertHas` و`assertMissing` أيضًا عند خريطة قيم فارغة. قيم أعمدة الـ model المخفية لا تُطبع أبدًا. كل صف مشابه يعرض الأعمدة المقارَنة فقط، وتعرض assertions الـ model أعمدة مفتاحه معها.
+كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة. تعرض `assertHas` حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. وتعرض `assertMissing` حتى ثلاثة من الصفوف المطابقة. وتقول `assertCount` `Expected [users] to have 2 row(s), found 3.` أما `assertEmpty` فهي `assertCount` مع 0، فتقول `Expected [users] to have 0 row(s), found 3.` وترمي `assertHas` و`assertMissing` و`assertCount` و`assertEmpty` الاستثناء `DiwanDatabaseException` عند اسم جدول فارغ، وترميه `assertHas` و`assertMissing` أيضًا عند خريطة قيم فارغة. قيم أعمدة الـ model المخفية لا تُطبع أبدًا. كل صف مشابه يعرض الأعمدة المقارَنة فقط، وتعرض assertions الـ model أعمدة مفتاحه معها.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.

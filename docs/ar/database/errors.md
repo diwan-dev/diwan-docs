@@ -1,6 +1,6 @@
 # الأخطاء
 
-كل استثناءات Diwan Database غير مفحوصة (unchecked) وتحمل رمز خطأ ثابتًا. تصل أخطاء قاعدة البيانات كـ `QueryException` أو إحدى فئاتها الفرعية. وبقية المجالات ترمي أنواعها الخاصة، وهي مسرودة أدناه.
+كل استثناءات Diwan Database غير مفحوصة (unchecked) وتحمل رمز خطأ ثابتًا. تصل أخطاء قاعدة البيانات كـ `QueryException` أو إحدى فئاتها الفرعية. وكل خطأ يرفعه Diwan بنفسه يحمل رمزًا، فيكفي التقاط واحد لها كلها.
 
 ## أين توجد { #where-they-live }
 
@@ -16,7 +16,7 @@
 
 التقط `DiwanException` لتعالج كل أخطاء Diwan في مكان واحد، أو أحد الجذرين لمجموعة واحدة. واقرأ منه `errorCode().code()` والتصنيف (kind) و`context()`. يحمل السياق أسماء وأعدادًا فقط، ولا يحمل قيم الصفوف أبدًا. وكل رسالة تبدأ برمزها، مثل `diwan.database.MODEL_NOT_FOUND: ...`. الرموز مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
 
-لا يرث أي استثناء من Diwan الصنف `IllegalArgumentException` ولا `IllegalStateException`. فحوص JDK العادية التي لا رمز لها بعد، مثل اسم اتصال غير معروف، ما زالت ترمي نوعي JDK هذين، فلا يلتقطها الجذران.
+سوء الاستعمال والإعداد الخاطئ والحالة الخاطئة وغياب البيئة المطلوبة كلها أخطاء لها رموز: يرمي Diwan `DiwanDatabaseException` برمز، ولا يرمي `IllegalArgumentException` ولا `IllegalStateException` ولا `UnsupportedOperationException` العادية. يكفي التقاط `DiwanException`، و`errorCode()` تقول أي حالة هي. لا يبقى إلا قليل من أنواع JDK، وهي مسرودة في [استثناءات Java الأصلية](#native-java-exceptions).
 
 ## QueryException { #queryexception }
 
@@ -79,7 +79,7 @@ diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor 
 
 ## معاملة ألغتها جملة فاشلة { #a-transaction-aborted-by-a-failed-statement }
 
-على PostgreSQL تُلغي الجملة الفاشلة معاملتها. فيرفض Diwan الجملة التالية أو الـ commit أو تحرير الـ savepoint بـ `IllegalStateException` وليس `QueryException` (فحص JDK عادي بلا رمز)، ورسالته:
+على PostgreSQL تُلغي الجملة الفاشلة معاملتها. فيرفض Diwan الجملة التالية أو الـ commit أو تحرير الـ savepoint بـ `DiwanDatabaseException` برمز `TRANSACTION_ABORTED` وليس `QueryException`، ورسالته:
 
 ```text
 The transaction was aborted by a failed statement; roll back (or roll back to the savepoint) first
@@ -196,12 +196,11 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 
 | الاستثناء | المعنى |
 |---|---|
-| `IllegalStateException` (المعاملات الصارمة) | استُعمل الاتصال الجذر من داخل معاملته، وذلك لا يحدث إلا مع `threadBoundTransactions(false)` أو داخل نطاق `beginTransaction()`. أما مع ربط الخيط (وهو الافتراضي) فتنضم استدعاءات الجذر داخل `transaction(...)` إليها. استعمل `tx`، أو ابنِ بـ `strictTransactions(false)`. |
+| `DiwanDatabaseException` (المعاملات الصارمة) | استُعمل الاتصال الجذر من داخل معاملته، وذلك لا يحدث إلا مع `threadBoundTransactions(false)` أو داخل نطاق `beginTransaction()`. أما مع ربط الخيط (وهو الافتراضي) فتنضم استدعاءات الجذر داخل `transaction(...)` إليها. استعمل `tx`، أو ابنِ بـ `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | قرأت `scalar` صفًا بأعمدة كثيرة. |
 | `ListenerFailedException` | رمى مستمع بعد نجاح العبارة. العبارة لا تُلغى. والسبب هو أول فشل في المستمعين. |
 | `DatabaseConfigException` | إعداد خاطئ. الرمز `INVALID_CONFIG`. |
-| `IllegalArgumentException` | اسم اتصال غير معروف، أو driver بلا connector (موصّل يبني الاتصال من الإعدادات)، أو `attempts` أقل من 1. فحص JDK عادي بلا رمز. |
-| `IllegalStateException` | الـ manager مغلق، أو سأل مستمع عن الاتصال الذي يُبنى الآن. فحص JDK عادي بلا رمز. |
+| `DiwanDatabaseException` | اسم اتصال غير معروف (`UNKNOWN_CONNECTION`)، أو driver بلا connector (`NO_CONNECTOR_REGISTERED`)، أو `attempts` أقل من 1 (`INVALID_ATTEMPTS`)، أو manager مغلق (`MANAGER_CLOSED`)، أو مستمع سأل عن الاتصال الذي يُبنى الآن (`CONNECTION_REQUESTED_WHILE_BUILDING`). |
 
 ### المخطط والـ migrations { #schema-and-migrations }
 
@@ -227,6 +226,10 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 | `InvalidCastException` و`InvalidRelationException` و`JsonException` | فشل cast (تحويل نوع قيمة الـ attribute عند القراءة والكتابة) أو تعريف علاقة أو معالجة JSON. |
 
 رسائل استثناءات النماذج تسمّي الصنف والعلاقة ولا تذكر قيمة أي attribute (خاصية).
+
+## استثناءات Java الأصلية { #native-java-exceptions }
+
+بعض حالات الفشل تحتفظ بنوعها القياسي في Java، لأن واجهة Java أو اللغة نفسها تحدّدها: `NullPointerException` لوسيط `null`، و`UnsupportedOperationException` على النتائج للقراءة فقط، و`NoSuchElementException` و`IndexOutOfBoundsException` من الـ iterators والقوائم، و`SQLException` من مصادر البيانات، و`AssertionError` من تأكيدات الاختبار. لا تحمل رمزًا من Diwan. القائمة الكاملة في مرجع [رموز الأخطاء](reference/error-codes.md#native-java-exceptions).
 
 ## الاستثناءات المكبوتة (suppressed) { #suppressed-exceptions }
 

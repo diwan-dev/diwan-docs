@@ -45,7 +45,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 
 | النوع | الحزمة | المحتوى |
 |---|---|---|
-| `Row` | `org.aristonis.diwan.database` | صف نتيجة واحد للقراءة فقط: `get` و`get(column, Class)` و`getString` و`getInt` و`getLong` و`getDouble` و`getBigDecimal` و`getBoolean` و`has` و`columns` و`toMap`، و`Row.of(map)`. العمود غير الموجود يرمي `IllegalArgumentException`، والقيمة `NULL` في SQL تُقرأ `null`. |
+| `Row` | `org.aristonis.diwan.database` | صف نتيجة واحد للقراءة فقط: `get` و`get(column, Class)` و`getString` و`getInt` و`getLong` و`getDouble` و`getBigDecimal` و`getBoolean` و`has` و`columns` و`toMap`، و`Row.of(map)`. العمود غير الموجود يرمي `DiwanDatabaseException`، والقيمة `NULL` في SQL تُقرأ `null`. |
 | `Rows` | `org.aristonis.diwan.database` | قائمة `List<Row>` للقراءة فقط وهي أيضًا `Enumerable<Row>`: `values(column)` و`keyed(keyColumn, valueColumn)` و`toMaps()`، و`Rows.of(list)`. تعيدها `get()` و`Connection.select` و`items()` في الصفحات. |
 | `Enumerable<T>` | `org.aristonis.diwan.collection` | تسلسل نتائج للقراءة فقط: `stream` و`toList` و`toSet` و`toMap(key)` و`toMap(key, value)` و`groupBy(key)` و`findFirst` و`count` و`isEmpty`. الدالة `iterator()` وحدها مجردة. |
 | `EnumerableList<T>` | `org.aristonis.diwan.collection` | قائمة `List<T>` للقراءة فقط وهي أيضًا `Enumerable<T>`؛ كل تعديل يرمي `UnsupportedOperationException`. تصنع `EnumerableList.of(list)` نسخة للقراءة فقط. تعيدها `pluck(column)` و`Rows.values(column)` و`modelKeys()`. |

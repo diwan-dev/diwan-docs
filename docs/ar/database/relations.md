@@ -234,9 +234,9 @@ paginator و`findMany` ونتائج العلاقات الكسولة متعددة
 - في `has` و`whereHas` و`whereRelation` يعمل الـ closure على الاستعلام الفرعي `exists`. يجوز له إضافة `join` و`orderBy` و`limit` و`offset`
   و`groupBy` و`having`. وتشكّل شروط `where` فيه مجموعة واحدة حين تحوي `or`، فلا يستطيع `orWhere` توسيع مطابقة العلاقة نفسها.
 - مع العدّ (`whereHas("posts", q -> ..., ">", 2)`) تُسقَط الترتيبات و`limit` و`offset`، وترمي `groupBy` و`having` الاستثناء
-  `IllegalArgumentException`.
+  `DiwanDatabaseException`.
 - في `withCount` وبقية التجميعات تعمل الـ joins وشروط `where`. وتُمسح `select` و`orderBy` و`limit` و`offset`. أمّا `groupBy` و`having`
-  و`distinct` والاتحادات (unions) فترمي `IllegalArgumentException`.
+  و`distinct` والاتحادات (unions) فترمي `DiwanDatabaseException`.
 
 ## عبر وسيط، وmorph، وواحد من متعدد { #through-morph-and-one-of-many }
 
@@ -290,7 +290,7 @@ paginator و`findMany` ونتائج العلاقات الكسولة متعددة
 
 ## الكتابة عبر علاقة { #write-through-a-relation }
 
-يُضبط المفتاح الأجنبي (foreign key) عنك. الأب الذي لا مفتاح له بعد يرمي `IllegalStateException` قبل أي SQL.
+يُضبط المفتاح الأجنبي (foreign key) عنك. الأب الذي لا مفتاح له بعد يرمي `DiwanDatabaseException` قبل أي SQL.
 
 === "Java"
     ```java
@@ -351,7 +351,7 @@ paginator و`findMany` ونتائج العلاقات الكسولة متعددة
 يمكن أن تكون `ids` معرّفًا أو نموذجًا مرتبطًا أو مجموعة من أيٍّ منهما أو map من المعرّف إلى خصائص pivot (جدول الربط في علاقة متعدد لمتعدد). أنشئ فهرسًا على جدول الربط:
 فريدًا على (`user_id`, `role_id`) وآخر على `role_id`. سلسلة شروط `or` في قراءة متعدد لمتعدد لا تُجمَّع، فجمّعها بدالة
 `where(q -> ...)` الخاصة بالعلاقة. العمود المرتبط المسمّى `pivot_x` ينتقل إلى صف الربط. وpivot الخاص بـ `morphToMany` يحمل نوع العلاقة دائمًا؛
-وقيمة نوع مختلفة في الخصائص ترمي `IllegalArgumentException`.
+وقيمة نوع مختلفة في الخصائص ترمي `DiwanDatabaseException`.
 
 ## تحديث الطوابع الزمنية للأب (touch) { #touch-parent-timestamps }
 
@@ -421,9 +421,9 @@ paginator و`findMany` ونتائج العلاقات الكسولة متعددة
 - `touch` و`touches`.
 - `forParent` و`has` في المصنع.
 
-القيمة null في أي جزء من المفتاح تعني أنه لا يوجد مفتاح. لا يُنفَّذ أي استعلام، وتكون العلاقة فارغة أو تعيد نموذج `withDefault`. والكتابة عبر علاقة أبوها فيه جزء مفتاح فارغ ترمي `IllegalStateException` تسمي العمود وتطلب حفظ الأب أولًا.
+القيمة null في أي جزء من المفتاح تعني أنه لا يوجد مفتاح. لا يُنفَّذ أي استعلام، وتكون العلاقة فارغة أو تعيد نموذج `withDefault`. والكتابة عبر علاقة أبوها فيه جزء مفتاح فارغ ترمي `DiwanDatabaseException` تسمي العمود وتطلب حفظ الأب أولًا.
 
-تُرفض بـ `IllegalStateException`:
+تُرفض بـ `DiwanDatabaseException`:
 
 - `latestOfMany` و`oldestOfMany` و`ofMany`؛
 - `chaperone()` بلا اسم (`chaperone("post")` يعمل)؛

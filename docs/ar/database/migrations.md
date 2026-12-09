@@ -395,7 +395,7 @@
     manager.seed(::DatabaseSeeder, SeedOptions.defaults().inTransaction(true))
     ```
 
-تستطيع `SeedOptions` اختيار اتصال مسمى، ولف التشغيل كله في transaction واحدة، وإضافة `SeederListener`. والـ seeder الذي يستدعي نفسه، مباشرة أو عبر غيره، يرمي `IllegalStateException` تذكر السلسلة.
+تستطيع `SeedOptions` اختيار اتصال مسمى، ولف التشغيل كله في transaction واحدة، وإضافة `SeederListener`. والـ seeder الذي يستدعي نفسه، مباشرة أو عبر غيره، يرمي `DiwanDatabaseException` تذكر السلسلة.
 
 ### بيانات تُنفَّذ مرة واحدة { #seed-data-that-runs-once }
 

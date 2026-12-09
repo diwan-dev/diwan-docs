@@ -12,7 +12,7 @@
 
 | المصدر | يقرأ من | ملاحظات |
 |---|---|---|
-| `PropertiesConfigSource` | ملف `.properties`: `Path` أو `InputStream` أو مورد classpath | يُقرأ بترميز UTF-8. ملف غير موجود يرمي `UncheckedIOException`. |
+| `PropertiesConfigSource` | ملف `.properties`: `Path` أو `InputStream` أو مورد classpath | يُقرأ بترميز UTF-8. ملف غير موجود يرمي `DiwanDatabaseException`. |
 | `EnvConfigSource` | متغيرات البيئة (`EnvConfigSource.system()`) أو map تعطيها (`EnvConfigSource.of(map)`) | يُبحث عن المفتاح كما كُتب أولًا، ثم بصيغته الكبيرة مع استبدال كل `.` بـ `_`. المفتاح `database.connections.main.password` يقرأ `DATABASE_CONNECTIONS_MAIN_PASSWORD`. |
 | `MapConfigSource` | `Map<String, String>` | تُنسخ الـ map، ويُرفض مفتاح أو قيمة `null`. |
 | `LayeredConfigSource` | عدة مصادر | أول مصدر فيه المفتاح يفوز: `LayeredConfigSource.of(first, second, ...)`. |
@@ -221,7 +221,7 @@ database.connections.app.transaction_mode=immediate
 | الإعداد | النوع | الافتراضي | المعنى |
 |---|---|---|---|
 | `name(...)` | نص | لا يوجد، مطلوب | اسم الاتصال الظاهر في كل `QueryException`. الاسم الفارغ يرمي خطأ. |
-| `tablePrefix(...)` | نص | فارغ | مثل المفتاح `prefix`. أي حرف غير ASCII أو رقم أو شرطة سفلية يرمي `IllegalArgumentException`. |
+| `tablePrefix(...)` | نص | فارغ | مثل المفتاح `prefix`. أي حرف غير ASCII أو رقم أو شرطة سفلية يرمي `DiwanDatabaseException`. |
 | `strictTransactions(...)` | `boolean` | `true` | مثل المفتاح `strict_transactions`. |
 | `threadBoundTransactions(...)` | `boolean` | `true` | مثل المفتاح `thread_bound_transactions`. |
 | `showBindingsInErrors(...)` | `boolean` | `false` | يُلحق قيم الـ bindings برسائل `QueryException`. قد تحمل الـ bindings بيانات شخصية فلذلك هو مغلق؛ والاستثناء يحملها في `getBindings()` في الحالتين. |

@@ -220,7 +220,7 @@
 
 | الميزة | تحتاج | على Android أقدم |
 |---|---|---|
-| `upsert` (في query builder والنماذج) | SQLite 3.24، أي API 30 | `UnsupportedOperationException` تسمّي النسخة، قبل أي SQL |
+| `upsert` (في query builder والنماذج) | SQLite 3.24، أي API 30 | `DiwanDatabaseException` تسمّي النسخة، قبل أي SQL |
 | right join | SQLite 3.39، أي API 34 | خطأ SQLite نفسه ضمن `QueryException` |
 | تفاصيل الأعمدة في `getColumns` (معلومات الأعمدة المولَّدة) | SQLite 3.26 | قائمة أعمدة عادية دون معلومات التوليد |
 | `insertOrIgnore` و`updateOrInsert` | أي نسخة | تعمل |

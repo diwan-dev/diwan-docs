@@ -13,7 +13,11 @@
 - رسالة `ModelNotFoundException` لم تعد تسرد المعرّفات. صارت تعطي عددها. اقرأ المعرّفات بـ `getIds()`.
 - تغيّرت دوال البناء (constructors) في `ForeignKeysOffRequiredException` و`MassAssignmentException`. الأولى تأخذ الجدول والرسالة. والثانية تأخذ صنف النموذج وقائمة أسماء السمات.
 - تعيد `QueryException.error()` الـ `DiwanError` مباشرة، فيصير `((DriverException) e.getCause()).error()` هو `e.error()`.
-- أُضيفت رموز أخطاء: 28 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
+- أُضيفت رموز أخطاء: 275 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
+- كل خطأ كان Diwan يرميه كـ `IllegalArgumentException` أو `IllegalStateException` أو `UnsupportedOperationException` عادية بسبب سوء استعمال أو إعداد أو حالة أو بيئة صار الآن `DiwanDatabaseException` برمز. و`catch (IllegalArgumentException | IllegalStateException e)` لم يعد يراها. التقط `DiwanException` أو `DiwanDatabaseException` واقرأ `errorCode()`. أنواع JDK التي تبقى مسرودة في [استثناءات Java الأصلية](reference/error-codes.md#native-java-exceptions).
+- قراءة `Row` لا تتسع في النوع المطلوب ترمي `ROW_VALUE_OUT_OF_RANGE` بدل `ArithmeticException`.
+- ملف إعداد غير مقروء يرمي `CONFIG_READ_FAILED`، وملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
+- علاقة من نوع خاطئ في استدعاء factory ترمي `RELATION_TYPE_MISMATCH` بدل `ClassCastException`.
 
 === "Java"
     ```java
@@ -44,6 +48,43 @@
     try {
         migrator.run()
     } catch (e: DiwanException) {
+        report(e.errorCode().code())
+    }
+    ```
+
+الشيفرة التي كانت تلتقط أنواع JDK تتغيّر بالطريقة نفسها:
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        query.table("users").first().getInt("age");
+    } catch (IllegalArgumentException | IllegalStateException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        query.table("users").first().getInt("age");
+    } catch (DiwanDatabaseException e) {
+        report(e.errorCode().code());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        query.table("users").first().getInt("age")
+    } catch (e: IllegalArgumentException) {
+        report(e)
+    } catch (e: IllegalStateException) {
+        report(e)
+    }
+
+    // After
+    try {
+        query.table("users").first().getInt("age")
+    } catch (e: DiwanDatabaseException) {
         report(e.errorCode().code())
     }
     ```

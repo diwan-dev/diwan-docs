@@ -53,7 +53,7 @@ database.connections.cache.database=/var/lib/shop/cache.db
     val cache = db.schema("cache") // built on first use
     ```
 
-Other accessors: `connection(name)`, `migrator(name)` (a `Migrator.Builder`), `usingConnection(name, work)`, `getConnections()`, `hasConnection(name)`, `setDefaultConnection(name)`. An unknown name or a driver with no connector throws `IllegalArgumentException` that lists the known names.
+Other accessors: `connection(name)`, `migrator(name)` (a `Migrator.Builder`), `usingConnection(name, work)`, `getConnections()`, `hasConnection(name)`, `setDefaultConnection(name)`. An unknown name or a driver with no connector throws `DiwanDatabaseException` that lists the known names.
 
 ### Configuration keys
 
@@ -188,13 +188,13 @@ Without a manager, give `ConnectionBuilder` a second source. It can be pooled, l
         .build()
     ```
 
-Set only one read source. A second call to `readDriver` or `readDataSource` throws `IllegalStateException` ("a read driver source is already set"). You close a pool you pass in yourself.
+Set only one read source. A second call to `readDriver` or `readDataSource` throws `DiwanDatabaseException` ("a read driver source is already set"). You close a pool you pass in yourself.
 
 Driver notes:
 
-- SQLite: the read side is a second file. An in-memory read side is refused with an `IllegalArgumentException` that names the connection. An in-memory write side cannot have a read side.
+- SQLite: the read side is a second file. An in-memory read side is refused with a `DiwanDatabaseException` that names the connection. An in-memory write side cannot have a read side.
 - SQLite: the read side opens read-only, so a missing file fails instead of being created. A read `url` must be a `jdbc:sqlite:` url.
-- Android: a read side is refused with an `IllegalArgumentException` that names the connection.
+- Android: a read side is refused with a `DiwanDatabaseException` that names the connection.
 
 ### SQLite options
 
@@ -285,7 +285,7 @@ option, this configuration key, the database default.
 
 - `purge(name)` and `disconnect(name)` drop the built connection and close what it owns. The next call builds a new one.
 - `reconnect(name)` purges and returns a new `Connection`.
-- `close()` retires everything. Afterwards every call throws `IllegalStateException`. Use the manager in try-with-resources in tests.
+- `close()` retires everything. Afterwards every call throws `DiwanDatabaseException`. Use the manager in try-with-resources in tests.
 - Do not purge a connection that is running a statement.
 - A connection the manager built holds no read connection between calls, so `purge(name)` and `close()` have nothing more to close on its read side. A pool you passed to `readDataSource` on a `Connection` you built yourself is yours to close.
 - An in-memory SQLite database uses one real connection, lent to one session at a time. A second session on the same thread waits the full `busy_timeout` and then fails.
@@ -483,7 +483,7 @@ A transaction inside a transaction uses a savepoint. If the inner callback throw
 
 ### A failed statement on PostgreSQL
 
-PostgreSQL aborts the whole transaction when one statement in it fails, and refuses every later statement until you roll back. Diwan checks this itself. After a failed statement, the next statement, commit or savepoint release throws `IllegalStateException` with this message, and the first failure is its cause:
+PostgreSQL aborts the whole transaction when one statement in it fails, and refuses every later statement until you roll back. Diwan checks this itself. After a failed statement, the next statement, commit or savepoint release throws `DiwanDatabaseException` with this message, and the first failure is its cause:
 
 ```text
 The transaction was aborted by a failed statement; roll back (or roll back to the savepoint) first
@@ -500,7 +500,7 @@ A nested transaction (a savepoint) that rolls back clears the abort, so the oute
         } catch (UniqueConstraintViolationException e) {
             // the transaction is aborted now
         }
-        tx.insert("insert into logs (msg) values (?)", "retry");   // IllegalStateException
+        tx.insert("insert into logs (msg) values (?)", "retry");   // DiwanDatabaseException
         return null;
     });
     ```
@@ -514,7 +514,7 @@ A nested transaction (a savepoint) that rolls back clears the abort, so the oute
         } catch (e: UniqueConstraintViolationException) {
             // the transaction is aborted now
         }
-        tx.insert("insert into logs (msg) values (?)", "retry")   // IllegalStateException
+        tx.insert("insert into logs (msg) values (?)", "retry")   // DiwanDatabaseException
         null
     }
     ```
@@ -535,7 +535,7 @@ To keep going after an expected failure, run the risky statement in a nested `tx
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `IllegalArgumentException`. `attempts` stays the cap: a [retry policy](#retry-policy) can stop a retry, but it cannot add one.
+On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `DiwanDatabaseException`. `attempts` stays the cap: a [retry policy](#retry-policy) can stop a retry, but it cannot add one.
 
 ### Lost connections
 
@@ -700,7 +700,7 @@ failure.
   runs the callback again.
 - `TransactionOptions.attempts(n)` is the same as `transaction(callback, n)`. `Connection.transaction(callback, int)` is a default method that calls it.
 - Only the outermost transaction takes a lock wait. A nested `transaction(...)` with `lockWait`
-  throws `IllegalStateException`.
+  throws `DiwanDatabaseException`.
 - A transaction opened outside Diwan (a container transaction) gets no lock wait.
 - The duration must be positive and at most `Integer.MAX_VALUE` milliseconds. A smaller part of a
   millisecond rounds up to 1 ms.
@@ -744,11 +744,11 @@ The levels are `READ_COMMITTED`, `REPEATABLE_READ` and `SERIALIZABLE`. With no l
 | Android | Always serializable, so every level is accepted. | Writes are refused for the length of the transaction, as on SQLite. |
 
 - Only the outermost transaction takes an isolation level or read-only. A nested `transaction(...)`
-  that asks for either throws `IllegalStateException`.
+  that asks for either throws `DiwanDatabaseException`.
 - Inside a transaction that Diwan did not begin (a container transaction), asking for either is
   refused the same way.
 - `beginTransaction()` carries no settings.
-- A driver that cannot apply the level or read-only throws `UnsupportedOperationException`.
+- A driver that cannot apply the level or read-only throws `DiwanDatabaseException`.
 - The settings combine with a lock wait and with attempts, for example
   `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE).withLockWait(Duration.ofSeconds(2)).withAttempts(3)`.
 
@@ -791,7 +791,7 @@ Not available:
 - Callbacks run after the transaction has fully ended. Use the root connection inside them, not `tx`.
 - A callback that throws never rolls anything back. The first failure reaches the caller.
 - If the connection drops during `COMMIT`, the outcome is unknown and `afterRollback` still runs. Check the database before you undo anything such as a payment.
-- Inside a transaction opened outside the library, `afterCommit` throws `IllegalStateException`.
+- Inside a transaction opened outside the library, `afterCommit` throws `DiwanDatabaseException`.
 
 ### Strict transactions
 
@@ -819,7 +819,7 @@ Thread-bound transactions are on by default, so a root call from a thread inside
 
 In a configuration file, the key is `database.connections.<name>.thread_bound_transactions=false`.
 
-With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is an `IllegalStateException` that tells you to use the connection passed to the transaction callback, or the transaction scope, instead of the root connection, or to build the connection with `strictTransactions(false)`. Inside the transaction, use `tx`; to run a query factory or a schema on it, bind it with `queryFactory.on(tx)` or `schema.on(tx)`. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
+With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is a `DiwanDatabaseException` that tells you to use the connection passed to the transaction callback, or the transaction scope, instead of the root connection, or to build the connection with `strictTransactions(false)`. Inside the transaction, use `tx`; to run a query factory or a schema on it, bind it with `queryFactory.on(tx)` or `schema.on(tx)`. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
 
 === "Java"
 

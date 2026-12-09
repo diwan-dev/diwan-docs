@@ -177,12 +177,12 @@ row with typed getters:
     ```
 
 - A `Row` is read-only. Its columns keep the select order, and `columns()` lists them.
-- A column that is not in the row throws `IllegalArgumentException`; `has(column)` checks first.
+- A column that is not in the row throws `DiwanDatabaseException`; `has(column)` checks first.
 - An SQL `NULL` reads as `null` from every getter.
 - The numeric getters widen across the integer classes, so `getLong` reads an `INTEGER`, a `BIGINT` or a
   `NUMERIC` without a fraction, whatever class the driver returned. A value that does not fit throws
-  `ArithmeticException`, and a value of another kind (a text read with `getLong`) throws
-  `IllegalArgumentException`. The messages name the column and the Java types, never the value.
+  `DiwanDatabaseException`, and a value of another kind (a text read with `getLong`) throws
+  `DiwanDatabaseException`. The messages name the column and the Java types, never the value.
 - `get(column)` returns the raw value, and `get(column, Class)` reads it as that type.
 - `Rows` is an `EnumerableList<Row>`: a read-only `List<Row>` that is also an `Enumerable<Row>`. Its helpers are
   `values(column)` (one column of every row), `keyed(keyColumn, valueColumn)` (a map from one column to another),
@@ -253,7 +253,7 @@ Each method takes `(column, value)` or `(column, value, options)`. The options d
 respect case. Each anchor has four forms: `whereContains`, `orWhereContains`,
 `whereNotContains` and `orWhereNotContains`, and the same for `StartsWith` and `EndsWith`.
 
-- A `null` value throws `IllegalArgumentException`.
+- A `null` value throws `DiwanDatabaseException`.
 - An empty value matches every row whose column is not null, because every text starts and ends
   with the empty text. A null column never matches.
 
@@ -476,7 +476,7 @@ table, not a subquery or raw `from`.
   `not null` or `check` constraint, not only a unique one.
 - `upsert` needs a unique index on exactly the columns in `uniqueBy`, or the database refuses it.
   It needs SQLite 3.24 or later (Android API 30 and up). Older versions throw
-  `UnsupportedOperationException` before any SQL runs.
+  `DiwanDatabaseException` before any SQL runs.
 - With two rows that share a unique key, SQLite applies them in order and the last wins. PostgreSQL
   refuses the statement. Remove duplicates first.
 - An empty update list leaves a conflicting row as it is.
@@ -513,11 +513,11 @@ table, not a subquery or raw `from`.
 `lockForUpdate()` and `sharedLock()` are shortcuts for `lock(LockStrength.UPDATE)` and
 `lock(LockStrength.SHARE)`. There is no raw string lock.
 
-- PostgreSQL needs a transaction for a locked select and throws `IllegalStateException` outside one.
+- PostgreSQL needs a transaction for a locked select and throws `DiwanDatabaseException` outside one.
   Run the query on the connection the `transaction(...)` callback gives you.
 - SQLite has no row locks. Every strength (`UPDATE`, `SHARE`, `NO_KEY_UPDATE` and `KEY_SHARE`) writes
   nothing there: SQLite locks the whole database, and only at a transaction's first write. `NOWAIT` and
-  `SKIP_LOCKED` throw `UnsupportedOperationException`. Code that relies on a lock for mutual
+  `SKIP_LOCKED` throw `DiwanDatabaseException`. Code that relies on a lock for mutual
   exclusion is safe only on PostgreSQL.
 - Aggregates, `exists` and the count behind `paginate` leave the lock out. A union with a lock is
   refused.
@@ -546,7 +546,7 @@ table, not a subquery or raw `from`.
 
 `lock(strength, Duration)` waits at most that long for the row lock, then throws a `QueryException` with `isConcurrencyFailure()` true.
 
-- PostgreSQL only. It needs an open transaction and throws `IllegalStateException` outside one. SQLite and Android throw `UnsupportedOperationException`.
+- PostgreSQL only. It needs an open transaction and throws `DiwanDatabaseException` outside one. SQLite and Android throw `DiwanDatabaseException`.
 - It applies to that statement only. Diwan restores the earlier `lock_timeout` after the statement.
 - On a locking cursor the limit holds only while the cursor opens. Later fetches are not bounded.
 - A statement limit wins over a transaction `lockWait` and the `lock_wait` configuration key. See [Connections](connections.md#lock-wait).
@@ -591,10 +591,10 @@ ask for any rows the query already allows.
 
 A token is URL-safe text. Keep it opaque: pass it back as you received it. Its first line gives the
 direction (`d=next` or `d=prev`), and there is no version line. A token that is malformed, too long
-or has no direction makes `Cursor.decode` throw `IllegalArgumentException`.
+or has no direction makes `Cursor.decode` throw `DiwanDatabaseException`.
 
 A held cursor session is single-threaded. While a cursor is open on a session, any other statement on
-that session fails with `IllegalStateException`, and opening a second cursor there fails the same
+that session fails with `DiwanDatabaseException`, and opening a second cursor there fails the same
 way. Do not use one held session from two threads at once; give each thread its own session.
 
 A cursor value can be `null`, a string, a number, a boolean, a `UUID`, an `Instant`, or a `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` or `OffsetTime`, so a PostgreSQL `timetz` column works as an order column.
@@ -679,7 +679,7 @@ lock, so another connection's write waits or fails as busy. Inside a transaction
 statement runs on the connection until the cursor closes.
 
 `iterator()` and `stream()` share one single use, and a second call throws
-`IllegalStateException`. Closing the stream closes the cursor, so keep it in try-with-resources:
+`DiwanDatabaseException`. Closing the stream closes the cursor, so keep it in try-with-resources:
 
 === "Java"
 
@@ -784,4 +784,4 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `parameter` `parameters` | `Cursor` | Return the value of one order column, or every order value of the cursor. | `cursor.parameter("id")` |
 | `pointsToNextItems` `pointsToPreviousItems` | `Cursor` | Tell whether the cursor leads to the rows after, or before, its position. | `cursor.pointsToNextItems()` |
 | `toString` `equals` `hashCode` | `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` | Standard text, equality and hash for page and cursor values. | - |
-| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `IllegalArgumentException` for another kind of database or a different table prefix. | `query.on(tx)` |
+| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `DiwanDatabaseException` for another kind of database or a different table prefix. | `query.on(tx)` |

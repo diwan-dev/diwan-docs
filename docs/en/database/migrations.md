@@ -462,7 +462,7 @@ A seeder fills tables with starting data. Extend `Seeder` and use the `SeedConte
 
 `SeedOptions` can pick a named connection, wrap the whole run in one transaction and add a
 `SeederListener`. A seeder that calls itself, directly or through others, throws
-`IllegalStateException` that names the chain.
+`DiwanDatabaseException` that names the chain.
 
 ### Seed data that runs once
 

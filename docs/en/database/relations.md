@@ -244,10 +244,10 @@ What a constraint closure may contain:
   `join`, `orderBy`, `limit`, `offset`, `groupBy` and `having`. Its `where` clauses form one
   group when they hold an `or`, so an `orWhere` cannot widen the relation's own match.
 - With a count (`whereHas("posts", q -> ..., ">", 2)`), orders, limit and offset are dropped, and
-  `groupBy` or `having` throw `IllegalArgumentException`.
+  `groupBy` or `having` throw `DiwanDatabaseException`.
 - In `withCount` and the other aggregates, joins and `where` clauses work. `select`, `orderBy`,
   `limit` and `offset` are cleared. `groupBy`, `having`, `distinct` and unions throw
-  `IllegalArgumentException`.
+  `DiwanDatabaseException`.
 
 ## Through, morph and one-of-many
 
@@ -303,7 +303,7 @@ row afterwards. Put the condition in the `ofMany` constraint to pick the latest 
 
 ## Write through a relation
 
-The foreign key is set for you. A parent with no key yet throws `IllegalStateException` before any
+The foreign key is set for you. A parent with no key yet throws `DiwanDatabaseException` before any
 SQL.
 
 === "Java"
@@ -367,7 +367,7 @@ Each related row carries its joining row as `pivot`.
 Index the joining table on a unique (`user_id`, `role_id`) and on `role_id`. A chain of `or` clauses
 on a many-to-many read is not grouped, so group it with the relation's `where(q -> ...)`. A related
 column named `pivot_x` moves into the joining row. A `morphToMany` pivot always carries the
-relation's type; a different type value in the attributes throws `IllegalArgumentException`.
+relation's type; a different type value in the attributes throws `DiwanDatabaseException`.
 
 ## Touch parent timestamps
 
@@ -447,9 +447,9 @@ What works with a key list:
 
 A null in any part of the key means there is no key. No query runs, and the relation is empty or
 gives its `withDefault` model. Writing through a relation whose parent has a null key part throws
-`IllegalStateException` that names the column and says to save the parent first.
+`DiwanDatabaseException` that names the column and says to save the parent first.
 
-Refused with `IllegalStateException`:
+Refused with `DiwanDatabaseException`:
 
 - `latestOfMany`, `oldestOfMany` and `ofMany`;
 - `chaperone()` without a name (`chaperone("post")` works);

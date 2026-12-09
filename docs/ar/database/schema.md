@@ -84,11 +84,11 @@
     }
     ```
 
-`table.temporary()` داخل `create` تجعل الجدول مؤقتًا: تُكتب `create temporary table` على SQLite وPostgreSQL، وتحذفه قاعدة البيانات حين يُغلق اتصاله. خارج `create` ترمي الدالة `IllegalStateException`. و`table.isTemporary()` تعيد `true` إذا ضُبط هذا العلَم على الـ `Blueprint` (مخطط الجدول).
+`table.temporary()` داخل `create` تجعل الجدول مؤقتًا: تُكتب `create temporary table` على SQLite وPostgreSQL، وتحذفه قاعدة البيانات حين يُغلق اتصاله. خارج `create` ترمي الدالة `DiwanDatabaseException`. و`table.isTemporary()` تعيد `true` إذا ضُبط هذا العلَم على الـ `Blueprint` (مخطط الجدول).
 
 الجدول المؤقت يعيش على اتصال واحد، فأنشئه واستعمله على الاتصال نفسه. استعمله داخل transaction (معاملة)، أو على قاعدة بيانات تحتفظ باتصال واحد فقط، مثل قاعدة SQLite في الذاكرة. وقاعدة SQLite على ملف تفتح اتصالًا جديدًا لكل استعمال خارج المعاملة، فالجدول الذي أُنشئ في استعمال لا يكون موجودًا في الاستعمال التالي. وعلى PostgreSQL لا يراه إلا الجلسة التي أنشأته، ويبقى بعد commit (تثبيت المعاملة).
 
-على SQLite يستطيع `schema.table` على جدول مؤقت إضافة عمود أو فهرس. أما التغيير الذي يحتاج إعادة بناء الجدول، مثل حذف عمود أو `change()`، فيرمي `IllegalStateException`. أما `schema.drop` و`dropIfExists` فتعملان كالمعتاد.
+على SQLite يستطيع `schema.table` على جدول مؤقت إضافة عمود أو فهرس. أما التغيير الذي يحتاج إعادة بناء الجدول، مثل حذف عمود أو `change()`، فيرمي `DiwanDatabaseException`. أما `schema.drop` و`dropIfExists` فتعملان كالمعتاد.
 
 فحص PostgreSQL لا يرى الجدول المؤقت: تبحث `hasTable` و`getTables` في الـ schemas العادية فقط، لا في `pg_temp`، فتعيد `hasTable` القيمة `false` له.
 
@@ -255,7 +255,7 @@
 
 ### ترتيب الفهرس والـ collation { #index-order-and-collation }
 
-تحدد `asc` و`desc` و`collate` على `IndexDefinition` ترتيب العمود المفهرس ومقارنته. يجب أن يكون العمود من أعمدة الفهرس، وإلا رمى الاستدعاء `IllegalArgumentException`. ويبقى اسم الفهرس الافتراضي مكوّنًا من أسماء الأعمدة فقط.
+تحدد `asc` و`desc` و`collate` على `IndexDefinition` ترتيب العمود المفهرس ومقارنته. يجب أن يكون العمود من أعمدة الفهرس، وإلا رمى الاستدعاء `DiwanDatabaseException`. ويبقى اسم الفهرس الافتراضي مكوّنًا من أسماء الأعمدة فقط.
 
 === "Java"
 
@@ -273,7 +273,7 @@
 
 ### فهارس التعبير الخام (Raw expression indexes) { #raw-expression-indexes }
 
-`rawIndex(expression, name)` تضيف فهرسًا عموده تعبير SQL، يُكتب في الجملة كما هو دون تهريب. الاسم إلزامي ولا يكون فارغًا. تعيد الدالة `IndexDefinition`، فتستدعي عليها `where` أو `whereNull` أو `whereNotNull` لفهرس جزئي. ضع الترتيب والـ collation داخل التعبير نفسه: `asc` و`desc` و`collate` ترمي `IllegalStateException` على الفهرس الخام.
+`rawIndex(expression, name)` تضيف فهرسًا عموده تعبير SQL، يُكتب في الجملة كما هو دون تهريب. الاسم إلزامي ولا يكون فارغًا. تعيد الدالة `IndexDefinition`، فتستدعي عليها `where` أو `whereNull` أو `whereNotNull` لفهرس جزئي. ضع الترتيب والـ collation داخل التعبير نفسه: `asc` و`desc` و`collate` ترمي `DiwanDatabaseException` على الفهرس الخام.
 
 === "Java"
 
@@ -353,7 +353,7 @@
     table.foreignIdFor(ModelKeys.of(Team::class.java), "owner_team_id").nullable()      // no foreign key
     ```
 
-`ModelKeys` في الوحدة `diwan-database-eloquent`. `ModelKeys.of(User.class)` تقرأ الجدول والمفتاح ونوعه من نموذج مسجَّل، و`ModelKeys.of(user)` تقرأها من نسخة. النموذج بلا مفتاح أساسي يُرفض بـ `IllegalArgumentException`، والصنف غير المسجَّل بـ `UnregisteredModelException`. يُقرأ اسم الجدول بلا بادئة الاتصال، ومخطط الجدول يضيفها مرة واحدة. تأخذ `foreignIdFor` قيمة `ForeignKeySource`، وهي الواجهة التي تنفذها `ModelKeys`، ويمكن لأي مفتاح ليس نموذجًا أن ينفذها.
+`ModelKeys` في الوحدة `diwan-database-eloquent`. `ModelKeys.of(User.class)` تقرأ الجدول والمفتاح ونوعه من نموذج مسجَّل، و`ModelKeys.of(user)` تقرأها من نسخة. النموذج بلا مفتاح أساسي يُرفض بـ `DiwanDatabaseException`، والصنف غير المسجَّل بـ `UnregisteredModelException`. يُقرأ اسم الجدول بلا بادئة الاتصال، ومخطط الجدول يضيفها مرة واحدة. تأخذ `foreignIdFor` قيمة `ForeignKeySource`، وهي الواجهة التي تنفذها `ModelKeys`، ويمكن لأي مفتاح ليس نموذجًا أن ينفذها.
 
 ## قيود check والأعمدة المولَّدة وSQL الخام { #check-constraints-generated-columns-and-raw-sql }
 
@@ -604,18 +604,18 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 | `dropDatabaseIfExists(name)` | `drop database if exists`. تعيد `true` إن كانت قاعدة البيانات موجودة. | تحذف الملف وملفات `-wal` و`-shm` و`-journal` الخاصة به. تعيد `true` إن كان الملف الرئيسي موجودًا. |
 | `dropDatabaseIfExists(name, force)` | تضيف `with (force)` التي تنهي الجلسات المتصلة بقاعدة البيانات أولًا. تحتاج PostgreSQL 13 أو أحدث. | تُتجاهل، فلا جلسات في SQLite تُنهى. |
 
-قاعدة البيانات غير الموجودة ليست خطأ: تعيد `dropDatabaseIfExists` القيمة `false`. الاسم الفارغ أو المكوّن من مسافات فقط، والقالب الفارغ، يرميان `IllegalArgumentException`. إذا كان الخادم أقدم مما يتطلبه `strategy` أو `force`، ترمي الدالة `UnsupportedOperationException` التي تسمّي إصدار الخادم، قبل أن تنشئ شيئًا أو تحذفه.
+قاعدة البيانات غير الموجودة ليست خطأ: تعيد `dropDatabaseIfExists` القيمة `false`. الاسم الفارغ أو المكوّن من مسافات فقط، والقالب الفارغ، يرميان `DiwanDatabaseException`. إذا كان الخادم أقدم مما يتطلبه `strategy` أو `force`، ترمي الدالة `DiwanDatabaseException` التي تسمّي إصدار الخادم، قبل أن تنشئ شيئًا أو تحذفه.
 
 لـ `CopyStrategy` قيمتان. `FILE_COPY` تنسخ ملفات القالب وتفرض نقطتي checkpoint. أما `WAL_LOG` فتعيد تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. وتنسخ PostgreSQL القالب فقط حين لا تكون أي جلسة أخرى متصلة به، ويحتاج الدور إلى صلاحية `CREATEDB`.
 
 على SQLite:
 
-- الاسم `:memory:`، أو أي صيغة أخرى لقاعدة في الذاكرة، يُرفض بـ `IllegalArgumentException`: لا ملف هناك لينشأ أو يُحذف.
+- الاسم `:memory:`، أو أي صيغة أخرى لقاعدة في الذاكرة، يُرفض بـ `DiwanDatabaseException`: لا ملف هناك لينشأ أو يُحذف.
 - يُنسخ ملف القالب وحده، ولا يُنسخ ملف `.migrate.lock` الخاص به.
 - القالب في وضع WAL يجب أن يُفرَّغ قبل النسخ بـ `pragma wal_checkpoint(TRUNCATE)`. تنسخ العملية الملف الرئيسي وحده، فالصفوف التي ما زالت في ملف `-wal` تغيب عن النسخة.
 - النسخة التي تفشل في منتصفها تحذف الملف الجزئي الذي أنشأته، فلا يجد استدعاء لاحق قاعدة مقطوعة.
 
-تحت وضع `pretend` (المعاينة)، تسجّل PostgreSQL الجملة ولا تغيّر شيئًا، وتعيد `dropDatabaseIfExists` القيمة `false`. لا تملك SQLite جملة SQL تُسجَّل، فتطلق الدالتان `UnsupportedOperationException` هناك.
+تحت وضع `pretend` (المعاينة)، تسجّل PostgreSQL الجملة ولا تغيّر شيئًا، وتعيد `dropDatabaseIfExists` القيمة `false`. لا تملك SQLite جملة SQL تُسجَّل، فتطلق الدالتان `DiwanDatabaseException` هناك.
 
 ## معاينة الـ SQL { #preview-the-sql }
 
@@ -659,6 +659,6 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 | `isNullable` `isNotNullStated` `isUnsigned` `isAutoIncrement` `isPrimary` `isIndexed` `isChange` `isGenerated` `usesCurrent` | `ColumnDefinition`, `ForeignIdColumnDefinition` | قراءة علامات عمود: يسمح بـ NULL، أو استُدعيت `nullable(false)`، وهل هو unsigned، وهل يزداد تلقائيًا، وهل هو المفتاح الأساسي وحده، وهل له فهرس عادي، وهل يعيد تعريف عمود موجود (`change()`)، وهل تحسبه قاعدة البيانات، وهل استُدعيت `useCurrent()`. | `column.isNullable()` |
 | `onUpdate` `cascadeOnUpdate` `restrictOnUpdate` `noActionOnUpdate` `nullOnUpdate` `restrictOnDelete` `noActionOnDelete` | `ForeignKeyDefinition` | إجراءات المفتاح الأجنبي: `onUpdate` تحدد ما يحدث عند تغيّر المفتاح المرجعي، والاختصارات تعمل cascade أو restrict (الرفض) أو الرفض في نهاية الجملة (`noAction...`) أو ضبط NULL. | `fk.restrictOnDelete()` |
 | `deleteAction` `updateAction` `referencedTable` `referencedColumns` | `ForeignKeyDefinition` | قراءة تعريف مفتاح أجنبي: إجراء الحذف والتحديث إن ضُبط، والجدول المرجعي، والأعمدة المرجعية. | `fk.referencedTable()` |
-| `on` | `Schema` | تعيد باني الـ schema هذا مربوطًا باتصال آخر لقاعدة البيانات نفسها، مثل اتصال معاملة. وترمي `IllegalArgumentException` مع نوع آخر من قواعد البيانات. | `schema.on(tx)` |
+| `on` | `Schema` | تعيد باني الـ schema هذا مربوطًا باتصال آخر لقاعدة البيانات نفسها، مثل اتصال معاملة. وترمي `DiwanDatabaseException` مع نوع آخر من قواعد البيانات. | `schema.on(tx)` |
 | `collation` | `ColumnDefinition` و`ForeignIdColumnDefinition` | تضبط الـ collation لعمود نصي، يُعطى على هيئة `Collation` أو اسم collation في قاعدة البيانات. وعلى `ColumnDefinition` تعيده `collation()` بلا وسيط على هيئة `Optional`. | `column.collation(Collation.BINARY)` |
 | `of` `name` `isPortable` | `Collation` | `of` تنشئ collation تعرفه قاعدة البيانات باسمه. و`name` تعيد الاسم، و`isPortable` تبيّن هل القيمة هي `Collation.BINARY`. | `Collation.of("nb_NO.utf8")` |

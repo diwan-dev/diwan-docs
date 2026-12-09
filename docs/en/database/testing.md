@@ -134,7 +134,7 @@ In truncate mode:
 - The list of tables is read once per run, after the first test, so a table a test creates later is not emptied.
 - The table prefix of the connection is stripped from the listed names, and only tables that carry it are emptied. On PostgreSQL, tables outside `current_schema()` are qualified by their schema.
 - Internal tables are left alone: `spatial_ref_sys` on PostgreSQL, `android_metadata`, `room_master_table` and the FTS shadow tables on SQLite.
-- The extension fails with `IllegalStateException` under `ExecutionMode.CONCURRENT`. Use rollback mode, or mark the class `@Execution(ExecutionMode.SAME_THREAD)`.
+- The extension fails with `DiwanDatabaseException` under `ExecutionMode.CONCURRENT`. Use rollback mode, or mark the class `@Execution(ExecutionMode.SAME_THREAD)`.
 
 ## Template mode
 
@@ -278,10 +278,10 @@ SQLite needs a folder. The extension builds the template there and copies it for
 ### PostgreSQL
 
 - The role needs `CREATEDB`. Without it, the run fails before the first test, with an
-  `IllegalStateException` that names the role and shows the `ALTER ROLE ... CREATEDB` grant.
+  `DiwanDatabaseException` that names the role and shows the `ALTER ROLE ... CREATEDB` grant.
 - No other session may be connected to the template when a copy is made. The extension closes its
   own sessions on the template after it builds it. A copy waits about two seconds for a session that
-  is just closing; a session that stays open makes the copy fail with an `IllegalStateException` that
+  is just closing; a session that stays open makes the copy fail with a `DiwanDatabaseException` that
   names the template.
 - `strategy(CopyStrategy)` sets the strategy of every copy. `FILE_COPY` copies the template's files
   and forces two checkpoints. `WAL_LOG` replays the template through the write-ahead log, with no
@@ -294,8 +294,8 @@ SQLite needs a folder. The extension builds the template there and copies it for
 ### SQLite
 
 - `directory(Path)` names the folder of the template and the copies. Without it, template mode
-  refuses to start with an `IllegalStateException`. On a PostgreSQL target, `directory(Path)` is
-  refused with an `IllegalStateException`.
+  refuses to start with a `DiwanDatabaseException`. On a PostgreSQL target, `directory(Path)` is
+  refused with a `DiwanDatabaseException`.
 - The extension creates the copies directory. The folder of the root data source's own file must
   exist before the run.
 - Each database is the file `<directory>/<name>.db`. `perDatabase` receives the absolute path of that
@@ -308,7 +308,7 @@ SQLite needs a folder. The extension builds the template there and copies it for
 ### Options
 
 Each option returns a new extension, and an option outside template mode throws
-`IllegalStateException`.
+`DiwanDatabaseException`.
 
 - `strategy(CopyStrategy)`: the copy strategy on PostgreSQL. See above.
 - `directory(Path)`: the folder for SQLite. Required there.
@@ -378,7 +378,7 @@ The option has these limits:
 - It needs PostgreSQL 10 or later.
 - It sets only the sequences that a column of the tables owns, such as an identity column or a `serial` column. A sequence that no column owns, such as one created on its own and used as a default, is left alone.
 - Before each test it sends one query to list the owned sequences, then one query per sequence. It needs permission to change the sequence; the owner of the table has it.
-- It is refused with `IllegalStateException` in truncate mode, which already restarts identities, and in template mode, where every test starts on a fresh copy.
+- It is refused with `DiwanDatabaseException` in truncate mode, which already restarts identities, and in template mode, where every test starts on a fresh copy.
 - It is refused under `ExecutionMode.CONCURRENT`, because the tests share the sequences. Mark the class `@Execution(ExecutionMode.SAME_THREAD)` instead.
 - The check sees one JVM. Gradle forks (`maxParallelForks` above 1) that share one database are not detected. Give each fork its own database.
 - Each test pays one catalog query plus one `setval` per sequence. Finding the highest id scans the table when the id column has no index, so keep the option for classes that name ids.
@@ -397,7 +397,7 @@ A test method may declare these parameters, and the extension fills them:
 
 The first test class that uses the extension runs `Migrator.fresh()`: it drops every view and table, then runs your migrations. Later classes with the same connection instance and the same migration list reuse that schema. The record is kept in the root store of the JUnit run, so it is shared across classes.
 
-The same connection with a different migration list in the same run is refused with `IllegalStateException`, because migrating again would drop the tables of the classes that already ran. Migrations are compared by class and name, so editing a migration's body inside one run is not noticed.
+The same connection with a different migration list in the same run is refused with `DiwanDatabaseException`, because migrating again would drop the tables of the classes that already ran. Migrations are compared by class and name, so editing a migration's body inside one run is not noticed.
 
 ## One database, one way to migrate
 
@@ -422,7 +422,7 @@ own database.
 | `assertSoftDeleted(model)` | The row exists with its deleted-at column set. |
 | `assertNotSoftDeleted(model)` | The row exists with its deleted-at column null. |
 
-All of them throw `AssertionError`. The failure names the table and the columns compared. `assertHas` shows up to three similar rows out of the total, or says the table is empty. `assertMissing` shows up to three of the matching rows. `assertCount` says `Expected [users] to have 2 row(s), found 3.` `assertEmpty` is `assertCount` with 0, so it says `Expected [users] to have 0 row(s), found 3.` `assertHas`, `assertMissing`, `assertCount` and `assertEmpty` throw `IllegalArgumentException` for a blank table name, and `assertHas` and `assertMissing` also for an empty values map. Values of hidden model columns are never printed. Each similar row shows only the compared columns; model assertions also show the model's key columns.
+All of them throw `AssertionError`. The failure names the table and the columns compared. `assertHas` shows up to three similar rows out of the total, or says the table is empty. `assertMissing` shows up to three of the matching rows. `assertCount` says `Expected [users] to have 2 row(s), found 3.` `assertEmpty` is `assertCount` with 0, so it says `Expected [users] to have 0 row(s), found 3.` `assertHas`, `assertMissing`, `assertCount` and `assertEmpty` throw `DiwanDatabaseException` for a blank table name, and `assertHas` and `assertMissing` also for an empty values map. Values of hidden model columns are never printed. Each similar row shows only the compared columns; model assertions also show the model's key columns.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.

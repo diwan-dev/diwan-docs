@@ -394,7 +394,7 @@
     }
     ```
 
-وتعمل نصوص المواصفة (spec) أيضًا: `decimal:6,2` و`decimal:6,2,HALF_EVEN` (اسم الوضع بأي حالة أحرف). الرقم الأول هو إجمالي الخانات والثاني عدد الخانات بعد الفاصلة. يجب أن يحقق كلاهما `0 <= scale <= precision`؛ والـ precision من 1 إلى 1000 والـ scale لا يزيد على 30. والتصريح الخاطئ يرمي `IllegalArgumentException`.
+وتعمل نصوص المواصفة (spec) أيضًا: `decimal:6,2` و`decimal:6,2,HALF_EVEN` (اسم الوضع بأي حالة أحرف). الرقم الأول هو إجمالي الخانات والثاني عدد الخانات بعد الفاصلة. يجب أن يحقق كلاهما `0 <= scale <= precision`؛ والـ precision من 1 إلى 1000 والـ scale لا يزيد على 30. والتصريح الخاطئ يرمي `DiwanDatabaseException`.
 
 عند تعيين قيمة:
 
@@ -458,7 +458,7 @@
     found.delete()            // false when the model is not in the database
     ```
 
-تحفظ `saveOrFail()` وتنفّذ touches الخاصة بها داخل transaction واحدة. وترمي `IllegalStateException` حين يكون لنموذج مفتاحه غير تلقائي
+تحفظ `saveOrFail()` وتنفّذ touches الخاصة بها داخل transaction واحدة. وترمي `DiwanDatabaseException` حين يكون لنموذج مفتاحه غير تلقائي
 الزيادة لا شيء ليُدرَج. أمّا `save()` العادية فتعيد `true` هناك.
 
 البحث عن صف أو إنشاؤه:
@@ -549,7 +549,7 @@
     price.isCompositeKey       // true
     ```
 
-تحتاج القائمة إلى اسمي عمودين مختلفين على الأقل وغير فارغين، وإلا رمى النموذج `IllegalArgumentException` عند أول استعمال. صرّح بـ `compositeKey()` وحدها: النموذج الذي يتجاوز أيضًا `primaryKey()` إلى غير `id` يرمي `IllegalStateException`. تعيد `getKeyNames()` أعمدة مفتاح أي نموذج (قائمة فارغة إن لم يكن له مفتاح)، وتخبر `isCompositeKey()` هل يمتد المفتاح على عدة أعمدة.
+تحتاج القائمة إلى اسمي عمودين مختلفين على الأقل وغير فارغين، وإلا رمى النموذج `DiwanDatabaseException` عند أول استعمال. صرّح بـ `compositeKey()` وحدها: النموذج الذي يتجاوز أيضًا `primaryKey()` إلى غير `id` يرمي `DiwanDatabaseException`. تعيد `getKeyNames()` أعمدة مفتاح أي نموذج (قائمة فارغة إن لم يكن له مفتاح)، وتخبر `isCompositeKey()` هل يمتد المفتاح على عدة أعمدة.
 
 ### قيمة المفتاح { #the-key-value }
 
@@ -557,7 +557,7 @@
 
 ### القراءة { #read }
 
-تأخذ `find` و`findOrFail` و`findMany` و`whereKey` و`whereKeyNot` و`destroy` كائن `CompositeKey`، أو مجموعة منها، حيث يأخذ نموذج المفتاح المفرد معرّفًا. وقيمة عادية أو مفتاح بحجم خاطئ أو `null` يرمي `IllegalArgumentException`.
+تأخذ `find` و`findOrFail` و`findMany` و`whereKey` و`whereKeyNot` و`destroy` كائن `CompositeKey`، أو مجموعة منها، حيث يأخذ نموذج المفتاح المفرد معرّفًا. وقيمة عادية أو مفتاح بحجم خاطئ أو `null` يرمي `DiwanDatabaseException`.
 
 === "Java"
     ```java
@@ -574,11 +574,11 @@
     prices.destroy(CompositeKey.of(7, 3))
     ```
 
-تقسّم `findMany` و`destroy` و`fresh` على مجموعة قائمة مفاتيح كبيرة إلى عدة استعلامات تبقى تحت حد الربط. أما `whereKey` و`whereKeyNot` فترسلان استعلامًا واحدًا، فقائمة تحتاج ربطًا أكثر من الحد ترمي `IllegalArgumentException` وتذكر الحد؛ استعمل `findMany` أو `destroy` لمثل هذه القائمة.
+تقسّم `findMany` و`destroy` و`fresh` على مجموعة قائمة مفاتيح كبيرة إلى عدة استعلامات تبقى تحت حد الربط. أما `whereKey` و`whereKeyNot` فترسلان استعلامًا واحدًا، فقائمة تحتاج ربطًا أكثر من الحد ترمي `DiwanDatabaseException` وتذكر الحد؛ استعمل `findMany` أو `destroy` لمثل هذه القائمة.
 
 ### الكتابة { #write }
 
-يدرج `save()` نموذجًا جديدًا بلا مفتاح مولَّد، فيجب أن تحمل كل أعمدة المفتاح قيمة. عمود مفتاح null يرمي `IllegalStateException` ويذكر اسم العمود لا قيمته. أما التحديث و`delete()` والحذف الناعم و`refresh()` و`fresh()` و`increment` و`touch` فتطابق كل عمود مفتاح بالقيمة التي كانت له عند تحميل النموذج. لذلك يحدّث عمود المفتاح المتغيّر الصف الذي حمّلته، لا صفًّا غير موجود بعد. وتعيد `delete()` القيمة `false` لنموذج غير مخزَّن.
+يدرج `save()` نموذجًا جديدًا بلا مفتاح مولَّد، فيجب أن تحمل كل أعمدة المفتاح قيمة. عمود مفتاح null يرمي `DiwanDatabaseException` ويذكر اسم العمود لا قيمته. أما التحديث و`delete()` والحذف الناعم و`refresh()` و`fresh()` و`increment` و`touch` فتطابق كل عمود مفتاح بالقيمة التي كانت له عند تحميل النموذج. لذلك يحدّث عمود المفتاح المتغيّر الصف الذي حمّلته، لا صفًّا غير موجود بعد. وتعيد `delete()` القيمة `false` لنموذج غير مخزَّن.
 
 ### المصانع { #factories }
 
@@ -625,7 +625,7 @@
         listOf("product_id", "level_id"))
     ```
 
-تحتاج القائمة إلى اسم واحد على الأقل، بلا اسم null أو فارغ أو مكرر، وإلا رمت الدالة `IllegalArgumentException`. والصفحة الثانية من الاستعلام أعلاه هي:
+تحتاج القائمة إلى اسم واحد على الأقل، بلا اسم null أو فارغ أو مكرر، وإلا رمت الدالة `DiwanDatabaseException`. والصفحة الثانية من الاستعلام أعلاه هي:
 
 ```sql
 select * from "product_level_prices" where "product_id" >= ? and ("product_id" > ? or ("product_id" = ? and ("level_id" > ?))) order by "product_id" asc, "level_id" asc limit 100
@@ -659,7 +659,7 @@ select * from "product_level_prices" where "product_id" >= ? and ("product_id" >
 - `ModelKeys` و`foreignIdFor`؛
 - `getForeignKey()`.
 
-ترمي `getKeyName()` استثناء `IllegalStateException` على نموذج مركّب؛ استعمل `getKeyNames()`. والعلاقات التي تسمّي أعمدة صريحة ليست مفاتيح تبقى تعمل.
+ترمي `getKeyName()` استثناء `DiwanDatabaseException` على نموذج مركّب؛ استعمل `getKeyNames()`. والعلاقات التي تسمّي أعمدة صريحة ليست مفاتيح تبقى تعمل.
 
 ### مثال { #example }
 

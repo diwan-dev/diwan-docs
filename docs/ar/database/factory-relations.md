@@ -107,7 +107,7 @@
     ```
 
 
-يُنشأ الأب من المصنع مرة واحدة لكل استدعاء طرفي (terminal)، فـ `count(3).forParent(authors, "author")` يعطي ثلاث مقالات بمؤلف واحد. واستدعاءان طرفيان ينشئان مؤلفَين. والنموذج الأب غير المحفوظ يرمي `IllegalStateException`.
+يُنشأ الأب من المصنع مرة واحدة لكل استدعاء طرفي (terminal)، فـ `count(3).forParent(authors, "author")` يعطي ثلاث مقالات بمؤلف واحد. واستدعاءان طرفيان ينشئان مؤلفَين. والنموذج الأب غير المحفوظ يرمي `DiwanDatabaseException`.
 
 في علاقة `MorphTo` يُكتب morph class للأب في عمود النوع. يأتي عمودا المفتاح والنوع قبل الحالات، فيستطيع `state` أو `set` أو `Sequence` استبدال المفتاح.
 
@@ -254,7 +254,7 @@
 
 تحتفظ `recycleMode(RecycleMode.RANDOM)` بالـ seed إن كان مضبوطًا من قبل. وتمسحه `recycleRandom()`.
 
-يعيش المجمّع طوال استدعاء طرفي واحد. يبدأ `IN_TURN` من النموذج الأول في الاستدعاء التالي، ويبدأ التشغيل ذو الـ seed من seed من جديد. يُستعمل فقط مجمّع المصنع الذي تستدعي عليه الدالة الطرفية. أما `recycle` على مصنع متداخل فيُتجاهل. ويجب أن يكون النموذج المأخوذ من المجمّع محفوظًا وإلا فتُرمى `IllegalStateException`.
+يعيش المجمّع طوال استدعاء طرفي واحد. يبدأ `IN_TURN` من النموذج الأول في الاستدعاء التالي، ويبدأ التشغيل ذو الـ seed من seed من جديد. يُستعمل فقط مجمّع المصنع الذي تستدعي عليه الدالة الطرفية. أما `recycle` على مصنع متداخل فيُتجاهل. ويجب أن يكون النموذج المأخوذ من المجمّع محفوظًا وإلا فتُرمى `DiwanDatabaseException`.
 
 ## بلا آباء (withoutParents) { #without-parents }
 
@@ -286,7 +286,7 @@
 | `insert` | تُنشأ وتُحفظ | تُتخطى | لا شيء |
 | `raw` و`rawMany` | لا تُنشأ أبدًا | لا تعمل أبدًا | لا شيء |
 
-لا تلمس `raw` قاعدة البيانات أبدًا. قيمة `Model` أو `forParent(Model)` تعطي مفتاحها. أما قيمة `Factory` أو `forParent(Factory)` فترمي `IllegalStateException`، حتى لو كان في مجمّع recycle نموذج من ذلك الصنف.
+لا تلمس `raw` قاعدة البيانات أبدًا. قيمة `Model` أو `forParent(Model)` تعطي مفتاحها. أما قيمة `Factory` أو `forParent(Factory)` فترمي `DiwanDatabaseException`، حتى لو كان في مجمّع recycle نموذج من ذلك الصنف.
 
 تُفحص أسماء العلاقات وأنواعها قبل كتابة أول صف، فالاسم أو النوع الخاطئ لا يكتب شيئًا. وتفحص `make` و`insert` و`raw` علاقات `forParent` فقط؛ أما `has` و`hasAttached` فتفحصها الدوال الطرفية التي تشغّلها.
 
@@ -306,7 +306,7 @@
 
 ## حارس العمق { #depth-guard }
 
-مصانع تنشئ بعضها بعضًا، كمؤلف تنشئ مقالاته مؤلفًا، لن تنتهي أبدًا. يوقف الحارس استدعاءً يتداخل أكثر من 32 مستوى ويرمي `IllegalStateException`.
+مصانع تنشئ بعضها بعضًا، كمؤلف تنشئ مقالاته مؤلفًا، لن تنتهي أبدًا. يوقف الحارس استدعاءً يتداخل أكثر من 32 مستوى ويرمي `DiwanDatabaseException`.
 
 لا توجد transaction حول الشجرة. الصفوف المكتوبة قبل الخطأ تبقى في قاعدة البيانات. وإن أردت الكل أو لا شيء فشغّل الاستدعاء الطرفي داخل transaction خاصة بك.
 
@@ -334,16 +334,16 @@
 
 | الحالة | الاستثناء |
 |---|---|
-| `has` على علاقة ليست `HasOne` أو `HasMany` أو `MorphOne` أو `MorphMany` | `IllegalArgumentException` |
-| `hasAttached` على علاقة ليست `BelongsToMany` | `IllegalArgumentException` |
-| `forParent` على علاقة ليست `BelongsTo` أو `MorphTo` | `IllegalArgumentException` |
+| `has` على علاقة ليست `HasOne` أو `HasMany` أو `MorphOne` أو `MorphMany` | `DiwanDatabaseException` |
+| `hasAttached` على علاقة ليست `BelongsToMany` | `DiwanDatabaseException` |
+| `forParent` على علاقة ليست `BelongsTo` أو `MorphTo` | `DiwanDatabaseException` |
 | اسم علاقة غير معروف، أو خريطة `relations()` سيئة | `RelationNotFoundException` و`InvalidRelationException` |
-| `forParent(Model)` بنموذج غير محفوظ | `IllegalStateException` |
-| `has` والأب بلا قيمة للمفتاح المحلي | `IllegalStateException` |
-| `hasAttached` حين لا يملك النموذج المحفوظ مفتاحًا | `IllegalStateException` |
-| `hasAttached` بقائمة pivot فارغة | `IllegalArgumentException` |
-| `hasAttached` بنموذج غير محفوظ في القائمة | `IllegalArgumentException` |
-| `raw` مع قيمة `Factory` أو `forParent(Factory)` | `IllegalStateException` |
-| نموذج مُعاد الاستخدام غير محفوظ | `IllegalStateException` |
-| تداخل أعمق من 32 مستوى | `IllegalStateException` |
+| `forParent(Model)` بنموذج غير محفوظ | `DiwanDatabaseException` |
+| `has` والأب بلا قيمة للمفتاح المحلي | `DiwanDatabaseException` |
+| `hasAttached` حين لا يملك النموذج المحفوظ مفتاحًا | `DiwanDatabaseException` |
+| `hasAttached` بقائمة pivot فارغة | `DiwanDatabaseException` |
+| `hasAttached` بنموذج غير محفوظ في القائمة | `DiwanDatabaseException` |
+| `raw` مع قيمة `Factory` أو `forParent(Factory)` | `DiwanDatabaseException` |
+| نموذج مُعاد الاستخدام غير محفوظ | `DiwanDatabaseException` |
+| تداخل أعمق من 32 مستوى | `DiwanDatabaseException` |
 | وسيط `null` | `NullPointerException` |

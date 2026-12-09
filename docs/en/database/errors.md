@@ -1,6 +1,6 @@
 # Errors
 
-Every exception in Diwan Database is unchecked and carries a stable error code. Database failures arrive as `QueryException` or one of its subclasses. The other areas throw their own types, listed below.
+Every exception in Diwan Database is unchecked and carries a stable error code. Database failures arrive as `QueryException` or one of its subclasses. Every error Diwan raises itself carries a code, so one catch handles them all.
 
 ## Where they live
 
@@ -16,7 +16,7 @@ Two roots, both under `DiwanException` from diwan-contracts:
 
 Catch `DiwanException` to handle every Diwan error in one place, or one of the two roots for one group. Read `errorCode().code()`, the kind and `context()` from it. The context holds names and counts only, never row values. Every message starts with its code, for example `diwan.database.MODEL_NOT_FOUND: ...`. The codes are listed on the [Error codes](reference/error-codes.md) page.
 
-No Diwan exception extends `IllegalArgumentException` or `IllegalStateException`. Plain JDK checks that have no code yet, such as an unknown connection name, still throw those JDK types, so the roots do not catch them.
+Misuse, bad configuration, a wrong state and a missing environment are all coded errors: Diwan throws `DiwanDatabaseException` with a code, never a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException`. Catching `DiwanException` is enough, and `errorCode()` says which case it is. Only a few JDK types remain, listed in [Native Java exceptions](#native-java-exceptions).
 
 ## QueryException
 
@@ -83,7 +83,7 @@ and column names.
 
 ## A transaction aborted by a failed statement
 
-On PostgreSQL a failed statement aborts its transaction. Diwan then refuses the next statement, commit or savepoint release with an `IllegalStateException`, not a `QueryException` (a plain JDK check with no code), whose message is:
+On PostgreSQL a failed statement aborts its transaction. Diwan then refuses the next statement, commit or savepoint release with a `DiwanDatabaseException` coded `TRANSACTION_ABORTED`, not a `QueryException`, whose message is:
 
 ```text
 The transaction was aborted by a failed statement; roll back (or roll back to the savepoint) first
@@ -219,12 +219,11 @@ unchanged.
 
 | Exception | Meaning |
 |---|---|
-| `IllegalStateException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
+| `DiwanDatabaseException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | `scalar` read a row with several columns. |
 | `ListenerFailedException` | A listener threw after the statement succeeded. The statement is not undone. The cause is the first listener failure. |
 | `DatabaseConfigException` | A bad configuration. Code `INVALID_CONFIG`. |
-| `IllegalArgumentException` | An unknown connection name, a driver with no connector, or `attempts` below 1. A plain JDK check with no code. |
-| `IllegalStateException` | The manager is closed, or a listener asked for the connection being built. A plain JDK check with no code. |
+| `DiwanDatabaseException` | An unknown connection name (`UNKNOWN_CONNECTION`), a driver with no connector (`NO_CONNECTOR_REGISTERED`), `attempts` below 1 (`INVALID_ATTEMPTS`), a closed manager (`MANAGER_CLOSED`), or a listener that asked for the connection being built (`CONNECTION_REQUESTED_WHILE_BUILDING`). |
 
 ### Schema and migrations
 
@@ -250,6 +249,10 @@ unchanged.
 | `InvalidCastException`, `InvalidRelationException`, `JsonException` | A cast, a relation definition or JSON handling failed. |
 
 The messages of the model exceptions name the class and the relation, never an attribute value.
+
+## Native Java exceptions
+
+A few failures keep their standard Java type, because a Java interface or the Java language defines them: `NullPointerException` for a `null` argument, `UnsupportedOperationException` on read-only results, `NoSuchElementException` and `IndexOutOfBoundsException` from iterators and lists, `SQLException` from the data sources, and `AssertionError` from the test assertions. They carry no Diwan code. The full list is in the [Error codes](reference/error-codes.md#native-java-exceptions) reference.
 
 ## Suppressed exceptions
 

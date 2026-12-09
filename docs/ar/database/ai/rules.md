@@ -16,7 +16,7 @@
 |---|---|---|
 | أغلق `QueryCursor` بـ try-with-resources (بنية Java لإغلاق المورد تلقائيًا). | الـ cursor الذي لم يُقرأ حتى النهاية يمسك اتصاله من الـ pool (المجمّع). وعلى PostgreSQL يترك الجلسة معلّقة داخل transaction. والـ `stream()` لا يحرر الاتصال إلا إذا أُغلق. | [باني الاستعلامات](../query-builder.md) |
 | قارن عمود الترتيب القادم من المستخدم بـ allowlist (قائمة مسموحة). | تُقتبس أسماء الأعمدة والاتجاهات كمعرّفات ولا تُربط كقيم، فلا يستطيع الباني تأمينها. | [باني الاستعلامات](../query-builder.md) |
-| شغّل row locks (أقفال الصفوف) داخل transaction فقط. | PostgreSQL يرمي `IllegalStateException` عند select بقفل خارجها. | [باني الاستعلامات](../query-builder.md) |
+| شغّل row locks (أقفال الصفوف) داخل transaction فقط. | PostgreSQL يرمي `DiwanDatabaseException` عند select بقفل خارجها. | [باني الاستعلامات](../query-builder.md) |
 | صرّح بـ `checksum()` في كل migration كقيمة ثابتة تُضبط مرة واحدة، وأعطه `name()` ثابتًا. | يكشف تعديلًا عرضيًا في migration نُفّذ؛ وليس رقم إصدار. والاسم المأخوذ من اسم الصنف يتغيّر تحت R8. | [التهجيرات](../migrations.md) |
 | عرّف النماذج بـ `public static final ModelQuery<T> query`. | هي نقطة الدخول الوحيدة لكل نموذج، بلا reflection (انعكاس)، فتعمل على Android. | [النماذج](../models.md) |
 | استعمل `tx` داخل `db.transaction(tx -> ...)`. | أي استدعاء على الاتصال الجذر سيجري خارج التراجع. وللـ query factory أو الـ schema استدعِ `db.on(tx)`. | [الاتصالات](../connections.md) |
@@ -30,7 +30,7 @@
 | لا تبنِ SQL بضمّ نصوص فيها مدخلات المستخدم. | هذا SQL injection (حقن SQL). الدوال الخام تأخذ نص SQL كما هو. | [باني الاستعلامات](../query-builder.md) |
 | لا تعدّل migration منشورًا ولا تغيّر checksum الخاص به. | السجل وقاعدة البيانات لا يتطابقان بعدها. غيّر الـ schema بـ migration جديد. و`repairChecksums` للاسترداد فقط: قاعدة محلية لم تُنشر قط، أو حادث معروف. | [التهجيرات](../migrations.md) |
 | لا تفرّع على driver قاعدة البيانات داخل migration لتكتب نسختين من قاعدة واحدة. | migration واحد يعمل على كل قواعد البيانات. نفّذ القاعدة التي ينقصها الباني في كود التطبيق، أو أبلغ عن النقص. | [التهجيرات](../migrations.md) |
-| لا تستدعِ `upsert` (إدراج أو تحديث عند التعارض) على SQLite أقدم من 3.24. | يرمي `UnsupportedOperationException`. وهذا يعني Android API 28 و29. | [Android](../android.md) |
+| لا تستدعِ `upsert` (إدراج أو تحديث عند التعارض) على SQLite أقدم من 3.24. | يرمي `DiwanDatabaseException`. وهذا يعني Android API 28 و29. | [Android](../android.md) |
 | لا تستعمل reflection أو annotations (وسومًا) لتسجيل النماذج أو العلاقات أو التهجيرات. | Diwan لا تمسح شيئًا. يجب أن يكون الاسم في `relations()` أو `casts()` أو `accessors()` أو قائمة الـ migrations. | [العلاقات](../relations.md) |
 | لا تستدعِ الاتصال الجذر داخل transaction مفتوحة عليه حين يكون ربط الـ thread مطفأً أو داخل نطاق `beginTransaction()`؛ مرّر `tx` بدلًا منه. | الـ strict transactions (المعاملات الصارمة) ترفض الاستدعاء (ومع ربط الـ thread، وهو الافتراضي، يلتحق الاستدعاء داخل الـ transaction بها). سيكتب خارج التراجع وقد يسبب deadlock (تعانقًا) في pool صغير. | [الاتصالات](../connections.md) |
 | لا تسجّل سلاسل اتصال فيها كلمات مرور ولا bindings فيها بيانات شخصية. | السجلات والـ issues (بلاغات المشكلات) تُشارك مع آخرين. | [الإبلاغ عن مشكلة](report-issue.md) |

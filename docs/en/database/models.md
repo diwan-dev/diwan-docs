@@ -428,7 +428,7 @@ checks what the column can hold:
 The spec strings work too: `decimal:6,2` and `decimal:6,2,HALF_EVEN` (the mode name in any
 case). The first number is the total digits and the second the digits after the point. Both must
 satisfy `0 <= scale <= precision`; the precision is 1 to 1000 and the scale at most 30. A bad
-declaration throws `IllegalArgumentException`.
+declaration throws `DiwanDatabaseException`.
 
 When a value is set:
 
@@ -502,7 +502,7 @@ Use the strict form so that a stored value always fits its column.
     found.delete()            // false when the model is not in the database
     ```
 
-`saveOrFail()` saves, and runs its touches, in one transaction. It throws `IllegalStateException`
+`saveOrFail()` saves, and runs its touches, in one transaction. It throws `DiwanDatabaseException`
 when a model with a non-incrementing key has nothing to insert. Plain `save()` returns `true` there.
 
 Find or make a row:
@@ -601,8 +601,8 @@ keyed by a product and a level. Override `compositeKey()` and return the columns
     ```
 
 The list needs at least two distinct, non-blank column names, or the model throws
-`IllegalArgumentException` when it is first used. Declare only `compositeKey()`: a model that also
-overrides `primaryKey()` to anything but `id` throws `IllegalStateException`. `getKeyNames()`
+`DiwanDatabaseException` when it is first used. Declare only `compositeKey()`: a model that also
+overrides `primaryKey()` to anything but `id` throws `DiwanDatabaseException`. `getKeyNames()`
 returns the key columns of any model (an empty list when it has no key), and `isCompositeKey()`
 tells whether the key spans several columns.
 
@@ -616,7 +616,7 @@ order of `compositeKey()`. Two keys are equal when they hold equal values in the
 
 `find`, `findOrFail`, `findMany`, `whereKey`, `whereKeyNot` and `destroy` take a `CompositeKey`, or
 a collection of them, where a single-key model takes an id. A plain value, a key of the wrong
-size or `null` throws `IllegalArgumentException`.
+size or `null` throws `DiwanDatabaseException`.
 
 === "Java"
     ```java
@@ -635,13 +635,13 @@ size or `null` throws `IllegalArgumentException`.
 
 `findMany`, `destroy` and `fresh` on a collection split a large key list into several queries that
 stay under the binding limit. `whereKey` and `whereKeyNot` send one query, so a list that needs
-more bindings than the limit throws `IllegalArgumentException` and names the limit; use
+more bindings than the limit throws `DiwanDatabaseException` and names the limit; use
 `findMany` or `destroy` for such a list.
 
 ### Write
 
 `save()` inserts a new model with no generated key, so every key column needs a value. A null key
-column throws `IllegalStateException` and names the column, never its value. An update, `delete()`,
+column throws `DiwanDatabaseException` and names the column, never its value. An update, `delete()`,
 a soft delete, `refresh()`, `fresh()`, `increment` and `touch` match each key column by the
 value it had when the model was loaded. A changed key column therefore updates the row you loaded,
 not a row that does not exist yet. `delete()` returns `false` for a model that is not stored.
@@ -697,7 +697,7 @@ builder, `chunkById`, `chunkByIdDesc`, `eachById`, `lazyById` and `lazyByIdDesc`
     ```
 
 The list needs at least one name, with no null, blank or duplicate name, or the call throws
-`IllegalArgumentException`. The second page of the query above is:
+`DiwanDatabaseException`. The second page of the query above is:
 
 ```sql
 select * from "product_level_prices" where "product_id" >= ? and ("product_id" > ? or ("product_id" = ? and ("level_id" > ?))) order by "product_id" asc, "level_id" asc limit 100
@@ -737,7 +737,7 @@ A composite key does not work with:
 - `ModelKeys` and `foreignIdFor`;
 - `getForeignKey()`.
 
-`getKeyName()` throws `IllegalStateException` on a composite model; use `getKeyNames()`. Relations
+`getKeyName()` throws `DiwanDatabaseException` on a composite model; use `getKeyNames()`. Relations
 that name explicit non-key columns still work.
 
 ### Example

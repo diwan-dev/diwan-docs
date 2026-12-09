@@ -39,7 +39,7 @@
 | `delete()` على نموذج غير موجود في القاعدة | تعيد `false` |
 | `increment` على نموذج غير موجود في القاعدة | مرفوضة |
 | `saveOrFail` | تحفظ في transaction (معاملة) خاصة وترمي حين لا يكون لنموذج غير تلقائي المفتاح ما يُدرَج |
-| الكتابة عبر علاقة من أب بلا مفتاح | `IllegalStateException` قبل أي SQL |
+| الكتابة عبر علاقة من أب بلا مفتاح | `DiwanDatabaseException` قبل أي SQL |
 | التحميل المسبق والمفاتيح الفارغة | تُهمَل المفاتيح الفارغة |
 | `with` على العلاقة نفسها مرتين | تنفّذ القيدين معًا |
 | `limit` في قيد التحميل المسبق | مرفوض، لأنه سيقطع صفوف كل الآباء معًا |
@@ -62,9 +62,9 @@
 | الموضوع | كيف تعمل Diwan |
 |---|---|
 | `foreignIdFor` | تأخذ `ForeignKeySource`، و`ModelKeys.of(User.class)` تبني واحدًا من نموذج |
-| أنواع مفاتيح النماذج | `ModelKeys` ترفض أي مفتاح ليس عددًا صحيحًا ولا UUID ولا ULID برمي `IllegalArgumentException`؛ ويمكن لمصدر المفتاح أن يحدد ما يحتاجه |
+| أنواع مفاتيح النماذج | `ModelKeys` ترفض أي مفتاح ليس عددًا صحيحًا ولا UUID ولا ULID برمي `DiwanDatabaseException`؛ ويمكن لمصدر المفتاح أن يحدد ما يحتاجه |
 | `comment()` على الجدول | تكتبه PostgreSQL. وتتخطاه SQLite وAndroid بلا خطأ. وMySQL غير مدعومة |
-| `temporary()` | تعمل `schema.table` على جدول مؤقت في SQLite للإضافات البسيطة؛ ويُرفض التغيير الذي يحتاج إعادة بناء الجدول برمي `IllegalStateException` |
+| `temporary()` | تعمل `schema.table` على جدول مؤقت في SQLite للإضافات البسيطة؛ ويُرفض التغيير الذي يحتاج إعادة بناء الجدول برمي `DiwanDatabaseException` |
 | `createDatabase(name)` على PostgreSQL | لا توجد جملة encoding. تأخذ قاعدة البيانات الجديدة الترميز الافتراضي للخادم، أو ترميز القالب حين تنسخه |
 | `createDatabase(name)` على SQLite | تفشل إذا كان الملف موجودًا، ولا تستبدله أبدًا |
 | `dropDatabaseIfExists(name)` على SQLite | تعيد `false` حين لا يوجد ملف، وتحذف أيضًا ملفات `-wal` و`-shm` و`-journal` |

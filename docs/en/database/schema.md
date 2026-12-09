@@ -87,11 +87,11 @@ connection's table prefix goes in front of every table and generated index name.
     }
     ```
 
-`table.temporary()` in `create` makes a temporary table: `create temporary table` on SQLite and PostgreSQL. The database drops it when its connection closes. Outside `create`, the call throws `IllegalStateException`. `table.isTemporary()` tells whether the blueprint has the flag.
+`table.temporary()` in `create` makes a temporary table: `create temporary table` on SQLite and PostgreSQL. The database drops it when its connection closes. Outside `create`, the call throws `DiwanDatabaseException`. `table.isTemporary()` tells whether the blueprint has the flag.
 
 A temporary table lives on one connection, so create it and use it on the same connection. Use it inside a transaction, or on a database that keeps a single connection, such as an in-memory SQLite database. A SQLite file database opens a new connection for each use outside a transaction, so a table created in one use is not there in the next. On PostgreSQL only the session that created the table sees it, and it survives the commit of its transaction.
 
-On SQLite `schema.table` on a temporary table can add a column or an index. A change that needs a table rebuild, such as dropping a column or `change()`, throws `IllegalStateException`. `schema.drop` and `dropIfExists` still work.
+On SQLite `schema.table` on a temporary table can add a column or an index. A change that needs a table rebuild, such as dropping a column or `change()`, throws `DiwanDatabaseException`. `schema.drop` and `dropIfExists` still work.
 
 PostgreSQL inspection does not see a temporary table. `hasTable` and `getTables` search only the ordinary schemas, not `pg_temp`, so `hasTable` returns `false` for it.
 
@@ -279,7 +279,7 @@ with its condition.
 ### Index order and collation
 
 `asc`, `desc` and `collate` on an `IndexDefinition` set how an indexed column is sorted and compared.
-The column must be one of the index's columns, or the call throws `IllegalArgumentException`. The
+The column must be one of the index's columns, or the call throws `DiwanDatabaseException`. The
 default index name still uses only the column names.
 
 === "Java"
@@ -300,7 +300,7 @@ keeps descending order and collations.
 
 ### Raw expression indexes
 
-`rawIndex(expression, name)` adds an index whose column is an SQL expression, written into the statement as it is. The name is required and must not be blank. The call returns the index definition, so `where`, `whereNull` and `whereNotNull` make a partial index. Put the order and the collation inside the expression: `asc`, `desc` and `collate` throw `IllegalStateException` on a raw index.
+`rawIndex(expression, name)` adds an index whose column is an SQL expression, written into the statement as it is. The name is required and must not be blank. The call returns the index definition, so `where`, `whereNull` and `whereNotNull` make a partial index. Put the order and the collation inside the expression: `asc`, `desc` and `collate` throw `DiwanDatabaseException` on a raw index.
 
 === "Java"
 
@@ -383,7 +383,7 @@ Name the key yourself with the third argument of `constrained`, or with the seco
     table.foreignIdFor(ModelKeys.of(Team::class.java), "owner_team_id").nullable()      // no foreign key
     ```
 
-`ModelKeys` is in the `diwan-database-eloquent` artifact. `ModelKeys.of(User.class)` reads the table, key and key kind of a registered model; `ModelKeys.of(user)` reads them from an instance. A model with no primary key is refused with `IllegalArgumentException`, and an unregistered class with `UnregisteredModelException`. The table name is read without the connection's prefix, which the blueprint adds once. `foreignIdFor` takes a `ForeignKeySource`, the interface `ModelKeys` implements; a key that is not a model can implement it too.
+`ModelKeys` is in the `diwan-database-eloquent` artifact. `ModelKeys.of(User.class)` reads the table, key and key kind of a registered model; `ModelKeys.of(user)` reads them from an instance. A model with no primary key is refused with `DiwanDatabaseException`, and an unregistered class with `UnregisteredModelException`. The table name is read without the connection's prefix, which the blueprint adds once. `foreignIdFor` takes a `ForeignKeySource`, the interface `ModelKeys` implements; a key that is not a model can implement it too.
 
 ## Check constraints, generated columns and raw SQL
 
@@ -647,8 +647,8 @@ a name is never joined into the SQL as raw text.
 | `dropDatabaseIfExists(name, force)` | Adds `with (force)`, which ends the sessions on the database first. Needs PostgreSQL 13 or later. | Ignored: SQLite has no sessions to end. |
 
 A missing database is not an error: `dropDatabaseIfExists` returns `false`. A null or blank name, or
-a blank template, throws `IllegalArgumentException`. When the server is too old for `strategy` or
-`force`, the call throws `UnsupportedOperationException` that names the server version, before it
+a blank template, throws `DiwanDatabaseException`. When the server is too old for `strategy` or
+`force`, the call throws `DiwanDatabaseException` that names the server version, before it
 creates or drops anything.
 
 `CopyStrategy` has two values. `FILE_COPY` copies the template's files and forces two checkpoints.
@@ -659,7 +659,7 @@ PostgreSQL copies a template only while no other session is connected to it, and
 On SQLite:
 
 - A name that is `:memory:`, or any other in-memory spelling, is refused with
-  `IllegalArgumentException`: there is no file to create or delete.
+  `DiwanDatabaseException`: there is no file to create or delete.
 - Only the template file is copied. Its `.migrate.lock` file is not.
 - A template in WAL mode must be checkpointed before the copy, with `pragma wal_checkpoint(TRUNCATE)`.
   The copy takes the main file only, so rows still in the `-wal` file would be missing from it.
@@ -667,7 +667,7 @@ On SQLite:
   truncated database.
 
 Under `pretend`, PostgreSQL records the statement and changes nothing, and `dropDatabaseIfExists`
-returns `false`. SQLite has no SQL to record, so both methods throw `UnsupportedOperationException`
+returns `false`. SQLite has no SQL to record, so both methods throw `DiwanDatabaseException`
 there.
 
 ## Preview the SQL
@@ -714,6 +714,6 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `isNullable` `isNotNullStated` `isUnsigned` `isAutoIncrement` `isPrimary` `isIndexed` `isChange` `isGenerated` `usesCurrent` | `ColumnDefinition`, `ForeignIdColumnDefinition` | Read a column's flags: allows NULL, `nullable(false)` was called, unsigned, counts up by itself, is the primary key on its own, has a plain index of its own, redefines an existing column (`change()`), is computed by the database, and `useCurrent()` was called. | `column.isNullable()` |
 | `onUpdate` `cascadeOnUpdate` `restrictOnUpdate` `noActionOnUpdate` `nullOnUpdate` `restrictOnDelete` `noActionOnDelete` | `ForeignKeyDefinition` | Foreign key actions: `onUpdate` sets what happens when the referenced key changes, and the shortcuts cascade, restrict (refuse), refuse at the end of the statement (`noAction...`) or set NULL. | `fk.restrictOnDelete()` |
 | `deleteAction` `updateAction` `referencedTable` `referencedColumns` | `ForeignKeyDefinition` | Read a foreign key definition: the delete and update action if one was set, the referenced table and the referenced columns. | `fk.referencedTable()` |
-| `on` | `Schema` | Returns this schema builder bound to another connection of the same database, such as a transaction's. It throws `IllegalArgumentException` for another kind of database. | `schema.on(tx)` |
+| `on` | `Schema` | Returns this schema builder bound to another connection of the same database, such as a transaction's. It throws `DiwanDatabaseException` for another kind of database. | `schema.on(tx)` |
 | `collation` | `ColumnDefinition`, `ForeignIdColumnDefinition` | Sets the collation of a text column, given as a `Collation` or as a database collation name. On `ColumnDefinition`, `collation()` with no argument returns it as an `Optional`. | `column.collation(Collation.BINARY)` |
 | `of` `name` `isPortable` | `Collation` | `of` makes a collation the database knows by name. `name` returns the name, and `isPortable` tells whether the value is `Collation.BINARY`. | `Collation.of("nb_NO.utf8")` |

@@ -244,7 +244,7 @@ Android ships its own SQLite, and its version follows the API level.
 
 | Feature | Needs | On older Android |
 |---|---|---|
-| `upsert` (query builder and models) | SQLite 3.24, API 30 | `UnsupportedOperationException` naming the version, before any SQL |
+| `upsert` (query builder and models) | SQLite 3.24, API 30 | `DiwanDatabaseException` naming the version, before any SQL |
 | Right join | SQLite 3.39, API 34 | SQLite's own error as a `QueryException` |
 | Column details in `getColumns` (generated-column information) | SQLite 3.26 | plain column list, no generated info |
 | `insertOrIgnore`, `updateOrInsert` | any version | works |

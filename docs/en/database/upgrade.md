@@ -14,7 +14,11 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - The message of `ModelNotFoundException` no longer lists the ids. It gives their count. Read the ids with `getIds()`.
 - The constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed. The first takes the table and the message. The second takes the model class and the list of attribute names.
 - `QueryException.error()` returns the `DiwanError` directly, so `((DriverException) e.getCause()).error()` becomes `e.error()`.
-- Error codes were added: 28 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
+- Error codes were added: 275 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
+- Every error Diwan raised as a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException` for misuse, configuration, state or environment is now a `DiwanDatabaseException` with a code. `catch (IllegalArgumentException | IllegalStateException e)` no longer sees them. Catch `DiwanException` or `DiwanDatabaseException` and read `errorCode()`. The JDK types that stay are listed under [Native Java exceptions](reference/error-codes.md#native-java-exceptions).
+- A `Row` read that does not fit the asked type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`.
+- An unreadable config file throws `CONFIG_READ_FAILED`, and a SQLite database file that cannot be created or deleted throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`.
+- A relation of the wrong type in a factory call throws `RELATION_TYPE_MISMATCH` instead of `ClassCastException`.
 
 === "Java"
     ```java
@@ -45,6 +49,43 @@ This release changes the exception types (breaking). Every Diwan error now carri
     try {
         migrator.run()
     } catch (e: DiwanException) {
+        report(e.errorCode().code())
+    }
+    ```
+
+Code that caught the JDK types changes the same way:
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        query.table("users").first().getInt("age");
+    } catch (IllegalArgumentException | IllegalStateException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        query.table("users").first().getInt("age");
+    } catch (DiwanDatabaseException e) {
+        report(e.errorCode().code());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        query.table("users").first().getInt("age")
+    } catch (e: IllegalArgumentException) {
+        report(e)
+    } catch (e: IllegalStateException) {
+        report(e)
+    }
+
+    // After
+    try {
+        query.table("users").first().getInt("age")
+    } catch (e: DiwanDatabaseException) {
         report(e.errorCode().code())
     }
     ```

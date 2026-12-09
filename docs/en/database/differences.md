@@ -39,7 +39,7 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 | `delete()` on a model not in the database | Returns `false` |
 | `increment` on a model not in the database | Refused |
 | `saveOrFail` | Saves in its own transaction and throws when a non-incrementing model has nothing to insert |
-| Write through a relation from a parent with no key | `IllegalStateException` before any SQL |
+| Write through a relation from a parent with no key | `DiwanDatabaseException` before any SQL |
 | Eager loads and null keys | Null keys are dropped |
 | `with` on the same relation twice | Runs both constraints |
 | `limit` in an eager constraint | Refused, since it would cut all parents together |
@@ -62,9 +62,9 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 | Topic | How Diwan does it |
 |---|---|
 | `foreignIdFor` | Takes a `ForeignKeySource`; `ModelKeys.of(User.class)` builds one from a model |
-| Model key types | `ModelKeys` refuses a key that is not an integer, UUID or ULID with `IllegalArgumentException`; a key source can still say what it needs |
+| Model key types | `ModelKeys` refuses a key that is not an integer, UUID or ULID with `DiwanDatabaseException`; a key source can still say what it needs |
 | Table `comment()` | PostgreSQL writes it. SQLite and Android skip it without an error. MySQL is not supported |
-| `temporary()` | `schema.table` on a temporary table works on SQLite for plain additions; a change that needs a table rebuild is refused with `IllegalStateException` |
+| `temporary()` | `schema.table` on a temporary table works on SQLite for plain additions; a change that needs a table rebuild is refused with `DiwanDatabaseException` |
 | `createDatabase(name)` on PostgreSQL | No encoding clause. The new database takes the server's default encoding, or its template's encoding when it copies one |
 | `createDatabase(name)` on SQLite | Fails when the file exists, and never overwrites it |
 | `dropDatabaseIfExists(name)` on SQLite | Returns `false` when no file exists, and also deletes the `-wal`, `-shm` and `-journal` files |

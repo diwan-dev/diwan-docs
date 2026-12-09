@@ -157,8 +157,8 @@ A `Function` sees the keys that come before it in the same map, so use a map wit
 order (`LinkedHashMap`, `linkedMapOf`) when one value depends on another. `Map.of` has no stable
 order; for a dependent value put it in a later state instead.
 
-If a `Function` expects another input type, its `ClassCastException` is rethrown as an
-`IllegalArgumentException` that names the attribute and the model class, never the value. The
+If a `Function` expects another input type, its `ClassCastException` is rethrown as a
+`DiwanDatabaseException` that names the attribute and the model class, never the value. The
 original is the cause.
 
 ### Your own data
@@ -230,7 +230,7 @@ mute for the whole batch.
     val silent: List<User> = users.createManyQuietly(3)   // no model event fires
     ```
 
-`create()` throws `IllegalStateException` when a model event hook stops the save or when no row was
+`create()` throws `DiwanDatabaseException` when a model event hook stops the save or when no row was
 stored. The message names the model class. An error from the save itself reaches you unchanged, and
 the `afterCreating` hooks do not run for that model.
 
@@ -273,7 +273,7 @@ built, so no `afterMaking` or `afterCreating` hook runs and no model event fires
 
 One statement has a binding limit (SQLite's default limit is 999 before version 3.32, and the SQLite bundled with an older Android may be older still), so split a very large insert into
 batches. Every row must have the same keys. A state that adds a key to some rows only (a
-sequence with different keys in each entry) fails with `IllegalArgumentException`.
+sequence with different keys in each entry) fails with `DiwanDatabaseException`.
 
 ## Hooks
 
@@ -328,7 +328,7 @@ renames it works too.
     val gone: Post = postFactory.trashed(Instant.parse("2026-01-01T00:00:00Z")).create()
     ```
 
-On a model without soft deletes, `trashed()` throws `IllegalStateException` when the rows are
+On a model without soft deletes, `trashed()` throws `DiwanDatabaseException` when the rows are
 built (by `make`, `create`, `raw` or `insert`), never silently. Building the factory itself runs nothing.
 
 ## Sequences
@@ -407,12 +407,12 @@ Messages name a class, a position or an attribute, and never a value.
 
 | When | Exception |
 |---|---|
-| `create` and the save is stopped by a hook or stores no row | `IllegalStateException` |
-| `trashed` on a model without soft deletes | `IllegalStateException` |
-| a `ClassCastException` while resolving a value | `IllegalArgumentException` naming the attribute and the model class, original as cause |
-| `Sequence.of()` or `byIndex()` with no entry | `IllegalArgumentException` |
-| `crossJoin` with no list, an empty list, or a result too large | `IllegalArgumentException` |
-| `insert` with rows that have different keys | `IllegalArgumentException` |
+| `create` and the save is stopped by a hook or stores no row | `DiwanDatabaseException` |
+| `trashed` on a model without soft deletes | `DiwanDatabaseException` |
+| a `ClassCastException` while resolving a value | `DiwanDatabaseException` naming the attribute and the model class, original as cause |
+| `Sequence.of()` or `byIndex()` with no entry | `DiwanDatabaseException` |
+| `crossJoin` with no list, an empty list, or a result too large | `DiwanDatabaseException` |
+| `insert` with rows that have different keys | `DiwanDatabaseException` |
 | a `null` argument, a `null` key or a `null` sequence entry | `NullPointerException` |
 
 ## Related models

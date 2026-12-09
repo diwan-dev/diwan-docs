@@ -53,7 +53,7 @@ database.connections.cache.database=/var/lib/shop/cache.db
     val cache = db.schema("cache") // built on first use
     ```
 
-دوال وصول أخرى: `connection(name)` و`migrator(name)` (يعيد `Migrator.Builder`) و`usingConnection(name, work)` و`getConnections()` و`hasConnection(name)` و`setDefaultConnection(name)`. اسم غير معروف أو driver (مشغّل) بلا connector (موصّل) يرمي `IllegalArgumentException` يسرد الأسماء المعروفة.
+دوال وصول أخرى: `connection(name)` و`migrator(name)` (يعيد `Migrator.Builder`) و`usingConnection(name, work)` و`getConnections()` و`hasConnection(name)` و`setDefaultConnection(name)`. اسم غير معروف أو driver (مشغّل) بلا connector (موصّل) يرمي `DiwanDatabaseException` يسرد الأسماء المعروفة.
 
 ### مفاتيح الإعداد { #configuration-keys }
 
@@ -188,13 +188,13 @@ database.connections.main.read.host=replica.internal
         .build()
     ```
 
-اضبط مصدر قراءة واحدًا فقط. الاستدعاء الثاني لـ `readDriver` أو `readDataSource` يرمي `IllegalStateException` ("a read driver source is already set"). والـ pool الذي تمرّره تغلقه أنت.
+اضبط مصدر قراءة واحدًا فقط. الاستدعاء الثاني لـ `readDriver` أو `readDataSource` يرمي `DiwanDatabaseException` ("a read driver source is already set"). والـ pool الذي تمرّره تغلقه أنت.
 
 ملاحظات حسب الـ driver:
 
-- SQLite: جانب القراءة ملف ثانٍ. وجانب القراءة في الذاكرة (in-memory) مرفوض بـ `IllegalArgumentException` يسمّي الاتصال. وجانب الكتابة في الذاكرة لا يمكن أن يكون له جانب قراءة.
+- SQLite: جانب القراءة ملف ثانٍ. وجانب القراءة في الذاكرة (in-memory) مرفوض بـ `DiwanDatabaseException` يسمّي الاتصال. وجانب الكتابة في الذاكرة لا يمكن أن يكون له جانب قراءة.
 - SQLite: جانب القراءة يُفتح للقراءة فقط (read-only)، فالملف غير الموجود يفشل ولا يُنشأ. والـ `url` الخاص بالقراءة يجب أن يكون `jdbc:sqlite:` url.
-- Android: يرفض أي جانب قراءة بـ `IllegalArgumentException` يسمّي الاتصال.
+- Android: يرفض أي جانب قراءة بـ `DiwanDatabaseException` يسمّي الاتصال.
 
 ### خيارات SQLite { #sqlite-options }
 
@@ -267,7 +267,7 @@ database.connections.main.lock_wait=5s
 
 - `purge(name)` و`disconnect(name)` يُسقطان الاتصال المبني ويغلقان ما يملكه. الاستدعاء التالي يبني اتصالًا جديدًا.
 - `reconnect(name)` يفعل purge ثم يعيد `Connection` جديدًا.
-- `close()` يُنهي كل شيء. بعده يرمي كل استدعاء `IllegalStateException`. استعمل الـ manager داخل try-with-resources (بنية Java لإغلاق المورد تلقائيًا) في الاختبارات.
+- `close()` يُنهي كل شيء. بعده يرمي كل استدعاء `DiwanDatabaseException`. استعمل الـ manager داخل try-with-resources (بنية Java لإغلاق المورد تلقائيًا) في الاختبارات.
 - لا تفعل purge لاتصال يشغّل عبارة الآن.
 - الاتصال الذي بناه الـ manager لا يمسك اتصال قراءة بين الاستدعاءات، فلا يبقى لـ `purge(name)` و`close()` ما يغلقانه في جانب القراءة. أما الـ pool الذي مرّرته إلى `readDataSource` في `Connection` بنيته بنفسك فتغلقه أنت.
 - قاعدة SQLite في الذاكرة تستعمل اتصالًا حقيقيًا واحدًا يُعار لجلسة واحدة في كل مرة. والجلسة الثانية على الخيط نفسه تنتظر `busy_timeout` كاملًا ثم تفشل.
@@ -465,7 +465,7 @@ database.connections.main.lock_wait=5s
 
 ### جملة فاشلة على PostgreSQL { #a-failed-statement-on-postgresql }
 
-تُلغي PostgreSQL المعاملة كلها حين تفشل جملة واحدة فيها، وترفض كل جملة بعدها حتى تتراجع. يتحقق Diwan من ذلك بنفسه. بعد جملة فاشلة، الجملة التالية أو الـ commit أو تحرير الـ savepoint يرمي `IllegalStateException` بهذه الرسالة، وسببه (cause) هو أول فشل:
+تُلغي PostgreSQL المعاملة كلها حين تفشل جملة واحدة فيها، وترفض كل جملة بعدها حتى تتراجع. يتحقق Diwan من ذلك بنفسه. بعد جملة فاشلة، الجملة التالية أو الـ commit أو تحرير الـ savepoint يرمي `DiwanDatabaseException` بهذه الرسالة، وسببه (cause) هو أول فشل:
 
 ```text
 The transaction was aborted by a failed statement; roll back (or roll back to the savepoint) first
@@ -482,7 +482,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
         } catch (UniqueConstraintViolationException e) {
             // the transaction is aborted now
         }
-        tx.insert("insert into logs (msg) values (?)", "retry");   // IllegalStateException
+        tx.insert("insert into logs (msg) values (?)", "retry");   // DiwanDatabaseException
         return null;
     });
     ```
@@ -496,7 +496,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
         } catch (e: UniqueConstraintViolationException) {
             // the transaction is aborted now
         }
-        tx.insert("insert into logs (msg) values (?)", "retry")   // IllegalStateException
+        tx.insert("insert into logs (msg) values (?)", "retry")   // DiwanDatabaseException
         null
     }
     ```
@@ -517,7 +517,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-عند deadlock (تعانق) أو فشل serialization (تعارض بين معاملات متزامنة، SQL state ‏`40001`) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد لأنه قد يكون نجح، إلا فشل serialization (حالة SQL ‏`40001`): فالخادم ألغى المعاملة بالفعل، فيُعاد تشغيل الـ callback. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `IllegalArgumentException`. وتبقى `attempts` هي الحد الأعلى: [سياسة إعادة المحاولة](#retry-policy) تستطيع إيقاف إعادة، لكنها لا تضيف واحدة.
+عند deadlock (تعانق) أو فشل serialization (تعارض بين معاملات متزامنة، SQL state ‏`40001`) يُعاد تشغيل الـ callback كله، حتى 3 مرات. والآثار الخارجية داخل الـ callback، كاستدعاء HTTP، تُعاد أيضًا. وفشل `COMMIT` لا يُعاد لأنه قد يكون نجح، إلا فشل serialization (حالة SQL ‏`40001`): فالخادم ألغى المعاملة بالفعل، فيُعاد تشغيل الـ callback. المعاملة الخارجية وحدها تعيد المحاولة، والمتداخلة ترمي الاستثناء فورًا. وقيمة `attempts` أقل من 1 ترمي `DiwanDatabaseException`. وتبقى `attempts` هي الحد الأعلى: [سياسة إعادة المحاولة](#retry-policy) تستطيع إيقاف إعادة، لكنها لا تضيف واحدة.
 
 ### الاتصالات المفقودة (lost connections) { #lost-connections }
 
@@ -677,7 +677,7 @@ public interface RetryPolicy {
 
 - الانتظار الذي تنتهي مدته يرمي `QueryException` تعيد `isConcurrencyFailure()` فيه `true`، فتعيد `attempts` تشغيل الـ callback.
 - `TransactionOptions.attempts(n)` مثل `transaction(callback, n)`. و`Connection.transaction(callback, int)` دالة افتراضية (default) تستدعيها.
-- الـ transaction الخارجية وحدها تأخذ مدة انتظار. و`transaction(...)` متداخلة مع `lockWait` ترمي `IllegalStateException`.
+- الـ transaction الخارجية وحدها تأخذ مدة انتظار. و`transaction(...)` متداخلة مع `lockWait` ترمي `DiwanDatabaseException`.
 - الـ transaction التي فُتحت خارج Diwan (transaction تملكها حاوية) لا تأخذ مدة انتظار.
 - يجب أن تكون المدة موجبة وبحدّ أقصى `Integer.MAX_VALUE` ميلي ثانية. والجزء الأصغر من ميلي ثانية يُقرَّب إلى 1 ms.
 
@@ -719,10 +719,10 @@ public interface RetryPolicy {
 | SQLite | دائمًا serializable، فكل مستوى مقبول. | تُرفض الكتابة طوال مدة الـ transaction. |
 | Android | دائمًا serializable، فكل مستوى مقبول. | تُرفض الكتابة طوال مدة الـ transaction، كما في SQLite. |
 
-- الـ transaction الخارجية وحدها تأخذ مستوى عزل أو قراءة فقط. و`transaction(...)` متداخلة تطلب أيًّا منهما ترمي `IllegalStateException`.
+- الـ transaction الخارجية وحدها تأخذ مستوى عزل أو قراءة فقط. و`transaction(...)` متداخلة تطلب أيًّا منهما ترمي `DiwanDatabaseException`.
 - داخل transaction لم يفتحها Diwan (transaction تملكها حاوية) يُرفض طلب أيٍّ منهما بالطريقة نفسها.
 - `beginTransaction()` لا تحمل أي إعدادات.
-- المشغّل (driver) الذي لا يستطيع تطبيق المستوى أو القراءة فقط يرمي `UnsupportedOperationException`.
+- المشغّل (driver) الذي لا يستطيع تطبيق المستوى أو القراءة فقط يرمي `DiwanDatabaseException`.
 - تجتمع الإعدادات مع انتظار القفل (lock wait) ومع المحاولات (attempts)، مثل
   `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE).withLockWait(Duration.ofSeconds(2)).withAttempts(3)`.
 
@@ -765,7 +765,7 @@ public interface RetryPolicy {
 - تعمل الـ callbacks بعد أن تنتهي المعاملة تمامًا. استعمل الاتصال الجذر (root) بداخلها، لا `tx`.
 - callback يرمي استثناءً لا يلغي شيئًا. أول فشل يصل إلى المستدعي.
 - إذا انقطع الاتصال أثناء `COMMIT` تصبح النتيجة مجهولة وتعمل `afterRollback` رغم ذلك. افحص قاعدة البيانات قبل أن تتراجع عن شيء كدفعة مالية.
-- داخل معاملة فُتحت خارج المكتبة ترمي `afterCommit` الاستثناء `IllegalStateException`.
+- داخل معاملة فُتحت خارج المكتبة ترمي `afterCommit` الاستثناء `DiwanDatabaseException`.
 
 ### المعاملات الصارمة (strict transactions) { #strict-transactions }
 
@@ -793,7 +793,7 @@ public interface RetryPolicy {
 
 في ملف الإعداد يكون المفتاح `database.connections.<name>.thread_bound_transactions=false`.
 
-مع إطفاء الربط وتفعيل المعاملات الصارمة (الافتراضي) يرفض الاتصال الجذر الاستدعاءات القادمة من خيط داخل إحدى معاملاته. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. والفشل هو `IllegalStateException` يطلب منك استعمال الاتصال الممرَّر إلى callback المعاملة، أو نطاق المعاملة، بدل الاتصال الجذر، أو بناء الاتصال بـ `strictTransactions(false)`. وداخل المعاملة استعمل `tx`؛ ولتشغيل query factory أو schema عليها اربطها بـ `queryFactory.on(tx)` أو `schema.on(tx)`. أطفئ المعاملات الصارمة أيضًا فقط للكتابة المقصودة خارج المعاملة، كسجل التدقيق:
+مع إطفاء الربط وتفعيل المعاملات الصارمة (الافتراضي) يرفض الاتصال الجذر الاستدعاءات القادمة من خيط داخل إحدى معاملاته. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. والفشل هو `DiwanDatabaseException` يطلب منك استعمال الاتصال الممرَّر إلى callback المعاملة، أو نطاق المعاملة، بدل الاتصال الجذر، أو بناء الاتصال بـ `strictTransactions(false)`. وداخل المعاملة استعمل `tx`؛ ولتشغيل query factory أو schema عليها اربطها بـ `queryFactory.on(tx)` أو `schema.on(tx)`. أطفئ المعاملات الصارمة أيضًا فقط للكتابة المقصودة خارج المعاملة، كسجل التدقيق:
 
 === "Java"
 

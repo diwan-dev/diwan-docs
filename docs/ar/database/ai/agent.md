@@ -72,11 +72,11 @@ Never:
   known accident).
 - Write two versions of one rule by branching on the database driver in a migration.
 - Call `upsert` on SQLite older than 3.24 (Android API 28 and 29). It throws
-  `UnsupportedOperationException`.
+  `DiwanDatabaseException`.
 - Use reflection or annotations to register models, relations or migrations. Diwan scans nothing.
 - Call the root connection from inside one of its own transactions when thread binding is off
   (`threadBoundTransactions(false)`) or inside a `beginTransaction()` scope. Strict transactions
-  refuse it with `IllegalStateException`; with thread binding on (the default) a call inside the
+  refuse it with `DiwanDatabaseException`; with thread binding on (the default) a call inside the
   transaction joins it.
 - Put a connection string with a password, or binding values with personal data, in logs or issues.
 
