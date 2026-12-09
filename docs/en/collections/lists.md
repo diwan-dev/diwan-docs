@@ -763,6 +763,255 @@ Each window is a copy, so `sliding` uses memory for about the number of windows 
 
 `sliding` checks `size` before `step`. A `null` test in `chunkWhile` throws `NullPointerException`.
 
+## Aggregates
+
+Aggregates turn a list into one number. Each one takes a function that gives the number for an
+element, and none of them changes the list.
+
+### Totals
+
+`sum` adds `long` values, `sumDouble` adds `double` values, and `sumDecimal` adds `BigDecimal`
+values and rounds once at the end.
+
+=== "Java"
+
+    ```java
+    record SaleRow(String id, long cents) {}
+
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+    long total = numbers.sum(n -> n);  // 15
+
+    EnumerableList<SaleRow> sales = EnumerableList.make(new SaleRow("a", 1_500L), new SaleRow("b", 2_500L));
+    long cents = sales.sum(SaleRow::cents);  // 4000
+
+    double ratio = EnumerableList.make(1, 2, 3, 4).sumDouble(n -> n * 0.5);  // 5.0
+
+    EnumerableList<String> prices = EnumerableList.make("1.10", "2.25", "3.005");
+    BigDecimal priceTotal = prices.sumDecimal(BigDecimal::new, 2);  // 6.36
+
+    EnumerableList<String> parts = EnumerableList.make("0.100", "0.025");
+    BigDecimal halfEven = parts.sumDecimal(BigDecimal::new, 2, RoundingMode.HALF_EVEN);  // 0.12
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5)
+    val total = numbers.sum { it.toLong() }
+    // 15
+
+    val sales = EnumerableList.make(SaleRow("a", 1_500L), SaleRow("b", 2_500L))
+    val cents = sales.sum { it.cents }
+    // 4000
+
+    val ratio = EnumerableList.make(1, 2, 3, 4).sumDouble { it * 0.5 }
+    // 5.0
+
+    val prices = EnumerableList.make("1.10", "2.25", "3.005")
+    val priceTotal = prices.sumDecimal({ BigDecimal(it) }, 2)
+    // 6.36
+
+    val parts = EnumerableList.make("0.100", "0.025")
+    val halfEven = parts.sumDecimal({ BigDecimal(it) }, 2, RoundingMode.HALF_EVEN)
+    // 0.12
+    ```
+
+- `sum` is exact. A running total may pass the `long` range and come back, and only the exact total
+  is checked. It throws `SUM_OVERFLOW` when the exact total does not fit in a `long`. The callback
+  must return a `long`. An empty list gives 0.
+- `sumDouble` uses plain IEEE addition from 0.0, so the order of the items matters: 0.1 and 0.2 give
+  0.30000000000000004. A `long` above 2^53 loses its last digits. For money use `sumDecimal`.
+- `sumDecimal` adds the values exactly and rounds the total once, to `scale` digits. The default
+  mode is `HALF_UP`, so `0.100` and `0.025` give 0.13 at scale 2. Pass a `RoundingMode` as the third
+  argument to change it. With `UNNECESSARY` a total that needs rounding throws `ArithmeticException`.
+- The scale is your size request and is not capped. A huge scale may take long or exhaust memory.
+  A negative scale throws `SCALE_TOO_SMALL`, and a `null` value from the callback throws
+  `NULL_CALLBACK_RESULT`. An empty list gives zero at the scale.
+
+### Average and middle
+
+`avg` and `median` always give a `double`, wrapped in an `OptionalDouble`. An empty list gives an
+empty `OptionalDouble`.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    numbers.avg(n -> n);                                  // OptionalDouble[3.0]
+    EnumerableList.<Integer>empty().avg(n -> n);          // OptionalDouble.empty
+    EnumerableList.make(5, 1, 4, 2).median(n -> n);       // OptionalDouble[3.0]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5)
+    val average = numbers.avg { it.toDouble() }
+    // OptionalDouble[3.0]
+    EnumerableList.empty<Int>().avg { it.toDouble() }
+    // OptionalDouble.empty
+
+    val middle = EnumerableList.make(5, 1, 4, 2).median { it.toDouble() }
+    // OptionalDouble[3.0]
+    ```
+
+`median` sorts the values in `Double` order, so `NaN` sorts last. An odd count gives the middle
+value. An even count gives the mean of the two middle values, worked out so that no pair of finite
+values overflows. Two opposite infinities in the middle give `NaN`. An infinity paired with a
+finite middle value gives that infinity.
+
+### Share
+
+`percentage` gives the share of items that pass a test, as a percentage. The scale is required.
+`percentageDecimal` gives the same share as an exact `BigDecimal` in an `Optional`, with exactly the
+asked number of digits.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    numbers.percentage(n -> n > 2, 2);  // OptionalDouble[60.0]
+
+    EnumerableList.make(1, 2, 3).percentageDecimal(n -> n > 1, 2);  // Optional[66.67]
+    EnumerableList.make(1, 2, 3).percentageDecimal(n -> n > 1, 2, RoundingMode.DOWN);  // Optional[66.66]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5)
+    val share = numbers.percentage({ it > 2 }, 2)
+    // OptionalDouble[60.0]
+
+    val shareDecimal = EnumerableList.make(1, 2, 3).percentageDecimal({ it > 1 }, 2)
+    // Optional[66.67]
+    val shareDown = EnumerableList.make(1, 2, 3).percentageDecimal({ it > 1 }, 2, RoundingMode.DOWN)
+    // Optional[66.66]
+    ```
+
+- `percentage`, and `percentageDecimal` by default, round half up. The exact division is rounded
+  once, so 23 matches in 40 items at scale 0 give 58.0.
+- An empty list gives an empty result.
+- A negative scale throws `SCALE_TOO_SMALL`, even for an empty list.
+- `percentage` returns a `double`, so asking for more digits than a `double` holds changes nothing.
+- `percentageDecimal` takes a `RoundingMode` as a third argument. With `UNNECESSARY` a share that
+  needs rounding throws `ArithmeticException`. Its scale is not capped, and a huge one may take
+  long or exhaust memory.
+
+### Smallest and largest
+
+`min` and `max` give the smallest and largest key of the list, in `Comparable` order, wrapped in an
+`Optional`. You get the key, not the element.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    numbers.min(n -> n);  // Optional[1]
+    EnumerableList.make("Ada", "Grace", "Alan").max(String::length);  // Optional[5]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val smallest = numbers.min { it }
+    // Optional[1]
+    val longest = EnumerableList.make("Ada", "Grace", "Alan").max { it.length }
+    // Optional[5]
+    ```
+
+- The key function runs once per element. `min(x -> x)` gives the smallest element of a `Comparable`
+  element type.
+- A `null` key is skipped. An empty list, or a list where every key is `null`, gives an empty
+  `Optional`.
+- The first of equal keys is returned.
+- The order is the one of `sortBy`: for `Double` keys `NaN` is the largest value, and `-0.0` comes
+  before `0.0`. An exception thrown by `compareTo` passes through.
+
+### Most common
+
+`mode()` gives the elements that appear most often. `mode(value)` does the same for the values the
+function gives.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    EnumerableList.make(1, 2, 2, 3, 3).mode();  // [2, 3]
+    numbers.mode(n -> n % 2);                   // [1]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val modes = EnumerableList.make(1, 2, 2, 3, 3).mode()
+    // [2, 3]
+    val parity = numbers.mode { it % 2 }
+    // [1]
+    ```
+
+- `mode()` groups elements by `equals`. The result holds the first-seen element of every group with
+  the highest count, in first-seen order. A list of distinct elements gives all of them.
+- `mode(value)` groups the mapped values by `equals` and returns the first-seen value of each top
+  group. It always returns a plain read-only list.
+- `null` elements and `null` values are skipped. An empty list, or a list of only `null`, gives an
+  empty list.
+- If you write a subclass of `AbstractEnumerableList`, `mode()` builds its result with `newList`,
+  once per call, also for an empty result. It groups by `sameness`, which must be a pure function.
+  Without a subclass the result is a plain read-only list and never the receiver.
+
+### Fold and check
+
+`reduce` folds the list into one value. `every` tells whether all items pass a test.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    int folded = numbers.reduce(0, (a, b) -> a + b);  // 15
+    boolean allPositive = numbers.every(n -> n > 0);  // true
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val folded = numbers.reduce(0) { a, b -> a + b }
+    // 15
+    val allPositive = numbers.every { it > 0 }
+    // true
+    ```
+
+- `reduce` needs an initial value, and it may be `null`. The step gets the carry and the next item, in
+  list order. A step may return `null`, and that `null` is the next carry. An empty list returns the
+  initial value and never calls the step.
+- `every` stops at the first item the test rejects. An empty list gives `true`. To ask for at least
+  one item and all of them passing, add `isNotEmpty()`.
+
+### Empty lists
+
+| Method | Result for an empty list |
+|---|---|
+| `sum` | `0` |
+| `sumDouble` | `0.0` |
+| `sumDecimal` | zero at the given scale |
+| `avg` | empty `OptionalDouble` |
+| `median` | empty `OptionalDouble` |
+| `percentage` | empty `OptionalDouble` |
+| `percentageDecimal` | empty `Optional` |
+| `min` | empty `Optional` |
+| `max` | empty `Optional` |
+| `mode` | empty list |
+| `reduce` | the initial value |
+| `every` | `true` |
+
+An aggregate callback sees `null` elements. A `null` `Integer` unboxed in the callback throws
+`NullPointerException`, so filter the list before you aggregate a nullable column.
+
 ## Errors
 
 Every error the list raises is a `DiwanCollectionsException`, which extends `DiwanException`. It
@@ -783,7 +1032,13 @@ context keys are listed on the [error codes](error-codes.md) page.
 - `DiwanCollectionsException` with `NULL_SORT_KEY`: a `sortBy` key is `null`.
 - `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT`: a `flatMap` result is `null`.
 - `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`: an `applyWhen` or `applyUnless`
-  callback returned `null`.
+  callback returned `null`, a `sumDecimal` callback returned `null`, or the `newList` of a subclass
+  returned `null` for `mode()`.
+- `DiwanCollectionsException` with `SUM_OVERFLOW`: the exact total of `sum` does not fit in a
+  `long`. It has no context key.
+- `DiwanCollectionsException` with `SCALE_TOO_SMALL`: `percentage`, `percentageDecimal` or
+  `sumDecimal` got a scale below 0. The message is `<method> scale must be at least 0: <value>`, and
+  the context key is `scale`.
 
 === "Java"
 
@@ -873,6 +1128,12 @@ Kotlin standard library, and they return a plain Kotlin list. The other new name
 `takeUntil`, `skipUntil`, `skipWhile`, `nth`, `forPage`, `chunk`, `chunkWhile`, `split`, `splitIn`
 and `sliding`, have no Kotlin clash. Kotlin's `drop`, `dropWhile`, `chunked` and `windowed` are
 different names and stay available.
+
+`sum`, `avg`, `min`, `max` and `reduce` are members with a different arity than the Kotlin functions
+of the same name: Kotlin's `sum()`, `min()`, `max()` and `reduce(operation)` take no key or no
+initial value, and `average()` is another name. Those Kotlin functions stay reachable. `sumDouble`,
+`sumDecimal`, `median`, `mode`, `percentage` and `every` have no Kotlin name. A Kotlin `Int` lambda is
+not widened for the `ToLongFunction` of `sum`, so write `{ it.toLong() }` or return a `Long`.
 
 ## Next steps
 

@@ -209,14 +209,25 @@ interface, and a subclass that overrides neither behaves as before.
 ### Which operations use the hooks
 
 `newList` builds the result of `sortBy`, `sortUsing`, `unique` (both forms), `duplicates()`,
-`diff`, `intersection`, `filter`, `reject`, `concat`, `reverse` and `partition`. `partition` calls
+`diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`, `take`, `skip`,
+`slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil` and `skipWhile`. `partition` calls
 it once for each half.
 
-`sameness` is used by `unique()`, `duplicates()`, `diff` and `intersection`.
+`chunk`, `chunkWhile`, `split`, `splitIn` and `sliding` call `newList` once for each inner list.
+The outer list is a plain list and does not call it. An empty result calls it for no inner list.
 
-These operations never call `newList`: `pad`, `map`, `pluck`, `flatMap`, `zip` and
-`duplicates(function)`. `unique(function)` and `duplicates(function)` never call `sameness`, and
-neither do `contains`, `indexOf` and `equals`.
+`mode()` calls `newList` once per call, also for an empty result.
+
+`sameness` is used by `unique()`, `duplicates()`, `diff`, `intersection` and `mode()`. `mode()`
+calls it once for each non-null element.
+
+These operations never call `newList`: `pad`, `map`, `pluck`, `flatMap`, `zip`, `duplicates(function)`
+and `mode(function)`. The scalar aggregates `sum`, `sumDouble`,
+`sumDecimal`, `avg`, `median`, `min`, `max`, `percentage`, `percentageDecimal`, `reduce` and `every`
+call neither hook either.
+
+`unique(function)`, `duplicates(function)` and `mode(function)` never call `sameness`, and neither
+do the scalar aggregates, `contains`, `indexOf` and `equals`.
 
 ### Rules
 
@@ -230,4 +241,5 @@ neither do `contains`, `indexOf` and `equals`.
   of other types.
 - Keys are compared with `equals` and `hashCode`. A `null` key is replaced by the element itself.
 - `unique` keeps the first element of each group of the same key.
+- `mode()` keeps the first element of each group of the same key and returns every group with the highest count.
 - `diff` and `intersection` apply `sameness` to the elements of the other iterable too.

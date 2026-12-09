@@ -693,6 +693,223 @@
 
 تفحص `sliding` قيمة `size` قبل `step`. واختبار `null` في `chunkWhile` يرمي `NullPointerException`.
 
+## التجميعات { #aggregates }
+
+تحوّل التجميعات القائمة إلى رقم واحد. كل واحدة تأخذ دالة تعطي الرقم لكل عنصر، ولا تغيّر أي منها القائمة.
+
+### المجاميع { #totals }
+
+تجمع `sum` قيم `long`، وتجمع `sumDouble` قيم `double`، وتجمع `sumDecimal` قيم `BigDecimal` وتقرّب مرة واحدة في النهاية.
+
+=== "Java"
+
+    ```java
+    record SaleRow(String id, long cents) {}
+
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+    long total = numbers.sum(n -> n);  // 15
+
+    EnumerableList<SaleRow> sales = EnumerableList.make(new SaleRow("a", 1_500L), new SaleRow("b", 2_500L));
+    long cents = sales.sum(SaleRow::cents);  // 4000
+
+    double ratio = EnumerableList.make(1, 2, 3, 4).sumDouble(n -> n * 0.5);  // 5.0
+
+    EnumerableList<String> prices = EnumerableList.make("1.10", "2.25", "3.005");
+    BigDecimal priceTotal = prices.sumDecimal(BigDecimal::new, 2);  // 6.36
+
+    EnumerableList<String> parts = EnumerableList.make("0.100", "0.025");
+    BigDecimal halfEven = parts.sumDecimal(BigDecimal::new, 2, RoundingMode.HALF_EVEN);  // 0.12
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5)
+    val total = numbers.sum { it.toLong() }
+    // 15
+
+    val sales = EnumerableList.make(SaleRow("a", 1_500L), SaleRow("b", 2_500L))
+    val cents = sales.sum { it.cents }
+    // 4000
+
+    val ratio = EnumerableList.make(1, 2, 3, 4).sumDouble { it * 0.5 }
+    // 5.0
+
+    val prices = EnumerableList.make("1.10", "2.25", "3.005")
+    val priceTotal = prices.sumDecimal({ BigDecimal(it) }, 2)
+    // 6.36
+
+    val parts = EnumerableList.make("0.100", "0.025")
+    val halfEven = parts.sumDecimal({ BigDecimal(it) }, 2, RoundingMode.HALF_EVEN)
+    // 0.12
+    ```
+
+- `sum` دقيقة. قد يتجاوز المجموع الجاري نطاق `long` ثم يعود، ولا يُفحص إلا المجموع الدقيق. وترمي `SUM_OVERFLOW` حين لا يتسع المجموع الدقيق في `long`. ويجب أن تعيد الدالة `long`. والقائمة الفارغة تعطي 0.
+- تستخدم `sumDouble` الجمع العادي وفق IEEE بدءًا من 0.0، فيهم ترتيب العناصر: 0.1 و0.2 تعطيان 0.30000000000000004. وقيمة `long` فوق 2^53 تفقد آخر أرقامها. وللمال استخدم `sumDecimal`.
+- تجمع `sumDecimal` القيم بدقة وتقرّب المجموع مرة واحدة إلى `scale` رقم. والنمط الافتراضي `HALF_UP`، فتعطي `0.100` و`0.025` القيمة 0.13 عند المقياس 2. مرّر `RoundingMode` وسيطًا ثالثًا لتغييره. ومع `UNNECESSARY` يرمي المجموع الذي يحتاج تقريبًا `ArithmeticException`.
+- المقياس هو حجم تطلبه أنت، وليس له سقف. وقد يطول المقياس الضخم أو يستنفد الذاكرة. والمقياس السالب يرمي `SCALE_TOO_SMALL`، وقيمة `null` من الدالة ترمي `NULL_CALLBACK_RESULT`. والقائمة الفارغة تعطي صفرًا عند المقياس.
+
+### المتوسط والوسيط { #average-and-middle }
+
+تعطي `avg` و`median` دائمًا `double` داخل `OptionalDouble`. والقائمة الفارغة تعطي `OptionalDouble` فارغًا.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    numbers.avg(n -> n);                                  // OptionalDouble[3.0]
+    EnumerableList.<Integer>empty().avg(n -> n);          // OptionalDouble.empty
+    EnumerableList.make(5, 1, 4, 2).median(n -> n);       // OptionalDouble[3.0]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5)
+    val average = numbers.avg { it.toDouble() }
+    // OptionalDouble[3.0]
+    EnumerableList.empty<Int>().avg { it.toDouble() }
+    // OptionalDouble.empty
+
+    val middle = EnumerableList.make(5, 1, 4, 2).median { it.toDouble() }
+    // OptionalDouble[3.0]
+    ```
+
+ترتّب `median` القيم بترتيب `Double`، فتأتي `NaN` أخيرًا. والعدد الفردي يعطي القيمة الوسطى. والعدد الزوجي يعطي متوسط القيمتين الوسطيين، بحساب لا يتجاوز فيه أي زوج من القيم المنتهية النطاق. وتعطي اللانهايتان المتعاكستتان NaN، وتعطي اللانهاية مع قيمة وسطى منتهية تلك اللانهاية.
+
+### النسبة { #share }
+
+تعطي `percentage` نسبة العناصر التي تجتاز اختبارًا، كنسبة مئوية. والمقياس مطلوب. وتعطي `percentageDecimal` النسبة نفسها كقيمة `BigDecimal` دقيقة داخل `Optional`، بعدد الأرقام المطلوب تمامًا.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    numbers.percentage(n -> n > 2, 2);  // OptionalDouble[60.0]
+
+    EnumerableList.make(1, 2, 3).percentageDecimal(n -> n > 1, 2);  // Optional[66.67]
+    EnumerableList.make(1, 2, 3).percentageDecimal(n -> n > 1, 2, RoundingMode.DOWN);  // Optional[66.66]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val numbers = EnumerableList.make(1, 2, 3, 4, 5)
+    val share = numbers.percentage({ it > 2 }, 2)
+    // OptionalDouble[60.0]
+
+    val shareDecimal = EnumerableList.make(1, 2, 3).percentageDecimal({ it > 1 }, 2)
+    // Optional[66.67]
+    val shareDown = EnumerableList.make(1, 2, 3).percentageDecimal({ it > 1 }, 2, RoundingMode.DOWN)
+    // Optional[66.66]
+    ```
+
+- `percentage` و`percentageDecimal` افتراضيًا، تقرّبان النصف إلى الأعلى. وتُقرَّب القسمة الدقيقة مرة واحدة، فتعطي 23 مطابقة من 40 عنصرًا عند المقياس 0 القيمة 58.0.
+- القائمة الفارغة تعطي نتيجة فارغة.
+- المقياس السالب يرمي `SCALE_TOO_SMALL`، حتى للقائمة الفارغة.
+- تعيد `percentage` قيمة `double`، فطلب أرقام أكثر مما يحمله `double` لا يغيّر شيئًا.
+- تأخذ `percentageDecimal` قيمة `RoundingMode` وسيطًا ثالثًا. ومع `UNNECESSARY` ترمي النسبة التي تحتاج تقريبًا `ArithmeticException`. ومقياسها بلا سقف، وقد يطول المقياس الضخم أو يستنفد الذاكرة.
+
+### الأصغر والأكبر { #smallest-and-largest }
+
+تعطي `min` و`max` أصغر مفتاح في القائمة وأكبره، بترتيب `Comparable`، داخل `Optional`. وتحصل على المفتاح لا على العنصر.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    numbers.min(n -> n);  // Optional[1]
+    EnumerableList.make("Ada", "Grace", "Alan").max(String::length);  // Optional[5]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val smallest = numbers.min { it }
+    // Optional[1]
+    val longest = EnumerableList.make("Ada", "Grace", "Alan").max { it.length }
+    // Optional[5]
+    ```
+
+- تعمل دالة المفتاح مرة واحدة لكل عنصر. و`min(x -> x)` تعطي أصغر عنصر عندما يكون نوع العناصر `Comparable`.
+- المفتاح `null` يُتخطّى. والقائمة الفارغة، أو القائمة التي كل مفاتيحها `null`، تعطي `Optional` فارغًا.
+- يُعاد أول المفاتيح المتساوية.
+- الترتيب هو ترتيب `sortBy`: في مفاتيح `Double` تكون `NaN` أكبر قيمة، وتأتي `-0.0` قبل `0.0`. والاستثناء الذي ترميه `compareTo` يمرّ كما هو.
+
+### الأكثر تكرارًا { #most-common }
+
+تعطي `mode()` العناصر التي تظهر أكثر من غيرها. وتفعل `mode(value)` الشيء نفسه للقيم التي تعطيها الدالة.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    EnumerableList.make(1, 2, 2, 3, 3).mode();  // [2, 3]
+    numbers.mode(n -> n % 2);                   // [1]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val modes = EnumerableList.make(1, 2, 2, 3, 3).mode()
+    // [2, 3]
+    val parity = numbers.mode { it % 2 }
+    // [1]
+    ```
+
+- تجمّع `mode()` العناصر بـ `equals`. وتحمل النتيجة أول عنصر ظهر من كل مجموعة لها أعلى عدد، بترتيب الظهور الأول. وقائمة العناصر المختلفة تعطيها كلها.
+- تجمّع `mode(value)` القيم المحوَّلة بـ `equals` وتعيد أول قيمة ظهرت من كل مجموعة عليا. وهي تعيد دائمًا قائمة عادية للقراءة فقط.
+- العناصر `null` والقيم `null` تُتخطّى. والقائمة الفارغة، أو القائمة التي كلها `null`، تعطي قائمة فارغة.
+- إن كتبت صنفًا فرعيًا من `AbstractEnumerableList`، فإن `mode()` تبني نتيجتها بـ `newList`، مرة واحدة في كل استدعاء، وكذلك للنتيجة الفارغة. وهي تجمّع بـ `sameness`، ويجب أن تكون دالة نقية. وبلا صنف فرعي تكون النتيجة قائمة عادية للقراءة فقط ولا تكون المستقبِل أبدًا.
+
+### اطوِ وتحقّق { #fold-and-check }
+
+تطوي `reduce` القائمة في قيمة واحدة. وتخبرك `every` هل تجتاز كل العناصر اختبارًا.
+
+=== "Java"
+
+    ```java
+    EnumerableList<Integer> numbers = EnumerableList.make(1, 2, 3, 4, 5);
+
+    int folded = numbers.reduce(0, (a, b) -> a + b);  // 15
+    boolean allPositive = numbers.every(n -> n > 0);  // true
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val folded = numbers.reduce(0) { a, b -> a + b }
+    // 15
+    val allPositive = numbers.every { it > 0 }
+    // true
+    ```
+
+- تحتاج `reduce` إلى قيمة أولية، ويجوز أن تكون `null`. وتأخذ الخطوة المحمول والعنصر التالي، بترتيب القائمة. ويجوز أن تعيد الخطوة `null`، وتصير هذه `null` هي المحمول التالي. والقائمة الفارغة تعيد القيمة الأولية ولا تستدعي الخطوة أبدًا.
+- تتوقف `every` عند أول عنصر يرفضه الاختبار. والقائمة الفارغة تعطي `true`. ولتطلب وجود عنصر واحد على الأقل مع اجتياز الكل، أضف `isNotEmpty()`.
+
+### القوائم الفارغة { #empty-lists }
+
+| الدالة | النتيجة لقائمة فارغة |
+|---|---|
+| `sum` | `0` |
+| `sumDouble` | `0.0` |
+| `sumDecimal` | صفر بالمقياس المعطى |
+| `avg` | `OptionalDouble` فارغ |
+| `median` | `OptionalDouble` فارغ |
+| `percentage` | `OptionalDouble` فارغ |
+| `percentageDecimal` | `Optional` فارغ |
+| `min` | `Optional` فارغ |
+| `max` | `Optional` فارغ |
+| `mode` | قائمة فارغة |
+| `reduce` | القيمة الأولية |
+| `every` | `true` |
+
+ترى دالة الاستدعاء في التجميع العناصر `null`. و`Integer` من نوع `null` يُفكّ تغليفه داخل الدالة يرمي `NullPointerException`، فرشّح القائمة قبل أن تجمّع عمودًا يقبل `null`.
+
 ## الأخطاء { #errors }
 
 كل خطأ تثيره القائمة هو `DiwanCollectionsException`، وهو يرث `DiwanException`. وهو يحمل رمزًا من `DiwanCollectionsErrorCode` ورسالة وقيم سياق. وتجد الرموز ومفاتيح سياقها في صفحة [رموز الأخطاء](error-codes.md).
@@ -706,7 +923,9 @@
 - `DiwanCollectionsException` بالرمز `GROUP_COUNT_TOO_SMALL`: أخذت `split` أو `splitIn` عدد مجموعات أقل من 1. ومفتاح السياق `groups`.
 - `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`: مفتاح `sortBy` يساوي `null`.
 - `DiwanCollectionsException` بالرمز `NULL_FLAT_MAP_RESULT`: نتيجة `flatMap` تساوي `null`.
-- `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` القيمة `null`.
+- `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` القيمة `null`، أو أعادت دالة `sumDecimal` القيمة `null`، أو أعادت `newList` في صنف فرعي القيمة `null` لـ `mode()`.
+- `DiwanCollectionsException` بالرمز `SUM_OVERFLOW`: المجموع الدقيق في `sum` لا يتسع في `long`. وليس له مفتاح سياق.
+- `DiwanCollectionsException` بالرمز `SCALE_TOO_SMALL`: أخذت `percentage` أو `percentageDecimal` أو `sumDecimal` مقياسًا أقل من 0. والرسالة `<method> scale must be at least 0: <value>`، ومفتاح السياق `scale`.
 
 === "Java"
 
@@ -770,6 +989,8 @@ val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
 ```
 
 `take(Int)` و`takeWhile { }` عضوان في `EnumerableList`، فعلى مستقبِل من نوع `EnumerableList` يستدعي Kotlin أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها. و`take(2)` و`takeWhile { }` تعيدان `EnumerableList`. وتعيد `take(-n)` آخر `n` عنصر، بينما ترمي `take` الخاصة بـ Kotlin، فـ `take(-1)` على قائمة تعطي آخر عنصر ولا ترمي. أما `slice(IntRange)` و`slice(Iterable)` فليستا عضوين وتبقيان على مكتبة Kotlin القياسية، وتعيدان قائمة Kotlin عادية. والأسماء الجديدة الأخرى، وهي `skip` و`takeUntil` و`skipUntil` و`skipWhile` و`nth` و`forPage` و`chunk` و`chunkWhile` و`split` و`splitIn` و`sliding`، لا تتعارض مع شيء في Kotlin. و`drop` و`dropWhile` و`chunked` و`windowed` في Kotlin أسماء مختلفة وتبقى متاحة.
+
+`sum` و`avg` و`min` و`max` و`reduce` أعضاء بعدد وسائط يختلف عن دوال Kotlin التي تحمل الأسماء نفسها: فـ `sum()` و`min()` و`max()` و`reduce(operation)` في Kotlin لا تأخذ مفتاحًا أو لا تأخذ قيمة أولية، و`average()` اسم آخر. وتبقى دوال Kotlin هذه متاحة. أما `sumDouble` و`sumDecimal` و`median` و`mode` و`percentage` و`every` فليس لها اسم في Kotlin. ولا تُوسَّع دالة lambda من نوع `Int` في Kotlin لتناسب `ToLongFunction` في `sum`، فاكتب `{ it.toLong() }` أو أعد `Long`.
 
 ## الخطوات التالية { #next-steps }
 

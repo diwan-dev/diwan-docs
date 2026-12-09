@@ -200,11 +200,17 @@
 
 ### أي العمليات تستخدم الدالتين { #which-operations-use-the-hooks }
 
-تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition`. تستدعيها `partition` مرة لكل نصف.
+تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition` و`take` و`skip` و`slice` و`nth` و`forPage` و`takeUntil` و`takeWhile` و`skipUntil` و`skipWhile`. تستدعيها `partition` مرة لكل نصف.
 
-تُستخدم `sameness` في `unique()` و`duplicates()` و`diff` و`intersection`.
+تستدعي `chunk` و`chunkWhile` و`split` و`splitIn` و`sliding` الدالة `newList` مرة لكل قائمة داخلية. القائمة الخارجية قائمة عادية ولا تستدعيها. النتيجة الفارغة لا تستدعيها لأي قائمة داخلية.
 
-لا تستدعي هذه العمليات `newList` أبدًا: `pad` و`map` و`pluck` و`flatMap` و`zip` و`duplicates(function)`. ولا تستدعي `unique(function)` و`duplicates(function)` الدالة `sameness`، وكذلك `contains` و`indexOf` و`equals`.
+تستدعي `mode()` الدالة `newList` مرة في كل استدعاء، حتى لو كانت النتيجة فارغة.
+
+تُستخدم `sameness` في `unique()` و`duplicates()` و`diff` و`intersection` و`mode()`. تستدعيها `mode()` مرة لكل عنصر غير `null`.
+
+لا تستدعي هذه العمليات `newList` أبدًا: `pad` و`map` و`pluck` و`flatMap` و`zip` و`duplicates(function)` و`mode(function)`. ولا تستدعي `mode(function)` أيًّا من الدالتين. والدوال الحسابية المفردة `sum` و`sumDouble` و`sumDecimal` و`avg` و`median` و`min` و`max` و`percentage` و`percentageDecimal` و`reduce` و`every` لا تستدعي أيًّا منهما.
+
+لا تستدعي `unique(function)` و`duplicates(function)` و`mode(function)` الدالة `sameness`، ولا تستدعيها الدوال الحسابية المفردة، ولا `contains` و`indexOf` و`equals`.
 
 ### القواعد { #rules }
 
@@ -213,4 +219,5 @@
 - `sameness` دالة نقية لا تعتمد إلا على العنصر. تقبل أي كائن، بما فيه `null` وكائنات من أنواع أخرى.
 - تُقارن المفاتيح بـ`equals` و`hashCode`. المفتاح `null` يُستبدل بالعنصر نفسه.
 - تُبقي `unique` أول عنصر من كل مجموعة مفاتيح متماثلة.
+- تُبقي `mode()` أول عنصر من كل مجموعة مفاتيح متماثلة، وتعيد كل مجموعة لها أعلى عدد.
 - تطبّق `diff` و`intersection` الدالة `sameness` على عناصر المجموعة الأخرى أيضًا.

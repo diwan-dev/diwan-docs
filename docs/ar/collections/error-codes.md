@@ -14,10 +14,12 @@
 | `diwan.collections.PAD_SIZE_TOO_LARGE` | استخدام | `size` | `pad(size, value)` حين يكون الحجم المطلوب أكبر من أن يُبنى. |
 | `diwan.collections.NULL_SORT_KEY` | استخدام | `index` | `sortBy` حين ترجع دالة المفتاح `null` لعنصر. و`index` موضع ذلك العنصر. |
 | `diwan.collections.NULL_FLAT_MAP_RESULT` | استخدام | `index` | `flatMap` حين ترجع الدالة `null` لعنصر. و`index` موضع ذلك العنصر. |
-| `diwan.collections.NULL_CALLBACK_RESULT` | استخدام | `member`, `argument` | `applyWhen` و`applyUnless` حين ترجع الدالة أو `otherwise` القيمة `null`، وأي عملية قائمة في قائمة مخصصة ترجع دالة `newList` فيها `null`. و`member` هو العملية و`argument` الدالة المرجعة. |
+| `diwan.collections.NULL_CALLBACK_RESULT` | استخدام | `member`, `argument` | `applyWhen` و`applyUnless` حين ترجع الدالة أو `otherwise` القيمة `null`، و`sumDecimal` حين ترجع دالة القيمة `null`، و`mode()` وأي عملية قائمة أخرى في قائمة مخصصة ترجع دالة `newList` فيها `null`. و`member` هو العملية و`argument` الدالة المرجعة. |
 | `diwan.collections.GROUP_COUNT_TOO_SMALL` | استخدام | `groups` | `split(groups)` و`splitIn(groups)` حين تكون `groups` أقل من 1. و`groups` تحمل القيمة التي مررتها. |
 | `diwan.collections.STEP_TOO_SMALL` | استخدام | `step` | `nth(step)` حين تكون `step` أقل من 1، و`sliding(size, step)` حين تكون `step` أقل من 1 و`size` صالحة. و`step` تحمل القيمة التي مررتها. |
 | `diwan.collections.SIZE_TOO_SMALL` | استخدام | `size` | `chunk(size)` و`sliding(size, step)` حين تكون `size` أقل من 1، و`forPage(page, perPage)` حين تكون `perPage` أقل من 1. و`size` تحمل تلك القيمة. |
+| `diwan.collections.SUM_OVERFLOW` | بيانات | لا شيء | `sum` حين لا يتسع المجموع الدقيق لكل القيم في `long`، بعد قراءة كل القيم. |
+| `diwan.collections.SCALE_TOO_SMALL` | استخدام | `scale` | `percentage(test, scale)` و`percentageDecimal` و`sumDecimal` بصيغتيهما، حين تكون `scale` أقل من 0. و`scale` تحمل القيمة التي مررتها. |
 
 قيم السياق أعداد أو أسماء، ولا تكون أبدًا عنصرًا من القائمة.
 
@@ -29,10 +31,22 @@
 diwan.collections.PAD_SIZE_TOO_LARGE: pad size 2147483647 is too large
 ```
 
+الرمز الذي لا يملك مفاتيح سياق لا يضع بعد الرمز إلا نصه. مثال:
+
+```text
+diwan.collections.SUM_OVERFLOW: sum overflows a long
+```
+
 الرمز الذي يرفض عددًا أقل من 1 يستخدم الصيغة `<member> <argument> must be at least 1: <value>`. مثال:
 
 ```text
 diwan.collections.GROUP_COUNT_TOO_SMALL: split groups must be at least 1: 0
+```
+
+الرمز الذي يرفض عددًا أقل من 0 يستخدم الصيغة `<member> scale must be at least 0: <value>`. مثال:
+
+```text
+diwan.collections.SCALE_TOO_SMALL: percentage scale must be at least 0: -1
 ```
 
 ## أخطاء تبقى من أنواع JDK { #errors-that-stay-jdk-types }
