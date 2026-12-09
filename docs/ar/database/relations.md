@@ -136,6 +136,49 @@
     users.query().get()[0].relatedMany<Post>("posts")   // LazyLoadingViolationException
     ```
 
+## التحميل المسبق التلقائي { #automatic-eager-loading }
+
+حين لا تعرف العلاقات مسبقًا، فعّل التحميل المسبق التلقائي مرة واحدة عند بدء التشغيل. عندئذٍ تحمّل أول قراءة
+لعلاقة غير محمّلة على أي نموذج من نتيجة ما هذه العلاقة لكل نماذج النتيجة باستعلام واحد (لكل دفعة مفاتيح).
+والنماذج المرتبطة التي تحمّلها تُجمَّع بالطريقة نفسها، فتبقى القراءات المتداخلة مجمّعة:
+
+=== "Java"
+    ```java
+    ModelQuery.automaticallyEagerLoadRelationships(true);   // once, at startup
+
+    ModelCollection<User> all = users.query().get();
+    for (User user : all) {
+        user.relatedMany("posts");   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading();   // the same, for one result only
+    ```
+=== "Kotlin"
+    ```kotlin
+    ModelQuery.automaticallyEagerLoadRelationships(true)   // once, at startup
+
+    val all: ModelCollection<User> = users.query().get()
+    for (user in all) {
+        user.relatedMany<Post>("posts")   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading()   // the same, for one result only
+    ```
+
+تعيد `ModelQuery.automaticallyEagerLoadsRelationships()` ما إذا كان المفتاح مفعّلًا. وتجمّع
+`withRelationshipAutoloading()` نماذج collection واحدة مهما كان المفتاح؛ وcollection من نموذج واحد
+تجمّع قراءات النماذج المرتبطة بها المتداخلة أيضًا. والنتيجة التي جُمّعت تبقى مجمّعة بعد إطفاء المفتاح.
+
+القراءات المجمّعة هي نتائج من أكثر من نموذج تأتي من `get` و`chunk` و`chunkById` وصفحات `lazy` وصفحات
+paginator و`findMany` ونتائج العلاقات الكسولة متعددة الصفوف. وغير المجمّعة: `first` و`find` (نموذج واحد)،
+و`cursor()` و`value()` و`pluck` واستدعاءات hydrate المباشرة، والعلاقات التي يضع استعلامها `limit` أو `offset`.
+
+مع `ModelQuery.preventLazyLoading(true)` لا تُلقي القراءة المجمّعة استثناءً أبدًا؛ أما القراءات خارج المجموعة
+فتُلقيه كما كانت. وتبقى `with(...)` الطريقة الصريحة حين تعرف العلاقات مسبقًا.
+
+النموذج الواحد الذي يحتفظ به المستدعي يُبقي نتيجته كاملة في الذاكرة. ونماذج النتيجة الواحدة يغيّر بعضها بعضًا
+حين يحمّل أحدها، فلا تشاركها بين threads.
+
 ## has وwhereHas والتجميعات { #has-wherehas-and-aggregates }
 
 === "Java"
@@ -430,3 +473,5 @@
 | `fromAttributes` `fromRawAttributes` `setPivotKeys` `setRelatedModel` `getRelatedModel` `getPivotParent` | `Pivot` | بناء وربط `Pivot`: `fromAttributes` و`fromRawAttributes` تبنيان واحدًا لصف قُرئ عبر نموذج أب (والثانية تضبط الخصائص خامة)، و`setPivotKeys` تضبط عمودي مفتاحي الأب والمرتبط، و`setRelatedModel`/`getRelatedModel` تضبط النموذج المرتبط وتقرؤه، و`getPivotParent` تعيد الأب الذي قُرئ عبره. | `pivot.getPivotParent()` |
 | `getCreatedAtColumn` `getUpdatedAtColumn` `fresh` `decrement` | `Pivot` | الـ `Pivot` كنموذج: عمودا طابعي الإنشاء والتحديث، ونسخة جديدة من قاعدة البيانات، وإنقاص عمود رقمي. | `pivot.fresh()` |
 | `empty` `modelClass` `names` `resolve` | `RelationMap` | `RelationMap`: `empty` تعيد map نموذج بلا علاقات، و`modelClass` الصنف الذي بُنيت له، و`names` أسماء العلاقات بترتيب إضافتها، و`resolve` تبني علاقة بالاسم لنموذج. | `model.relations().names()` |
+| `automaticallyEagerLoadRelationships` `automaticallyEagerLoadsRelationships` | `ModelQuery` | تفعّل التحميل المسبق التلقائي أو تطفئه على مستوى العملية كلها، وتعيد ما إذا كان مفعّلًا. انظر [التحميل المسبق التلقائي](#automatic-eager-loading). | `ModelQuery.automaticallyEagerLoadRelationships(true)` |
+| `withRelationshipAutoloading` | `ModelCollection` | تجمّع نماذج الـ collection فتحمّل أول قراءة لعلاقة هذه العلاقة لكلها، مهما كان المفتاح العام. | `users.query().get().withRelationshipAutoloading()` |

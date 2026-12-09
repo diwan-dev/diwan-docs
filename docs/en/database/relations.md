@@ -141,6 +141,52 @@ result. It is a process-wide setting; call it once at startup:
     users.query().get()[0].relatedMany<Post>("posts")   // LazyLoadingViolationException
     ```
 
+## Automatic eager loading
+
+When you do not know the relations up front, turn on automatic eager loading once at startup. The
+first read of a relation that is not loaded, on any model of a result, then loads it for every model of
+that result in one query (per key chunk). The related models it loads are grouped the same way, so
+nested reads stay batched:
+
+=== "Java"
+    ```java
+    ModelQuery.automaticallyEagerLoadRelationships(true);   // once, at startup
+
+    ModelCollection<User> all = users.query().get();
+    for (User user : all) {
+        user.relatedMany("posts");   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading();   // the same, for one result only
+    ```
+=== "Kotlin"
+    ```kotlin
+    ModelQuery.automaticallyEagerLoadRelationships(true)   // once, at startup
+
+    val all: ModelCollection<User> = users.query().get()
+    for (user in all) {
+        user.relatedMany<Post>("posts")   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading()   // the same, for one result only
+    ```
+
+`ModelQuery.automaticallyEagerLoadsRelationships()` returns whether the switch is on.
+`withRelationshipAutoloading()` groups the models of one collection whatever the switch says; a
+one-model collection still batches the nested reads of its related models. A result that was grouped
+keeps batching after the switch is turned off.
+
+Batched reads are results of more than one model from `get`, `chunk`, `chunkById`, `lazy` pages,
+paginator pages, `findMany`, and multi-row lazy relation results. These are not batched: `first` and
+`find` (one model), `cursor()`, `value()`, `pluck`, direct hydrate calls, and relations whose own
+query sets a limit or an offset.
+
+With `ModelQuery.preventLazyLoading(true)`, a batched read never throws; reads outside a group still
+do. `with(...)` stays the explicit way when you know the relations up front.
+
+One model held by the caller keeps its whole result in memory. The models of one result change each
+other when one of them loads, so do not share them across threads.
+
 ## has, whereHas and aggregates
 
 === "Java"
@@ -459,3 +505,5 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `fromAttributes` `fromRawAttributes` `setPivotKeys` `setRelatedModel` `getRelatedModel` `getPivotParent` | `Pivot` | Build and wire a `Pivot`: `fromAttributes` and `fromRawAttributes` build one for a row read through a parent model (the second sets attributes raw), `setPivotKeys` sets the parent and related key columns, `setRelatedModel`/`getRelatedModel` set and read the related model, `getPivotParent` returns the parent it was read through. | `pivot.getPivotParent()` |
 | `getCreatedAtColumn` `getUpdatedAtColumn` `fresh` `decrement` | `Pivot` | `Pivot` as a model: its creation and update timestamp columns, a fresh copy from the database, and decrementing a numeric column. | `pivot.fresh()` |
 | `empty` `modelClass` `names` `resolve` | `RelationMap` | `RelationMap`: `empty` returns the map of a model with no relations, `modelClass` the class it was built for, `names` the relation names in the order they were added, and `resolve` builds a relation by name for a model. | `model.relations().names()` |
+| `automaticallyEagerLoadRelationships` `automaticallyEagerLoadsRelationships` | `ModelQuery` | Turns automatic eager loading on or off for the whole process, and returns whether it is on. See [Automatic eager loading](#automatic-eager-loading). | `ModelQuery.automaticallyEagerLoadRelationships(true)` |
+| `withRelationshipAutoloading` | `ModelCollection` | Groups the models of the collection so the first read of a relation loads it for all of them, whatever the process-wide switch says. | `users.query().get().withRelationshipAutoloading()` |
