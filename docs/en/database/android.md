@@ -205,6 +205,7 @@ thread. Do not switch coroutine contexts or hand work to an executor inside it. 
 same way: use it only from the thread that opened it.
 
 Run database work off the main thread. Diwan does not move it for you.
+For coroutine helpers that do this, see [Kotlin coroutines and Flow](kotlin.md).
 
 ## Cursor windows and large reads
 

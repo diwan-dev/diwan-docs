@@ -963,6 +963,8 @@ A handler that throws raises `ListenerFailedException` after every handler ran. 
 
 To use the event from a `ConnectionListener`, override `tablesChanged(TablesChanged)` and register it with `DatabaseManager.builder().listener(...)`; it then survives `purge`. With the `rollback` mode of `RefreshDatabase` the test transaction rolls back, so no event fires (see [Testing](testing.md#rollback-or-truncate)).
 
+For a Flow that re-runs a query on these events, see [Kotlin coroutines and Flow](kotlin.md).
+
 ## Pretend mode
 
 === "Java"

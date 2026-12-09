@@ -937,6 +937,8 @@ public interface RetryPolicy {
 
 لاستعمال الحدث من `ConnectionListener` تجاوز `tablesChanged(TablesChanged)` وسجّله بـ `DatabaseManager.builder().listener(...)`؛ فيبقى بعد `purge`. وفي وضع `rollback` من `RefreshDatabase` يجري rollback على transaction الاختبار، فلا يُطلق أي حدث (انظر [الاختبار](testing.md#rollback-or-truncate)).
 
+للحصول على Flow يعيد تشغيل استعلام عند هذه الأحداث، انظر [Kotlin coroutines وFlow](kotlin.md).
+
 ## وضع pretend { #pretend-mode }
 
 === "Java"

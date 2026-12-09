@@ -55,6 +55,7 @@ nav:
           - Relations: database/relations.md
           - Testing: database/testing.md
           - Android: database/android.md
+          - Kotlin coroutines and Flow: database/kotlin.md
       - Glossary: database/glossary.md
       - AI agents:
           - AI agents overview: database/ai/index.md
@@ -138,6 +139,7 @@ plugins:
             Relations: "العلاقات"
             Testing: "الاختبار (Testing)"
             Android: "Android"
+            Kotlin coroutines and Flow: "Kotlin coroutines وFlow"
             Glossary: "المصطلحات"
             AI agents: "وكلاء الذكاء الاصطناعي (AI agents)"
             AI agents overview: "نظرة عامة على وكلاء الذكاء الاصطناعي (AI agents)"

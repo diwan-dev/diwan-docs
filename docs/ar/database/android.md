@@ -191,6 +191,7 @@
 والـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) كذلك: استعمله من الـ thread الذي فتحه فقط.
 
 شغّل عمل قاعدة البيانات خارج الـ main thread. لا تنقله Diwan عنك.
+لمساعدات coroutines التي تفعل ذلك، انظر [Kotlin coroutines وFlow](kotlin.md).
 
 ## نوافذ الـ cursor والقراءات الكبيرة { #cursor-windows-and-large-reads }
 
