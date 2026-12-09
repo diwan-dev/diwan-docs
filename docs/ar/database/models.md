@@ -67,7 +67,7 @@
 | `primaryKey()` و`keyType()` و`incrementing()` | `id` و`int` و`true` |
 | `connectionName()` | الاتصال الافتراضي |
 | `timestamps()` و`createdAtColumn()` و`updatedAtColumn()` | مفعّلة، `created_at`، `updated_at` |
-| `timestampFormat()` و`dateFormat()` | نص UTC بصيغة `yyyy-MM-dd HH:mm:ss`؛ و`TimestampFormat.INSTANT` لأعمدة instant (لحظة زمنية محددة) |
+| `timestampFormat()` و`dateFormat()` | نص بصيغة `yyyy-MM-dd HH:mm:ss` في [المنطقة الزمنية](#time-zone) للنموذج (UTC افتراضيًا)؛ و`TimestampFormat.INSTANT` لأعمدة instant (لحظة زمنية محددة) |
 | `uniqueIdKind()` | `UniqueIdKind.NONE`؛ و`UUID` (الإصدار 7) أو `ULID` يولّد المفتاح عند الإدراج |
 | `perPage()` | حجم الصفحة في `paginate()` بلا وسيط |
 | `softDeletes()` و`deletedAtColumn()` | معطّل، `deleted_at` |
@@ -832,9 +832,139 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 لتخطي الأحداث استعمل `Model.withoutEvents(() -> ...)` (على هذا thread (خيط تنفيذ) فقط) أو `saveQuietly()` و`deleteQuietly()`. الـ listener الذي يحفظ
 نموذجه نفسه يجب أن يستعمل `saveQuietly()` وإلا استدعى نفسه من جديد. وكتابات الـ builder مثل `query().update(...)` لا تحمّل نموذجًا ولا تُطلق حدثًا.
 
+## المنطقة الزمنية { #time-zone }
+
+يسلّم النموذج التواريخ والأوقات إلى كودك كـ `Instant`. والمنطقة الزمنية تحدد أي لحظة يمثلها وقت الجدار المخزَّن (نص `yyyy-MM-dd HH:mm:ss` أو `LocalDateTime` أو عمود `timestamp` بلا منطقة)، وكيف تُكتب اللحظة عائدةً. والقيمة التي تحمل إزاحة هي لحظة أصلًا فلا تتأثر.
+
+يجد النموذج منطقته بهذا الترتيب:
+
+1. دالة النموذج `timeZone()`؛
+2. خيار `timezone` في الاتصال (انظر [الإعدادات](configuration.md#connection-keys-all-drivers))؛
+3. UTC.
+
+النموذج بلا اتصال يستعمل UTC. اضبط الخيار على الاتصال، ثم تجاوز الدالة فقط لجدول يحتفظ بمنطقة أخرى:
+
+```properties
+database.connections.main.timezone=Asia/Dubai
+```
+
+=== "Java"
+    ```java
+    public class ImportedBooking extends Model {
+        @Override
+        protected ZoneId timeZone() { return ZoneOffset.UTC; }   // this table stores UTC
+    }
+
+    ZoneId zone = booking.getTimeZone();   // Asia/Dubai on a Booking with no override
+    ```
+=== "Kotlin"
+    ```kotlin
+    class ImportedBooking : Model() {
+        override fun timeZone(): ZoneId = ZoneOffset.UTC   // this table stores UTC
+    }
+
+    val zone: ZoneId = booking.getTimeZone()   // Asia/Dubai on a Booking with no override
+    ```
+
+مع `Asia/Dubai` يُقرأ المخزَّن `2026-12-09 14:30:00` على أنه `2026-12-09T10:30:00Z`، وحفظ تلك اللحظة يكتب `2026-12-09 14:30:00` عائدًا.
+
+تنطبق المنطقة على الطوابع (`created_at` و`updated_at`) و`deleted_at` في الحذف الناعم وعلى casts `datetime` و`datetime:<format>` (تخزّن أوقات الجدار في المنطقة) وcast `date` (التاريخ في المنطقة) و`getInstant` وفحوص التغيّر (dirty checks) والتحميل المسبق بمفاتيح التاريخ والوقت. ولا تنطبق على:
+
+- `toMap()` و`toJson()`، وهما يبقيان ISO-8601 UTC مع `Z`، بما فيها مخرجات `datetime:<format>`؛
+- الـ query builder واللحظات التي تربطها الـ drivers؛
+- النماذج التي تستعمل `TimestampFormat.INSTANT`.
+
+لعرض لحظة مسلسلة في المنطقة حوّلها في كودك:
+
+=== "Java"
+    ```java
+    ZonedDateTime local = Instant.parse((String) booking.toMap().get("created_at"))
+            .atZone(booking.getTimeZone());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val local = Instant.parse(booking.toMap()["created_at"] as String)
+        .atZone(booking.getTimeZone())
+    ```
+
+### جمل where { #time-zone-where }
+
+اللحظة في `where(...)` لا تُحوَّل. في منطقة غير UTC مرّر الصيغة المخزَّنة من `fromDateTime(instant)` على نموذج من ذلك الإدخال (`newModel()` مرتبط بالاتصال، أما `new Booking()` المجرد فلا ويستعمل UTC)، أو `LocalDateTime` في المنطقة:
+
+=== "Java"
+    ```java
+    ModelQuery<Booking> bookings = Booking.query.on(manager.query());
+    Object from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"));
+    List<Booking> recent = bookings.where("created_at", ">=", from).get();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val bookings: ModelQuery<Booking> = Booking.query.on(manager.query())
+    val from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"))
+    val recent = bookings.where("created_at", ">=", from).get()
+    ```
+
+على PostgreSQL يضبط الخيار `timezone` نفسه منطقة الجلسة، فيحوّل الخادم اللحظة بنفسه. وعلى SQLite لا شيء يحوّلها. ودالة النموذج `timeZone()` تغيّر طريقة قراءة هذا النموذج وكتابته فقط؛ فهي لا تغيّر منطقة الجلسة، فتبقى القيم الافتراضية في قاعدة البيانات مثل `CURRENT_TIMESTAMP` على ذلك الاتصال بمنطقة الاتصال.
+
+### تغيير المنطقة { #time-zone-change }
+
+!!! warning "تغيير المنطقة لا يغيّر الصفوف المخزَّنة"
+    الصفوف المكتوبة قبل التغيير تُقرأ بالمنطقة الجديدة، فيتزحزح كل منها بفرق ما بين المنطقتين. غيّر المنطقة فقط مع ترحيل (migration) يعيد كتابة تلك الأعمدة.
+
+ترحيل PostgreSQL ينقل عمود `timestamp` من UTC إلى وقت دبي يجري التحويل في SQL:
+
+=== "Java"
+    ```java
+    @Override
+    public void up(Schema schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'");
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    override fun up(schema: Schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'")
+    }
+    ```
+
+SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتبها عائدةً:
+
+=== "Java"
+    ```java
+    ZoneId zone = ZoneId.of("Asia/Dubai");
+    DateTimeFormatter text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    for (Row row : query.table("bookings").select("id", "created_at").get()) {
+        Instant moment = LocalDateTime.parse(row.getString("created_at"), text)
+                .toInstant(ZoneOffset.UTC);
+        connection.update("update bookings set created_at = ? where id = ?",
+                text.format(moment.atZone(zone)), row.getLong("id"));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    val zone = ZoneId.of("Asia/Dubai")
+    val text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    for (row in query.table("bookings").select("id", "created_at").get()) {
+        val moment = LocalDateTime.parse(row.getString("created_at"), text)
+            .toInstant(ZoneOffset.UTC)
+        connection.update("update bookings set created_at = ? where id = ?",
+            text.format(moment.atZone(zone)), row.getLong("id"))
+    }
+    ```
+
+### التوقيت الصيفي { #time-zone-dst }
+
+أي منطقة تعمل. في الساعة التي تتكرر عند رجوع الساعات يمثل وقت جدار واحد لحظتين ويُقرأ على أنه الأسبق. ووقت جدار داخل الساعة التي تقفزها الساعات يُدفع إلى الأمام. وللجدول الجديد فضّل UTC أو إزاحة ثابتة، أو خزّن اللحظات بـ `TimestampFormat.INSTANT` وأعمدة `timestampTz` (انظر [أنواع الأعمدة](schema.md#column-types)).
+
+### القيم الافتراضية في SQLite { #time-zone-sqlite-defaults }
+
+على SQLite القيمة الافتراضية `CURRENT_TIMESTAMP` هي دائمًا UTC. وعلى اتصال بمنطقة أخرى دع النموذج يملأ الطوابع بدل `useCurrent()`.
+
 ## التسلسل (Serialization) { #serialization }
 
-تطبّق `toMap()` و`toJson()` الدالة `visible()` ثم `hidden()` ثم `appends()`. تخرج اللحظات بصيغة ISO-8601 UTC بدقة الميكروثانية.
+تطبّق `toMap()` و`toJson()` الدالة `visible()` ثم `hidden()` ثم `appends()`. تخرج اللحظات بصيغة ISO-8601 UTC بدقة الميكروثانية، أيًا كانت [المنطقة الزمنية](#time-zone) للنموذج.
 وتأتي العلاقات المحمّلة بعد الخصائص، وتنتهي الدورة (cycle) عند تكرارها.
 
 === "Java"
@@ -918,6 +1048,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 | `getHidden` `getVisible` `setHidden` `setVisible` `makeHidden` `makeVisible` `getAppends` `setAppends` `append` `withoutAppends` | `Model` | قوائم التسلسل: تقرأ أو تستبدل الخصائص المخفية والظاهرة والمضافة (المحسوبة)، وتضيف إليها (`makeHidden` و`append`)، أو تُظهر المخفية (`makeVisible`)، أو تزيل كل المضافة (`withoutAppends`). | `post.makeHidden("secret")` |
 | `getTable` `getKeyName` `getKeyType` `getIncrementing` `getQualifiedKeyName` `qualifyColumn` `getForeignKey` `getPerPage` `getUniqueIdKind` | `Model` | إعدادات النموذج كما يحسمها: الجدول، واسم المفتاح الأساسي ونوعه، وهل تولّد قاعدة البيانات المفتاح، والمفتاح مسبوقًا باسم الجدول (`users.id`)، وعمود مسبوق باسم الجدول، واسم المفتاح الأجنبي الذي تستخدمه الجداول الأخرى لهذا النموذج، وحجم الصفحة الافتراضي، ونوع المعرّف الفريد. | `post.getQualifiedKeyName()` |
 | `getConnection` `getConnectionName` `setConnection` `getQueryFactory` `newBaseQuery` | `Model` | الوصول للاتصال: اتصال النموذج واسمه، وربط النموذج بـ query factory (`setConnection`)، والـ factory الذي يستخدمه، وbuilder أساسي جديد على جدول النموذج. | `post.newBaseQuery().where("id", 1)` |
+| `timeZone` `getTimeZone` | `Model` | منطقة أوقات الجدار المخزَّنة في النموذج: تجاوز `timeZone()` لضبطها؛ و`getTimeZone()` تعيدها (الدالة، وإلا `timezone` الاتصال، وإلا UTC). | `booking.getTimeZone()` |
 | `Casts.instant` | `Casts` | cast يخزّن `Instant` مهما كانت صيغة طوابع النموذج، لأعمدة `Blueprint.instant`. وأعمدة الطوابع تحتاج أيضًا `TimestampFormat.INSTANT`. | `.put("sent_at", Casts.instant())` |
 | `Casts.encrypted` | `Casts` | الـ cast من نوع `encrypted`: الدالة `encrypted()` تخزّن نصًّا بصيغة ما ينتجه الـ encrypter، و`encrypted(Cast)` تغلّف cast آخر (`Casts.json()` أو `Casts.jsonUnicode()` أو `Casts.collection()` أو `Casts.object()`). يحتاج النموذج إلى `attributeEncrypter()`. | `.put("secret", Casts.encrypted())` |
 | `Casts.hashed` | `Casts` | الـ cast من نوع `hashed`: يخزّن `String` بصيغة تجزئة الـ hasher ويقبل `String` فقط. يحتاج النموذج إلى `attributeHasher()`. | `.put("password", Casts.hashed())` |

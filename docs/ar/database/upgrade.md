@@ -18,6 +18,9 @@
 - قراءة `Row` لا تتسع في النوع المطلوب ترمي `ROW_VALUE_OUT_OF_RANGE` بدل `ArithmeticException`.
 - ملف إعداد غير مقروء يرمي `CONFIG_READ_FAILED`، وملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
 - علاقة من نوع خاطئ في استدعاء factory ترمي `RELATION_TYPE_MISMATCH` بدل `ClassCastException`.
+- كسر: يُقرأ `timezone` الآن لكل driver، وتكتب النماذج التواريخ والأوقات وتقرؤها به (انظر [المنطقة الزمنية](models.md#time-zone)). تطبيق PostgreSQL يضبط `timezone` غير UTC صارت طوابع نماذجه تُكتب وتُقرأ بتلك المنطقة. للإبقاء على التخزين القديم، تجاوز دالة النموذج `timeZone()` لتعيد `ZoneOffset.UTC`، أو رحّل الصفوف.
+- اتصالات SQLite وAndroid صارت تتحقق من `timezone` وترمي عند قيمة سيئة.
+- على PostgreSQL الإزاحة مثل `+03:00` تعني الآن UTC+3. وكانت تعطي UTC-3 قبل ذلك.
 
 === "Java"
     ```java

@@ -138,7 +138,7 @@
 ### التواريخ والقيم على PostgreSQL { #dates-and-values-on-postgresql }
 
 - تحتفظ PostgreSQL بالـ microseconds. الكسر الأدق يُقرَّب إلى أقرب microsecond، فتبعد النتيجة عن القيمة التي كتبتها بأقل من أو بمقدار microsecond واحدة.
-- خزّن `Instant` في عمود `timestamptz`. ولتخزين قيم `Instant` في أعمدة `timestamp` العادية اضبط `timezone=UTC` على الاتصال (انظر [الإعدادات](configuration.md#postgresql))؛ بدونه تتزحزح القيمة بمنطقة الـ JVM أو الجلسة.
+- خزّن `Instant` في عمود `timestamptz`. ولتخزين قيم `Instant` في أعمدة `timestamp` العادية اضبط `timezone=UTC` على الاتصال (انظر [الإعدادات](configuration.md#postgresql))؛ بدونه تتزحزح القيمة بمنطقة الـ JVM أو الجلسة. وعمود `timestamp` بلا منطقة يحمل وقت الجدار بـ `timezone` الاتصال (انظر [المنطقة الزمنية](models.md#time-zone)).
 - `timestamptz` و`timetz` و`infinity` و`-infinity` تُقرأ `OffsetDateTime` و`OffsetTime` وطرفي الزمن.
 - قراءة `NaN` أو `Infinity` من عمود `numeric` تفشل بخطأ يسمّي العمود ولا يعرض القيمة. أما عمود `float` أو `double` فيعيد `NaN`.
 - العلامة `?` وحدها في `? is null` تحتاج cast على PostgreSQL: `?::text is null`.

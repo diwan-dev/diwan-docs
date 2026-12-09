@@ -74,7 +74,7 @@ All keys: [Configuration](configuration.md)
 | `sqlite`: `foreign_keys`, `busy_timeout`, `transaction_mode` | Foreign keys on by default. `busy_timeout` is how long a session waits for a lock, in milliseconds. `transaction_mode` is `deferred` (the default), `immediate` or `exclusive`. See [SQLite options](#sqlite-options). |
 | `lock_wait` | How long a statement waits for a lock: `5s`, `500ms` or milliseconds as digits. See [Lock wait](#lock-wait). |
 | `pgsql`: `sslmode`, `search_path` (or `schema`) | Passed to the URL as `sslmode` and `currentSchema`. |
-| `pgsql`: `timezone` | Optional session time zone, such as `UTC`. Off by default. See [Configuration](configuration.md#postgresql). |
+| `timezone` | Optional time zone of the database's wall times, such as `Asia/Dubai`, for every driver. On `pgsql` it also sets the session zone. Off by default. See [Configuration](configuration.md#connection-keys-all-drivers). |
 
 Any other key is kept as a string option for the connector. A value can read the environment: `${DB_PASSWORD}` fails if unset, `${DB_HOST:-localhost}` falls back, `$${X}` stays literal. A bad configuration throws `DatabaseConfigException`, which names the connection and key but never the value.
 

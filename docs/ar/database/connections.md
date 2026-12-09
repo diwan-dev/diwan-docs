@@ -74,7 +74,7 @@ database.connections.cache.database=/var/lib/shop/cache.db
 | `sqlite`: `foreign_keys` و`busy_timeout` و`transaction_mode` | المفاتيح الأجنبية مفعّلة افتراضيًا. و`busy_timeout` هو مدة انتظار الجلسة للقفل بالميلي ثانية. و`transaction_mode` قيمته `deferred` (الافتراضية) أو `immediate` أو `exclusive`. انظر [خيارات SQLite](#sqlite-options). |
 | `lock_wait` | مدة انتظار الجملة للقفل: `5s` أو `500ms` أو ميلي ثوانٍ بأرقام فقط. انظر [انتظار القفل](#lock-wait). |
 | `pgsql`: `sslmode` و`search_path` (أو `schema`) | تُمرَّر إلى العنوان باسم `sslmode` و`currentSchema`. |
-| `pgsql`: `timezone` | منطقة زمنية اختيارية للجلسة، مثل `UTC`. معطّلة افتراضيًا. انظر [الإعدادات](configuration.md#postgresql). |
+| `timezone` | منطقة زمنية اختيارية لأوقات الجدار في قاعدة البيانات، مثل `Asia/Dubai`، لكل driver. وعلى `pgsql` تضبط أيضًا منطقة الجلسة. معطّلة افتراضيًا. انظر [الإعدادات](configuration.md#connection-keys-all-drivers). |
 
 أي مفتاح آخر يُحفظ كخيار نصي للـ connector. ويمكن أن تقرأ القيمة من البيئة: `${DB_PASSWORD}` يفشل إن لم يوجد، و`${DB_HOST:-localhost}` يرجع إلى قيمة بديلة، و`$${X}` يبقى نصًا حرفيًا. والإعداد الخاطئ يرمي `DatabaseConfigException`، وهو يسمّي الاتصال والمفتاح ولا يذكر القيمة أبدًا.
 

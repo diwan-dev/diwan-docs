@@ -19,6 +19,9 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - A `Row` read that does not fit the asked type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`.
 - An unreadable config file throws `CONFIG_READ_FAILED`, and a SQLite database file that cannot be created or deleted throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`.
 - A relation of the wrong type in a factory call throws `RELATION_TYPE_MISMATCH` instead of `ClassCastException`.
+- BREAKING: `timezone` is now read for every driver, and models write and read date-times in it (see [Time zone](models.md#time-zone)). A PostgreSQL app that sets a non-UTC `timezone` now gets model timestamps written and read in that zone. To keep the old storage, override the model hook `timeZone()` to return `ZoneOffset.UTC`, or migrate the rows.
+- SQLite and Android connections now check `timezone` and throw on a bad value.
+- On PostgreSQL an offset such as `+03:00` now means UTC+3. It gave UTC-3 before.
 
 === "Java"
     ```java

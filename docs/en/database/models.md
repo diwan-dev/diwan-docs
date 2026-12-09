@@ -68,7 +68,7 @@ Override these methods to change the defaults:
 | `primaryKey()`, `keyType()`, `incrementing()` | `id`, `int`, `true` |
 | `connectionName()` | the default connection |
 | `timestamps()`, `createdAtColumn()`, `updatedAtColumn()` | on, `created_at`, `updated_at` |
-| `timestampFormat()`, `dateFormat()` | UTC text `yyyy-MM-dd HH:mm:ss`; `TimestampFormat.INSTANT` for instant columns |
+| `timestampFormat()`, `dateFormat()` | text `yyyy-MM-dd HH:mm:ss` in the model's [time zone](#time-zone) (UTC by default); `TimestampFormat.INSTANT` for instant columns |
 | `uniqueIdKind()` | `UniqueIdKind.NONE`; `UUID` (version 7) or `ULID` generates the key on insert |
 | `perPage()` | the page size for `paginate()` with no argument |
 | `softDeletes()`, `deletedAtColumn()` | off, `deleted_at` |
@@ -934,10 +934,158 @@ thread only) or `saveQuietly()`, `deleteQuietly()`. A listener that saves its ow
 `saveQuietly()`, or it calls itself again. Builder writes such as `query().update(...)` load no
 model and fire no event.
 
+## Time zone
+
+A model hands date-times to your code as `Instant`. The time zone says which moment a stored wall
+time stands for (text `yyyy-MM-dd HH:mm:ss`, a `LocalDateTime`, a `timestamp` column without zone),
+and how a moment is written back. A value that carries an offset is already a moment and is not
+affected.
+
+A model finds its zone in this order:
+
+1. the model's `timeZone()` hook;
+2. the connection's `timezone` option (see [Configuration](configuration.md#connection-keys-all-drivers));
+3. UTC.
+
+A model with no connection uses UTC. Set the option on the connection, then override the hook only
+for a table that keeps another zone:
+
+```properties
+database.connections.main.timezone=Asia/Dubai
+```
+
+=== "Java"
+    ```java
+    public class ImportedBooking extends Model {
+        @Override
+        protected ZoneId timeZone() { return ZoneOffset.UTC; }   // this table stores UTC
+    }
+
+    ZoneId zone = booking.getTimeZone();   // Asia/Dubai on a Booking with no override
+    ```
+=== "Kotlin"
+    ```kotlin
+    class ImportedBooking : Model() {
+        override fun timeZone(): ZoneId = ZoneOffset.UTC   // this table stores UTC
+    }
+
+    val zone: ZoneId = booking.getTimeZone()   // Asia/Dubai on a Booking with no override
+    ```
+
+With `Asia/Dubai`, a stored `2026-12-09 14:30:00` is read as `2026-12-09T10:30:00Z`, and saving that
+moment writes `2026-12-09 14:30:00` back.
+
+The zone applies to timestamps (`created_at`, `updated_at`), the soft delete `deleted_at`, the
+`datetime` and `datetime:<format>` casts (they store wall times in the zone), the `date` cast (the date in the zone), `getInstant`,
+dirty checks and eager loading by date-time keys. It does not apply to:
+
+- `toMap()` and `toJson()`, which stay UTC ISO-8601 with `Z`, including the `datetime:<format>` output;
+- the query builder and the moments that drivers bind;
+- models that use `TimestampFormat.INSTANT`.
+
+To show a serialized moment in the zone, convert it in your code:
+
+=== "Java"
+    ```java
+    ZonedDateTime local = Instant.parse((String) booking.toMap().get("created_at"))
+            .atZone(booking.getTimeZone());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val local = Instant.parse(booking.toMap()["created_at"] as String)
+        .atZone(booking.getTimeZone())
+    ```
+
+### Where clauses
+
+A moment in `where(...)` is not converted. On a zone other than UTC, pass the stored form from
+`fromDateTime(instant)` on a model of that entry (`newModel()` is bound to the connection, a bare
+`new Booking()` is not and uses UTC), or a `LocalDateTime` in the zone:
+
+=== "Java"
+    ```java
+    ModelQuery<Booking> bookings = Booking.query.on(manager.query());
+    Object from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"));
+    List<Booking> recent = bookings.where("created_at", ">=", from).get();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val bookings: ModelQuery<Booking> = Booking.query.on(manager.query())
+    val from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"))
+    val recent = bookings.where("created_at", ">=", from).get()
+    ```
+
+On PostgreSQL the same `timezone` option sets the session zone, so the server converts a moment
+itself. On SQLite nothing converts it. A model's `timeZone()` hook changes only how that model reads
+and writes; it does not change the session zone, so database defaults such as `CURRENT_TIMESTAMP` on
+that connection still use the connection's zone.
+
+### Changing the zone
+
+!!! warning "Changing the zone does not change stored rows"
+    Rows written before the change are read in the new zone, so each shifts by the difference
+    between the zones. Change the zone only together with a migration that rewrites those columns.
+
+A PostgreSQL migration that moves a `timestamp` column from UTC to Dubai wall time runs the
+conversion in SQL:
+
+=== "Java"
+    ```java
+    @Override
+    public void up(Schema schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'");
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    override fun up(schema: Schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'")
+    }
+    ```
+
+SQLite has no zone functions, so read the rows and write them back:
+
+=== "Java"
+    ```java
+    ZoneId zone = ZoneId.of("Asia/Dubai");
+    DateTimeFormatter text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    for (Row row : query.table("bookings").select("id", "created_at").get()) {
+        Instant moment = LocalDateTime.parse(row.getString("created_at"), text)
+                .toInstant(ZoneOffset.UTC);
+        connection.update("update bookings set created_at = ? where id = ?",
+                text.format(moment.atZone(zone)), row.getLong("id"));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    val zone = ZoneId.of("Asia/Dubai")
+    val text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    for (row in query.table("bookings").select("id", "created_at").get()) {
+        val moment = LocalDateTime.parse(row.getString("created_at"), text)
+            .toInstant(ZoneOffset.UTC)
+        connection.update("update bookings set created_at = ? where id = ?",
+            text.format(moment.atZone(zone)), row.getLong("id"))
+    }
+    ```
+
+### Daylight saving
+
+Any zone works. In the hour that repeats when clocks go back, one wall time stands for two moments
+and is read as the earlier one. A wall time inside the hour that clocks skip is moved forward. For a
+new table, prefer UTC or a fixed offset, or store moments with `TimestampFormat.INSTANT` and
+`timestampTz` columns (see [column types](schema.md#column-types)).
+
+### SQLite defaults
+
+On SQLite, a `CURRENT_TIMESTAMP` default is always UTC. On a connection with another zone, let the
+model fill the timestamps instead of using `useCurrent()`.
+
 ## Serialization
 
 `toMap()` and `toJson()` apply `visible()`, then `hidden()`, then `appends()`. Moments come out as
-ISO-8601 UTC with microseconds. Loaded relations follow the attributes, and a cycle ends.
+ISO-8601 UTC with microseconds, whatever the model's [time zone](#time-zone). Loaded relations follow the attributes, and a cycle ends.
 
 === "Java"
     ```java
@@ -1030,6 +1178,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `CompositeKey.of` | `CompositeKey` | Builds a key from its values in column order; `size`, `get` and `values` read it back, and equal values make equal keys. | `CompositeKey.of(7, 3)` |
 | `getTable` `getKeyName` `getKeyType` `getIncrementing` `getQualifiedKeyName` `qualifyColumn` `getForeignKey` `getPerPage` `getUniqueIdKind` | `Model` | Model settings as the model resolves them: table, primary key name and type, whether the database assigns the key, the key qualified by table (`users.id`), a column qualified by table, the foreign key name other tables use for this model, the default page size and the unique id kind. | `post.getQualifiedKeyName()` |
 | `getConnection` `getConnectionName` `setConnection` `getQueryFactory` `newBaseQuery` | `Model` | Connection access: the model's connection and its name, binding the model to a query factory (`setConnection`), the factory it uses, and a new base query builder on the model's table. | `post.newBaseQuery().where("id", 1)` |
+| `timeZone` `getTimeZone` | `Model` | The zone of the model's stored wall times: override `timeZone()` to set it; `getTimeZone()` returns it (the hook, else the connection's `timezone`, else UTC). | `booking.getTimeZone()` |
 | `Casts.instant` | `Casts` | A cast that stores an `Instant` whatever the model's timestamp format, for `Blueprint.instant` columns. Timestamp columns also need `TimestampFormat.INSTANT`. | `.put("sent_at", Casts.instant())` |
 | `Casts.encrypted` | `Casts` | The `encrypted` cast: `encrypted()` stores a string as the encrypter's text, `encrypted(Cast)` wraps another cast (`Casts.json()`, `Casts.jsonUnicode()`, `Casts.collection()`, `Casts.object()`). The model needs an `attributeEncrypter()`. | `.put("secret", Casts.encrypted())` |
 | `Casts.hashed` | `Casts` | The `hashed` cast: stores a `String` as the hasher's hash and takes a `String` only. The model needs an `attributeHasher()`. | `.put("password", Casts.hashed())` |
