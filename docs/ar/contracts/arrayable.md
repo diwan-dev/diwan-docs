@@ -4,6 +4,8 @@
 
 يقع في الحزمة `org.aristonis.diwan.contracts.support`.
 
+كلمة "Array" في الاسم تعني بيانات بسيطة، لا مصفوفة Java. ليس في `Arrayable` دالة `toArray()` ولا `toList()`؛ الشكل الوحيد الذي يعطيه هو `toMap()`.
+
 ## طبّقه { #implement-it }
 
 أعِد بيانات الكائن من `toMap()`:

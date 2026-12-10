@@ -39,6 +39,8 @@ Never:
 - Modify a map you got from `toMap()`.
 - Return `null` from `toMap()`.
 - Implement `Arrayable` on a list-shaped type. A `java.util.List` is already plain list data.
+- Call or expect `toArray()` or `toList()` on an `Arrayable`. The contract has only `toMap()`;
+  "Array" in the name means plain data, not a Java array.
 
 ## Docs
 

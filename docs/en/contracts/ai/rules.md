@@ -19,5 +19,6 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Modify a map you got from `toMap()`. | It may be a read-only view of the object's state, or the object's own map. | [Arrayable](../arrayable.md) |
 | Return `null` from `toMap()`. | The contract says the result is never `null`. | [Arrayable](../arrayable.md) |
 | Implement `Arrayable` on a list-shaped type. | A `java.util.List` is already plain list data. | [Arrayable](../arrayable.md) |
+| Call or expect `toArray()` or `toList()` on an `Arrayable`. | The contract has only `toMap()`. "Array" in the name means plain data, not a Java array. | [Arrayable](../arrayable.md) |
 
 See also [Getting started](../getting-started.md) for the module name and the requirements.

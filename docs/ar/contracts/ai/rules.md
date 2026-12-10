@@ -19,5 +19,6 @@
 | لا تعدّل map حصلت عليها من `toMap()`. | قد تكون عرضًا للقراءة فقط لحالة الكائن، أو الـ map الخاصة بالكائن نفسه. | [Arrayable](../arrayable.md) |
 | لا تُعِد `null` من `toMap()`. | العقد ينص على أن النتيجة لا تكون `null` أبدًا. | [Arrayable](../arrayable.md) |
 | لا تطبّق `Arrayable` على نوع على شكل list. | الـ `java.util.List` بيانات قائمة بسيطة أصلًا. | [Arrayable](../arrayable.md) |
+| لا تستدعِ `toArray()` أو `toList()` على `Arrayable` ولا تتوقعهما. | العقد فيه `toMap()` فقط. كلمة "Array" في الاسم تعني بيانات بسيطة، لا مصفوفة Java. | [Arrayable](../arrayable.md) |
 
 انظر أيضًا [البدء](../getting-started.md) لاسم الوحدة (module) والمتطلبات.
