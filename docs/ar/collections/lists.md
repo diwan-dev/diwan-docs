@@ -46,6 +46,33 @@
 
 الدوال `of` و`make` و`times` و`range` تنسخ مدخلها، فلا يظهر في النتيجة أي تغيير لاحق على القائمة أو المصفوفة المصدر. وتبقى عناصر `null`. وترمي `range` الاستثناء `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE` حين يزيد المدى على `Integer.MAX_VALUE` قيمة. والرسالة `Range from <from> to <to> has more than 2147483647 values.`
 
+### لفّ قيمة واحدة { #wrap-one-value }
+
+تصنع `wrap` قائمة من عنصر واحد انطلاقًا من قيمة. والقيمة `null` تعطي قائمة فارغة. وتُحفظ وسيطة من نوع `List` عنصرًا واحدًا، ولا تُفرد إلى عناصرها؛ ولنسخ عناصر قائمة استعمل `of`:
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    EnumerableList<String> one = EnumerableList.wrap("Ada");                // [Ada]
+    EnumerableList<String> none = EnumerableList.wrap(null);                // []
+    EnumerableList<List<String>> nested = EnumerableList.wrap(List.of("Ada", "Grace")); // [[Ada, Grace]]
+    EnumerableList<String> items = EnumerableList.of(List.of("Ada", "Grace")); // [Ada, Grace]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableList
+
+    val one = EnumerableList.wrap("Ada")                 // [Ada]
+    val none = EnumerableList.wrap<String>(null)         // []
+    val nested = EnumerableList.wrap(listOf("Ada", "Grace")) // [[Ada, Grace]]
+    val items = EnumerableList.of(listOf("Ada", "Grace")) // [Ada, Grace]
+    ```
+
 ### سلّم قائمة { #hand-over-a-list }
 
 حين تبني قائمة للتو ولن تلمسها بعد ذلك، تقرأ `adopt` منها دون نسخة ثانية:

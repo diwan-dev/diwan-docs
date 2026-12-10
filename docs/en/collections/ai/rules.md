@@ -15,6 +15,10 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | In Kotlin, use `firstOrFail`, `sole`, `findFirst` and `lastWhere`. | Kotlin's `first()`, `last()` and `single()` are standard library functions: on an empty list they throw `NoSuchElementException`, not the library exceptions. | [Lists](../lists.md#from-kotlin) |
 | Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant time. | Code that sees `RandomAccess` reads the list by index in loops. | [Custom lists](../custom-lists.md#abstractenumerablelist) |
 | Import only from `org.aristonis.diwan.collection`. | It is the only package the module exports to your code. | [Getting started](../getting-started.md#modules) |
+| Expect `Arr.get` and `Arr.has` to tell a missing path from a stored `null`. | Only a missing path gets the fallback; a stored `null` is returned as `null`. | [Paths](../paths.md#read-a-value) |
+| Expect `Arr.set`, `forget`, `dot` and `undot` to leave the input unchanged. | Untouched branches are the same objects as in the input, so do not change the input afterwards. | [Paths](../paths.md#write-and-remove) |
+| Expect `Arr.undot` and `Arr.set` to build a list only when the keys are `0` to `n-1` in order. | Any other nested node is a map. | [Paths](../paths.md#list-or-map) |
+| Expect `*` in `Arr.dataGet` and `Arr.dataSet` to read or write every element. | There is no way to name a literal key `*`. | [Paths](../paths.md#wildcard-paths) |
 
 ## Never
 

@@ -23,6 +23,8 @@ Every code starts with `diwan.collections.`.
 | `diwan.collections.SIZE_TOO_SMALL` | usage | `size` | `chunk(size)` and `sliding(size, step)` when `size` is below 1, and `forPage(page, perPage)` when `perPage` is below 1. `size` holds that value. |
 | `diwan.collections.SUM_OVERFLOW` | data | none | `sum` when the exact total of all values does not fit a long, after every value was read. |
 | `diwan.collections.SCALE_TOO_SMALL` | usage | `scale` | `percentage(test, scale)`, `percentageDecimal` and `sumDecimal` in both forms, when `scale` is below 0. `scale` holds the value you passed. |
+| `diwan.collections.PATH_VALUE_TYPE_MISMATCH` | data | `path`, `expected`, `actual` | `getAs` when the value at the path is not an instance of the requested type. `path` is the dot path, `expected` the requested class and `actual` the class found; both are class names, never the value. |
+| `diwan.collections.EMPTY_PATH` | usage | `member` | `dataGet` and `dataSet` with an empty list of segments. `member` names the operation. |
 
 Context values are numbers or names, never an item of the list.
 
@@ -55,6 +57,17 @@ For example:
 diwan.collections.SCALE_TOO_SMALL: percentage scale must be at least 0: -1
 ```
 
+A code that rejects a value of the wrong type or an empty path names the value and the expected
+class, or the operation. For example:
+
+```text
+diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value at path a.i is java.lang.Integer, expected java.lang.String
+```
+
+```text
+diwan.collections.EMPTY_PATH: dataGet segments must not be empty
+```
+
 ## Errors that stay JDK types
 
 Some failures keep the standard type because they are the contract of `java.util.List` or plain
@@ -64,7 +77,8 @@ argument checks:
   `UnsupportedOperationException`, because an `EnumerableList` is read-only.
 - `get` and `subList` with a bad index or range throw the `IndexOutOfBoundsException` of
   `java.util.List`.
-- A null argument where a value is required throws `NullPointerException`.
+- A null argument where a value is required throws `NullPointerException`, named by the parameter.
+- A non-String nested key in `dot` and `undot` throws `ClassCastException`.
 
 ## Catch an error
 

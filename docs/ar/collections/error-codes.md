@@ -20,6 +20,8 @@
 | `diwan.collections.SIZE_TOO_SMALL` | استخدام | `size` | `chunk(size)` و`sliding(size, step)` حين تكون `size` أقل من 1، و`forPage(page, perPage)` حين تكون `perPage` أقل من 1. و`size` تحمل تلك القيمة. |
 | `diwan.collections.SUM_OVERFLOW` | بيانات | لا شيء | `sum` حين لا يتسع المجموع الدقيق لكل القيم في `long`، بعد قراءة كل القيم. |
 | `diwan.collections.SCALE_TOO_SMALL` | استخدام | `scale` | `percentage(test, scale)` و`percentageDecimal` و`sumDecimal` بصيغتيهما، حين تكون `scale` أقل من 0. و`scale` تحمل القيمة التي مررتها. |
+| `diwan.collections.PATH_VALUE_TYPE_MISMATCH` | بيانات | `path`, `expected`, `actual` | `getAs` حين لا تكون القيمة في المسار نسخة من النوع المطلوب. و`path` هو المسار بالنقاط، و`expected` الصنف المطلوب و`actual` الصنف الموجود؛ وكلاهما اسم صنف، لا القيمة نفسها. |
+| `diwan.collections.EMPTY_PATH` | استخدام | `member` | `dataGet` و`dataSet` بقائمة مقاطع فارغة. و`member` يسمّي العملية. |
 
 قيم السياق أعداد أو أسماء، ولا تكون أبدًا عنصرًا من القائمة.
 
@@ -49,13 +51,24 @@ diwan.collections.GROUP_COUNT_TOO_SMALL: split groups must be at least 1: 0
 diwan.collections.SCALE_TOO_SMALL: percentage scale must be at least 0: -1
 ```
 
+الرمز الذي يرفض قيمة من نوع خاطئ أو مسارًا فارغًا يذكر القيمة والصنف المتوقع، أو العملية. مثال:
+
+```text
+diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value at path a.i is java.lang.Integer, expected java.lang.String
+```
+
+```text
+diwan.collections.EMPTY_PATH: dataGet segments must not be empty
+```
+
 ## أخطاء تبقى من أنواع JDK { #errors-that-stay-jdk-types }
 
 بعض حالات الفشل تبقى بالنوع القياسي لأنها من عقد `java.util.List` أو من فحوص الوسائط البسيطة:
 
 - أي تغيير في القائمة (`add` و`remove` و`set` و`clear` وما شابهها) يرمي `UnsupportedOperationException`، لأن `EnumerableList` للقراءة فقط.
 - `get` و`subList` بفهرس أو مدى غير صالح ترميان `IndexOutOfBoundsException` الخاص بـ `java.util.List`.
-- وسيط `null` حيث تلزم قيمة يرمي `NullPointerException`.
+- وسيط `null` حيث تلزم قيمة يرمي `NullPointerException`، ويُذكر فيه اسم المعامل.
+- مفتاح متداخل غير `String` في `dot` و`undot` يرمي `ClassCastException`.
 
 ## التقط خطأ { #catch-an-error }
 

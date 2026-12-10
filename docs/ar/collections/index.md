@@ -18,6 +18,7 @@
 | [`DiwanCollectionsErrorCode`](error-codes.md) | رموز أخطاء الحزمة. |
 | [`SortDirection`](lists.md) | اتجاه `sortBy` و`sortKeys`: `ASC` أو `DESC`. |
 | [`Partition<T>`](lists.md) | نتيجة `partition`: العناصر التي نجحت والعناصر التي فشلت. |
+| [`Arr`](paths.md) و `EnumerableList.wrap` | دوال المسارات: يقرأ `Arr` القيم ويكتبها ويحذفها بمسار نقطي في الخرائط والقوائم المتداخلة، و`wrap` يضع قيمة واحدة في قائمة. |
 
 يُرجع `groupBy` قيمة من نوع [`EnumerableMap<K, V>`](keyed.md)، وهي خريطة للقراءة فقط تكون فيها المجموعات قيمًا من نوع `EnumerableList`.
 
@@ -42,6 +43,33 @@
     val names = EnumerableList.make("Ada", "Grace", "Alan")
     val byLength: Map<Int, List<String>> = names.groupBy { it.length }
     val grace = names.sole { it.startsWith("G") }
+    ```
+
+بحث عن مسار باستخدام `Arr`:
+
+=== "Java"
+
+    ```java
+    import java.util.HashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.Arr;
+
+    Map<String, Object> app = new HashMap<>();
+    app.put("name", "Diwan");
+    Map<String, Object> config = new HashMap<>();
+    config.put("app", app);
+    Object name = Arr.get(config, "app.name", null);       // Diwan
+    Object host = Arr.get(config, "app.host", "localhost"); // localhost
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.Arr
+
+    val config = mapOf("app" to mapOf("name" to "Diwan"))
+    val name = Arr.get(config, "app.name", null)           // Diwan
+    val host = Arr.get(config, "app.host", "localhost")    // localhost
     ```
 
 ## الخطوات التالية { #next-steps }

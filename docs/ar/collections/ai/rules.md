@@ -14,6 +14,10 @@
 | في Kotlin استعمل `firstOrFail` و`sole` و`findFirst` و`lastWhere`. | `first()` و`last()` و`single()` دوال من مكتبة Kotlin القياسية: ترمي على قائمة فارغة `NoSuchElementException` لا استثناءات المكتبة. | [القوائم](../lists.md#from-kotlin) |
 | صرّح بـ `RandomAccess` في صنف فرعي من `AbstractEnumerableList` فقط حين تعمل `get` في زمن ثابت. | الكود الذي يرى `RandomAccess` يقرأ القائمة بالموضع داخل الحلقات. | [قوائم مخصّصة](../custom-lists.md#abstractenumerablelist) |
 | استورد من `org.aristonis.diwan.collection` فقط. | هي الحزمة الوحيدة التي تصدّرها الوحدة إلى كودك. | [البدء](../getting-started.md#modules) |
+| توقّع أن يميّز `Arr.get` و`Arr.has` بين مسار غائب وقيمة `null` مخزّنة. | لا يأخذ المسار الغائب إلا القيمة الاحتياطية، أما `null` المخزّنة فتعاد `null`. | [المسارات](../paths.md#read-a-value) |
+| توقّع أن تترك `Arr.set` و`forget` و`dot` و`undot` المدخل كما هو. | الفروع التي لم تتغير هي الكائنات نفسها في المدخل، فلا تغيّر المدخل بعد ذلك. | [المسارات](../paths.md#write-and-remove) |
+| توقّع أن يبني `Arr.undot` و`Arr.set` قائمة فقط حين تكون المفاتيح `0` إلى `n-1` بالترتيب. | كل عقدة متداخلة أخرى تكون خريطة. | [المسارات](../paths.md#list-or-map) |
+| توقّع أن يقرأ `*` في `Arr.dataGet` و`Arr.dataSet` كل عنصر أو يكتب فيه. | لا توجد طريقة لتسمية مفتاح حرفي `*`. | [المسارات](../paths.md#wildcard-paths) |
 
 ## لا تفعل أبدًا { #never }
 

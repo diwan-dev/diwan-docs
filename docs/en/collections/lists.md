@@ -51,6 +51,34 @@ result. `null` items are kept. `range` throws `DiwanCollectionsException` with c
 range has more than `Integer.MAX_VALUE` values. The message is
 `Range from <from> to <to> has more than 2147483647 values.`
 
+### Wrap one value
+
+`wrap` makes a one-element list from a value. A `null` value gives an empty list. A `List` argument
+is held as one element, not spread into its items; to copy the items of a list, use `of`:
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import org.aristonis.diwan.collection.EnumerableList;
+
+    EnumerableList<String> one = EnumerableList.wrap("Ada");                // [Ada]
+    EnumerableList<String> none = EnumerableList.wrap(null);                // []
+    EnumerableList<List<String>> nested = EnumerableList.wrap(List.of("Ada", "Grace")); // [[Ada, Grace]]
+    EnumerableList<String> items = EnumerableList.of(List.of("Ada", "Grace")); // [Ada, Grace]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableList
+
+    val one = EnumerableList.wrap("Ada")                 // [Ada]
+    val none = EnumerableList.wrap<String>(null)         // []
+    val nested = EnumerableList.wrap(listOf("Ada", "Grace")) // [[Ada, Grace]]
+    val items = EnumerableList.of(listOf("Ada", "Grace")) // [Ada, Grace]
+    ```
+
 ### Hand over a list
 
 When you have just built a list and will not touch it again, `adopt` reads from it without a

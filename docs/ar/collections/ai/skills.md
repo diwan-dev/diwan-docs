@@ -6,7 +6,7 @@
 
 | المهارة | تُفعَّل عندما |
 |---|---|
-| `diwan-collections-usage` | تضيف Diwan Collections، أو تنشئ `EnumerableList` للقراءة فقط، أو تبحث عن عنصر أو عدة عناصر، أو تعالج `ItemNotFoundException` أو `MultipleItemsFoundException`، أو تكتب `Enumerable` مخصّصًا، أو تستدعي المكتبة من Kotlin. |
+| `diwan-collections-usage` | تضيف Diwan Collections، أو تنشئ `EnumerableList` للقراءة فقط، أو تبحث عن عنصر أو عدة عناصر، أو تعالج `ItemNotFoundException` أو `MultipleItemsFoundException`، أو تقرأ أو تكتب خرائط وقوائم متداخلة بمسار النقاط (`Arr` get و`getAs` و`has` و`set` و`forget` و`dot` و`undot` و`dataGet` و`dataSet` و`EnumerableList.wrap`)، أو تكتب `Enumerable` مخصّصًا، أو تستدعي المكتبة من Kotlin. |
 | `diwan-collections-report-issue` | يفشل استدعاء في Diwan Collections أو يسلك سلوكًا يخالف الوثائق، أو تطلب الإبلاغ عن خلل. |
 
 لكل مهارة الأجزاء نفسها: خطوات المهمة، والواجهة الحقيقية، ومثال أدنى، وقائمة مزالق.

@@ -19,6 +19,7 @@ The public types, all in package `org.aristonis.diwan.collection`:
 | [`DiwanCollectionsErrorCode`](error-codes.md) | The error codes of the package. |
 | [`SortDirection`](lists.md) | The direction of `sortBy` and `sortKeys`: `ASC` or `DESC`. |
 | [`Partition<T>`](lists.md) | The result of `partition`: the items that passed and the items that failed. |
+| [`Arr`](paths.md) and `EnumerableList.wrap` | Path helpers: `Arr` reads, writes and removes values by dot path in nested maps and lists; `wrap` puts one value in a list. |
 
 `groupBy` returns an [`EnumerableMap<K, V>`](keyed.md), a read-only map whose groups are `EnumerableList` values.
 
@@ -43,6 +44,33 @@ A short example:
     val names = EnumerableList.make("Ada", "Grace", "Alan")
     val byLength: Map<Int, List<String>> = names.groupBy { it.length }
     val grace = names.sole { it.startsWith("G") }
+    ```
+
+A path lookup with `Arr`:
+
+=== "Java"
+
+    ```java
+    import java.util.HashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.Arr;
+
+    Map<String, Object> app = new HashMap<>();
+    app.put("name", "Diwan");
+    Map<String, Object> config = new HashMap<>();
+    config.put("app", app);
+    Object name = Arr.get(config, "app.name", null);       // Diwan
+    Object host = Arr.get(config, "app.host", "localhost"); // localhost
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.Arr
+
+    val config = mapOf("app" to mapOf("name" to "Diwan"))
+    val name = Arr.get(config, "app.name", null)           // Diwan
+    val host = Arr.get(config, "app.host", "localhost")    // localhost
     ```
 
 ## Next steps
