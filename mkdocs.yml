@@ -73,6 +73,7 @@ nav:
       - Home: collections/index.md
       - Getting started: collections/getting-started.md
       - Lists: collections/lists.md
+      - Keyed maps: collections/keyed.md
       - Custom lists: collections/custom-lists.md
       - Reference:
           - Error codes: collections/error-codes.md
@@ -124,6 +125,7 @@ plugins:
             Collections: "المجموعات (Collections)"
             Contracts: "العقود (Contracts)"
             Lists: "القوائم (Lists)"
+            Keyed maps: "الخرائط المفتاحية (Keyed maps)"
             Custom lists: "قوائم مخصّصة"
             Reference: "المرجع"
             Error codes: "رموز الأخطاء"

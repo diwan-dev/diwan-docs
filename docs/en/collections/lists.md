@@ -130,7 +130,7 @@ It also has the `Enumerable` conversions:
     List<String> list = names.toList();                                   // [Ada, Grace, Alan]
     Set<Character> initials = EnumerableList.make('A', 'G', 'A').toSet(); // [A, G]
     Map<Character, String> byInitial = names.toMap(n -> n.charAt(0));     // {A=Alan, G=Grace}
-    Map<Integer, List<String>> byLength = names.groupBy(String::length);
+    EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
     // {3=[Ada], 5=[Grace], 4=[Alan]}
     ```
 
@@ -153,12 +153,13 @@ It also has the `Enumerable` conversions:
 | `toSet()` | A new unmodifiable set, in first-seen order. |
 | `toMap(key)` | A new unmodifiable map from `key(item)` to the item. |
 | `toMap(key, value)` | A new unmodifiable map from `key(item)` to `value(item)`. |
-| `groupBy(key)` | A new unmodifiable map from each key to an unmodifiable list of its items, in list order. |
+| `groupBy(key)` | A new read-only `EnumerableMap` from each key to a read-only `EnumerableList` of its items, in list order. |
 | `count()` | The number of items, the same as `size()`. |
 | `isEmpty()` | `true` when the list has no items. |
 | `findFirst()` | The first item as an `Optional`. |
 
-Each conversion returns a new copy, never a live view, and keeps `null` items. In `toMap`, a later
+`toList`, `toSet` and `toMap` return copies, never live views, and keep `null` items. `groupBy` returns
+a new read-only `EnumerableMap` whose groups are read-only `EnumerableList` copies. In `toMap`, a later
 item with the same key replaces the earlier value, and the key keeps the place where it first
 appeared. Map keys and values may be `null`.
 
@@ -821,6 +822,43 @@ Each window is a copy, so `sliding` uses memory for about the number of windows 
 | `sliding(size, step)` | `STEP_TOO_SMALL` | `sliding step must be at least 1: 0` |
 
 `sliding` checks `size` before `step`. A `null` test in `chunkWhile` throws `NullPointerException`.
+
+## Keyed maps from a list
+
+A list can build a map from its own items. Each method returns a new read-only `EnumerableMap` and
+leaves the list unchanged. The [keyed maps page](keyed.md) describes the map type.
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableMap<String, Integer> flipped = names.flip();             // {Ada=0, Grace=1, Alan=2}
+    EnumerableMap<Integer, String> byLength = names.keyBy(String::length); // {3=Ada, 5=Grace, 4=Alan}
+    EnumerableMap<String, Long> counts = names.countBy();              // {Ada=1, Grace=1, Alan=1}
+    EnumerableMap<Integer, Long> countsByLength = names.countBy(String::length); // {3=1, 5=1, 4=1}
+    EnumerableMap<Integer, String> mapped =
+            names.mapWithKeys(n -> Map.of(n.length(), n));             // {3=Ada, 5=Grace, 4=Alan}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val flipped = names.flip() // {Ada=0, Grace=1, Alan=2}
+    val byLength = names.keyBy { it.length } // {3=Ada, 5=Grace, 4=Alan}
+    val counts = names.countBy() // {Ada=1, Grace=1, Alan=1}
+    val countsByLength = names.countBy { it.length } // {3=1, 5=1, 4=1}
+    val mapped = names.mapWithKeys { n -> mapOf(n.length to n) } // {3=Ada, 5=Grace, 4=Alan}
+    ```
+
+| Method | Result |
+|---|---|
+| `flip()` | A map from each item to its index. A repeated item keeps the later index. See [keyed maps](keyed.md). |
+| `mapWithKeys(function)` | A map of the pairs the function returns for each item. A later equal key replaces the value. See [keyed maps](keyed.md). |
+| `keyBy(function)` | A map from `function(item)` to the item. See [keyed maps](keyed.md). |
+| `groupBy(function)` | A map from `function(item)` to a read-only list of the items with that key. See [keyed maps](keyed.md). |
+| `countBy()` | A map from each distinct item to how many times it appears. See [keyed maps](keyed.md). |
+| `countBy(function)` | A map from `function(item)` to how many items share that key. See [keyed maps](keyed.md). |
 
 ## Aggregates
 

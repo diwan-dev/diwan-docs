@@ -7,7 +7,8 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Rule | Why | Read |
 |---|---|---|
 | Treat every `EnumerableList` as read-only. Copy to a new list to change data. | Every change method throws `UnsupportedOperationException`. | [Lists](../lists.md#read-it) |
-| Expect `toList`, `toSet`, `toMap` and `groupBy` to return unmodifiable copies. | They are new copies, not live views, so a later change to the source does not show in them. | [Lists](../lists.md#read-it) |
+| Expect `toList`, `toSet` and `toMap` to return unmodifiable copies. | They are new copies, not live views, so a later change to the source does not show in them. | [Lists](../lists.md#read-it) |
+| Expect `groupBy` to return an `EnumerableMap` of `EnumerableList` values. | The map and each group are read-only, so a group is not an unmodifiable JDK copy. | [Lists](../lists.md#keyed-maps-from-a-list) |
 | Use `findFirst`, `findLast` and `lastWhere` when no match is a normal result; use `firstOrFail` or `sole` when it is an error. | The first group returns an empty `Optional`; the second throws. | [Lists](../lists.md#find-items) |
 | Catch `ItemNotFoundException` and `MultipleItemsFoundException`. | Both are unchecked, so the compiler does not remind you. `getCount()` says how many items `sole` found. | [Lists](../lists.md#errors) |
 | Pass a non-null test or function. | A `null` one throws `NullPointerException`. | [Lists](../lists.md#find-items) |

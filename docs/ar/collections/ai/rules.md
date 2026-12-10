@@ -7,7 +7,7 @@
 | القاعدة | السبب | اقرأ |
 |---|---|---|
 | عامل كل `EnumerableList` على أنها للقراءة فقط. انسخها إلى قائمة جديدة لتغيير البيانات. | كل دالة تغيير ترمي `UnsupportedOperationException`. | [القوائم](../lists.md#read-it) |
-| توقّع أن تعيد `toList` و`toSet` و`toMap` و`groupBy` نسخًا غير قابلة للتعديل. | هي نسخ جديدة لا عروض حيّة، فلا يظهر فيها تغيير لاحق على المصدر. | [القوائم](../lists.md#read-it) |
+| توقّع أن تعيد `toList` و`toSet` و`toMap` نسخًا غير قابلة للتعديل. يعيد `groupBy` خريطة `EnumerableMap` من قيم `EnumerableList`، لا نسخة JDK غير قابلة للتعديل. | هي نسخ جديدة لا عروض حيّة، فلا يظهر فيها تغيير لاحق على المصدر. | [القوائم](../lists.md#read-it) |
 | استعمل `findFirst` و`findLast` و`lastWhere` حين يكون غياب التطابق نتيجة عادية، و`firstOrFail` أو `sole` حين يكون خطأ. | المجموعة الأولى تعيد `Optional` فارغًا، والثانية ترمي استثناء. | [القوائم](../lists.md#find-items) |
 | التقط `ItemNotFoundException` و`MultipleItemsFoundException`. | كلاهما غير مفحوص (unchecked)، فلا يذكّرك المترجم بهما. وتقول `getCount()` كم عنصرًا وجدت `sole`. | [القوائم](../lists.md#errors) |
 | مرّر اختبارًا أو دالة غير `null`. | تمرير `null` يرمي `NullPointerException`. | [القوائم](../lists.md#find-items) |

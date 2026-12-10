@@ -210,8 +210,16 @@ interface, and a subclass that overrides neither behaves as before.
 
 `newList` builds the result of `sortBy`, `sortUsing`, `unique` (both forms), `duplicates()`,
 `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`, `take`, `skip`,
-`slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil` and `skipWhile`. `partition` calls
-it once for each half.
+`slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile` and `groupBy`.
+`partition` calls it once for each half.
+
+### Groups
+
+`groupBy` calls `newList` once for each group, in key order, and each call receives a fresh list. The
+outer map is a plain map and never calls it.
+
+A `newList` that returns `null` makes `groupBy` throw a `DiwanCollectionsException` with the code
+`NULL_CALLBACK_RESULT`, the member set to `groupBy` and the argument set to `newList`.
 
 `chunk`, `chunkWhile`, `split`, `splitIn` and `sliding` call `newList` once for each inner list.
 The outer list is a plain list and does not call it. An empty result calls it for no inner list.

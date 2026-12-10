@@ -200,7 +200,13 @@
 
 ### أي العمليات تستخدم الدالتين { #which-operations-use-the-hooks }
 
-تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition` و`take` و`skip` و`slice` و`nth` و`forPage` و`takeUntil` و`takeWhile` و`skipUntil` و`skipWhile`. تستدعيها `partition` مرة لكل نصف.
+تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition` و`take` و`skip` و`slice` و`nth` و`forPage` و`takeUntil` و`takeWhile` و`skipUntil` و`skipWhile` و`groupBy`. تستدعيها `partition` مرة لكل نصف.
+
+### المجموعات { #groups }
+
+تستدعي `groupBy` الدالة `newList` مرة لكل مجموعة، بترتيب المفاتيح، وتستلم كل استدعاءة قائمة جديدة. الخريطة الخارجية خريطة عادية ولا تستدعيها.
+
+الدالة `newList` التي تعيد `null` تجعل `groupBy` يرمي `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`، ويُضبط العضو على `groupBy` والوسيط على `newList`.
 
 تستدعي `chunk` و`chunkWhile` و`split` و`splitIn` و`sliding` الدالة `newList` مرة لكل قائمة داخلية. القائمة الخارجية قائمة عادية ولا تستدعيها. النتيجة الفارغة لا تستدعيها لأي قائمة داخلية.
 

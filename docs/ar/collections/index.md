@@ -4,27 +4,33 @@
 
 ## الأنواع { #types }
 
-في الإصدار 0.1.0 خمسة أنواع، كلها في الحزمة `org.aristonis.diwan.collection`:
+الأنواع العامة، كلها في الحزمة `org.aristonis.diwan.collection`:
 
 | النوع | ما هو |
 |---|---|
 | [`EnumerableList<T>`](lists.md) | قائمة `List` للقراءة فقط، وهي `Enumerable` أيضًا، فيها دوال إنشاء (factories) ودوال بحث. |
+| [`EnumerableMap<K, V>`](keyed.md) | خريطة `Map` للقراءة فقط تحفظ ترتيب مصدرها، فيها عمليات مفتاحية. |
 | [`Enumerable<T>`](custom-lists.md#enumerable) | تسلسل للقراءة فقط يتحوّل إلى قائمة أو مجموعة (set) أو خريطة (map). |
 | [`AbstractEnumerableList<T>`](custom-lists.md#abstractenumerablelist) | صنف أساس لقائمة `EnumerableList` خاصة بك للقراءة فقط. |
 | [`ItemNotFoundException`](error-codes.md) | نوع `DiwanCollectionsException`، يُرمى حين لا يجد البحث أي عنصر. |
 | [`MultipleItemsFoundException`](error-codes.md) | نوع `DiwanCollectionsException`، يُرمى حين تجد `sole` أكثر من عنصر. |
+| [`DiwanCollectionsException`](error-codes.md) | أصل الأخطاء التي ترميها الحزمة عن قصد. |
+| [`DiwanCollectionsErrorCode`](error-codes.md) | رموز أخطاء الحزمة. |
+| [`SortDirection`](lists.md) | اتجاه `sortBy` و`sortKeys`: `ASC` أو `DESC`. |
+| [`Partition<T>`](lists.md) | نتيجة `partition`: العناصر التي نجحت والعناصر التي فشلت. |
+
+يُرجع `groupBy` قيمة من نوع [`EnumerableMap<K, V>`](keyed.md)، وهي خريطة للقراءة فقط تكون فيها المجموعات قيمًا من نوع `EnumerableList`.
 
 مثال قصير:
 
 === "Java"
 
     ```java
-    import java.util.List;
-    import java.util.Map;
     import org.aristonis.diwan.collection.EnumerableList;
+    import org.aristonis.diwan.collection.EnumerableMap;
 
     EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
-    Map<Integer, List<String>> byLength = names.groupBy(String::length);
+    EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
     String grace = names.sole(n -> n.startsWith("G"));
     ```
 

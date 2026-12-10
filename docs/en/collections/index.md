@@ -5,27 +5,33 @@ need them. It depends on the JDK and diwan-contracts.
 
 ## Types
 
-Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:
+The public types, all in package `org.aristonis.diwan.collection`:
 
 | Type | What it is |
 |---|---|
 | [`EnumerableList<T>`](lists.md) | A read-only `List` that is also an `Enumerable`, with factories and lookups. |
+| [`EnumerableMap<K, V>`](keyed.md) | A read-only `Map` that keeps the order of its source, with keyed operations. |
 | [`Enumerable<T>`](custom-lists.md#enumerable) | A read-only sequence that converts to a list, set or map. |
 | [`AbstractEnumerableList<T>`](custom-lists.md#abstractenumerablelist) | A base class for your own read-only `EnumerableList`. |
 | [`ItemNotFoundException`](error-codes.md) | A `DiwanCollectionsException` thrown when a lookup finds no item. |
 | [`MultipleItemsFoundException`](error-codes.md) | A `DiwanCollectionsException` thrown when `sole` finds more than one item. |
+| [`DiwanCollectionsException`](error-codes.md) | The root of the errors the package throws on purpose. |
+| [`DiwanCollectionsErrorCode`](error-codes.md) | The error codes of the package. |
+| [`SortDirection`](lists.md) | The direction of `sortBy` and `sortKeys`: `ASC` or `DESC`. |
+| [`Partition<T>`](lists.md) | The result of `partition`: the items that passed and the items that failed. |
+
+`groupBy` returns an [`EnumerableMap<K, V>`](keyed.md), a read-only map whose groups are `EnumerableList` values.
 
 A short example:
 
 === "Java"
 
     ```java
-    import java.util.List;
-    import java.util.Map;
     import org.aristonis.diwan.collection.EnumerableList;
+    import org.aristonis.diwan.collection.EnumerableMap;
 
     EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
-    Map<Integer, List<String>> byLength = names.groupBy(String::length);
+    EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
     String grace = names.sole(n -> n.startsWith("G"));
     ```
 

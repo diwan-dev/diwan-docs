@@ -119,7 +119,7 @@
     List<String> list = names.toList();                                   // [Ada, Grace, Alan]
     Set<Character> initials = EnumerableList.make('A', 'G', 'A').toSet(); // [A, G]
     Map<Character, String> byInitial = names.toMap(n -> n.charAt(0));     // {A=Alan, G=Grace}
-    Map<Integer, List<String>> byLength = names.groupBy(String::length);
+    EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
     // {3=[Ada], 5=[Grace], 4=[Alan]}
     ```
 
@@ -142,12 +142,12 @@
 | `toSet()` | مجموعة جديدة غير قابلة للتعديل بترتيب أول ظهور. |
 | `toMap(key)` | خريطة جديدة غير قابلة للتعديل من `key(item)` إلى العنصر. |
 | `toMap(key, value)` | خريطة جديدة غير قابلة للتعديل من `key(item)` إلى `value(item)`. |
-| `groupBy(key)` | خريطة جديدة غير قابلة للتعديل من كل مفتاح إلى قائمة غير قابلة للتعديل بعناصره، بترتيب القائمة. |
+| `groupBy(key)` | `EnumerableMap` جديدة للقراءة فقط من كل مفتاح إلى `EnumerableList` للقراءة فقط بعناصره، بترتيب القائمة. |
 | `count()` | عدد العناصر، ويساوي `size()`. |
 | `isEmpty()` | `true` حين تخلو القائمة من العناصر. |
 | `findFirst()` | العنصر الأول داخل `Optional`. |
 
-كل تحويل يعيد نسخة جديدة، لا عرضًا حيًّا، ويبقي عناصر `null`. وفي `toMap` يحلّ العنصر اللاحق ذو المفتاح نفسه محلّ القيمة السابقة، ويبقى المفتاح في موضع ظهوره الأول. ويجوز أن تكون مفاتيح الخريطة وقيمها `null`.
+تعيد `toList` و`toSet` و`toMap` نسخًا، لا عروضًا حيّة، وتبقي عناصر `null`. وتعيد `groupBy` `EnumerableMap` جديدة للقراءة فقط، مجموعاتها نسخ `EnumerableList` للقراءة فقط. وفي `toMap` يحلّ العنصر اللاحق ذو المفتاح نفسه محلّ القيمة السابقة، ويبقى المفتاح في موضع ظهوره الأول. ويجوز أن تكون مفاتيح الخريطة وقيمها `null`.
 
 ## ابحث عن عناصر { #find-items }
 
@@ -748,6 +748,42 @@
 | `sliding(size, step)` | `STEP_TOO_SMALL` | `sliding step must be at least 1: 0` |
 
 تفحص `sliding` قيمة `size` قبل `step`. واختبار `null` في `chunkWhile` يرمي `NullPointerException`.
+
+## خرائط مفتاحية من قائمة { #keyed-maps-from-a-list }
+
+تبني القائمة خريطة من عناصرها. وتعيد كل دالة `EnumerableMap` جديدة للقراءة فقط وتترك القائمة دون تغيير. وتصف [صفحة الخرائط المفتاحية](keyed.md) نوع الخريطة.
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+
+    EnumerableMap<String, Integer> flipped = names.flip();             // {Ada=0, Grace=1, Alan=2}
+    EnumerableMap<Integer, String> byLength = names.keyBy(String::length); // {3=Ada, 5=Grace, 4=Alan}
+    EnumerableMap<String, Long> counts = names.countBy();              // {Ada=1, Grace=1, Alan=1}
+    EnumerableMap<Integer, Long> countsByLength = names.countBy(String::length); // {3=1, 5=1, 4=1}
+    EnumerableMap<Integer, String> mapped =
+            names.mapWithKeys(n -> Map.of(n.length(), n));             // {3=Ada, 5=Grace, 4=Alan}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val flipped = names.flip() // {Ada=0, Grace=1, Alan=2}
+    val byLength = names.keyBy { it.length } // {3=Ada, 5=Grace, 4=Alan}
+    val counts = names.countBy() // {Ada=1, Grace=1, Alan=1}
+    val countsByLength = names.countBy { it.length } // {3=1, 5=1, 4=1}
+    val mapped = names.mapWithKeys { n -> mapOf(n.length to n) } // {3=Ada, 5=Grace, 4=Alan}
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `flip()` | خريطة من كل عنصر إلى فهرسه. والعنصر المكرّر يحتفظ بالفهرس اللاحق. انظر [الخرائط المفتاحية](keyed.md). |
+| `mapWithKeys(function)` | خريطة من الأزواج التي تعيدها الدالة لكل عنصر. والمفتاح المساوي اللاحق يحلّ محلّ القيمة. انظر [الخرائط المفتاحية](keyed.md). |
+| `keyBy(function)` | خريطة من `function(item)` إلى العنصر. انظر [الخرائط المفتاحية](keyed.md). |
+| `groupBy(function)` | خريطة من `function(item)` إلى قائمة للقراءة فقط بالعناصر ذات هذا المفتاح. انظر [الخرائط المفتاحية](keyed.md). |
+| `countBy()` | خريطة من كل عنصر مميّز إلى عدد مرات ظهوره. انظر [الخرائط المفتاحية](keyed.md). |
+| `countBy(function)` | خريطة من `function(item)` إلى عدد العناصر التي تشترك في هذا المفتاح. انظر [الخرائط المفتاحية](keyed.md). |
 
 ## التجميعات { #aggregates }
 
