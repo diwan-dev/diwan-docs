@@ -871,7 +871,7 @@ database.connections.main.timezone=Asia/Dubai
 تنطبق المنطقة على الطوابع (`created_at` و`updated_at`) و`deleted_at` في الحذف الناعم وعلى casts `datetime` و`datetime:<format>` (تخزّن أوقات الجدار في المنطقة) وcast `date` (التاريخ في المنطقة) و`getInstant` وفحوص التغيّر (dirty checks) والتحميل المسبق بمفاتيح التاريخ والوقت. ولا تنطبق على:
 
 - `toMap()` و`toJson()`، وهما يبقيان ISO-8601 UTC مع `Z`، بما فيها مخرجات `datetime:<format>`؛
-- الـ query builder واللحظات التي تربطها الـ drivers؛
+- الـ query builder العادي (`toBase()`) واللحظات التي تربطها الـ drivers؛
 - النماذج التي تستعمل `TimestampFormat.INSTANT`.
 
 لعرض لحظة مسلسلة في المنطقة حوّلها في كودك:
@@ -889,22 +889,98 @@ database.connections.main.timezone=Asia/Dubai
 
 ### جمل where { #time-zone-where }
 
-اللحظة في `where(...)` لا تُحوَّل. في منطقة غير UTC مرّر الصيغة المخزَّنة من `fromDateTime(instant)` على نموذج من ذلك الإدخال (`newModel()` مرتبط بالاتصال، أما `new Booking()` المجرد فلا ويستعمل UTC)، أو `LocalDateTime` في المنطقة:
+اللحظة التي تربطها في `where` على استعلام النموذج، مقابل عمود تاريخ في النموذج، تُحوَّل إلى الصيغة المخزَّنة للعمود في منطقة النموذج. وهذا يصح على كل driver. أعمدة التاريخ في النموذج هي الطوابع (`created_at` و`updated_at`) و`deleted_at` والأعمدة التي لها cast من `datetime` أو `timestamp` أو `date` أو `instant`.
 
 === "Java"
     ```java
-    ModelQuery<Booking> bookings = Booking.query.on(manager.query());
-    Object from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"));
-    List<Booking> recent = bookings.where("created_at", ">=", from).get();
+    Instant from = Instant.parse("2026-12-09T00:00:00Z");
+    Instant to = Instant.parse("2026-12-10T00:00:00Z");
+
+    List<Booking> recent = Booking.query.on(manager.query())
+            .where("created_at", ">=", from)
+            .get();
+
+    List<Booking> day = Booking.query.on(manager.query())
+            .whereBetween("created_at", from, to)
+            .get();
     ```
 === "Kotlin"
     ```kotlin
-    val bookings: ModelQuery<Booking> = Booking.query.on(manager.query())
-    val from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"))
-    val recent = bookings.where("created_at", ">=", from).get()
+    val from = Instant.parse("2026-12-09T00:00:00Z")
+    val to = Instant.parse("2026-12-10T00:00:00Z")
+
+    val recent = Booking.query.on(manager.query())
+        .where("created_at", ">=", from)
+        .get()
+
+    val day = Booking.query.on(manager.query())
+        .whereBetween("created_at", from, to)
+        .get()
     ```
 
-على PostgreSQL يضبط الخيار `timezone` نفسه منطقة الجلسة، فيحوّل الخادم اللحظة بنفسه. وعلى SQLite لا شيء يحوّلها. ودالة النموذج `timeZone()` تغيّر طريقة قراءة هذا النموذج وكتابته فقط؛ فهي لا تغيّر منطقة الجلسة، فتبقى القيم الافتراضية في قاعدة البيانات مثل `CURRENT_TIMESTAMP` على ذلك الاتصال بمنطقة الاتصال.
+مع `Asia/Dubai` يقارن الاستعلام الأول مع `2026-12-09 04:00:00`.
+
+أنواع القيم المقبولة:
+
+- `Instant` و`OffsetDateTime` و`ZonedDateTime`.
+- `LocalDateTime`، ويُقرأ في منطقة النموذج كما يفعل `save()`. الوقت داخل فجوة التوقيت الصيفي يُدفع إلى الأمام. والوقت داخل التداخل يأخذ الإزاحة الأسبق.
+- `LocalDate` على عمود datetime هو بداية ذلك اليوم في المنطقة.
+- `Long` أو `Integer` على cast من `timestamp` هو ثوانٍ منذ epoch.
+- `String` يُرسل كما كُتب، فيبقى `fromDateTime(...)` يعمل لكنه اختياري.
+- أي رقم آخر على عمود تاريخ نصي يرمي `DATE_VALUE_NOT_STORABLE`.
+
+يشمل التحويل `where` و`orWhere` و`whereNot` و`orWhereNot` و`where(Map)` وعائلة `whereIn` وعائلة `whereBetween` و`whereRowValues` و`whereDate` و`whereTime` و`whereDay` و`whereMonth` و`whereYear`. ويشمل أيضًا `firstWhere` و`firstOrCreate` وبقية دوال البحث، والـ scopes، و`whereHas` و`whereRelation` (وهذان يستعملان منطقة النموذج المرتبط).
+
+#### الدقة { #time-zone-where-precision }
+
+قد تكون الصيغة المخزَّنة أخشن من القيمة. النمط الافتراضي يخزّن ثواني كاملة، فلا يمكن تخزين `10:00:00.700` بدقة. القيمة الدقيقة تحتفظ بمعاملها. وإلا:
+
+| المعامل | يصبح |
+|---|---|
+| `>=`, `>` | `>` المخزَّن |
+| `<`, `<=` | `<=` المخزَّن |
+| `between` | `>` الحد الأدنى و`<=` الحد الأعلى |
+| `=`, `<>`, `in`, `not in` | يرمي `DATE_VALUE_NOT_STORABLE` |
+
+مثال: صف مخزَّن `10:00:00` والقيمة `10:00:00.700`: يصبح `created_at >= value` هو `created_at > '10:00:00'`، فلا يُرجَع الصف، وهذا صحيح لأنه أسبق من القيمة. ويصبح `created_at <= value` هو `created_at <= '10:00:00'` فيُرجِعه.
+
+دوال البحث مع الإنشاء (`firstOrCreate` و`updateOrCreate` و`firstOrNew` و`createOrFirst`) تبحث عن القيمة كما ستُخزَّن، فتجد الصف الذي تنشئه.
+
+تحتاج النطاقات إلى نمط تاريخ يُرتَّب كنص. يحوي الحقول من السنة نزولًا إلى الكسر، ويجوز فيه نصوص حرفية بين علامات اقتباس والفواصل `-` و`:` و`.` والمسافة و`/`. مع أي نمط آخر يرمي النطاق، ويبقى التساوي يعمل.
+
+يحسن أن تعرف:
+
+- `LocalDate` على عمود datetime تعني منتصف الليل في منطقة النموذج، فيطابق `=` منتصف الليل فقط. استعمل `whereDate` ليوم كامل.
+- على عمود بصيغة `INSTANT` يُرسَل الرقم كما كُتب (ميكروثواني منذ الحقبة)، ولا يُحوَّل.
+- على cast من نوع `timestamp` يكون `Long` أو `Integer` ثواني منذ الحقبة. القيمة بالمللي ثانية تقع في مستقبل بعيد.
+- `String` تُرسَل كما كُتبت وتُقارَن كنص. مرّر الصيغة المخزَّنة (`fromDateTime`) أو قيمة `java.time`.
+- `firstOrCreate` و`updateOrCreate` و`firstOrNew` و`createOrFirst` تطابق أي صف في نفس وحدة التخزين (ثانية كاملة مع النمط الافتراضي).
+- `whereRowValues`: القيمة الأدق من الصيغة المخزَّنة ترمي مع أي معامل، ولا تُعاد كتابتها.
+
+#### ما يبقى كما كُتب { #time-zone-where-unchanged }
+
+هذه لا تُحوَّل:
+
+- closures المتداخلة `where(q -> ...)`؛
+- `toBase()` و`whereRaw`؛
+- `rawUpdate` على علاقة، لأنه يستعمل الاستعلام الأساسي؛
+- عمود من جدول آخر (مضموم)؛
+- اسم عمود بحالة أحرف مختلفة، أو مع مسار JSON.
+
+يُحوَّل اسم العمود إذا كان اسم الخاصية المجرد أو مسبوقًا باسم جدول النموذج نفسه (أو الاسم المستعار في استعلام له اسم مستعار). أما المؤهِّلات الأخرى فتبقى كما كُتبت.
+
+!!! note "تداخل التوقيت الصيفي"
+    عند رجوع الساعات لا تُرتَّب الساعة المتكررة في نص الجدار. قد يفوّت النطاق الذي يعبرها صفوفًا أو يكررها. لمثل هذا الجدول فضّل UTC أو إزاحة ثابتة أو صيغة `INSTANT`.
+
+على PostgreSQL `timestamptz` (صيغة `INSTANT`) تأخذ `whereDate` التاريخ في منطقة جلسة الخادم.
+
+نمط cast من `datetime:<format>` يشكّل المخرجات فقط. التخزين و`where` يستعملان `dateFormat` للنموذج.
+
+دالة النموذج `timeZone()` تغيّر طريقة قراءة هذا النموذج وكتابته فقط؛ فهي لا تغيّر منطقة الجلسة، فتبقى القيم الافتراضية في قاعدة البيانات مثل `CURRENT_TIMESTAMP` على ذلك الاتصال بمنطقة الاتصال.
+
+#### الكتابات الجماعية { #time-zone-where-bulk }
+
+`update(Map)` والأعمدة الإضافية في `increment` و`decrement` وصفوف `upsert` تحوّل اللحظات على أعمدة التاريخ في النموذج كما يفعل `save()`، مقطوعةً إلى الصيغة المخزَّنة. القيم التي يملؤها Diwan بنفسه (`updated_at` و`deleted_at`) لا تتغير. و`setAttribute` على `created_at` أو `updated_at` بلا cast صار يخزّن الصيغة المخزَّنة أيضًا.
 
 ### تغيير المنطقة { #time-zone-change }
 

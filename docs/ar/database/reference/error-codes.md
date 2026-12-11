@@ -278,6 +278,7 @@
 | `diwan.database.ROW_VALUE_OUT_OF_RANGE` | `DATA` | `column`, `expectedType` | — | يرميها `DiwanDatabaseException`. قيمة صف لا تتسع في النوع الذي تُقرأ به، مثل رقم يتجاوز نطاق long. | اقرأ العمود بنوع أوسع، مثل BigDecimal. |
 | `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّرت قراءة ملف إعداد أو stream أو مورد. سببها فشل الإدخال/الإخراج. | تحقق من المسار وأذونات الملف. |
 | `diwan.database.DATABASE_FILE_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّر إنشاء ملف قاعدة بيانات SQLite أو حذفه. سببها فشل الإدخال/الإخراج. | تحقق من المجلد وأذوناته. |
+| `diwan.database.DATE_VALUE_NOT_STORABLE` | `USAGE` | `model`, `column` | — | يرميها `DiwanDatabaseException`. قيمة مربوطة بعمود تاريخ في نموذج لا يمكن وضعها في الشكل الذي يخزّنه العمود. إما أنها أدق من الشكل المخزّن وتُقارن بـ `=` أو `<>` أو `in` أو `not in`، أو يستخدم النطاق نمط تاريخ لا يُرتّب كنص، أو أن العمود لا يخزّن الأرقام. | اربط قيمة يستطيع العمود تخزينها، مثل قيمة مقصوصة إلى الدقة المخزّنة، أو استخدم شكل تخزين يناسب المقارنة. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | يصل كـ `QueryException` أو `DriverException`. فشل من المشغّل لم يستطع Diwan ربطه برمز. يحمل `causeType` اسم صنف السبب. | بلّغ عنه ليحصل على رمزه الخاص.
 
 ## رموز المشغّل { #driver-codes }

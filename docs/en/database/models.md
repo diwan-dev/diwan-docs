@@ -980,7 +980,7 @@ The zone applies to timestamps (`created_at`, `updated_at`), the soft delete `de
 dirty checks and eager loading by date-time keys. It does not apply to:
 
 - `toMap()` and `toJson()`, which stay UTC ISO-8601 with `Z`, including the `datetime:<format>` output;
-- the query builder and the moments that drivers bind;
+- the plain query builder (`toBase()`) and the moments that drivers bind;
 - models that use `TimestampFormat.INSTANT`.
 
 To show a serialized moment in the zone, convert it in your code:
@@ -998,27 +998,126 @@ To show a serialized moment in the zone, convert it in your code:
 
 ### Where clauses
 
-A moment in `where(...)` is not converted. On a zone other than UTC, pass the stored form from
-`fromDateTime(instant)` on a model of that entry (`newModel()` is bound to the connection, a bare
-`new Booking()` is not and uses UTC), or a `LocalDateTime` in the zone:
+A moment you bind in a `where` on the model query, against a model date column, is converted to
+the column's stored form in the model's time zone. This holds on every driver. Model date columns
+are the timestamps (`created_at`, `updated_at`), `deleted_at`, and columns with a `datetime`,
+`timestamp`, `date` or `instant` cast.
 
 === "Java"
     ```java
-    ModelQuery<Booking> bookings = Booking.query.on(manager.query());
-    Object from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"));
-    List<Booking> recent = bookings.where("created_at", ">=", from).get();
+    Instant from = Instant.parse("2026-12-09T00:00:00Z");
+    Instant to = Instant.parse("2026-12-10T00:00:00Z");
+
+    List<Booking> recent = Booking.query.on(manager.query())
+            .where("created_at", ">=", from)
+            .get();
+
+    List<Booking> day = Booking.query.on(manager.query())
+            .whereBetween("created_at", from, to)
+            .get();
     ```
 === "Kotlin"
     ```kotlin
-    val bookings: ModelQuery<Booking> = Booking.query.on(manager.query())
-    val from = bookings.newModel().fromDateTime(Instant.parse("2026-12-09T00:00:00Z"))
-    val recent = bookings.where("created_at", ">=", from).get()
+    val from = Instant.parse("2026-12-09T00:00:00Z")
+    val to = Instant.parse("2026-12-10T00:00:00Z")
+
+    val recent = Booking.query.on(manager.query())
+        .where("created_at", ">=", from)
+        .get()
+
+    val day = Booking.query.on(manager.query())
+        .whereBetween("created_at", from, to)
+        .get()
     ```
 
-On PostgreSQL the same `timezone` option sets the session zone, so the server converts a moment
-itself. On SQLite nothing converts it. A model's `timeZone()` hook changes only how that model reads
-and writes; it does not change the session zone, so database defaults such as `CURRENT_TIMESTAMP` on
-that connection still use the connection's zone.
+With `Asia/Dubai`, the first query compares against `2026-12-09 04:00:00`.
+
+These value types are accepted:
+
+- `Instant`, `OffsetDateTime` and `ZonedDateTime`.
+- `LocalDateTime`, read in the model's zone like `save()` does. A time in a DST gap moves
+  forward. A time in an overlap takes the earlier offset.
+- `LocalDate` on a datetime column is the start of that day in the zone.
+- A `Long` or `Integer` on a `timestamp` cast is epoch seconds.
+- A `String` is sent as written, so `fromDateTime(...)` still works but is optional.
+- Any other number on a text date column throws `DATE_VALUE_NOT_STORABLE`.
+
+The conversion covers `where`, `orWhere`, `whereNot`, `orWhereNot`, `where(Map)`, the `whereIn`
+family, the `whereBetween` family, `whereRowValues`, and `whereDate`, `whereTime`, `whereDay`,
+`whereMonth` and `whereYear`. It also covers `firstWhere`, `firstOrCreate` and the other lookup
+methods, scopes, and `whereHas` and `whereRelation` (these use the related model's zone).
+
+#### Precision
+
+The stored form can be coarser than the value. The default pattern stores whole seconds, so
+`10:00:00.700` cannot be stored exactly. A value that is exact keeps its operator. Otherwise:
+
+| Operator | Becomes |
+|---|---|
+| `>=`, `>` | `>` stored |
+| `<`, `<=` | `<=` stored |
+| `between` | `>` low and `<=` high |
+| `=`, `<>`, `in`, `not in` | throws `DATE_VALUE_NOT_STORABLE` |
+
+For example, a row stored as `10:00:00` and the value `10:00:00.700`: `created_at >= value`
+becomes `created_at > '10:00:00'`, so the row is not returned, which is right because it is
+earlier than the value. `created_at <= value` becomes `created_at <= '10:00:00'` and returns it.
+
+The lookup creators (`firstOrCreate`, `updateOrCreate`, `firstOrNew`, `createOrFirst`) look up the
+value as it would be stored, so they find the row they create.
+
+Ranges need a date pattern that sorts as text. It holds the fields from year down to fraction, and
+may use quoted literals and the separators `-`, `:`, `.`, space and `/`. With any other pattern a
+range throws, and equality still works.
+
+Good to know:
+
+- A `LocalDate` on a datetime column means midnight in the model zone, so `=` matches only
+  midnight. Use `whereDate` for a whole day.
+- On an `INSTANT` form column a number is sent as written (microseconds since the epoch), not
+  converted.
+- On a `timestamp` cast a `Long` or `Integer` is epoch seconds. A value in milliseconds lands far
+  in the future.
+- A `String` is sent as written and compared as text. Pass the stored form (`fromDateTime`) or a
+  `java.time` value.
+- `firstOrCreate`, `updateOrCreate`, `firstOrNew` and `createOrFirst` match any row in the same
+  stored unit (a whole second with the default pattern).
+- `whereRowValues`: a value finer than the stored form throws for any operator. It is not
+  rewritten.
+
+#### What stays as written
+
+These are not converted:
+
+- nested `where(q -> ...)` closures;
+- `toBase()` and `whereRaw`;
+- a relation's `rawUpdate`, which uses the base query;
+- a column of another (joined) table;
+- a column name in another case, or with a JSON path.
+
+A column name is converted when it is the bare attribute name or is qualified with the model's own
+table (or the alias on an aliased query). Other qualifiers stay as written.
+
+!!! note "Daylight saving overlap"
+    When the clocks go back, the repeated hour is not ordered in wall text. A range across it can
+    miss or repeat rows. For such a table, prefer UTC, a fixed offset, or the `INSTANT` form.
+
+On PostgreSQL `timestamptz` (the `INSTANT` form), `whereDate` takes the date in the server's session
+zone.
+
+A `datetime:<format>` cast pattern only shapes output. Storage and `where` use the model's
+`dateFormat`.
+
+A model's `timeZone()` hook changes only how that model reads and writes. It does not change the
+session zone, so database defaults such as `CURRENT_TIMESTAMP` on that connection still use the
+connection's zone.
+
+#### Bulk writes
+
+`update(Map)`, the extra columns of `increment` and `decrement`, and `upsert` rows convert moments
+on model date columns like `save()` does, floored to the stored form. Values Diwan fills itself
+(`updated_at`, `deleted_at`) are unchanged. `setAttribute` on `created_at` or `updated_at` without a
+cast now stores the stored form too.
 
 ### Changing the zone
 
