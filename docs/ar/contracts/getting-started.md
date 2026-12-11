@@ -51,6 +51,17 @@ module com.example.app {
 - ‏Android 9 (API 28) أو أحدث.
 - يستطيع كود Kotlin أن يطبّق كل عقد ويستدعيه.
 
+## الإعدادات (Config) { #config }
+
+تضم الحزمة `org.aristonis.diwan.contracts.config` الواجهتين `ConfigSource` و`ConfigRepository`. يستعملهما كودك حين يقرأ الإعدادات أو يطبّق مصدرًا. انظر [الإعدادات (Config)](config.md).
+
+مجموعة الاختبار ملف مستقل هو `org.aristonis:diwan-contracts-testing`، وحزمتها `org.aristonis.diwan.contracts.testing`. أضفه إلى مسار الاختبار في مشروعك:
+
+```kotlin
+testImplementation("org.aristonis:diwan-contracts-testing:<version>")
+```
+
 ## الخطوات التالية { #next-steps }
 
 - [Arrayable](arrayable.md): حوّل كائناتك إلى بيانات مفاتيح وقيم بسيطة.
+- [الإعدادات (Config)](config.md): اقرأ قيم الإعدادات وطبّق مصدرًا.

@@ -6,7 +6,7 @@ A skill is a folder with one `SKILL.md`. Its frontmatter has a `name` and a `des
 
 | Skill | Triggers when |
 |---|---|
-| `diwan-contracts-usage` | You add Diwan Contracts, implement `Arrayable` on a class, read an `Arrayable` and convert nested values, catch `DiwanException`, read error codes, or define a package's error codes. |
+| `diwan-contracts-usage` | You add Diwan Contracts, implement `Arrayable` on a class, read an `Arrayable` and convert nested values, read configuration through `ConfigSource` or `ConfigRepository` with typed reads (`getInt`, `getEnum`, `getDuration`, `getStringList`), implement a config source or repository, run the config test kit (`ConfigSourceContract`, `ConfigRepositoryContract`, from `diwan-contracts-testing`), catch `DiwanException`, read error codes, or define a package's error codes. |
 | `diwan-contracts-report-issue` | A Diwan Contracts type behaves differently from the docs, or you ask to report a bug. |
 
 Every skill has the same parts: task steps, the real API, a minimal example and a list of pitfalls.

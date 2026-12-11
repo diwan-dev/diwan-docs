@@ -1,0 +1,454 @@
+# Config
+
+‏تصف عقود الإعدادات (config) المكان الذي تقرأ منه مكتبة Diwan إعداداتها. تعطي طريقة واحدة لطلب قيمة بمفتاح تفصل أجزاءه نقطة، وتعيدها بنوع محدد، دون أن تعرف هل الإعدادات من ملف أو من البيئة أو من map في الذاكرة.
+
+‏تقع في الحزمة `org.aristonis.diwan.contracts.config`.
+
+## الأنواع { #the-types }
+
+| النوع | ما هو |
+|---|---|
+| `ConfigSource` | مصدر قيم للقراءة فقط. يكتب المطبّق دالتين، `get` و`keys`، وتُبنى عليهما كل القراءات المحددة النوع. |
+| `ConfigRepository` | `ConfigSource` يمكن تغييره أثناء التشغيل بينما تقرأ منه خيوط أخرى. يضيف `has` و`set` و`setAll` و`prepend` و`push` و`toMap`. |
+| `ConfigKeys` | فحوص ثابتة (static) للمفاتيح والبادئات وفهارس القوائم. يستدعيها المطبّقون أولًا. |
+| `ConfigException` | خطأ منطقة الإعدادات. يحمل `DiwanContractsErrorCode` ولا يُبنى إلا عبر دوال المصنع الثابتة. |
+
+## المفاتيح { #keys }
+
+‏يبدو المفتاح هكذا: `database.connections.main.host`. تسري هذه القواعد على كل مصدر:
+
+- النقطة هي الفاصل الوحيد. الجزء (segment) لا يحوي نقطة أبدًا.
+- المفتاح الذي فيه نقاط يُمشى دائمًا جزءًا جزءًا. لا يُعامل أبدًا كمفتاح مسطّح يصادف أن فيه نقاطًا.
+- المفتاح الفارغ، أو الذي فيه جزء فارغ (`a..b` و`.a` و`a.`)، يُرفض بـ `CONFIG_KEY_MALFORMED`.
+- `keys(prefix)` تعيد الأسماء التي تقع مستوى واحدًا تحت البادئة. البادئة الفارغة تعيد المستوى الأعلى. الأسماء بترتيب `String` الطبيعي الذي يقارن وحدات UTF-16، فيأتي `"10"` قبل `"2"`.
+- المفتاح أو البادئة `null` يفشل فورًا بـ `NullPointerException`.
+
+‏للمفاتيح `a.b.x` و`a.b.y.z` و`a.c`: البادئة `a` تعطي `b` و`c`، والبادئة `a.b` تعطي `x` و`y`.
+
+‏يجوز لمصدر للقراءة فقط أن يحمل قيمة ومفاتيح تحتها معًا، مثل `a` و`a.b`: `get("a")` تعيد القيمة و`keys("a")` تعيد `b`. المستودع وحده يرفض هذا الشكل. `require` على مفتاح له أبناء فقط ولا قيمة له تفشل بـ `CONFIG_KEY_MISSING`.
+
+## اقرأ قيمًا محددة النوع { #read-typed-values }
+
+‏`get(key)` تعيد النص المخزَّن على شكل `Optional<String>`. المفتاح المفقود يعطي نتيجة فارغة. النص الفارغ قيمة، فيُعاد `Optional.of("")`. نص المفتاح الذي له أبناء فارغ.
+
+‏الدوال المسماة تحوّل النص إلى قيمة محددة النوع. كل واحدة تعيد `Optional`، فارغًا إذا لم يكن للمفتاح قيمة. `require(key)` تعيد النص وترمي خطأ إذا لم يوجد. استعمل الدوال المسماة أولًا. من Kotlin استدعِ `getInt("x")`، لا `get("x", Int::class.java)`.
+
+=== "Java"
+    ```java
+    import java.time.Duration;
+    import java.util.List;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    enum LogLevel { DEBUG, INFO, WARN }
+
+    static void read(ConfigSource config) {
+        String host = config.require("database.host");
+        int port = config.getInt("database.port").orElse(5432);
+        long maxRows = config.getLong("database.maxRows").orElse(1000L);
+        double ratio = config.getDouble("pool.ratio").orElse(0.5);
+        boolean isEnabled = config.getBoolean("cache.enabled").orElse(false);
+        Duration timeout = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5));
+        LogLevel level = config.getEnum("log.level", LogLevel.class).orElse(LogLevel.INFO);
+        List<String> servers = config.getStringList("cache.servers");
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.time.Duration
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    enum class LogLevel { DEBUG, INFO, WARN }
+
+    fun read(config: ConfigSource) {
+        val host: String = config.require("database.host")
+        val port: Int = config.getInt("database.port").orElse(5432)
+        val maxRows: Long = config.getLong("database.maxRows").orElse(1000L)
+        val ratio: Double = config.getDouble("pool.ratio").orElse(0.5)
+        val isEnabled: Boolean = config.getBoolean("cache.enabled").orElse(false)
+        val timeout: Duration = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5))
+        val level: LogLevel = config.getEnum("log.level", LogLevel::class.java).orElse(LogLevel.INFO)
+        val servers: List<String> = config.getStringList("cache.servers")
+    }
+    ```
+
+
+‏الصيغة العامة `get(key, type)` تقبل الأصناف نفسها التي تقبلها الدوال المسماة: `String` و`int` و`long` و`double` و`boolean` (كل منها أيضًا بصنفه المغلَّف)، و`Duration` وأي نوع enum. الصنف الخارج عن هذه المجموعة، مثل `List`، يفشل بـ `CONFIG_UNSUPPORTED_TYPE` قبل قراءة المفتاح.
+
+### قاعدة كل نوع { #the-rule-for-each-type }
+
+‏يجب أن يطابق النص القاعدة تمامًا. أي شيء آخر يفشل بـ `CONFIG_VALUE_INVALID`. لا تُقطع القيمة ولا تُقرَّب ولا تُخمَّن.
+
+| القراءة | النص المقبول | المرفوض |
+|---|---|---|
+| `getString` | أي نص، بما فيه النص الفارغ. | لا شيء. |
+| `getInt` | علامة ناقص اختيارية وأرقام ASCII، ضمن مدى `int`. `007` تُقرأ `7`. | علامة زائد، مسافات، أرقام كتابات أخرى، hex، لاحقة نوع، فاصلة عشرية، قيمة خارج المدى. |
+| `getLong` | القواعد نفسها، ضمن مدى `long`. | القائمة نفسها. |
+| `getDouble` | علامة ناقص اختيارية، أرقام ASCII، كسر اختياري، أُس اختياري. | علامة زائد، مسافات، hex، لاحقة نوع، `NaN`، `Infinity`، قيمة تفيض إلى ما لا نهاية، قيمة غير صفرية تنخفض إلى صفر. |
+| `getBoolean` | `true` أو `false` بأي حالة أحرف ASCII. | `yes` و`1` و`on` وكل كلمة أخرى. |
+| `getEnum` | اسم ثابت، يُقارن دون النظر إلى حالة أحرف ASCII. | نص لا يسمّي أي ثابت. enum فيه ثابتان يختلف اسماهما بحالة الأحرف فقط يفشل بـ `CONFIG_ENUM_AMBIGUOUS`. |
+| `getDuration` | مدة ISO-8601 بأحرف كبيرة ودون علامة، مثل `PT5S` أو `P1DT2H`. | `5s`، الأحرف الصغيرة، كسر بفاصلة، مدة سالبة. |
+
+‏قد تتسع الصيغ المقبولة في إصدار لاحق. الصيغة المرفوضة اليوم قد تُقبل لاحقًا، ولا يحدث العكس.
+
+### الأعداد العشرية الدقيقة { #exact-decimals }
+
+‏`getDouble` تعيد `double` ثنائيًا لا يستطيع حمل كل عدد عشري بدقة. للمال أو لأي عدد عشري دقيق آخر، اقرأ الـ `String` بـ `getString` أو `require` وحوّله بنفسك. لا يقرأ Diwan الأعداد العشرية كقيمة محددة النوع.
+
+=== "Java"
+    ```java
+    import java.math.BigDecimal;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    static BigDecimal readPrice(ConfigSource config) {
+        return new BigDecimal(config.require("shop.price"));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.math.BigDecimal
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    fun readPrice(config: ConfigSource): BigDecimal {
+        return BigDecimal(config.require("shop.price"))
+    }
+    ```
+
+
+### القوائم { #lists }
+
+‏تُخزَّن القائمة على شكل أبناء بفهارس: `servers.0` و`servers.1` حتى `servers.n-1`، دون فجوة وبكل فهرس بصيغته القياسية. `getStringList("servers")` تعيد نصوص العناصر بترتيب الفهرس العددي، فيأتي `servers.10` بعد `servers.2`. النتيجة ليست `null` أبدًا وغير قابلة للتعديل.
+
+- نص كل ابن عنصر واحد. لا يُقسَّم على الفواصل أبدًا، فـ `a,b` عنصر واحد.
+- المفتاح الذي ليس له قيمة ولا أبناء يعطي قائمة فارغة.
+- المفتاح الذي يحمل قيمة واحدة ليس قائمة. يفشل بـ `CONFIG_NOT_A_LIST`، وكذلك الفجوة، والفهرس ذو الصفر في أوله مثل `01`، والفهرس السالب، والابن الذي ليس فهرسًا، والابن الذي لا نص له.
+
+## الأخطاء { #errors }
+
+‏`ConfigException` يمتد من `DiwanException`، فيحمل الرمز والنوع والسياق الموصوفة في [الأخطاء](errors.md). رموزه من `DiwanContractsErrorCode`، ومساحة الاسم `diwan.contracts`.
+
+| الرمز | النوع | متى |
+|---|---|---|
+| `CONFIG_KEY_MISSING` | `CONFIG` | لم تجد `require` قيمة. |
+| `CONFIG_VALUE_INVALID` | `CONFIG` | النص المخزَّن لا يناسب النوع المطلوب. |
+| `CONFIG_NOT_A_LIST` | `CONFIG` | المفتاح لا يحمل قائمة سليمة الشكل. |
+| `CONFIG_SET_CONFLICT` | `CONFIG` | كتابة تضع مفتاحًا تحت قيمة واحدة، أو فوق مفتاح له أبناء. |
+| `CONFIG_UNSUPPORTED_TYPE` | `USAGE` | الصنف المطلوب غير مدعوم. |
+| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | كتابة أعطت قيمة خارج الصيغ المقبولة. |
+| `CONFIG_KEY_MALFORMED` | `USAGE` | المفتاح أو البادئة فارغ أو فيه جزء فارغ. |
+| `CONFIG_KEYS_CLASH` | `USAGE` | مفتاحان في map واحدة لـ `setAll` يقعان على مسار واحد، مثل `a` و`a.b`. |
+| `CONFIG_ENUM_AMBIGUOUS` | `USAGE` | نوع enum فيه ثابتان يختلف اسماهما بحالة الأحرف فقط. |
+
+‏خطأ `CONFIG` يعني أن الإعدادات خاطئة، فأصلح الإعدادات. خطأ `USAGE` يعني أن الكود المستدعي خاطئ، فأصلح الكود.
+
+‏الأخطاء خالية من القيم. الرسالة والسياق يسمّيان المفتاح والنوع، ولا يذكران النص المخزَّن أبدًا، لأن النص قد يكون كلمة مرور أو رمزًا. ولا يُرفق بالخطأ سبب (cause)، لأن نص فشل التحليل يقتبس مدخله.
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.config.ConfigException;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    static int readPort(ConfigSource config) {
+        try {
+            return config.getInt("database.port").orElse(5432);
+        } catch (ConfigException e) {
+            String code = e.errorCode().caseName();
+            Object key = e.context().get("key");
+            throw new IllegalStateException("Bad setting " + key + " (" + code + ")");
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigException
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    fun readPort(config: ConfigSource): Int {
+        try {
+            return config.getInt("database.port").orElse(5432)
+        } catch (e: ConfigException) {
+            val code = e.errorCode().caseName()
+            val key = e.context()["key"]
+            throw IllegalStateException("Bad setting $key ($code)")
+        }
+    }
+    ```
+
+
+## المستودع { #the-repository }
+
+‏`ConfigRepository` هو كل قراءات `ConfigSource` مع هذه الدوال:
+
+| الدالة | ما تفعله |
+|---|---|
+| `has(key)` | تخبر هل يوجد شيء مخزَّن تحت المفتاح: قيمة، أو `null` مخزَّنة، أو قائمة، أو أبناء. بعد `set("a.b", 1)` تكون `has("a")` هي `true`. |
+| `set(key, value)` | تخزّن قيمة واحدة وتستبدل ما كان. يُنشأ المسار إذا كان مفقودًا. |
+| `setAll(map)` | تخزّن قيمًا كثيرة في استدعاء واحد، كلها أو لا شيء. المفاتيح مفاتيح نقطية، فـ `servers.0` و`servers.1` تكتبان قائمة. |
+| `prepend(key, value)` | تضع قيمة بسيطة (scalar) أولًا في القائمة تحت المفتاح. المفتاح المفقود تُنشأ له قائمة جديدة. |
+| `push(key, value)` | تضع قيمة بسيطة أخيرًا في القائمة تحت المفتاح. |
+| `toMap()` | تعيد المحتوى على شكل لقطة (snapshot) متداخلة غير قابلة للتعديل، بمفاتيح مرتبة. |
+
+‏`prepend` و`push` تنسخان القائمة، فتكلّف كل واحدة وقتًا يتناسب مع طول القائمة. بناء قائمة طويلة بـ `push` متكرر يستغرق وقتًا تربيعيًا.
+
+‏يقبل المستودع هذه القيم:
+
+- `String` أو `Integer` أو `Long` أو `Double` منتهٍ أو `Boolean` أو أي ثابت enum أو `Duration`؛
+- `null` لـ `set` و`setAll` فقط، وتخزّن `null`؛
+- `List` من هذه القيم البسيطة لـ `set` و`setAll` فقط، دون عنصر `null` ودون قائمة متداخلة.
+
+‏أي شيء آخر، مثل `Map` أو كائن مخصص أو `float` أو `short` أو `NaN` أو `double` لا نهائي، يفشل بـ `CONFIG_UNSUPPORTED_VALUE`. لكتابة map متداخلة استعمل `setAll` بمفاتيح نقطية.
+
+‏القيمة البسيطة المخزَّنة تُقرأ بنصها الأصلي: `Integer` بأرقامه، و`Boolean` بـ `true` أو `false`، وثابت enum باسمه، و`Duration` بنص ISO-8601. فالقيمة `30` المخزَّنة كـ `Integer` وكـ `Long` وكنص `"30"` تعطي النص نفسه و`int` نفسه و`long` نفسه. وتحتفظ القراءات المحددة النوع بكل القواعد أعلاه: القيمة `3.5` المخزَّنة إذا قُرئت كـ `int` تفشل ولا تُقطع.
+
+‏الـ `null` المخزَّنة تُقرأ فارغة في `get` وفي كل قراءة محددة النوع، لا كنص `null` أبدًا، بينما تكون `has` لها `true`. الـ `null` قيمة، فوضع مفتاح تحتها تعارض.
+
+‏`set` تنسخ القائمة، فتغيير المستدعي لقائمته بعد ذلك لا يغيّر شيئًا في المستودع. التعارض (مفتاح تحت قيمة واحدة، أو `null` مخزَّنة، أو قائمة مخزَّنة، أو مفتاح له أبناء أصلًا) يفشل بـ `CONFIG_SET_CONFLICT` ولا يغيّر شيئًا. الكتابة التي تفشل لا تغيّر شيئًا.
+
+=== "Java"
+    ```java
+    import java.time.Duration;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigRepository;
+
+    static void change(ConfigRepository repository) {
+        repository.set("cache.ttl", Duration.ofMinutes(5));
+        repository.set("cache.servers", List.of("a", "b"));
+        repository.setAll(Map.of("database.host", "localhost", "database.port", 5432));
+        repository.push("cache.servers", "c");
+        repository.prepend("cache.servers", "z");
+
+        boolean isPresent = repository.has("cache");
+        List<String> servers = repository.getStringList("cache.servers");
+        Map<String, Object> snapshot = repository.toMap();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.time.Duration
+    import org.aristonis.diwan.contracts.config.ConfigRepository
+
+    fun change(repository: ConfigRepository) {
+        repository.set("cache.ttl", Duration.ofMinutes(5))
+        repository.set("cache.servers", listOf("a", "b"))
+        repository.setAll(mapOf("database.host" to "localhost", "database.port" to 5432))
+        repository.push("cache.servers", "c")
+        repository.prepend("cache.servers", "z")
+
+        val isPresent: Boolean = repository.has("cache")
+        val servers: List<String> = repository.getStringList("cache.servers")
+        val snapshot: Map<String, Any?> = repository.toMap()
+    }
+    ```
+
+
+### أمان الخيوط { #thread-safety }
+
+‏المستودع آمن للقراءة والكتابة من عدة خيوط دون أي قفل من المستدعي. القراءة التي تجري أثناء كتابة ترى الحالة قبل الكتابة أو بعدها، لا خليطًا منهما ولا خطأ أبدًا. تُطبَّق الكتابات واحدة بعد أخرى ولا تضيع واحدة: `push` من أربعة خيوط تحفظ كل العناصر. `getStringList` و`toMap` تقرأ كل منهما لقطة واحدة، وكتابة لاحقة لا تغيّر map أو قائمة أُعيدت من قبل.
+
+## طبّق مصدرًا { #implement-a-source }
+
+‏يحتاج `ConfigSource` إلى دالتين، `get` و`keys`. استدعِ `ConfigKeys.requireKey` أو `ConfigKeys.requirePrefix` أولًا في كل منهما، ليكون المفتاح المشوَّه خطأً واحدًا في كل مكان. أعِد نتائج فارغة، لا `null` أبدًا. أعِد الأبناء في مجموعة (set) مرتبة غير قابلة للتعديل.
+
+‏هذا المصدر يقرأ مفاتيح نقطية مسطّحة من map. القيمة `null` في الـ map هي `null` مخزَّنة وتُقرأ فارغة:
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import java.util.Optional;
+    import java.util.Set;
+    import java.util.TreeSet;
+    import org.aristonis.diwan.contracts.config.ConfigKeys;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public final class MapSource implements ConfigSource {
+        private final Map<String, String> values;
+
+        public MapSource(Map<String, String> values) {
+            this.values = new LinkedHashMap<>(values);
+        }
+
+        @Override
+        public Optional<String> get(String key) {
+            ConfigKeys.requireKey(key);
+            return Optional.ofNullable(values.get(key));
+        }
+
+        @Override
+        public Set<String> keys(String prefix) {
+            ConfigKeys.requirePrefix(prefix);
+            String start = prefix.isEmpty() ? "" : prefix + ".";
+            Set<String> names = new TreeSet<>();
+            for (String stored : values.keySet()) {
+                if (stored.startsWith(start)) {
+                    String rest = stored.substring(start.length());
+                    int dot = rest.indexOf('.');
+                    names.add(dot < 0 ? rest : rest.substring(0, dot));
+                }
+            }
+            return Collections.unmodifiableSet(names);
+        }
+
+        @Override
+        public String toString() {
+            return "MapSource";
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.util.Collections
+    import java.util.Optional
+    import java.util.TreeSet
+    import org.aristonis.diwan.contracts.config.ConfigKeys
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class MapSource(values: Map<String, String?>) : ConfigSource {
+        private val values: Map<String, String?> = LinkedHashMap(values)
+
+        override fun get(key: String): Optional<String> {
+            ConfigKeys.requireKey(key)
+            return Optional.ofNullable(values[key])
+        }
+
+        override fun keys(prefix: String): Set<String> {
+            ConfigKeys.requirePrefix(prefix)
+            val start = if (prefix.isEmpty()) "" else "$prefix."
+            val names = TreeSet<String>()
+            for (stored in values.keys) {
+                if (stored.startsWith(start)) {
+                    val rest = stored.substring(start.length)
+                    val dot = rest.indexOf('.')
+                    names.add(if (dot < 0) rest else rest.substring(0, dot))
+                }
+            }
+            return Collections.unmodifiableSet(names)
+        }
+
+        override fun toString(): String = "MapSource"
+    }
+    ```
+
+
+‏قواعد لكل مطبّق:
+
+- `toString` لا تحوي قيمة إعدادات أبدًا.
+- النسخة آمنة للقراءات المتزامنة دون قفل من المستدعي.
+- الـ `null` المخزَّنة تُقرأ فارغة في كل مكان.
+- كل قراءة محددة النوع تُشتق من `get`، فالمصدر الذي يخزّن نصوصًا لا يحتاج دالة أخرى.
+
+### تجاوز `getStringList` في مصدر يتغيّر { #override-getstringlist-in-a-changing-source }
+
+‏الدالة الافتراضية `getStringList` تستدعي `get` مرة للمفتاح، و`keys` مرة، و`get` مرة لكل عنصر، أي `n + 1` قراءة لـ `n` عنصرًا. هذا صحيح فقط إذا لم يتغيّر المصدر بين الاستدعاءات. المصدر الذي قد يتغيّر يجب أن يتجاوز `getStringList` ويبني القائمة من لقطة واحدة، فلا تكون القائمة خليطًا من كتابتين. ولهذا يعيد `ConfigRepository` تعريف الدالة دون قيمة افتراضية.
+
+## شغّل مجموعة الاختبار { #run-the-test-kit }
+
+‏تفحص المجموعة (kit) كل قاعدة في عقد `ConfigSource` على تطبيقك. هي Java عادية. القاعدة المكسورة `AssertionError`، فيستطيع أي إطار اختبار تشغيلها، ولا تضيف أي اعتماد. تُنشر كملف مستقل هو `org.aristonis:diwan-contracts-testing`، ولا يحملها jar وقت التشغيل أبدًا. صفوفها في الحزمة `org.aristonis.diwan.contracts.testing`.
+
+‏أضفها إلى اعتمادات الاختبار. `VERSION` و`<version>` تقوم مقام إصدار diwan-contracts الذي تستعمله:
+
+=== "Gradle (Kotlin)"
+    ```kotlin
+    testImplementation("org.aristonis:diwan-contracts-testing:<version>")
+    ```
+=== "Gradle (Groovy)"
+    ```groovy
+    testImplementation 'org.aristonis:diwan-contracts-testing:<version>'
+    ```
+=== "Maven"
+    ```xml
+    <dependency>
+      <groupId>org.aristonis</groupId>
+      <artifactId>diwan-contracts-testing</artifactId>
+      <version>VERSION</version>
+      <scope>test</scope>
+    </dependency>
+    ```
+
+
+‏أعطِ المجموعة مصنعًا (factory) يحوّل map من مفاتيح نقطية مسطّحة ونصوص قيمها إلى مصدر جديد. قد تكون قيمة الـ map هي `null` لتمثيل `null` مخزَّنة. يعيد المصنع مصدرًا جديدًا في كل استدعاء.
+
+‏`verifyAll()` تشغّل كل الفحوص وتبلّغ عن كل القواعد المكسورة معًا. `checks()` تعيد `ContractCheck` لكل قاعدة، مع `name()` و`run()`، ليبلّغ إطار الاختبار عن كل قاعدة على حدة. مع JUnit استعمل دالة اختبار واحدة، أو اختبارًا ديناميكيًا لكل فحص:
+
+=== "Java"
+    ```java
+    import java.util.stream.Stream;
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+    import org.junit.jupiter.api.DynamicTest;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.TestFactory;
+
+    class MapSourceContractTest {
+
+        @Test
+        void followsTheSourceContract() {
+            new ConfigSourceContract(MapSource::new).verifyAll();
+        }
+
+        @TestFactory
+        Stream<DynamicTest> eachRuleOnItsOwn() {
+            return new ConfigSourceContract(MapSource::new).checks().stream()
+                    .map(check -> DynamicTest.dynamicTest(check.name(), check::run));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+    import org.junit.jupiter.api.DynamicTest
+    import org.junit.jupiter.api.Test
+    import org.junit.jupiter.api.TestFactory
+
+    class MapSourceContractTest {
+
+        @Test
+        fun followsTheSourceContract() {
+            ConfigSourceContract { MapSource(it) }.verifyAll()
+        }
+
+        @TestFactory
+        fun eachRuleOnItsOwn(): List<DynamicTest> {
+            return ConfigSourceContract { MapSource(it) }.checks()
+                .map { check -> DynamicTest.dynamicTest(check.name()) { check.run() } }
+        }
+    }
+    ```
+
+
+‏كل فحص يبني نسخته الخاصة، فلا تتشارك الفحوص حالة ويمكن تشغيلها بأي ترتيب. فحص واحد يغيّر اللغة الافتراضية (locale) للعملية كلها ليثبت أن القيمة تُقرأ بالطريقة نفسها في كل لغة، ثم يعيدها. لا تشغّله بالتوازي مع اختبارات تعتمد على اللغة الافتراضية.
+
+## اختبر مستودعًا { #test-a-repository }
+
+‏يفحص `ConfigRepositoryContract` كل قاعدة في عقد `ConfigRepository`، ومنها التغييرات (`set` و`setAll` و`prepend` و`push`)، والعرض للقراءة فقط في `toMap()`، والقراءة بينما تكتب خيوط أخرى. يأتي من الملف نفسه ومن الحزمة نفسها. أعطِه مصنعًا يعيد مستودعًا جديدًا فارغًا في كل استدعاء. تعمل `verifyAll()` و`checks()` كما في مجموعة المصدر:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+    import org.junit.jupiter.api.Test;
+
+    class MyRepositoryContractTest {
+
+        @Test
+        void followsTheRepositoryContract() {
+            new ConfigRepositoryContract(MyRepository::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract
+    import org.junit.jupiter.api.Test
+
+    class MyRepositoryContractTest {
+
+        @Test
+        fun followsTheRepositoryContract() {
+            ConfigRepositoryContract { MyRepository() }.verifyAll()
+        }
+    }
+    ```
+
+## Android { #android }
+
+‏إذا كان R8 يقلّص تطبيقك، فاحتفظ بالدالة `values()` لكل enum تقرأه بـ `getEnum`. هذا غير مختبَر.
