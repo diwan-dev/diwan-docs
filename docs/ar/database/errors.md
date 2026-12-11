@@ -67,12 +67,12 @@
     }
     ```
 
-المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN`. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). واضبط [سياسة إعادة المحاولة](connections.md#retry-policy) لإيقاف إعادة المحاولة أو تضييقها. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
+المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN` و`DATA_EXCEPTION` و`READ_ONLY` و`INSUFFICIENT_RESOURCES` و`LOCK_WAIT_TIMEOUT` و`ACCESS_DENIED` و`IO_ERROR` و`CORRUPTION`. وانتهاء مهلة انتظار القفل يحمل `CONCURRENCY` أيضًا، فتُعاد محاولته كأي فشل تزامن. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). واضبط [سياسة إعادة المحاولة](connections.md#retry-policy) لإيقاف إعادة المحاولة أو تضييقها. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
 
 الـ `getCause()` في `QueryException` هو `DriverException`. ورسالته تبدأ بالرمز ثم تأتي بصيغة ثابتة:
 
 ```text
-diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY
+diwan.database.LOCK_WAIT_TIMEOUT: Database failure (SQL state unknown, vendor code 5): concurrency, lock wait timeout, SQLITE_BUSY
 ```
 
 الجزء الأول يظهر دائمًا. وبعد `: ` تأتي التصنيفات التي عرفها المشغّل بأحرف صغيرة، ثم اسم رمز نتيجة SQLite إذا كان Diwan يعرف الرمز. وإن لم يوجد تصنيف ولا رمز معروف فالرسالة هي الجزء الأول فقط. ولا تحمل الرسالة قيمًا ولا نص قاعدة البيانات أبدًا. ورمز `DWN-` الذي تنتهي به الرسالة، وهو موصوف أدناه، لا يحمل إلا أسماء القيود والأعمدة.
@@ -141,7 +141,7 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
         switch (error.code()) {
             case "DWN-CST-0001":
                 return "That email is already registered.";
-            case "DWN-TXN-0001":
+            case "DWN-TXN-0001", "DWN-TXN-0002":
                 return "Please try again.";
             default:
                 throw e;
@@ -156,15 +156,44 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
         val error = e.error()
         return when (error.code()) {
             "DWN-CST-0001" -> "That email is already registered."
-            "DWN-TXN-0001" -> "Please try again."
+            "DWN-TXN-0001", "DWN-TXN-0002" -> "Please try again."
             else -> throw e
         }
     }
     ```
 
-كل رمز `DWN-` يقابل رمز Diwan: `DWN-CST-0001` هو `diwan.database.UNIQUE_VIOLATION`، و`DWN-TXN-0001` هو `diwan.database.CONCURRENCY_FAILURE`، وهكذا. تعيد `e.errorCode().code()` رمز Diwan، وتعيد `e.error().code()` رمز `DWN-`. والفشل الذي لا يستطيع Diwan ربطه برمز يبلّغ `diwan.core.UNKNOWN` و`DWN-UNK-0000`، مع اسم صنف السبب في السياق تحت `causeType`. الجدول الكامل للرموز، مع رمز `DWN-` لكل منها، في صفحة [رموز الأخطاء](reference/error-codes.md).
+كل رمز `DWN-` يقابل رمز Diwan: `DWN-CST-0001` هو `diwan.database.UNIQUE_VIOLATION`، و`DWN-TXN-0001` هو `diwan.database.CONCURRENCY_FAILURE`، وهكذا. رموز المشغّل هي ثوابت `DiwanDatabaseDriverErrorCode`، ورموز الحزمة هي ثوابت `DiwanDatabaseErrorCode`. تعيد `e.errorCode().code()` رمز Diwan، وتعيد `e.error().code()` رمز `DWN-`. والفشل الذي لا يستطيع Diwan ربطه برمز يبلّغ `diwan.core.UNKNOWN` و`DWN-UNK-0000`، مع اسم صنف السبب في السياق تحت `causeType`. الجدول الكامل للرموز، مع رمز `DWN-` لكل منها، في صفحة [رموز الأخطاء](reference/error-codes.md).
 
-قد يحمل الفشل أكثر من تصنيف. ورمزه هو أول ما يلي يملك الفشل تصنيفه: unique، ثم foreign key، ثم check، ثم not null، ثم concurrency، ثم commit outcome unknown، ثم connection lost، ثم cancelled. مثلًا، فشل يحمل `CONCURRENCY` و`CONNECTION_LOST` معًا يبلّغ `DWN-TXN-0001`.
+فشل البيانات `DWN-DAT-0001` يستطيع أيضًا أن يسمّي سبب رفض قاعدة البيانات للقيمة. تعيد `dataReason()` في `DriverException` و`QueryException` قيمة `Optional<DataReason>`: `VALUE_TOO_LONG` أو `NUMERIC_OVERFLOW` أو `DIVISION_BY_ZERO` أو `INVALID_VALUE` أو `OTHER`. وتكون فارغة حين لا يعطي المشغّل سببًا. يعطي PostgreSQL كل الأسباب. ويعطي SQLite `VALUE_TOO_LONG` و`INVALID_VALUE` فقط، ومعظم أخطاء البيانات في SQLite، مثل القسمة على صفر، لا تصل إلى Diwan كفشل بيانات أصلًا، فتكون `dataReason()` فارغة لها.
+
+=== "Java"
+    ```java
+    try {
+        db.insert("insert into users (nickname) values (?)", nickname);
+    } catch (QueryException e) {
+        if ("DWN-DAT-0001".equals(e.error().code())) {
+            DataReason reason = e.dataReason().orElse(DataReason.OTHER);
+            if (reason == DataReason.VALUE_TOO_LONG) {
+                return "That nickname is too long.";
+            }
+        }
+        throw e;
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    try {
+        db.insert("insert into users (nickname) values (?)", nickname)
+    } catch (e: QueryException) {
+        if (e.error().code() == "DWN-DAT-0001"
+                && e.dataReason().orElse(DataReason.OTHER) == DataReason.VALUE_TOO_LONG) {
+            return "That nickname is too long."
+        }
+        throw e
+    }
+    ```
+
+قد يحمل الفشل أكثر من تصنيف. ورمزه هو أول ما يلي يملك الفشل تصنيفه: unique، ثم foreign key، ثم check، ثم not null، ثم commit outcome unknown، ثم lock wait timeout، ثم concurrency، ثم connection lost، ثم cancelled، ثم corruption، ثم io error، ثم insufficient resources، ثم read-only، ثم access denied، ثم data exception. مثلًا، فشل يحمل `CONCURRENCY` و`CONNECTION_LOST` معًا يبلّغ `DWN-TXN-0001`.
 
 الرموز جزء من الـ API العام. الرمز لا يغيّر معناه أبدًا، ولا يُعاد ترقيمه ولا يُعاد استعماله. الفشل الجديد يأخذ رمزًا جديدًا، والمشغّل الجديد يربط أخطاءه هو فقط بالرموز الموجودة. وتُضاف رموز Diwan الجديدة في نهاية القائمة. اكتب الشيفرة اعتمادًا على `code()`، لا على نص الرسالة ولا على رمز المورّد (vendor code).
 

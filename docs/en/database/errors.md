@@ -67,12 +67,12 @@ The subclasses extend `QueryException`, so one `catch` covers all of them. Catch
     }
     ```
 
-The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST` and `COMMIT_OUTCOME_UNKNOWN`. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). Set a [retry policy](connections.md#retry-policy) to stop or narrow a retry. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
+The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST`, `COMMIT_OUTCOME_UNKNOWN`, `DATA_EXCEPTION`, `READ_ONLY`, `INSUFFICIENT_RESOURCES`, `LOCK_WAIT_TIMEOUT`, `ACCESS_DENIED`, `IO_ERROR` and `CORRUPTION`. A lock-wait timeout also carries `CONCURRENCY`, so it is retried like any concurrency failure. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). Set a [retry policy](connections.md#retry-policy) to stop or narrow a retry. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
 
 The `getCause()` of a `QueryException` is a `DriverException`. Its message starts with the code and then has a fixed form:
 
 ```text
-diwan.database.CONCURRENCY_FAILURE: Database failure (SQL state unknown, vendor code 5): concurrency, SQLITE_BUSY
+diwan.database.LOCK_WAIT_TIMEOUT: Database failure (SQL state unknown, vendor code 5): concurrency, lock wait timeout, SQLITE_BUSY
 ```
 
 The first part always appears. The kinds the driver recognised follow after `: `, as lower-case
@@ -153,7 +153,7 @@ index name, and the columns involved. `QueryException` has the same `error()`, s
         switch (error.code()) {
             case "DWN-CST-0001":
                 return "That email is already registered.";
-            case "DWN-TXN-0001":
+            case "DWN-TXN-0001", "DWN-TXN-0002":
                 return "Please try again.";
             default:
                 throw e;
@@ -168,15 +168,44 @@ index name, and the columns involved. `QueryException` has the same `error()`, s
         val error = e.error()
         return when (error.code()) {
             "DWN-CST-0001" -> "That email is already registered."
-            "DWN-TXN-0001" -> "Please try again."
+            "DWN-TXN-0001", "DWN-TXN-0002" -> "Please try again."
             else -> throw e
         }
     }
     ```
 
-Each `DWN-` code maps to a Diwan code: `DWN-CST-0001` is `diwan.database.UNIQUE_VIOLATION`, `DWN-TXN-0001` is `diwan.database.CONCURRENCY_FAILURE`, and so on. `e.errorCode().code()` returns the Diwan code, and `e.error().code()` returns the `DWN-` code. A failure Diwan cannot map reports `diwan.core.UNKNOWN` and `DWN-UNK-0000`, with the cause's class name in the context under `causeType`. The full table of codes, with the `DWN-` code of each, is on the [Error codes](reference/error-codes.md) page.
+Each `DWN-` code maps to a Diwan code: `DWN-CST-0001` is `diwan.database.UNIQUE_VIOLATION`, `DWN-TXN-0001` is `diwan.database.CONCURRENCY_FAILURE`, and so on. The driver codes are the constants of `DiwanDatabaseDriverErrorCode`; the package codes are the constants of `DiwanDatabaseErrorCode`. `e.errorCode().code()` returns the Diwan code, and `e.error().code()` returns the `DWN-` code. A failure Diwan cannot map reports `diwan.core.UNKNOWN` and `DWN-UNK-0000`, with the cause's class name in the context under `causeType`. The full table of codes, with the `DWN-` code of each, is on the [Error codes](reference/error-codes.md) page.
 
-A failure can have more than one kind. Its code is the first of these whose kind it has: unique, foreign key, check, not null, concurrency, commit outcome unknown, connection lost, cancelled. For example, a failure with both
+A data failure, `DWN-DAT-0001`, can also name why the database refused the value. `dataReason()` on `DriverException` and `QueryException` returns an `Optional<DataReason>`: `VALUE_TOO_LONG`, `NUMERIC_OVERFLOW`, `DIVISION_BY_ZERO`, `INVALID_VALUE` or `OTHER`. It is empty when the driver gives no reason. PostgreSQL gives every reason. SQLite gives only `VALUE_TOO_LONG` and `INVALID_VALUE`, and most SQLite data errors, such as a division by zero, do not reach Diwan as a data failure at all, so `dataReason()` is empty for them.
+
+=== "Java"
+    ```java
+    try {
+        db.insert("insert into users (nickname) values (?)", nickname);
+    } catch (QueryException e) {
+        if ("DWN-DAT-0001".equals(e.error().code())) {
+            DataReason reason = e.dataReason().orElse(DataReason.OTHER);
+            if (reason == DataReason.VALUE_TOO_LONG) {
+                return "That nickname is too long.";
+            }
+        }
+        throw e;
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    try {
+        db.insert("insert into users (nickname) values (?)", nickname)
+    } catch (e: QueryException) {
+        if (e.error().code() == "DWN-DAT-0001"
+                && e.dataReason().orElse(DataReason.OTHER) == DataReason.VALUE_TOO_LONG) {
+            return "That nickname is too long."
+        }
+        throw e
+    }
+    ```
+
+A failure can have more than one kind. Its code is the first of these whose kind it has: unique, foreign key, check, not null, commit outcome unknown, lock wait timeout, concurrency, connection lost, cancelled, corruption, I/O error, insufficient resources, read-only, access denied, data exception. For example, a failure with both
 `CONCURRENCY` and `CONNECTION_LOST` reports `DWN-TXN-0001`.
 
 Codes are public API. A code never changes its meaning, is never renumbered and is never reused. A

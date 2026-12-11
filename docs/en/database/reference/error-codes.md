@@ -10,7 +10,7 @@ it is `—` for a package code.
 
 ## Diwan errors
 
-Every error Diwan Database raises itself carries one of these codes. A package error is thrown as
+Every error Diwan Database raises itself carries one of these codes or one of the driver codes below. A package error is thrown as
 `DiwanDatabaseException` or one of its subclasses; a driver failure is thrown as `QueryException` or
 `DriverException`, both `DiwanDatabaseDriverException`.
 
@@ -36,14 +36,6 @@ Every error Diwan Database raises itself carries one of these codes. A package e
 | `diwan.database.JSON_DECODE_FAILED` | `DATA` | none | — | Thrown as `JsonException`. A JSON text could not be read. | Treat the stored or received text as bad data. |
 | `diwan.database.CAST_FAILED` | `USAGE` | `key`, `cast` | — | Thrown as `InvalidCastException`. A cast could not be applied because of the caller's input. `key` and `cast` name the attribute and the cast. | Change the value you set. |
 | `diwan.database.CAST_DATA_UNREADABLE` | `DATA` | `key`, `cast` | — | Thrown as `InvalidCastException`. Stored data could not be read by its cast. | Fix the stored value. |
-| `diwan.database.UNIQUE_VIOLATION` | `DATA` | none | `DWN-CST-0001` | Thrown as `UniqueConstraintViolationException`. A unique or primary key was broken. | Report a duplicate to the user, or use `upsert`. |
-| `diwan.database.FOREIGN_KEY_VIOLATION` | `DATA` | none | `DWN-CST-0002` | Thrown as `ForeignKeyViolationException`. A foreign key was broken. On PostgreSQL this covers SQL state 23503 and 23001. | Insert the parent first, or delete the children. |
-| `diwan.database.CHECK_VIOLATION` | `DATA` | none | `DWN-CST-0003` | Thrown as `QueryException` or `DriverException`. A check constraint was broken. | Fix the value. |
-| `diwan.database.NOT_NULL_VIOLATION` | `DATA` | none | `DWN-CST-0004` | Thrown as `QueryException` or `DriverException`. A NOT NULL column received null. | Give the column a value. |
-| `diwan.database.CONCURRENCY_FAILURE` | `TRANSIENT` | none | `DWN-TXN-0001` | Thrown as `QueryException` or `DriverException`. A deadlock, a serialization failure or a busy database. | Run the work again with `transaction(callback, attempts)`. |
-| `diwan.database.COMMIT_OUTCOME_UNKNOWN` | `ENVIRONMENT` | none | `DWN-TXN-0003` | Thrown as `QueryException` or `DriverException`. A commit failed on a lost connection, so it may have landed. | Check the database before you retry or undo. |
-| `diwan.database.CONNECTION_LOST` | `TRANSIENT` | none | `DWN-CNX-0001` | Thrown as `QueryException` or `DriverException`. The connection to the database was lost. A read outside a transaction is run once more and a write is not repeated; see [Lost connections](../connections.md#lost-connections). | Run the work again later. |
-| `diwan.database.QUERY_CANCELLED` | `USAGE` | none | `DWN-QRY-0001` | Thrown as `QueryException` or `DriverException`. The database cancelled a statement, after a timeout or a cancel request. | Narrow the query or raise the timeout; Diwan does not retry it on its own. |
 | `diwan.database.UNEXPECTED_DRIVER_RESULT` | `INTERNAL` | none | — | Thrown as `DiwanDatabaseException`. The driver returned a result Diwan cannot use (wrong shape or type). | Report it; check the driver and database version. |
 | `diwan.database.INVALID_COLUMN_LIST` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A column list is empty, has a blank or null name, or repeats a name. | Fix the list. |
 | `diwan.database.INVALID_DECIMAL_SCALE` | `USAGE` | `scale` | — | Thrown as `DiwanDatabaseException`. A decimal scale is negative. | Pass 0 or more. |
@@ -293,6 +285,30 @@ Every error Diwan Database raises itself carries one of these codes. A package e
 | `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. A config file, stream or resource could not be read. The I/O failure is the cause. | Check the path and the file permissions. |
 | `diwan.database.DATABASE_FILE_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. A SQLite database file could not be created or deleted. The I/O failure is the cause. | Check the directory and its permissions. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | Thrown as `QueryException` or `DriverException`. A driver failure Diwan could not map to a code. `causeType` holds the class name of the cause. | Report it so it can get its own code.
+
+## Driver codes
+
+A driver failure maps to one of these fifteen codes. They are the constants of `DiwanDatabaseDriverErrorCode`,
+a separate enum in the same namespace (`diwan.database`) as the package codes above, which are the constants
+of `DiwanDatabaseErrorCode`. `code()` gives the `diwan.database.` text, and the DWN column gives `dwnCode()`.
+
+| Code | Kind | Context keys | DWN | Meaning | What to do |
+|---|---|---|---|---|---|
+| `diwan.database.UNIQUE_VIOLATION` | `DATA` | none | `DWN-CST-0001` | Thrown as `UniqueConstraintViolationException`. A unique or primary key was broken. | Report a duplicate to the user, or use `upsert`. |
+| `diwan.database.FOREIGN_KEY_VIOLATION` | `DATA` | none | `DWN-CST-0002` | Thrown as `ForeignKeyViolationException`. A foreign key was broken. On PostgreSQL this covers SQL state 23503 and 23001. | Insert the parent first, or delete the children. |
+| `diwan.database.CHECK_VIOLATION` | `DATA` | none | `DWN-CST-0003` | Thrown as `QueryException` or `DriverException`. A check constraint was broken. | Fix the value. |
+| `diwan.database.NOT_NULL_VIOLATION` | `DATA` | none | `DWN-CST-0004` | Thrown as `QueryException` or `DriverException`. A NOT NULL column received null. | Give the column a value. |
+| `diwan.database.CONCURRENCY_FAILURE` | `TRANSIENT` | none | `DWN-TXN-0001` | Thrown as `QueryException` or `DriverException`. A deadlock, a serialization failure or a busy database. | Run the work again with `transaction(callback, attempts)`. |
+| `diwan.database.COMMIT_OUTCOME_UNKNOWN` | `ENVIRONMENT` | none | `DWN-TXN-0003` | Thrown as `QueryException` or `DriverException`. A commit failed on a lost connection, so it may have landed. | Check the database before you retry or undo. |
+| `diwan.database.CONNECTION_LOST` | `TRANSIENT` | none | `DWN-CNX-0001` | Thrown as `QueryException` or `DriverException`. The connection to the database was lost. A read outside a transaction is run once more and a write is not repeated; see [Lost connections](../connections.md#lost-connections). | Run the work again later. |
+| `diwan.database.QUERY_CANCELLED` | `USAGE` | none | `DWN-QRY-0001` | Thrown as `QueryException` or `DriverException`. The database cancelled a statement, after a timeout or a cancel request. | Narrow the query or raise the timeout; Diwan does not retry it on its own. |
+| `diwan.database.DATA_EXCEPTION` | `DATA` | none | `DWN-DAT-0001` | Thrown as `QueryException` or `DriverException`. The database refused a value by its shape or size: too long, out of range, divided by zero or of the wrong form. `dataReason()` names the reason where the driver gives one. | Change the value; running the same data again fails again. |
+| `diwan.database.READ_ONLY` | `ENVIRONMENT` | none | `DWN-ACC-0001` | Thrown as `QueryException` or `DriverException`. A write was refused because the connection or the database is read-only. | Use a writable connection; a retry does not help. |
+| `diwan.database.INSUFFICIENT_RESOURCES` | `ENVIRONMENT` | none | `DWN-RES-0001` | Thrown as `QueryException` or `DriverException`. The database ran out of memory, disk space or connection slots. | Free the resource or raise the limit, then run the work again. |
+| `diwan.database.LOCK_WAIT_TIMEOUT` | `TRANSIENT` | none | `DWN-TXN-0002` | Thrown as `QueryException` or `DriverException`. A lock was not free in time: a busy SQLite database after its busy timeout, or a PostgreSQL lock timeout (SQL state 55P03). It is also a concurrency failure, so a retry works as for `CONCURRENCY_FAILURE`. | Run the work again with `transaction(callback, attempts)`. |
+| `diwan.database.ACCESS_DENIED` | `CONFIG` | none | `DWN-ACC-0002` | Thrown as `QueryException` or `DriverException`. The role or the connection lacks a permission the statement needs. | Grant the permission or fix the file permissions; a retry does not help. |
+| `diwan.database.IO_ERROR` | `ENVIRONMENT` | none | `DWN-STO-0001` | Thrown as `QueryException` or `DriverException`. The storage under the database failed while it read or wrote, such as a disk error. | Check the disk; a retry may fail again until it is checked. |
+| `diwan.database.CORRUPTION` | `ENVIRONMENT` | none | `DWN-STO-0002` | Thrown as `QueryException` or `DriverException`. The database file or an index is damaged, or the file is not a database. | Restore the database from a backup; a retry does not help. |
 
 ## Native Java exceptions
 

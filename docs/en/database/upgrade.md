@@ -22,6 +22,7 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - BREAKING: `timezone` is now read for every driver, and models write and read date-times in it (see [Time zone](models.md#time-zone)). A PostgreSQL app that sets a non-UTC `timezone` now gets model timestamps written and read in that zone. To keep the old storage, override the model hook `timeZone()` to return `ZoneOffset.UTC`, or migrate the rows.
 - SQLite and Android connections now check `timezone` and throw on a bad value.
 - On PostgreSQL an offset such as `+03:00` now means UTC+3. It gave UTC-3 before.
+- BREAKING: a lock wait that ran out now reports `DWN-TXN-0002`, not `DWN-TXN-0001`, and its code is `diwan.database.LOCK_WAIT_TIMEOUT`. This covers a busy SQLite database and a PostgreSQL lock timeout (SQL state `55P03`). `isConcurrencyFailure()` and the transaction retry are unchanged, so only code that matches the code itself is affected.
 
 === "Java"
     ```java
@@ -90,6 +91,54 @@ Code that caught the JDK types changes the same way:
         query.table("users").first().getInt("age")
     } catch (e: DiwanDatabaseException) {
         report(e.errorCode().code())
+    }
+    ```
+
+Code that compared the old code for a busy database changes to the new one:
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        db.insert("insert into users (email) values (?)", email);
+    } catch (QueryException e) {
+        if ("DWN-TXN-0001".equals(e.error().code())) {
+            return "Please try again.";
+        }
+        throw e;
+    }
+
+    // After
+    try {
+        db.insert("insert into users (email) values (?)", email);
+    } catch (QueryException e) {
+        if ("DWN-TXN-0001".equals(e.error().code())
+                || "DWN-TXN-0002".equals(e.error().code())) {
+            return "Please try again.";
+        }
+        throw e;
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        db.insert("insert into users (email) values (?)", email)
+    } catch (e: QueryException) {
+        if (e.error().code() == "DWN-TXN-0001") {
+            return "Please try again."
+        }
+        throw e
+    }
+
+    // After
+    try {
+        db.insert("insert into users (email) values (?)", email)
+    } catch (e: QueryException) {
+        if (e.error().code() in setOf("DWN-TXN-0001", "DWN-TXN-0002")) {
+            return "Please try again."
+        }
+        throw e
     }
     ```
 

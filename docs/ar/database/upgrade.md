@@ -21,6 +21,7 @@
 - كسر: يُقرأ `timezone` الآن لكل driver، وتكتب النماذج التواريخ والأوقات وتقرؤها به (انظر [المنطقة الزمنية](models.md#time-zone)). تطبيق PostgreSQL يضبط `timezone` غير UTC صارت طوابع نماذجه تُكتب وتُقرأ بتلك المنطقة. للإبقاء على التخزين القديم، تجاوز دالة النموذج `timeZone()` لتعيد `ZoneOffset.UTC`، أو رحّل الصفوف.
 - اتصالات SQLite وAndroid صارت تتحقق من `timezone` وترمي عند قيمة سيئة.
 - على PostgreSQL الإزاحة مثل `+03:00` تعني الآن UTC+3. وكانت تعطي UTC-3 قبل ذلك.
+- كسر: فشل الانتظار على قفل حين ينتهي يبلّغ `DWN-TXN-0002` بدل `DWN-TXN-0001`، ورمزه `diwan.database.LOCK_WAIT_TIMEOUT`. ويشمل ذلك قاعدة SQLite المشغولة ومهلة قفل في PostgreSQL (SQL state `55P03`). و`isConcurrencyFailure()` وإعادة المحاولة في المعاملة لم يتغيّرا، فالأثر يقع فقط على الشيفرة التي تطابق الرمز نفسه.
 
 === "Java"
     ```java
@@ -89,6 +90,54 @@
         query.table("users").first().getInt("age")
     } catch (e: DiwanDatabaseException) {
         report(e.errorCode().code())
+    }
+    ```
+
+الشيفرة التي طابقت الرمز القديم لقاعدة بيانات مشغولة تتغيّر إلى الرمز الجديد:
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        db.insert("insert into users (email) values (?)", email);
+    } catch (QueryException e) {
+        if ("DWN-TXN-0001".equals(e.error().code())) {
+            return "Please try again.";
+        }
+        throw e;
+    }
+
+    // After
+    try {
+        db.insert("insert into users (email) values (?)", email);
+    } catch (QueryException e) {
+        if ("DWN-TXN-0001".equals(e.error().code())
+                || "DWN-TXN-0002".equals(e.error().code())) {
+            return "Please try again.";
+        }
+        throw e;
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        db.insert("insert into users (email) values (?)", email)
+    } catch (e: QueryException) {
+        if (e.error().code() == "DWN-TXN-0001") {
+            return "Please try again."
+        }
+        throw e
+    }
+
+    // After
+    try {
+        db.insert("insert into users (email) values (?)", email)
+    } catch (e: QueryException) {
+        if (e.error().code() in setOf("DWN-TXN-0001", "DWN-TXN-0002")) {
+            return "Please try again."
+        }
+        throw e
     }
     ```
 

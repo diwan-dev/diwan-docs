@@ -6,7 +6,7 @@
 
 ## أخطاء Diwan { #diwan-errors }
 
-كل خطأ يرفعه Diwan Database بنفسه يحمل واحدًا من هذه الرموز. خطأ الحزمة يُرمى كـ `DiwanDatabaseException` أو إحدى فئاته الفرعية؛ وفشل المشغّل يُرمى كـ `QueryException` أو `DriverException`، وكلاهما `DiwanDatabaseDriverException`.
+كل خطأ يرفعه Diwan Database بنفسه يحمل واحدًا من هذه الرموز أو واحدًا من رموز المشغّل أدناه. خطأ الحزمة يُرمى كـ `DiwanDatabaseException` أو إحدى فئاته الفرعية؛ وفشل المشغّل يُرمى كـ `QueryException` أو `DriverException`، وكلاهما `DiwanDatabaseDriverException`.
 
 | الرمز | التصنيف | مفاتيح السياق | DWN | المعنى | ماذا تفعل |
 |---|---|---|---|---|---|
@@ -30,14 +30,6 @@
 | `diwan.database.JSON_DECODE_FAILED` | `DATA` | لا يوجد | — | يرميها `JsonException`. تعذّرت قراءة نص JSON. | تعامل مع النص المخزّن أو المستلَم كبيانات تالفة. |
 | `diwan.database.CAST_FAILED` | `USAGE` | `key`, `cast` | — | يرميها `InvalidCastException`. تعذّر تطبيق cast بسبب مدخل المستدعي. يسمّي `key` و`cast` السمة والـ cast. | غيّر القيمة التي تضبطها. |
 | `diwan.database.CAST_DATA_UNREADABLE` | `DATA` | `key`, `cast` | — | يرميها `InvalidCastException`. تعذّرت قراءة بيانات مخزّنة بواسطة الـ cast الخاص بها. | أصلح القيمة المخزّنة. |
-| `diwan.database.UNIQUE_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0001` | يرميها `UniqueConstraintViolationException`. كُسر مفتاح فريد أو أساسي. | أخبر المستخدم أن القيمة مكررة، أو استعمل `upsert`. |
-| `diwan.database.FOREIGN_KEY_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0002` | يرميها `ForeignKeyViolationException`. كُسر مفتاح أجنبي. على PostgreSQL يشمل حالة SQL رقم 23503 و23001. | أدخل الأب أولًا، أو احذف الأبناء. |
-| `diwan.database.CHECK_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0003` | تصل كـ `QueryException` أو `DriverException`. كُسر قيد check. | صحّح القيمة. |
-| `diwan.database.NOT_NULL_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0004` | تصل كـ `QueryException` أو `DriverException`. تلقّى عمود NOT NULL قيمة null. | أعطِ العمود قيمة. |
-| `diwan.database.CONCURRENCY_FAILURE` | `TRANSIENT` | لا يوجد | `DWN-TXN-0001` | تصل كـ `QueryException` أو `DriverException`. deadlock أو فشل serialization أو قاعدة بيانات مشغولة. | أعد العمل بـ `transaction(callback, attempts)`. |
-| `diwan.database.COMMIT_OUTCOME_UNKNOWN` | `ENVIRONMENT` | لا يوجد | `DWN-TXN-0003` | تصل كـ `QueryException` أو `DriverException`. فشل commit بسبب انقطاع الاتصال، فقد يكون تمّ. | افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع. |
-| `diwan.database.CONNECTION_LOST` | `TRANSIENT` | لا يوجد | `DWN-CNX-0001` | تصل كـ `QueryException` أو `DriverException`. انقطع الاتصال بقاعدة البيانات. تُنفَّذ القراءة خارج المعاملة مرة أخرى ولا تتكرر الكتابة؛ انظر [الاتصالات المفقودة](../connections.md#lost-connections). | أعد العمل لاحقًا. |
-| `diwan.database.QUERY_CANCELLED` | `USAGE` | لا يوجد | `DWN-QRY-0001` | تصل كـ `QueryException` أو `DriverException`. ألغت قاعدة البيانات جملة بعد انتهاء المهلة أو طلب إلغاء. | ضيّق الاستعلام أو ارفع المهلة؛ لا يعيده Diwan من تلقاء نفسه. |
 | `diwan.database.UNEXPECTED_DRIVER_RESULT` | `INTERNAL` | لا يوجد | — | يرميها `DiwanDatabaseException`. أعاد المشغّل نتيجة لا يستطيع Diwan استعمالها (شكل أو نوع خاطئ). | أبلغ عنها، وتحقق من المشغّل وإصدار قاعدة البيانات. |
 | `diwan.database.INVALID_COLUMN_LIST` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. قائمة أعمدة فارغة، أو فيها اسم فارغ أو null، أو تكرر اسمًا. | صحّح القائمة. |
 | `diwan.database.INVALID_DECIMAL_SCALE` | `USAGE` | `scale` | — | يرميها `DiwanDatabaseException`. مقياس (scale) عشري سالب. | مرّر 0 أو أكثر. |
@@ -287,6 +279,28 @@
 | `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّرت قراءة ملف إعداد أو stream أو مورد. سببها فشل الإدخال/الإخراج. | تحقق من المسار وأذونات الملف. |
 | `diwan.database.DATABASE_FILE_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّر إنشاء ملف قاعدة بيانات SQLite أو حذفه. سببها فشل الإدخال/الإخراج. | تحقق من المجلد وأذوناته. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | يصل كـ `QueryException` أو `DriverException`. فشل من المشغّل لم يستطع Diwan ربطه برمز. يحمل `causeType` اسم صنف السبب. | بلّغ عنه ليحصل على رمزه الخاص.
+
+## رموز المشغّل { #driver-codes }
+
+تقع أخطاء المشغّل في خمسة عشر رمزًا. هي ثوابت `DiwanDatabaseDriverErrorCode`، وهو enum منفصل في النطاق نفسه (`diwan.database`) الذي فيه رموز الحزمة أعلاه، وهي ثوابت `DiwanDatabaseErrorCode`. يعطي `code()` نص `diwan.database.`، ويعطي عمود DWN القيمة `dwnCode()`.
+
+| الرمز | التصنيف | مفاتيح السياق | DWN | المعنى | ماذا تفعل |
+|---|---|---|---|---|---|
+| `diwan.database.UNIQUE_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0001` | يرميها `UniqueConstraintViolationException`. كُسر مفتاح فريد أو أساسي. | أخبر المستخدم أن القيمة مكررة، أو استعمل `upsert`. |
+| `diwan.database.FOREIGN_KEY_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0002` | يرميها `ForeignKeyViolationException`. كُسر مفتاح أجنبي. على PostgreSQL يشمل حالة SQL رقم 23503 و23001. | أدخل الأب أولًا، أو احذف الأبناء. |
+| `diwan.database.CHECK_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0003` | تصل كـ `QueryException` أو `DriverException`. كُسر قيد check. | صحّح القيمة. |
+| `diwan.database.NOT_NULL_VIOLATION` | `DATA` | لا يوجد | `DWN-CST-0004` | تصل كـ `QueryException` أو `DriverException`. تلقّى عمود NOT NULL قيمة null. | أعطِ العمود قيمة. |
+| `diwan.database.CONCURRENCY_FAILURE` | `TRANSIENT` | لا يوجد | `DWN-TXN-0001` | تصل كـ `QueryException` أو `DriverException`. deadlock أو فشل serialization أو قاعدة بيانات مشغولة. | أعد العمل بـ `transaction(callback, attempts)`. |
+| `diwan.database.COMMIT_OUTCOME_UNKNOWN` | `ENVIRONMENT` | لا يوجد | `DWN-TXN-0003` | تصل كـ `QueryException` أو `DriverException`. فشل commit بسبب انقطاع الاتصال، فقد يكون تمّ. | افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع. |
+| `diwan.database.CONNECTION_LOST` | `TRANSIENT` | لا يوجد | `DWN-CNX-0001` | تصل كـ `QueryException` أو `DriverException`. انقطع الاتصال بقاعدة البيانات. تُنفَّذ القراءة خارج المعاملة مرة أخرى ولا تتكرر الكتابة؛ انظر [الاتصالات المفقودة](../connections.md#lost-connections). | أعد العمل لاحقًا. |
+| `diwan.database.QUERY_CANCELLED` | `USAGE` | لا يوجد | `DWN-QRY-0001` | تصل كـ `QueryException` أو `DriverException`. ألغت قاعدة البيانات جملة بعد انتهاء المهلة أو طلب إلغاء. | ضيّق الاستعلام أو ارفع المهلة؛ لا يعيده Diwan من تلقاء نفسه. |
+| `diwan.database.DATA_EXCEPTION` | `DATA` | لا يوجد | `DWN-DAT-0001` | تصل كـ `QueryException` أو `DriverException`. رفضت قاعدة البيانات قيمة بسبب شكلها أو حجمها: أطول من المسموح، أو خارج المدى، أو قسمة على صفر، أو بصيغة غير صحيحة. يسمّي `dataReason()` السبب حين يعطيه المشغّل. | غيّر القيمة؛ إعادة تنفيذ البيانات نفسها تفشل مرة أخرى. |
+| `diwan.database.READ_ONLY` | `ENVIRONMENT` | لا يوجد | `DWN-ACC-0001` | تصل كـ `QueryException` أو `DriverException`. رُفضت كتابة لأن الاتصال أو قاعدة البيانات للقراءة فقط. | استخدم اتصالًا يقبل الكتابة؛ إعادة المحاولة لا تفيد. |
+| `diwan.database.INSUFFICIENT_RESOURCES` | `ENVIRONMENT` | لا يوجد | `DWN-RES-0001` | تصل كـ `QueryException` أو `DriverException`. نفدت من قاعدة البيانات الذاكرة أو مساحة القرص أو خانات الاتصال. | حرّر المورد أو ارفع الحد، ثم أعد تنفيذ العمل. |
+| `diwan.database.LOCK_WAIT_TIMEOUT` | `TRANSIENT` | لا يوجد | `DWN-TXN-0002` | تصل كـ `QueryException` أو `DriverException`. قفل لم يصبح متاحًا في الوقت المسموح: قاعدة SQLite مشغولة بعد مهلة الانتظار، أو مهلة قفل في PostgreSQL (SQL state 55P03). وهو أيضًا فشل تزامن، فإعادة المحاولة تعمل كما مع `CONCURRENCY_FAILURE`. | أعد العمل بـ `transaction(callback, attempts)`. |
+| `diwan.database.ACCESS_DENIED` | `CONFIG` | لا يوجد | `DWN-ACC-0002` | تصل كـ `QueryException` أو `DriverException`. الدور أو الاتصال لا يملك صلاحية يحتاجها الاستعلام. | امنح الصلاحية أو أصلح صلاحيات الملف؛ إعادة المحاولة لا تفيد. |
+| `diwan.database.IO_ERROR` | `ENVIRONMENT` | لا يوجد | `DWN-STO-0001` | تصل كـ `QueryException` أو `DriverException`. فشل التخزين تحت قاعدة البيانات أثناء القراءة أو الكتابة، مثل خطأ في القرص. | افحص القرص؛ قد تفشل إعادة المحاولة مجددًا حتى يُفحص. |
+| `diwan.database.CORRUPTION` | `ENVIRONMENT` | لا يوجد | `DWN-STO-0002` | تصل كـ `QueryException` أو `DriverException`. ملف قاعدة البيانات أو فهرس فيه تلف، أو الملف ليس ملف قاعدة بيانات. | استعد قاعدة البيانات من نسخة احتياطية؛ إعادة المحاولة لا تفيد. |
 
 ## استثناءات Java الأصلية { #native-java-exceptions }
 
