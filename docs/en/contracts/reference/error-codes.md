@@ -16,6 +16,7 @@ codes are listed in the order they were added. For how to catch and read them, s
 | `diwan.contracts.CONFIG_KEY_MALFORMED` | `USAGE` | `key` | A key is empty or has an empty segment. `key` holds the malformed key; for a prefix read it holds the prefix. | Pass a non-empty key whose segments are all non-empty. |
 | `diwan.contracts.CONFIG_KEYS_CLASH` | `USAGE` | `key`, `otherKey` | A bulk write holds two keys on one path, where one is a prefix of the other. `key` holds the first key; `otherKey` holds the key it clashes with. | Keep only one of the two keys in the bulk write. |
 | `diwan.contracts.CONFIG_ENUM_AMBIGUOUS` | `USAGE` | `type` | An enum type has two constants that differ only by letter case, so a text cannot pick one. `type` holds the class name of the enum type. | Rename one of the constants, or avoid reading this enum by text. |
+| `diwan.contracts.CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | `type` | The constants of an enum type cannot be listed because a shrinker removed `values()`. `type` holds the class name of the enum type. | Keep `values()` of the enum in the shrinker rules. |
 
 ## Native Java exceptions
 

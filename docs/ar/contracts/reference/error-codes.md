@@ -14,6 +14,7 @@
 | `diwan.contracts.CONFIG_KEY_MALFORMED` | `USAGE` | `key` | المفتاح فارغ أو فيه مقطع فارغ. يحمل `key` المفتاح المعيب، وفي قراءة البادئة يحمل البادئة. | مرّر مفتاحًا غير فارغ كل مقاطعه غير فارغة. |
 | `diwan.contracts.CONFIG_KEYS_CLASH` | `USAGE` | `key`, `otherKey` | تحمل الكتابة الجماعية مفتاحين على مسار واحد، أحدهما بادئة للآخر. يحمل `key` المفتاح الأول، ويحمل `otherKey` المفتاح الذي يتعارض معه. | أبقِ أحد المفتاحين فقط في الكتابة الجماعية. |
 | `diwan.contracts.CONFIG_ENUM_AMBIGUOUS` | `USAGE` | `type` | في نوع enum ثابتان يختلفان في حالة الأحرف فقط، فلا يستطيع النص اختيار أحدهما. يحمل `type` اسم صنف نوع enum. | غيّر اسم أحد الثابتين، أو تجنّب قراءة هذا enum من نص. |
+| `diwan.contracts.CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | `type` | لا يمكن سرد ثوابت نوع enum لأن أداة التقليص (shrinker) أزالت `values()`. يحمل `type` اسم صنف نوع enum. | أبقِ `values()` الخاصة بالـ enum في قواعد أداة التقليص. |
 
 ## استثناءات Java الأصلية
 

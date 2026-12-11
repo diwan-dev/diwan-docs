@@ -44,7 +44,9 @@ can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()
 (`key.0`, `key.1`, ...). To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
 `org.aristonis.diwan.contracts.testing`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
-`new ConfigRepositoryContract(MyRepository::new).verifyAll()`.
+`new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a
+supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or
+`ConfigValues.checkElement` before its lock, and `ConfigValues.nativeText` for the text view.
 
 ## Rules
 
@@ -61,7 +63,10 @@ Always:
   `ConfigSource`, so a bad key is one error everywhere.
 - Read config through the named getters. From Kotlin call `getInt`, never
   `get(key, Int::class.java)`.
-- Override `getStringList` in a source that can change, so one call reads one snapshot.
+- Override `getStringList` in a source that can change, also one that wraps a repository, so one
+  call reads one snapshot.
+- Keep the `values()` method of every enum you read with `getEnum` when R8 shrinks the app. Without
+  it `getEnum` fails with `CONFIG_ENUM_UNAVAILABLE`.
 - Classify a config failure by `errorCode()` and `kind()`, never by its message.
 - Read an exact decimal (money, rates) with `getString` and convert it yourself. `getDouble` is
   approximate.

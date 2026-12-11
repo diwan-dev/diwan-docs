@@ -10,7 +10,7 @@
 |---|---|---|
 | [`Arrayable<K, V>`](arrayable.md) | `org.aristonis.diwan.contracts.support` | كائن يحوّل نفسه إلى `Map` من بيانات مفاتيح وقيم بسيطة. |
 | [أساس الأخطاء](errors.md): `DiwanException` و`ErrorCode` و`ErrorKind` و`DiwanCoreErrorCode` | `org.aristonis.diwan.contracts.error` | أساس كل خطأ في حزم Diwan: رمز ثابت ونوع وmap للسياق. |
-| [Config](config.md): `ConfigSource` و`ConfigRepository` | `org.aristonis.diwan.contracts.config` | مصدر للقراءة فقط لقيم الإعدادات بمفتاح مفصول بنقاط، ومستودع قابل للكتابة فوقه. |
+| [Config](config.md): `ConfigSource` و`ConfigRepository` و`ConfigValues` | `org.aristonis.diwan.contracts.config` | مصدر للقراءة فقط لقيم الإعدادات بمفتاح مفصول بنقاط، ومستودع قابل للكتابة فوقه. |
 
 يُضاف العقد حين تحتاجه مكتبة من مكتبات Diwan، فتبقى الحزمة صغيرة.
 

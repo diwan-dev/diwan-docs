@@ -55,8 +55,9 @@ On the class path nothing else is needed.
 
 ## Config
 
-The `org.aristonis.diwan.contracts.config` package holds `ConfigSource` and `ConfigRepository`. Your
-code uses them when it reads configuration or implements a source. See [Config](config.md).
+The `org.aristonis.diwan.contracts.config` package holds `ConfigSource`, `ConfigRepository` and
+`ConfigValues`. Your code uses the first two when it reads configuration or implements a source;
+`ConfigValues` serves the author of a repository. See [Config](config.md).
 
 The test kit is a separate artifact, `org.aristonis:diwan-contracts-testing`, with the package
 `org.aristonis.diwan.contracts.testing`. Add it to the test classpath of your project:

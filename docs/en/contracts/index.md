@@ -12,7 +12,7 @@ The package holds the shared interfaces and the shared error-code base:
 |---|---|---|
 | [`Arrayable<K, V>`](arrayable.md) | `org.aristonis.diwan.contracts.support` | An object that turns itself into a `Map` of plain key and value data. |
 | [Error base](errors.md): `DiwanException`, `ErrorCode`, `ErrorKind`, `DiwanCoreErrorCode` | `org.aristonis.diwan.contracts.error` | The base of every Diwan package error: a stable code, a kind and a context map. |
-| [Config](config.md): `ConfigSource`, `ConfigRepository` | `org.aristonis.diwan.contracts.config` | A read-only source of configuration values by dot-separated key, and a writable repository over it. |
+| [Config](config.md): `ConfigSource`, `ConfigRepository`, `ConfigValues` | `org.aristonis.diwan.contracts.config` | A read-only source of configuration values by dot-separated key, and a writable repository over it. |
 
 A contract is added when a Diwan library needs it, so the package stays small.
 

@@ -13,6 +13,7 @@ They live in package `org.aristonis.diwan.contracts.config`.
 | `ConfigSource` | A read-only source of values. An implementation writes two methods, `get` and `keys`. Every typed read is built on them. |
 | `ConfigRepository` | A `ConfigSource` that can also be changed at run time while other threads read it. It adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap`. |
 | `ConfigKeys` | Static checks for keys, prefixes and list indexes. Implementations call them first. |
+| `ConfigValues` | The value rules every repository calls: check and copy a written value, and give the native text of a scalar. It is for the author of a repository. |
 | `ConfigException` | The error of the config area. It carries a `DiwanContractsErrorCode` and is built only through its static factories. |
 
 ## Keys
@@ -32,7 +33,7 @@ A key looks like `database.connections.main.host`. These rules hold for every so
 For the keys `a.b.x`, `a.b.y.z` and `a.c`, the prefix `a` gives `b` and `c`, and the prefix `a.b`
 gives `x` and `y`.
 
-A read-only source may hold both a value and keys below it, such as `a` and `a.b`: `get("a")` returns the value and `keys("a")` lists `b`. Only a repository refuses that shape. `require` on a key that has only children and no value fails with `CONFIG_KEY_MISSING`.
+A source built from flat keys keeps both a key's value and the keys below it: with `a` = `x` and `a.b` = `y`, `get("a")` returns `x` and `keys("a")` lists `b`. A repository refuses that shape, and `setAll` reports `CONFIG_KEYS_CLASH`. `require` on a key that has only children and no value, or that holds a list, fails with `CONFIG_KEY_MISSING`, although `has` on a repository is `true` for the same key, so the two answers differ on purpose.
 
 ## Read typed values
 
@@ -159,6 +160,7 @@ described in [Errors](errors.md). Its codes belong to `DiwanContractsErrorCode`,
 | `CONFIG_KEY_MALFORMED` | `USAGE` | The key or prefix is empty or has an empty segment. |
 | `CONFIG_KEYS_CLASH` | `USAGE` | Two keys of one `setAll` map lie on one path, such as `a` and `a.b`. |
 | `CONFIG_ENUM_AMBIGUOUS` | `USAGE` | An enum type has two constants whose names differ only by case. |
+| `CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | The constants of an enum type cannot be listed, because a shrinker removed `values()`. |
 
 A `CONFIG` error means the settings are wrong, so fix the config. A `USAGE` error means the calling
 code is wrong, so fix the code.
@@ -211,7 +213,7 @@ A `ConfigRepository` is every read of a `ConfigSource` plus these methods:
 | `push(key, value)` | Puts a scalar last in the list under the key. |
 | `toMap()` | Returns the content as a nested, unmodifiable snapshot with keys in sorted order. |
 
-`prepend` and `push` copy the list, so each costs time in proportion to the list length. Building a long list by repeated `push` takes quadratic time.
+`prepend` and `push` copy the list, so each costs time in proportion to the list length. Building a long list by repeated `push` takes quadratic time. To load many elements, build the list and call `set`, or call `setAll` with the keys `key.0` to `key.n-1`: one call, linear time. A repository sets no limit on the length of a list or the number of keys, so the caller bounds its own input.
 
 A repository accepts these values:
 
@@ -279,6 +281,53 @@ that runs during a write sees the state before the write or the state after it, 
 never an error. Writes are applied one after the other and none is lost: `push` from four threads
 keeps every element. `getStringList` and `toMap` each read one snapshot, and a later write never
 changes a map or list already returned.
+
+### Implement a repository
+
+A `ConfigRepository` adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap` to the two methods of a
+source, and its writes have no default. `ConfigValues` holds the value rules, so every repository
+applies the same ones. It has three static calls:
+
+- `copyForSet(key, value)` checks a value for `set` and `setAll` and returns the form to store. A list
+  is copied once, so a later change of the caller's list is not seen.
+- `checkElement(key, value)` does the same for the single scalar of `push` and `prepend`.
+- `nativeText(key, scalar)` gives the text a read returns for a stored scalar.
+
+A value outside the accepted forms fails with `CONFIG_UNSUPPORTED_VALUE`, and a `null` key fails with a
+`NullPointerException`. Call `copyForSet` and `checkElement` before you take your lock, so a bad value
+fails before anything changes. The list copy calls the `toArray` of the caller's list, which is code
+you do not control. If it throws a `RuntimeException`, the exception reaches the caller unchanged and
+nothing is stored.
+
+The text of a `Double` is `Double.toString` of the running JDK, so `2.0E23` prints differently before
+and after JDK 19. The number reads back the same.
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.config.ConfigValues;
+
+    static Object storeValue(String key, Object value) {
+        return ConfigValues.copyForSet(key, value);
+    }
+
+    static Object storeElement(String key, Object element) {
+        return ConfigValues.checkElement(key, element);
+    }
+
+    static String textOf(String key, Object scalar) {
+        return ConfigValues.nativeText(key, scalar);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigValues
+
+    fun storeValue(key: String, value: Any?): Any? = ConfigValues.copyForSet(key, value)
+
+    fun storeElement(key: String, element: Any?): Any? = ConfigValues.checkElement(key, element)
+
+    fun textOf(key: String, scalar: Any): String = ConfigValues.nativeText(key, scalar)
+    ```
 
 ## Implement a source
 
@@ -379,8 +428,8 @@ Rules for every implementation:
 
 The default `getStringList` makes one call to `get` for the key, one to `keys` and one to `get` per
 element, so `n + 1` reads for `n` elements. That is correct only when the source does not change
-between those calls. A source that can change must override `getStringList` and build the list from
-one snapshot, so the list is never a mix of two writes. `ConfigRepository` declares the method again
+between those calls. A source that can change, including one that wraps a repository, must override `getStringList` and build the list from
+one snapshot, so the list is never a mix of two writes. A source that wraps a repository is a changing source. `ConfigRepository` declares the method again
 without a default for this reason.
 
 ## Run the test kit
@@ -413,9 +462,9 @@ Add it to the test dependencies. `VERSION` and `<version>` stand for the diwan-c
 Give the kit a factory from a map of flat dot keys and their text values to a new source. The map
 value may be `null` for a stored `null`. The factory returns a fresh source on every call.
 
-`verifyAll()` runs every check and reports all the broken rules together. `checks()` returns one
-`ContractCheck` per rule, with `name()` and `run()`, so a test framework can report each rule on its
-own. With JUnit, use one test method, or one dynamic test per check:
+`verifyAll()` runs every check except the locale check, described below, and reports all the broken
+rules together. `checks()` returns one `ContractCheck` per rule, with `name()` and `run()`, so a test
+framework can report each rule on its own. With JUnit, use one test method, or one dynamic test per check:
 
 === "Java"
     ```java
@@ -461,17 +510,52 @@ own. With JUnit, use one test method, or one dynamic test per check:
     }
     ```
 
-Each check builds its own instance, so checks share no state and may run in any order. One check
-changes the default locale for the whole process to prove that a value is read the same way in every
-locale, and restores it afterwards. Do not run it in parallel with tests that depend on the default
-locale.
+When your implementation throws an unexpected exception, the failure shows the class name and the
+stack trace of that exception and never its message, because the message may quote a stored value.
+
+The names of the checks have the shape `source.<group>.<rule>`. The checks of the group
+`source.grammar.` hold the rejections that a later release may accept, so a kit of a newer version can
+fail an implementation that passed an older one. To keep only the stable rules, filter that prefix out
+of `checks()`. Check names outside `source.grammar.` never change once shipped; names under `source.grammar.` may change in a minor release. This runs the locale check too, so keep it out of parallel runs:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+
+    static void runWithoutGrammar() {
+        new ConfigSourceContract(MapSource::new).checks().stream()
+                .filter(check -> !check.name().startsWith("source.grammar."))
+                .forEach(check -> check.run());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+
+    fun runTheKitWithoutGrammar() {
+        ConfigSourceContract { MapSource(it) }.checks()
+            .filter { !it.name().startsWith("source.grammar.") }
+            .forEach { check -> check.run() }
+    }
+    ```
+
+Each check builds its own instance, so checks share no state and may run in any order. One check,
+`source.typed.enumTurkishLocale`, changes the default locale for the whole process to prove that a
+value is read the same way in every locale, and restores it afterwards. It is part of `checks()`, but
+`verifyAll()` leaves it out. Run it on its own, never in parallel with tests that depend on the
+default locale.
 
 ## Test a repository
 
 `ConfigRepositoryContract` checks every rule of the `ConfigRepository` contract, including the
 changes (`set`, `setAll`, `prepend`, `push`), the read-only `toMap()` view and reads while other
 threads write. It comes from the same artifact and the same package. Give it a factory that returns a
-new, empty repository on every call. `verifyAll()` and `checks()` work as they do for the source kit:
+new, empty repository on every call. `verifyAll()` and `checks()` work as they do for the source kit.
+
+The `checks()` of the repository kit also hold the source checks, including the locale check
+`source.typed.enumTurkishLocale`, which `verifyAll()` skips. Run that check on its own, as described
+for the source kit. The source checks fill your repository with `setAll`, using flat dot keys and
+text values, so the repository must accept that form.
 
 === "Java"
     ```java
@@ -502,5 +586,5 @@ new, empty repository on every call. `verifyAll()` and `checks()` work as they d
 
 ## Android
 
-If R8 shrinks your app, keep the `values()` method of every enum that you read with `getEnum`. This
-is not tested.
+If R8 shrinks your app, keep the `values()` method of every enum that you read with `getEnum`. Without it the read fails with
+`CONFIG_ENUM_UNAVAILABLE`.

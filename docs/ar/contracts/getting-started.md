@@ -53,7 +53,7 @@ module com.example.app {
 
 ## الإعدادات (Config) { #config }
 
-تضم الحزمة `org.aristonis.diwan.contracts.config` الواجهتين `ConfigSource` و`ConfigRepository`. يستعملهما كودك حين يقرأ الإعدادات أو يطبّق مصدرًا. انظر [الإعدادات (Config)](config.md).
+تضم الحزمة `org.aristonis.diwan.contracts.config` الواجهتين `ConfigSource` و`ConfigRepository` والصنف `ConfigValues`. يستعمل كودك الواجهتين الأوليين حين يقرأ الإعدادات أو يطبّق مصدرًا، ويستعين مؤلف المستودع بـ`ConfigValues`. انظر [الإعدادات (Config)](config.md).
 
 مجموعة الاختبار ملف مستقل هو `org.aristonis:diwan-contracts-testing`، وحزمتها `org.aristonis.diwan.contracts.testing`. أضفه إلى مسار الاختبار في مشروعك:
 
