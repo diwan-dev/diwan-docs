@@ -2,7 +2,7 @@
 
 ‏تصف عقود الإعدادات (config) المكان الذي تقرأ منه مكتبة Diwan إعداداتها. تعطي طريقة واحدة لطلب قيمة بمفتاح تفصل أجزاءه نقطة، وتعيدها بنوع محدد، دون أن تعرف هل الإعدادات من ملف أو من البيئة أو من map في الذاكرة.
 
-‏تقع في الحزمة `org.aristonis.diwan.contracts.config`.
+‏تقع في الحزمة `org.aristonis.diwan.contracts.config`. أُضيفت في 0.3.0.
 
 ## الأنواع { #the-types }
 
@@ -387,22 +387,22 @@
 
 ‏تفحص المجموعة (kit) كل قاعدة في عقد `ConfigSource` على تطبيقك. هي Java عادية. القاعدة المكسورة `AssertionError`، فيستطيع أي إطار اختبار تشغيلها، ولا تضيف أي اعتماد. تُنشر كملف مستقل هو `org.aristonis:diwan-contracts-testing`، ولا يحملها jar وقت التشغيل أبدًا. صفوفها في الحزمة `org.aristonis.diwan.contracts.testing`.
 
-‏أضفها إلى اعتمادات الاختبار. `VERSION` و`<version>` تقوم مقام إصدار diwan-contracts الذي تستعمله:
+‏أضفها إلى اعتمادات الاختبار:
 
 === "Gradle (Kotlin)"
     ```kotlin
-    testImplementation("org.aristonis:diwan-contracts-testing:<version>")
+    testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    testImplementation 'org.aristonis:diwan-contracts-testing:<version>'
+    testImplementation 'org.aristonis:diwan-contracts-testing:0.3.0'
     ```
 === "Maven"
     ```xml
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts-testing</artifactId>
-      <version>VERSION</version>
+      <version>0.3.0</version>
       <scope>test</scope>
     </dependency>
     ```

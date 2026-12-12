@@ -8,7 +8,7 @@ This page adds Diwan Contracts to your project.
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-contracts:0.2.0")
+        implementation("org.aristonis:diwan-contracts:0.3.0")
     }
     ```
 
@@ -16,7 +16,7 @@ This page adds Diwan Contracts to your project.
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-contracts:0.2.0'
+        implementation 'org.aristonis:diwan-contracts:0.3.0'
     }
     ```
 
@@ -26,7 +26,7 @@ This page adds Diwan Contracts to your project.
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts</artifactId>
-      <version>0.2.0</version>
+      <version>0.3.0</version>
     </dependency>
     ```
 
@@ -63,7 +63,7 @@ The test kit is a separate artifact, `org.aristonis:diwan-contracts-testing`, wi
 `org.aristonis.diwan.contracts.testing`. Add it to the test classpath of your project:
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:<version>")
+testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
 ```
 
 ## Next steps

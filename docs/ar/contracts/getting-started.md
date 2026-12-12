@@ -8,7 +8,7 @@
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-contracts:0.2.0")
+        implementation("org.aristonis:diwan-contracts:0.3.0")
     }
     ```
 
@@ -16,7 +16,7 @@
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-contracts:0.2.0'
+        implementation 'org.aristonis:diwan-contracts:0.3.0'
     }
     ```
 
@@ -26,7 +26,7 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts</artifactId>
-      <version>0.2.0</version>
+      <version>0.3.0</version>
     </dependency>
     ```
 
@@ -58,7 +58,7 @@ module com.example.app {
 مجموعة الاختبار ملف مستقل هو `org.aristonis:diwan-contracts-testing`، وحزمتها `org.aristonis.diwan.contracts.testing`. أضفه إلى مسار الاختبار في مشروعك:
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:<version>")
+testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
 ```
 
 ## الخطوات التالية { #next-steps }

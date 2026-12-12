@@ -4,7 +4,7 @@ The config contracts describe where a Diwan library reads its settings from. The
 ask for a value by a dot-separated key and get it back as a typed result, without knowing whether
 the settings come from a file, the environment or a map in memory.
 
-They live in package `org.aristonis.diwan.contracts.config`.
+They live in package `org.aristonis.diwan.contracts.config`. They were added in 0.3.0.
 
 ## The types
 
@@ -439,22 +439,22 @@ Java. A broken rule is an `AssertionError`, so any test framework can run it, an
 dependency. It is published as its own artifact, `org.aristonis:diwan-contracts-testing`, and the runtime jar
 never holds it. Its classes are in the package `org.aristonis.diwan.contracts.testing`.
 
-Add it to the test dependencies. `VERSION` and `<version>` stand for the diwan-contracts release you use:
+Add it to the test dependencies:
 
 === "Gradle (Kotlin)"
     ```kotlin
-    testImplementation("org.aristonis:diwan-contracts-testing:<version>")
+    testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    testImplementation 'org.aristonis:diwan-contracts-testing:<version>'
+    testImplementation 'org.aristonis:diwan-contracts-testing:0.3.0'
     ```
 === "Maven"
     ```xml
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts-testing</artifactId>
-      <version>VERSION</version>
+      <version>0.3.0</version>
       <scope>test</scope>
     </dependency>
     ```
