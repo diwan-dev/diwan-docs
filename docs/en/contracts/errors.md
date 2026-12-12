@@ -116,8 +116,12 @@ This section is for package authors. A package has one enum
 exception `Diwan<Package>Exception extends DiwanException`. Exceptions below the root keep short
 names, such as `ItemNotFoundException`, because the code already carries the package.
 
-A shipped code never changes: not its name, its kind or its context keys. Pin the shipped codes in
-a test so a change fails the build.
+A shipped code (its name, kind and context keys) changes or is removed only on purpose, as a
+BREAKING change: a minor version bump while the version is 0.x, a major bump from 1.0. A removed
+code is never reused with another meaning. Pin the shipped codes with `ErrorCodePin` from
+`diwan-contracts-testing`: one line per code, `<code> <KIND> <keys or ->`. A new code goes at the
+end of the file. The pin stops silent drift, not a planned change: a planned change edits the enum
+and its pin line in one commit, with a BREAKING entry in the change log.
 
 The example uses a made-up package `Example`. A code enum implements `caseName()` by returning the
 constant's own name: `name()` in Java, `name` in Kotlin.

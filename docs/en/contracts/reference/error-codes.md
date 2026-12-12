@@ -1,6 +1,6 @@
 # Error codes
 
-This page lists every code Diwan Contracts ships. A shipped code never changes or goes away. The
+This page lists every code Diwan Contracts ships. A shipped code changes or is removed only on purpose, as a BREAKING change; a removed code is never reused. The
 codes are listed in the order they were added. For how to catch and read them, see
 [Errors](../errors.md).
 
