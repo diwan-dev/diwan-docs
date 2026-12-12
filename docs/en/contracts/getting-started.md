@@ -8,7 +8,7 @@ This page adds Diwan Contracts to your project.
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-contracts:0.2.0")
+        implementation("org.aristonis:diwan-contracts:0.3.0")
     }
     ```
 
@@ -16,7 +16,7 @@ This page adds Diwan Contracts to your project.
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-contracts:0.2.0'
+        implementation 'org.aristonis:diwan-contracts:0.3.0'
     }
     ```
 
@@ -26,7 +26,7 @@ This page adds Diwan Contracts to your project.
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts</artifactId>
-      <version>0.2.0</version>
+      <version>0.3.0</version>
     </dependency>
     ```
 
@@ -53,6 +53,20 @@ On the class path nothing else is needed.
 - Android 9 (API 28) or later.
 - Kotlin code can implement and call every contract.
 
+## Config
+
+The `org.aristonis.diwan.contracts.config` package holds `ConfigSource`, `ConfigRepository` and
+`ConfigValues`. Your code uses the first two when it reads configuration or implements a source;
+`ConfigValues` serves the author of a repository. See [Config](config.md).
+
+The test kit is a separate artifact, `org.aristonis:diwan-contracts-testing`, with the package
+`org.aristonis.diwan.contracts.testing`. Add it to the test classpath of your project:
+
+```kotlin
+testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+```
+
 ## Next steps
 
 - [Arrayable](arrayable.md): turn your own objects into plain key and value data.
+- [Config](config.md): read configuration values and implement a source.

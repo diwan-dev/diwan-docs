@@ -8,7 +8,7 @@
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-contracts:0.2.0")
+        implementation("org.aristonis:diwan-contracts:0.3.0")
     }
     ```
 
@@ -16,7 +16,7 @@
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-contracts:0.2.0'
+        implementation 'org.aristonis:diwan-contracts:0.3.0'
     }
     ```
 
@@ -26,7 +26,7 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts</artifactId>
-      <version>0.2.0</version>
+      <version>0.3.0</version>
     </dependency>
     ```
 
@@ -51,6 +51,17 @@ module com.example.app {
 - ‏Android 9 (API 28) أو أحدث.
 - يستطيع كود Kotlin أن يطبّق كل عقد ويستدعيه.
 
+## الإعدادات (Config) { #config }
+
+تضم الحزمة `org.aristonis.diwan.contracts.config` الواجهتين `ConfigSource` و`ConfigRepository` والصنف `ConfigValues`. يستعمل كودك الواجهتين الأوليين حين يقرأ الإعدادات أو يطبّق مصدرًا، ويستعين مؤلف المستودع بـ`ConfigValues`. انظر [الإعدادات (Config)](config.md).
+
+مجموعة الاختبار ملف مستقل هو `org.aristonis:diwan-contracts-testing`، وحزمتها `org.aristonis.diwan.contracts.testing`. أضفه إلى مسار الاختبار في مشروعك:
+
+```kotlin
+testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+```
+
 ## الخطوات التالية { #next-steps }
 
 - [Arrayable](arrayable.md): حوّل كائناتك إلى بيانات مفاتيح وقيم بسيطة.
+- [الإعدادات (Config)](config.md): اقرأ قيم الإعدادات وطبّق مصدرًا.

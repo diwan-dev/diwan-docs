@@ -6,6 +6,9 @@ convert any object into a map without knowing its class.
 
 It lives in package `org.aristonis.diwan.contracts.support`.
 
+"Array" in the name means plain data, not a Java array. `Arrayable` has no `toArray()` or
+`toList()` method; `toMap()` is the only form it gives.
+
 ## Implement it
 
 Return the object's data from `toMap()`:
