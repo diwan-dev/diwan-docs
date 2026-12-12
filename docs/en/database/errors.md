@@ -118,6 +118,8 @@ suppressed failures, and in what `onCleanupFailure` receives. It keeps the drive
 message, the SQL state, the vendor code and the stack trace. It drops the driver's own text and its
 suppressed exceptions.
 
+Causes below a driver exception are reduced the same way, not only the JDBC and Android driver exceptions. Each keeps its class name, SQL state and code, and drops its text.
+
 `databaseMessage()` on the `DriverException` still returns the database text on purpose, because
 reading it is a deliberate call. The option is off by default, which keeps the
 driver's exception as the cause.
@@ -174,7 +176,7 @@ index name, and the columns involved. `QueryException` has the same `error()`, s
     }
     ```
 
-Each `DWN-` code maps to a Diwan code: `DWN-CST-0001` is `diwan.database.UNIQUE_VIOLATION`, `DWN-TXN-0001` is `diwan.database.CONCURRENCY_FAILURE`, and so on. The driver codes are the constants of `DiwanDatabaseDriverErrorCode`; the package codes are the constants of `DiwanDatabaseErrorCode`. `e.errorCode().code()` returns the Diwan code, and `e.error().code()` returns the `DWN-` code. A failure Diwan cannot map reports `diwan.core.UNKNOWN` and `DWN-UNK-0000`, with the cause's class name in the context under `causeType`. The full table of codes, with the `DWN-` code of each, is on the [Error codes](reference/error-codes.md) page.
+Each `DWN-` code maps to a Diwan code: `DWN-CST-0001` is `diwan.database.UNIQUE_VIOLATION`, `DWN-TXN-0001` is `diwan.database.CONCURRENCY_FAILURE`, and so on. The driver codes are the constants of `DiwanDatabaseDriverErrorCode`; the package codes are the constants of `DiwanDatabaseErrorCode` and of the module enums `EloquentErrorCode`, `TestingErrorCode`, `AndroidErrorCode`, `SqliteErrorCode` and `PostgresErrorCode`, which hold the codes only that module can raise. `e.errorCode().code()` returns the Diwan code, and `e.error().code()` returns the `DWN-` code. A failure Diwan cannot map reports `diwan.core.UNKNOWN` and `DWN-UNK-0000`, with the cause's class name in the context under `causeType`. The full table of codes, with the `DWN-` code of each, is on the [Error codes](reference/error-codes.md) page.
 
 A data failure, `DWN-DAT-0001`, can also name why the database refused the value. `dataReason()` on `DriverException` and `QueryException` returns an `Optional<DataReason>`: `VALUE_TOO_LONG`, `NUMERIC_OVERFLOW`, `DIVISION_BY_ZERO`, `INVALID_VALUE` or `OTHER`. It is empty when the driver gives no reason. PostgreSQL gives every reason. SQLite gives only `VALUE_TOO_LONG` and `INVALID_VALUE`, and most SQLite data errors, such as a division by zero, do not reach Diwan as a data failure at all, so `dataReason()` is empty for them.
 

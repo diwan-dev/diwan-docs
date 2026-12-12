@@ -75,7 +75,7 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 - Index order and collation: `asc`, `desc` and `collate` on an index.
 - `DiwanError.table()`, the table a failure concerns.
 - `QueryFactory.restartIdentities(tables)` and `RefreshDatabase.rollback(...).restartingIdentities()`, which set PostgreSQL identity and `serial` counters back so rollback-mode tests see the same ids on every run.
-- `createDatabase(name, template)` and `createDatabase(name, template, CopyStrategy)`, which copy a database. `CopyStrategy` (`FILE_COPY` or `WAL_LOG`) picks how PostgreSQL 15 and later copy it.
+- `createDatabase(name, template)` and `createDatabase(name, template, CopyStrategy)`, which copy a database. `CopyStrategy` (`StandardCopyStrategy.FILE_COPY` or `PostgresCopyStrategy.WAL_LOG`) picks how PostgreSQL 15 and later copy it.
 - `dropDatabaseIfExists(name, force)`, which ends the sessions on the database first, on PostgreSQL 13 and later.
 - `RefreshDatabase.template(...)`, a test mode in which each test gets its own copy of a migrated template, so tests may commit and run in parallel.
 

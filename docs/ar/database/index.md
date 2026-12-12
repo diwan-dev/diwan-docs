@@ -28,7 +28,8 @@ Diwan Database هي طبقة قواعد بيانات لـ Java: باني است�
 | الوحدة | الإحداثيات | ماذا تعطيك |
 |---|---|---|
 | Core | `org.aristonis:diwan-database:0.7.0` | `Connection` والمعاملات (transactions) و`DatabaseManager` وباني الاستعلامات وباني المخطط (schema builder) والـ `migration`. بلا أي اعتماد وقت التشغيل. |
-| SQLite | `org.aristonis:diwan-database-sqlite:0.7.0` | قواعد (grammar) الاستعلام والمخطط الخاصة بـ SQLite. |
+| SQLite | `org.aristonis:diwan-database-sqlite:0.7.0` | قواعد (grammar) SQLite وقواعد المخطط والمحرك. تُستعمل مع `diwan-database-sqlite-jdbc` على JVM، أو مع `diwan-database-android` على Android. |
+| SQLite على JVM | `org.aristonis:diwan-database-sqlite-jdbc:0.7.0` | الـ `SQLiteConnector` لتطبيقات JVM. يجلب مشغّل SQLite JDBC (`org.xerial:sqlite-jdbc`). |
 | PostgreSQL | `org.aristonis:diwan-database-pgsql:0.7.0` | قواعد PostgreSQL وقفل للـ `migration`. تضيف مشغّل PostgreSQL JDBC (واجهة Java للاتصال بقواعد البيانات) بنفسك. |
 | Eloquent (طبقة النماذج والعلاقات) | `org.aristonis:diwan-database-eloquent:0.7.0` | النماذج والعلاقات والتحميل المسبق (eager loading) والـ casts والـ scopes والحذف الناعم (soft deletes) وأحداث النموذج. |
 | Android | `org.aristonis:diwan-database-android:0.7.0` | مشغّل (driver) فوق `SQLiteDatabase` الخاصة بـ Android. |

@@ -75,7 +75,7 @@
 - ترتيب الفهرس والـ collation: `asc` و`desc` و`collate` على الفهرس.
 - `DiwanError.table()`، أي الجدول الذي يخصّه الفشل.
 - `QueryFactory.restartIdentities(tables)` و`RefreshDatabase.rollback(...).restartingIdentities()`، وهما يعيدان عدّادات الهوية (identity) والـ `serial` في PostgreSQL إلى بدايتها، فترى اختبارات وضع rollback الأرقام نفسها في كل تشغيل.
-- `createDatabase(name, template)` و`createDatabase(name, template, CopyStrategy)`، وهما تنسخان قاعدة بيانات. يحدد `CopyStrategy` (`FILE_COPY` أو `WAL_LOG`) طريقة النسخ في PostgreSQL 15 وما بعده.
+- `createDatabase(name, template)` و`createDatabase(name, template, CopyStrategy)`، وهما تنسخان قاعدة بيانات. يحدد `CopyStrategy` (`StandardCopyStrategy.FILE_COPY` أو `PostgresCopyStrategy.WAL_LOG`) طريقة النسخ في PostgreSQL 15 وما بعده.
 - `dropDatabaseIfExists(name, force)`، وتنهي الجلسات المتصلة بقاعدة البيانات أولًا في PostgreSQL 13 وما بعده.
 - `RefreshDatabase.template(...)`، وهو وضع اختبار يحصل فيه كل اختبار على نسخة خاصة به من قالب طُبِّقت عليه الـ migrations، فيجوز له التثبيت الفعلي والعمل بالتوازي.
 

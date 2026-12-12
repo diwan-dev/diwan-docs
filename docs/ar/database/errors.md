@@ -109,6 +109,8 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 
 قد تُعيد نصوص استثناءات المشغّل ذكر القيم التي أُعطيها، وأي سطر سجل يطبع سلسلة الأسباب يُظهر هذا النص. يستبدل `sanitizeDriverCause(true)` على builder (باني) الاتصال كل استثناء من المشغّل بنسخة آمنة قبل أن تصلك. تُستعمل النسخة في سلسلة الأسباب، وفي الفشل المكبوت (suppressed)، وفيما يتلقاه `onCleanupFailure`. تحتفظ النسخة باسم صنف المشغّل كرسالة لها، وبحالة SQL ورمز المورّد (vendor code) وأثر المكدس (stack trace). وتُسقط نص المشغّل نفسه واستثناءاته المكبوتة.
 
+وتُعقَّم بالطريقة نفسها الأسباب التي تحت استثناء المشغّل، لا استثناءات مشغّل JDBC وAndroid وحدها. يحتفظ كل سبب باسم صنفه وحالة SQL ورمزه، ويُسقط نصه.
+
 تبقى `databaseMessage()` على `DriverException` تعيد نص قاعدة البيانات عمدًا، لأن قراءته استدعاء مقصود. والخيار معطّل افتراضيًا، فيبقى استثناء المشغّل هو السبب.
 
 === "Java"
@@ -162,7 +164,7 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
     }
     ```
 
-كل رمز `DWN-` يقابل رمز Diwan: `DWN-CST-0001` هو `diwan.database.UNIQUE_VIOLATION`، و`DWN-TXN-0001` هو `diwan.database.CONCURRENCY_FAILURE`، وهكذا. رموز المشغّل هي ثوابت `DiwanDatabaseDriverErrorCode`، ورموز الحزمة هي ثوابت `DiwanDatabaseErrorCode`. تعيد `e.errorCode().code()` رمز Diwan، وتعيد `e.error().code()` رمز `DWN-`. والفشل الذي لا يستطيع Diwan ربطه برمز يبلّغ `diwan.core.UNKNOWN` و`DWN-UNK-0000`، مع اسم صنف السبب في السياق تحت `causeType`. الجدول الكامل للرموز، مع رمز `DWN-` لكل منها، في صفحة [رموز الأخطاء](reference/error-codes.md).
+كل رمز `DWN-` يقابل رمز Diwan: `DWN-CST-0001` هو `diwan.database.UNIQUE_VIOLATION`، و`DWN-TXN-0001` هو `diwan.database.CONCURRENCY_FAILURE`، وهكذا. رموز المشغّل هي ثوابت `DiwanDatabaseDriverErrorCode`، ورموز الحزمة هي ثوابت `DiwanDatabaseErrorCode` وثوابت enum الوحدات `EloquentErrorCode` و`TestingErrorCode` و`AndroidErrorCode` و`SqliteErrorCode` و`PostgresErrorCode`، وفيها الرموز التي لا تستطيع رفعها إلا تلك الوحدة. تعيد `e.errorCode().code()` رمز Diwan، وتعيد `e.error().code()` رمز `DWN-`. والفشل الذي لا يستطيع Diwan ربطه برمز يبلّغ `diwan.core.UNKNOWN` و`DWN-UNK-0000`، مع اسم صنف السبب في السياق تحت `causeType`. الجدول الكامل للرموز، مع رمز `DWN-` لكل منها، في صفحة [رموز الأخطاء](reference/error-codes.md).
 
 فشل البيانات `DWN-DAT-0001` يستطيع أيضًا أن يسمّي سبب رفض قاعدة البيانات للقيمة. تعيد `dataReason()` في `DriverException` و`QueryException` قيمة `Optional<DataReason>`: `VALUE_TOO_LONG` أو `NUMERIC_OVERFLOW` أو `DIVISION_BY_ZERO` أو `INVALID_VALUE` أو `OTHER`. وتكون فارغة حين لا يعطي المشغّل سببًا. يعطي PostgreSQL كل الأسباب. ويعطي SQLite `VALUE_TOO_LONG` و`INVALID_VALUE` فقط، ومعظم أخطاء البيانات في SQLite، مثل القسمة على صفر، لا تصل إلى Diwan كفشل بيانات أصلًا، فتكون `dataReason()` فارغة لها.
 

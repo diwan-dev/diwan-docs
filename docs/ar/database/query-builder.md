@@ -86,7 +86,14 @@
 
 `get()` تعيد [`Rows`](#result-rows). من المرشحات الأخرى `whereBetween` و`whereLike` و`whereContains` (انظر أدناه) و`whereColumn` و`whereAny` و`whereAll` و`whereNone`، والشروط المجمعة بـ `where(q -> ...)`، و`groupBy` مع `having`. الدالتان `toSql()` و`getBindings()` تعرضان ما سينفذه الـ builder.
 
-الدالة `where(column, operator, value)` تقبل عوامل المقارنة (operators) في الـ builder (`=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`ilike` وغيرها) وعوامل الـ grammar (قواعد توليد SQL) الخاصة بها. العامل المجهول يُعامل كأنه القيمة، فـ `where("total", "=>", 10)` يقارن `total` بالنص `=>`.
+الدالة `where(column, operator, value)` تقبل فقط العوامل (operators) التي تدعمها قاعدة بيانات الاتصال. يطابق العامل بغض النظر عن حالة أحرف ASCII، ويُكتب بأحرف صغيرة.
+
+- SQLite: `=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`is` و`is not` و`&` و`|` و`<<` و`>>`.
+- PostgreSQL: `=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`between` و`ilike` و`not ilike` و`~` و`~*` و`!~` و`!~*` و`similar to` و`not similar to` و`~~*` و`!~~*` و`&` و`|` و`<<` و`>>` و`&&` و`@>` و`<@` و`||` و`-` و`@@` و`#-` و`is distinct from` و`is not distinct from`.
+
+العامل الذي لا تدعمه قاعدة البيانات، أو العامل المجهول، يُرفض بالرمز `diwan.database.INVALID_WHERE_OPERATOR` قبل إضافة الشرط. ينطبق هذا على `where` بثلاث وسائط و`whereColumn` و`on` في الـ join و`having` وشروط التاريخ و`whereAll` و`whereAny` و`whereNone` وصيغ الاستعلام الفرعي و`whereRowValues`. لذلك `where("total", "=>", 10)` ترمي خطأ ولا تقارن `total` بالنص `=>`. أما `where(column, value)` فلم تتغيّر.
+
+القيمة `null` تُستعمل فقط مع `=` و`<>` و`!=`، وفي `where` تكتب `is null` و`is not null`. أي عامل آخر مع `null` يرمي `INVALID_WHERE_OPERATOR`. العامل `<=>` ليس عاملًا في Diwan: استعمل `whereNullSafeEquals`. في PostgreSQL يُكتب `where` أو `having` مع `&` أو `|` على الصورة `(column op ?) <> 0` فيعمل على أعمدة `smallint` و`integer` و`bigint`.
 
 ### القوائم الفارغة { #empty-lists }
 

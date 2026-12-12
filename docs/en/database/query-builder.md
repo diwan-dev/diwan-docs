@@ -89,9 +89,24 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
 `whereContains` (see below), `whereColumn`, `whereAny`, `whereAll`, `whereNone`, grouped conditions
 with `where(q -> ...)`, and `groupBy` with `having`. `toSql()` and `getBindings()` show what a builder will run.
 
-`where(column, operator, value)` accepts the builder's operators (`=`, `<`, `>`, `<=`, `>=`, `<>`,
-`!=`, `like`, `not like`, `ilike` and others) plus the grammar's own. An unknown operator is taken
-as the value, so `where("total", "=>", 10)` compares `total` with the text `=>`.
+`where(column, operator, value)` accepts only the operators the connection's database supports.
+Operators match ignoring the case of ASCII letters and are written in lower case.
+
+- SQLite: `=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `like`, `not like`, `is`, `is not`, `&`, `|`, `<<`, `>>`.
+- PostgreSQL: `=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `like`, `not like`, `between`, `ilike`,
+  `not ilike`, `~`, `~*`, `!~`, `!~*`, `similar to`, `not similar to`, `~~*`, `!~~*`, `&`, `|`, `<<`,
+  `>>`, `&&`, `@>`, `<@`, `||`, `-`, `@@`, `#-`, `is distinct from`, `is not distinct from`.
+
+An operator the database does not support, or an unknown one, is refused with
+`diwan.database.INVALID_WHERE_OPERATOR` before the clause is added. This holds for `where` with three
+arguments, `whereColumn`, join `on`, `having`, the date wheres, `whereAll`, `whereAny`, `whereNone`,
+subquery forms and `whereRowValues`. `where("total", "=>", 10)` therefore throws; it does not compare
+`total` with the text `=>`. `where(column, value)` is unchanged.
+
+A `null` value goes only with `=`, `<>` and `!=`; in `where` they write `is null` and `is not null`. Any other
+operator with `null` throws `INVALID_WHERE_OPERATOR`. `<=>` is not an operator: use
+`whereNullSafeEquals`. On PostgreSQL, a `where` or `having` with `&` or `|` is written as
+`(column op ?) <> 0`, so it runs on `smallint`, `integer` and `bigint` columns.
 
 ### Empty lists
 

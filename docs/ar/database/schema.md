@@ -319,7 +319,7 @@
 
 إجراءات الحذف والتحديث هي `cascade` و`restrict` و`set null` و`no action`، ولكل منها دالة تبدأ بـ `on...`.
 
-تحدد PostgreSQL طول الاسم بـ 63 بايتًا، وقد يتجاوز الاسم الافتراضي لمفتاح على جدول طويل الاسم هذا الحد. سمِّ المفتاح بنفسك بالوسيط الثالث لـ `constrained`، أو بالوسيط الثاني لـ `references`:
+تحدد PostgreSQL طول الاسم بـ 63 بايتًا بترميز UTF-8، وقد يتجاوز الاسم الافتراضي لمفتاح على جدول طويل الاسم هذا الحد. ولا حد في SQLite. يحدد كل schema grammar حده وطريقة عدّ الاسم. سمِّ المفتاح بنفسك بالوسيط الثالث لـ `constrained`، أو بالوسيط الثاني لـ `references`:
 
 === "Java"
 
@@ -577,7 +577,7 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 
     server.createDatabase("shop_test");
     server.createDatabase("shop_copy", "shop_template");
-    server.createDatabase("shop_fast", "shop_template", CopyStrategy.WAL_LOG);
+    server.createDatabase("shop_fast", "shop_template", PostgresCopyStrategy.WAL_LOG);
 
     boolean existed = server.dropDatabaseIfExists("shop_test");   // false when it was absent
     server.dropDatabaseIfExists("shop_fast", true);               // with (force): ends sessions first
@@ -590,7 +590,7 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 
     server.createDatabase("shop_test")
     server.createDatabase("shop_copy", "shop_template")
-    server.createDatabase("shop_fast", "shop_template", CopyStrategy.WAL_LOG)
+    server.createDatabase("shop_fast", "shop_template", PostgresCopyStrategy.WAL_LOG)
 
     val existed = server.dropDatabaseIfExists("shop_test")   // false when it was absent
     server.dropDatabaseIfExists("shop_fast", true)           // with (force): ends sessions first
@@ -600,13 +600,13 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 |---|---|---|
 | `createDatabase(name)` | `create database` بلا جملة encoding، فتأخذ قاعدة البيانات الترميز الافتراضي للخادم. | تنشئ ملفًا فارغًا. لا يُستبدل الملف الموجود، وتفشل الدالة. |
 | `createDatabase(name, template)` | تضيف `template`، فتصبح قاعدة البيانات الجديدة نسخة من القالب. | تنسخ ملف القالب. |
-| `createDatabase(name, template, strategy)` | تضيف `strategy file_copy` أو `strategy wal_log`. تحتاج PostgreSQL 15 أو أحدث. | تُتجاهل، فنسخ الملف لا يملك strategy. |
+| `createDatabase(name, template, strategy)` | تضيف `strategy file_copy` أو `strategy wal_log`. تحتاج PostgreSQL 15 أو أحدث. | تقبل فقط `StandardCopyStrategy.FILE_COPY`، وهو نسخ الملف الذي تفعله دائمًا. وأي strategy أخرى تُرفض. |
 | `dropDatabaseIfExists(name)` | `drop database if exists`. تعيد `true` إن كانت قاعدة البيانات موجودة. | تحذف الملف وملفات `-wal` و`-shm` و`-journal` الخاصة به. تعيد `true` إن كان الملف الرئيسي موجودًا. |
 | `dropDatabaseIfExists(name, force)` | تضيف `with (force)` التي تنهي الجلسات المتصلة بقاعدة البيانات أولًا. تحتاج PostgreSQL 13 أو أحدث. | تُتجاهل، فلا جلسات في SQLite تُنهى. |
 
 قاعدة البيانات غير الموجودة ليست خطأ: تعيد `dropDatabaseIfExists` القيمة `false`. الاسم الفارغ أو المكوّن من مسافات فقط، والقالب الفارغ، يرميان `DiwanDatabaseException`. إذا كان الخادم أقدم مما يتطلبه `strategy` أو `force`، ترمي الدالة `DiwanDatabaseException` التي تسمّي إصدار الخادم، قبل أن تنشئ شيئًا أو تحذفه.
 
-لـ `CopyStrategy` قيمتان. `FILE_COPY` تنسخ ملفات القالب وتفرض نقطتي checkpoint. أما `WAL_LOG` فتعيد تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. وتنسخ PostgreSQL القالب فقط حين لا تكون أي جلسة أخرى متصلة به، ويحتاج الدور إلى صلاحية `CREATEDB`.
+`CopyStrategy` واجهة. `StandardCopyStrategy.FILE_COPY` (الحزمة `org.aristonis.diwan.database.schema`) تنسخ ملفات القالب وتفرض نقطتي checkpoint. أما `PostgresCopyStrategy.WAL_LOG` (الوحدة `diwan-database-pgsql`، الحزمة `org.aristonis.diwan.database.pgsql`) فتعيد تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. وتحتاج أي strategy إلى PostgreSQL 15 أو أحدث. والـ strategy التي لا تدعمها قاعدة البيانات تُرفض بالخطأ `UNSUPPORTED_BY_DRIVER` قبل أن يُنفَّذ شيء. وتنسخ PostgreSQL القالب فقط حين لا تكون أي جلسة أخرى متصلة به، ويحتاج الدور إلى صلاحية `CREATEDB`.
 
 على SQLite:
 

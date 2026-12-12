@@ -347,7 +347,7 @@ On SQLite a table rebuild keeps the index, with the text the database stored. A 
 The delete and update actions are `cascade`, `restrict`, `set null` and `no action`, each with an
 `on...` method.
 
-PostgreSQL limits a name to 63 bytes, and the default name of a key on a long table can pass that.
+PostgreSQL limits a name to 63 UTF-8 bytes, and the default name of a key on a long table can pass that. SQLite has no limit. Each schema grammar states its own limit and how it counts a name.
 Name the key yourself with the third argument of `constrained`, or with the second argument of
 `references`:
 
@@ -619,7 +619,7 @@ a name is never joined into the SQL as raw text.
 
     server.createDatabase("shop_test");
     server.createDatabase("shop_copy", "shop_template");
-    server.createDatabase("shop_fast", "shop_template", CopyStrategy.WAL_LOG);
+    server.createDatabase("shop_fast", "shop_template", PostgresCopyStrategy.WAL_LOG);
 
     boolean existed = server.dropDatabaseIfExists("shop_test");   // false when it was absent
     server.dropDatabaseIfExists("shop_fast", true);               // with (force): ends sessions first
@@ -632,7 +632,7 @@ a name is never joined into the SQL as raw text.
 
     server.createDatabase("shop_test")
     server.createDatabase("shop_copy", "shop_template")
-    server.createDatabase("shop_fast", "shop_template", CopyStrategy.WAL_LOG)
+    server.createDatabase("shop_fast", "shop_template", PostgresCopyStrategy.WAL_LOG)
 
     val existed = server.dropDatabaseIfExists("shop_test")   // false when it was absent
     server.dropDatabaseIfExists("shop_fast", true)           // with (force): ends sessions first
@@ -642,7 +642,7 @@ a name is never joined into the SQL as raw text.
 |---|---|---|
 | `createDatabase(name)` | `create database`, with no encoding clause: the database takes the server's default encoding. | Creates an empty file. An existing file is not replaced; the call fails. |
 | `createDatabase(name, template)` | Adds `template`, so the new database is a copy of the template. | Copies the template file. |
-| `createDatabase(name, template, strategy)` | Adds `strategy file_copy` or `strategy wal_log`. Needs PostgreSQL 15 or later. | Ignored: a file copy has no strategy. |
+| `createDatabase(name, template, strategy)` | Adds `strategy file_copy` or `strategy wal_log`. Needs PostgreSQL 15 or later. | Accepts only `StandardCopyStrategy.FILE_COPY`, the file copy it always does. Any other strategy is refused. |
 | `dropDatabaseIfExists(name)` | `drop database if exists`. Returns `true` if the database existed. | Deletes the file and its `-wal`, `-shm` and `-journal` files. Returns `true` if the main file existed. |
 | `dropDatabaseIfExists(name, force)` | Adds `with (force)`, which ends the sessions on the database first. Needs PostgreSQL 13 or later. | Ignored: SQLite has no sessions to end. |
 
@@ -651,8 +651,12 @@ a blank template, throws `DiwanDatabaseException`. When the server is too old fo
 `force`, the call throws `DiwanDatabaseException` that names the server version, before it
 creates or drops anything.
 
-`CopyStrategy` has two values. `FILE_COPY` copies the template's files and forces two checkpoints.
-`WAL_LOG` replays the template through the write-ahead log, with no checkpoint but more log written.
+`CopyStrategy` is an interface. `StandardCopyStrategy.FILE_COPY` (package
+`org.aristonis.diwan.database.schema`) copies the template's files and forces two checkpoints.
+`PostgresCopyStrategy.WAL_LOG` (module `diwan-database-pgsql`, package
+`org.aristonis.diwan.database.pgsql`) replays the template through the write-ahead log, with no
+checkpoint but more log written. PostgreSQL needs version 15 or later for any strategy. A strategy
+the database does not list is refused with `UNSUPPORTED_BY_DRIVER` before anything runs.
 PostgreSQL copies a template only while no other session is connected to it, and the role needs the
 `CREATEDB` privilege.
 

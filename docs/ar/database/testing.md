@@ -39,6 +39,8 @@
 
 الصنف `RefreshDatabase` هو extension لـ JUnit. سجّله في حقل بـ `@RegisterExtension`. يأخذ المصنع ثلاثة أشياء: supplier يعيد `QueryFactory` للاتصال الجذري، ودالة تبني `Schema` لاتصال، وقائمة الـ migrations التي تبني مخطط الاختبار.
 
+على JVM، تحتاج أمثلة SQLite إلى `diwan-database-sqlite-jdbc` في مسار الاختبار (test classpath)، وهو يجلب مشغّل SQLite JDBC.
+
 SQLite:
 
 === "Java"
@@ -135,6 +137,7 @@ PostgreSQL:
 - تُزال بادئة الجداول (table prefix) الخاصة بالاتصال من الأسماء المسردة، وتُفرَّغ فقط الجداول التي تحملها. وعلى PostgreSQL تُكتب الجداول خارج `current_schema()` مع اسم الـ schema.
 - الجداول الداخلية تُترك: `spatial_ref_sys` على PostgreSQL، و`android_metadata` و`room_master_table` وجداول FTS المساعدة على SQLite.
 - يفشل الـ extension بـ `DiwanDatabaseException` تحت `ExecutionMode.CONCURRENT`. استعمل وضع rollback، أو ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)`.
+- يُقرأ الـ schema الافتراضي من قاعدة البيانات: `main` على SQLite و`current_schema()` على PostgreSQL. وعلى PostgreSQL يفشل `search_path` الفارغ بالخطأ `SEARCH_PATH_EMPTY`.
 
 ## وضع Template { #template-mode }
 
@@ -163,7 +166,7 @@ PostgreSQL:
             name -> postgresManager(name),        // a manager on the database `name`
             PostgresSchema::of,
             List.of(new CreateUsersTable()))
-        .strategy(CopyStrategy.FILE_COPY);
+        .strategy(StandardCopyStrategy.FILE_COPY);
 
     static DatabaseManager postgresManager(String database) {
         ConnectionConfig connection = ConnectionConfig.builder("main").driver("pgsql")
@@ -191,7 +194,7 @@ PostgreSQL:
             { name -> postgresManager(name) },    // a manager on the database `name`
             PostgresSchema::of,
             listOf(CreateUsersTable()))
-            .strategy(CopyStrategy.FILE_COPY)
+            .strategy(StandardCopyStrategy.FILE_COPY)
 
         fun postgresManager(database: String): DatabaseManager {
             val connection = ConnectionConfig.builder("main").driver("pgsql")
@@ -254,6 +257,16 @@ PostgreSQL:
     }
     ```
 
+### صنف اختبار واحد لكل قاعدة بيانات { #one-test-class-every-database }
+
+لا تسمّي أداة الاختبار أي قاعدة بيانات. تأتي كل قاعدة بمحرّك قوالب (template) خاص بها، ويجده الـ extension على class path. يعمل صنف الاختبار نفسه دون تغيير على SQLite وعلى PostgreSQL؛ والذي يختلف هو إعداد الاتصال فقط.
+
+- يحتاج SQLite إلى `directory(Path)`. لا يمكن نسخ قاعدة SQLite في الذاكرة، فيفشل وضع template عليها بالخطأ `TEMPLATE_DIRECTORY_REQUIRED`.
+- يتجاهل PostgreSQL الخيار `directory(Path)`.
+- قاعدة بيانات بلا محرّك قوالب تفشل بالخطأ `TEMPLATE_DRIVER_UNSUPPORTED`.
+- محرّكان يدّعيان قاعدة بيانات واحدة يفشلان بالخطأ `TEMPLATE_PROVIDER_CONFLICT`.
+- محرّك تعذّر تحميله يفشل بالخطأ `TEMPLATE_PROVIDER_FAILED`.
+
 ### كيف يعمل القالب { #how-the-template-works }
 
 - يُسمّى القالب باسم قائمة الـ migrations: `diwan_tpl_<hash8>`، حيث تغطي البصمة الصنف والاسم والـ checksum لكل migration بالترتيب. التشغيل الذي له القائمة نفسها يعيد استعمال القالب، وقائمة متغيرة تبني قالبًا جديدًا بجانبه.
@@ -267,17 +280,17 @@ PostgreSQL:
 
 - يحتاج الدور إلى `CREATEDB`. بدونه يفشل التشغيل قبل الاختبار الأول، بـ `DiwanDatabaseException` تسمّي الدور وتذكر منحة `ALTER ROLE ... CREATEDB`.
 - لا يجوز أن يكون أي session آخر متصلًا بالقالب حين تُنشأ نسخة. يغلق الـ extension جلساته على القالب بعد بنائه. والنسخة تنتظر نحو ثانيتين لـ session يُغلق للتو؛ فإن بقي الـ session مفتوحًا فشلت النسخة بـ `DiwanDatabaseException` تسمّي القالب.
-- يضبط `strategy(CopyStrategy)` استراتيجية كل نسخة. تنسخ `FILE_COPY` ملفات القالب وتفرض نقطتي checkpoint. وتعيد `WAL_LOG` تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. الافتراضي هو `FILE_COPY` في PostgreSQL 15 أو أحدث، وبلا جملة في الخوادم الأقدم. والاستراتيجية الصريحة على خادم أقدم تفشل حين تُنشأ أول نسخة.
+- يضبط `strategy(CopyStrategy)` استراتيجية كل نسخة. تنسخ `StandardCopyStrategy.FILE_COPY` ملفات القالب وتفرض نقطتي checkpoint. وتعيد `PostgresCopyStrategy.WAL_LOG` (الوحدة `diwan-database-pgsql`) تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. الافتراضي هو `FILE_COPY` في PostgreSQL 15 أو أحدث، وبلا جملة في الخوادم الأقدم. والاستراتيجية الصريحة على خادم أقدم تفشل حين تُنشأ أول نسخة.
 - تُشغّل `FILE_COPY` نقطة checkpoint قبل كل نسخة وبعدها، وهذا يكلّف أكثر على خادم مشترك مشغول. وتناسب `WAL_LOG` القوالب الصغيرة.
 - تُحذف النسخة بـ `FORCE` في PostgreSQL 13 أو أحدث، فتنهي أي session ما زال عليها.
 
 ### SQLite { #sqlite }
 
-- يسمّي `directory(Path)` مجلد القالب والنسخ. وبدونه يرفض وضع template البدء بـ `DiwanDatabaseException`. وعلى هدف PostgreSQL يُرفض `directory(Path)` بـ `DiwanDatabaseException`.
+- يسمّي `directory(Path)` مجلد القالب والنسخ. وبدونه يرفض وضع template البدء بـ `DiwanDatabaseException`. وعلى هدف PostgreSQL يُتجاهل `directory(Path)`.
 - تُنشئ الإضافة مجلد النسخ. أما مجلد ملف الـ DataSource الجذري نفسه فيجب أن يكون موجودًا قبل التشغيل.
 - كل قاعدة هي الملف `<directory>/<name>.db`. يتلقى `perDatabase` المسار المطلق لذلك الملف، ويجب أن يفتح هذا المسار بالضبط. وإلا فشل التشغيل، والرسالة تذكر المسار المتوقع والمسار المفتوح.
 - يُطبَّق الـ migrate على القالب في ملف خاص به، ثم يُنفَّذ عليه checkpoint ويُنقل إلى مكانه. وينسخ كل اختبار هذا الملف، ويحذف النسخة بعد الاختبار مع ملفات `-wal` و`-shm` و`-journal` الخاصة بها.
-- يطبَّق `strategy(CopyStrategy)` على PostgreSQL وحده، ويتجاهله SQLite.
+- يقبل `strategy(CopyStrategy)` على SQLite فقط `StandardCopyStrategy.FILE_COPY`، وهو نسخ الملف الذي يفعله دائمًا. وأي strategy أخرى تُرفض بالخطأ `UNSUPPORTED_BY_DRIVER`.
 
 ### الخيارات { #options }
 

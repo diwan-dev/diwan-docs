@@ -9,9 +9,8 @@
     ```kotlin
     dependencies {
         implementation("org.aristonis:diwan-database:0.7.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.7.0")
+        implementation("org.aristonis:diwan-database-sqlite-jdbc:0.7.0")
         implementation("org.aristonis:diwan-database-eloquent:0.7.0")   // only if you use models
-        runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
     }
     ```
 
@@ -20,9 +19,8 @@
     ```groovy
     dependencies {
         implementation 'org.aristonis:diwan-database:0.7.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.7.0'
+        implementation 'org.aristonis:diwan-database-sqlite-jdbc:0.7.0'
         implementation 'org.aristonis:diwan-database-eloquent:0.7.0'   // only if you use models
-        runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
     }
     ```
 
@@ -36,7 +34,7 @@
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
-      <artifactId>diwan-database-sqlite</artifactId>
+      <artifactId>diwan-database-sqlite-jdbc</artifactId>
       <version>0.7.0</version>
     </dependency>
     <dependency>
@@ -44,17 +42,13 @@
       <artifactId>diwan-database-eloquent</artifactId>
       <version>0.7.0</version>
     </dependency>
-    <dependency>
-      <groupId>org.xerial</groupId>
-      <artifactId>sqlite-jdbc</artifactId>
-      <version>3.54.1.0</version>
-      <scope>runtime</scope>
-    </dependency>
     ```
+
+يجلب `diwan-database-sqlite-jdbc` مشغّل xerial `org.xerial:sqlite-jdbc` بالإصدار 3.54.1.0 اعتماديةً لوقت التشغيل (runtime dependency). اختُبرت Diwan مع هذا الإصدار. يجوز لتطبيقك تثبيت إصدار آخر من `sqlite-jdbc`؛ محرك SQLite الأقدم يوقف الميزات التي تحتاج إلى إصدار أحدث، وتُبلغ Diwan عن الميزة والإصدار الذي تحتاجه.
 
 يصل `diwan-collections` و`diwan-contracts` عبر `diwan-database`، فلا تضف أسطر اعتماديات (dependency) أخرى.
 
-مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل زوج SQLite. على Java 24 أو أحدث استعمل مشغّل PostgreSQL JDBC بالإصدار 42.7.6 أو أحدث. المشغّل الأقدم لا يستطيع إجهاض الاتصال هناك، فيُتراجع (`rollback`) عن اتصال الجلسة المُسقطة ثم يُعاد إلى المجمّع، ويُبلَّغ عن الفشل. وعلى Android انظر [Android](android.md).
+مع PostgreSQL استعمل `diwan-database-pgsql` و`org.postgresql:postgresql` بدل `diwan-database-sqlite-jdbc`. على Java 24 أو أحدث استعمل مشغّل PostgreSQL JDBC بالإصدار 42.7.6 أو أحدث. المشغّل الأقدم لا يستطيع إجهاض الاتصال هناك، فيُتراجع (`rollback`) عن اتصال الجلسة المُسقطة ثم يُعاد إلى المجمّع، ويُبلَّغ عن الفشل. وعلى Android انظر [Android](android.md).
 
 ## افتح اتصالًا { #open-a-connection }
 
@@ -208,7 +202,7 @@
 === "Java"
 
     ```java
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, "main")
             .add(new CreateUsersTable())
             .build();
 
@@ -219,7 +213,7 @@
 === "Kotlin"
 
     ```kotlin
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, "main")
         .add(CreateUsersTable())
         .build()
 

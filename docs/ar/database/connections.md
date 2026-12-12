@@ -6,7 +6,7 @@
 
 يقرأ الـ manager الإعدادات عبر `ConfigSource` ويبني كل اتصال عند أول طلب، مرة واحدة لكل اسم حتى مع الاستدعاءات المتزامنة.
 
-يطلب كودك من الـ manager ما يحتاجه ولا يذكر صنف driver أبدًا: `manager.query()` تعيد `QueryFactory` و`manager.schema()` تعيد `Schema` و`manager.migrator(name)` تعيد `Migrator.Builder`، وكلها تُبنى من إعداد `driver` للاتصال. الانتقال من SQLite إلى PostgreSQL تغيير في الإعداد فقط.
+يطلب كودك من الـ manager ما يحتاجه ولا يذكر صنف driver أبدًا: `manager.query()` تعيد `QueryFactory` و`manager.schema()` تعيد `Schema` و`Migrator.of(manager, name)` تعيد `Migrator.Builder`، وكلها تُبنى من إعداد `driver` للاتصال. الانتقال من SQLite إلى PostgreSQL تغيير في الإعداد فقط.
 
 ```properties
 # database.properties
@@ -53,7 +53,7 @@ database.connections.cache.database=/var/lib/shop/cache.db
     val cache = db.schema("cache") // built on first use
     ```
 
-دوال وصول أخرى: `connection(name)` و`migrator(name)` (يعيد `Migrator.Builder`) و`usingConnection(name, work)` و`getConnections()` و`hasConnection(name)` و`setDefaultConnection(name)`. اسم غير معروف أو driver (مشغّل) بلا connector (موصّل) يرمي `DiwanDatabaseException` يسرد الأسماء المعروفة.
+دوال وصول أخرى: `connection(name)` و`usingConnection(name, work)` و`getConnections()` و`hasConnection(name)` و`setDefaultConnection(name)`. اسم غير معروف أو driver (مشغّل) بلا connector (موصّل) يرمي `DiwanDatabaseException` يسرد الأسماء المعروفة.
 
 ### مفاتيح الإعداد { #configuration-keys }
 
@@ -200,6 +200,8 @@ database.connections.main.read.host=replica.internal
 
 يحدد `transaction_mode` طريقة بدء المعاملة: `deferred` أو `immediate` أو `exclusive`، بأي حالة أحرف. إن لم يُضبط فالافتراضي هو افتراضي المشغّل (driver)، أي `deferred`. يمرّر Diwan القيمة إلى المشغّل في العنوان، إلا إذا كان العنوان يذكرها.
 
+يقرأ مشغّلا SQLite، مشغّل JVM ومشغّل Android، هذا الخيار عبر النوع المشترك `SqliteTransactionMode`.
+
 استعمل `immediate` عندما تقرأ المعاملات صفًا ثم تحدّثه. معاملتان كهاتين تحت `deferred` تقرآن أولًا. والثانية التي تكتب تفشل فورًا بخطأ busy، ولا يفيد `busy_timeout` لأن القفل الذي تحتاجه لا يؤخذ إلا عند التحديث. تحت `immediate` تأخذ المعاملة قفل الكتابة عند بدايتها، فتنتظر الثانية حتى `busy_timeout` ثم تتابع.
 
 يُمرَّر `busy_timeout` إلى قواعد الملفات أيضًا إذا ضُبط. وإن لم يُضبط فقاعدة الملف تبقى على مهلة المشغّل نفسه، وقاعدة الذاكرة تنتظر 30000 ms.
@@ -299,6 +301,7 @@ database.connections.main.lock_wait=5s
 |---|---|
 | `name(String)` | الاسم الظاهر في الأخطاء والأحداث. |
 | `dataSource(DataSource)` | مصدر JDBC (واجهة Java للاتصال بقواعد البيانات). استعمل `driver(Driver)` بدلًا منه على Android، أو `connectionProvider(...)` داخل Spring. |
+| `dialect(JdbcDialect)` | قواعد قاعدة البيانات لمنتج JDBC. تختار Diwan لهجة من اسم المنتج إن لم تضبطها؛ انظر [لهجة قاعدة البيانات](#database-dialect). |
 | `tablePrefix(String)` | حروف وأرقام وشرطة سفلية فقط. لا يُعاد كتابة SQL الخام أبدًا. |
 | `showBindingsInErrors(boolean)` | مُطفأ افتراضيًا. انظر [الأخطاء](errors.md). |
 | `threadBoundTransactions(boolean)` | مُفعّل افتراضيًا: استدعاءات الاتصال الجذر من خيط داخل معاملة تنضم إليها. انظر [الخيوط](#threads). |
@@ -321,6 +324,77 @@ database.connections.main.lock_wait=5s
 كل استدعاء خارج المعاملة يستعير اتصالًا من الـ pool (مجمّع الاتصالات) ويعيده قبل أن ينتهي الاستدعاء. وترمي `scalar` الاستثناء `MultipleColumnsSelectedException` إذا كان في الصف أكثر من عمود.
 
 للحصول على الـ factories من `Connection` بنيته بنفسك، استعمل وحدة الـ grammar مباشرة: `SQLiteQuery.of(db)` و`SQLiteSchema.of(db)`، أو `PostgresQuery.of(db)` و`PostgresSchema.of(db)`.
+
+### لهجة قاعدة البيانات (database dialect) { #database-dialect }
+
+تحمل اللهجة (dialect) قواعد قاعدة بيانات واحدة لا يغطيها معيار JDBC: كيف تُقرأ الأخطاء، وكيف يعمل انتظار القفل، وكيف يُضبط مستوى عزل المعاملة. تختار Diwan اللهجة من اسم منتج JDBC عند فتح أول جلسة. لدى Diwan لهجات لـ SQLite وPostgreSQL. والمنتج الذي لا لهجة له يأخذ اللهجة العامة (generic)، وهي تقرأ الأخطاء بمعيار SQLSTATE القياسي وحده.
+
+لضبط اللهجة بنفسك، مثلًا حين لا يطابق اسم المنتج ما تتوقعه، مرّرها إلى الـ builder:
+
+=== "Java"
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .dialect(dialect)              // a JdbcDialect; replaces the one picked from the product name
+            .build();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .dialect(dialect)              // a JdbcDialect; replaces the one picked from the product name
+        .build()
+    ```
+
+ترتيب `dialect(...)` و`dataSource(...)` لا يهم، وتنطبق اللهجة على مصدر القراءة أيضًا (انظر [مضيفا القراءة والكتابة](#read-and-write-hosts)).
+
+توجد لهجة PostgreSQL في الوحدة `diwan-database-pgsql`، لا في النواة. تجدها Diwan من اسم المنتج عبر `ServiceLoader` في Java حين تكون الوحدة على الـ class path أو الـ module path. لذلك يحتاج اتصال يستخدم `DataSource` عادي مع PostgreSQL إلى هذه الوحدة. بدونها يفشل الاتصال عند أول استخدام بالخطأ `diwan.database.DIALECT_MODULE_MISSING`، وتسمّي الرسالة `diwan-database-pgsql`. يمرّر `PostgresConnector` اللهجة بنفسه، فلا يطبّق عليه البحث، لكنه يحتاج الوحدة أيضًا.
+
+لتخطي البحث مع `DataSource` من PostgreSQL، مرّر اللهجة إلى الـ builder:
+
+=== "Java"
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .dialect(PostgresDialect.INSTANCE) // skips the ServiceLoader lookup
+            .build();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .dialect(PostgresDialect.INSTANCE) // skips the ServiceLoader lookup
+        .build()
+    ```
+
+لهجة SQLite موجودة في الوحدة `diwan-database-sqlite-jdbc`، لا في النواة. تجدها Diwan من اسم المنتج حين تكون الوحدة على الـ class path أو الـ module path. يحتاج اتصال يستخدم `DataSource` عادي مع SQLite إلى هذه الوحدة. بدونها يفشل الاتصال عند أول استخدام بالخطأ `diwan.database.DIALECT_MODULE_MISSING`، وتسمّي الرسالة `diwan-database-sqlite-jdbc`. يمرّر `SQLiteConnector` اللهجة بنفسه.
+
+لاختيار لهجة SQLite بنفسك، مرّر `XerialDialect.INSTANCE` إلى الـ builder:
+
+=== "Java"
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .dialect(XerialDialect.INSTANCE) // skips the product name lookup
+            .build();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .dialect(XerialDialect.INSTANCE) // skips the product name lookup
+        .build()
+    ```
+
+تعيد `DriverInfo.dialect()` اسم اللهجة المستخدمة: `sqlite` أو `postgresql` أو `generic`، بينما يبقى `databaseName()` اسم المنتج. استدعها بـ `db.getDriverInfo().dialect()`.
+
+يرمي إعداد اللهجة خطأين. `diwan.database.DIALECT_MODULE_MISSING` (CONFIG) حين تجد Diwan قاعدة بيانات مدعومة لكن وحدة لهجتها غير موجودة على الـ class path، والرسالة تسمّي الـ artifact الذي يجب إضافته. و`diwan.database.DIALECT_WITHOUT_JDBC_DRIVER` (USAGE) حين تُضبط `dialect(...)` على اتصال يستخدم مشغّلًا غير JDBC، فلا يمكن تطبيقها. صفحة [رموز الأخطاء](reference/error-codes.md) تسرد كل الرموز.
 
 ## المعاملات { #transactions }
 
@@ -1006,7 +1080,7 @@ public interface RetryPolicy {
 | `stickyWrites` | `Connection` | تشغّل callback تبقى فيه القراءات التي تلي كتابة ناجحة على جانب الكتابة، فيرى الحفظ ثم التحديث الصف المحفوظ. بلا جانب قراءة تشغّل الـ callback فقط. انظر [مضيفا القراءة والكتابة](#read-and-write-hosts). | `db.stickyWrites(scope -> scope.selectOne(sql))` |
 | `canDeferUntilCommit` | `Connection` | تخبر هل يمكن لـ `afterCommit(Runnable)` الانتظار حتى commit على هذا الاتصال. | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | تعيد اسم الاتصال الذي تستخدمه `connection()` في هذا الـ thread. | `db.getDefaultConnection()` |
-| `seed` | `DatabaseManager` | تشغّل seeder على الاتصال الافتراضي، خارج transaction. انظر [الـ Seeders](migrations.md#seeders). | `db.seed(UserSeeder::new)` |
+| `Seeding.run` | `Seeding` | تشغّل seeder على الاتصال الافتراضي، خارج transaction. انظر [الـ Seeders](migrations.md#seeders). | `Seeding.run(db, UserSeeder::new)` |
 | `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | تضبط مستوى العزل للـ transaction الخارجية. `isolation(level)` تبدأ خيارات جديدة، و`withIsolation(level)` تغيّر نسخة. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |
 | `TransactionOptions.readOnly` `withReadOnly` | `TransactionOptions` | تجعل الـ transaction الخارجية للقراءة فقط. `readOnly()` تبدأ خيارات جديدة، و`withReadOnly()` تغيّر نسخة. | `TransactionOptions.readOnly()` |
 | `isolation` `isReadOnly` | `TransactionOptions` | تقرأ الإعدادات: المستوى كـ `Optional` (فارغ إن لم يُضبط)، وهل طُلبت القراءة فقط. | `options.isolation()` |

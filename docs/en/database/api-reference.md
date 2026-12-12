@@ -2,7 +2,7 @@
 
 The Javadoc of each module, version 0.7.0, on javadoc.io:
 
-[`diwan-database`](https://javadoc.io/doc/org.aristonis/diwan-database/0.7.0) · [`diwan-database-sqlite`](https://javadoc.io/doc/org.aristonis/diwan-database-sqlite/0.7.0) · [`diwan-database-pgsql`](https://javadoc.io/doc/org.aristonis/diwan-database-pgsql/0.7.0) · [`diwan-database-android`](https://javadoc.io/doc/org.aristonis/diwan-database-android/0.7.0) · [`diwan-database-testing`](https://javadoc.io/doc/org.aristonis/diwan-database-testing/0.7.0) · [`diwan-database-eloquent`](https://javadoc.io/doc/org.aristonis/diwan-database-eloquent/0.7.0)
+[`diwan-database`](https://javadoc.io/doc/org.aristonis/diwan-database/0.7.0) · [`diwan-database-sqlite`](https://javadoc.io/doc/org.aristonis/diwan-database-sqlite/0.7.0) · [`diwan-database-sqlite-jdbc`](https://javadoc.io/doc/org.aristonis/diwan-database-sqlite-jdbc/0.7.0) · [`diwan-database-pgsql`](https://javadoc.io/doc/org.aristonis/diwan-database-pgsql/0.7.0) · [`diwan-database-android`](https://javadoc.io/doc/org.aristonis/diwan-database-android/0.7.0) · [`diwan-database-testing`](https://javadoc.io/doc/org.aristonis/diwan-database-testing/0.7.0) · [`diwan-database-eloquent`](https://javadoc.io/doc/org.aristonis/diwan-database-eloquent/0.7.0)
 
 You can also build one combined site for every module, with search across them, from the
 repository with `./gradlew apiDocs`.
@@ -15,7 +15,8 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 | `diwan-database` | always | `Connection`, `TransactionScope`, `Migrator`, `Migration`, `Schema`, `Blueprint`, `QueryFactory`, `Builder`, `QueryCursor`, `DatabaseManager` |
 | `diwan-collections` | always, brought in by `diwan-database` | `Enumerable`, `EnumerableList`, `AbstractEnumerableList` |
 | `diwan-contracts` | always, brought in by `diwan-database` | `Arrayable` |
-| `diwan-database-sqlite` | you use SQLite or Android | `SQLiteSchema.of(db)`, `SQLiteQuery.of(db)` |
+| `diwan-database-sqlite` | you use SQLite on Android, or on the JVM with `diwan-database-sqlite-jdbc` | `SQLiteSchema.of(db)`, `SQLiteQuery.of(db)` |
+| `diwan-database-sqlite-jdbc` | you use SQLite on the JVM | `SQLiteConnector` |
 | `diwan-database-pgsql` | you use PostgreSQL | `PostgresSchema.of(db)`, `PostgresQuery.of(db)`, `PostgresMigrationLock` |
 | `diwan-database-android` | you run on Android | `AndroidSqliteDriver`, `AndroidConnector` |
 | `diwan-database-testing` | your tests use the database (test scope) | `RefreshDatabase`, `DatabaseAssertions` |

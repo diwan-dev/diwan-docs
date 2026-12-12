@@ -158,6 +158,8 @@ database.connections.main.read.host=replica.internal
 
 الـ driver هو `sqlite`. تُضاف الخيارات إلى عنوان JDBC سواء جاء من `url` أو من `database`. وما كُتب أصلًا داخل `url` نفسه يبقى كما هو.
 
+على JVM، يأتي الـ connector الخاص بـ `sqlite` مع `diwan-database-sqlite-jdbc`، الذي يجلب أيضًا مشغّل SQLite JDBC. وعلى Android انظر [Android](android.md).
+
 | المفتاح | النوع | الافتراضي | المعنى |
 |---|---|---|---|
 | `database` | مسار ملف أو `:memory:` | لا يوجد | الملف يفتح تلك القاعدة. و`:memory:` (وكذلك الهدف الفارغ أو `file::memory:` أو `mode=memory`) يفتح قاعدة خاصة في الذاكرة تعيش ما دام الاتصال. بلا `url` وبلا `database` يرمي الاتصال `needs a database path or :memory:`. |
@@ -262,7 +264,7 @@ database.connections.app.transaction_mode=immediate
 
 ## الترحيل (Migrations) { #migrations }
 
-تُضبط إعدادات الترحيل في الكود على `Migrator.Builder`؛ ولا يوجد لها مفتاح properties. وتضيف `manager.migrator(name)` قفل الاتصال نفسه تلقائيًا متى كان لدى الـ connector قفل (`pgsql` لديه؛ و`sqlite` لديه مع قاعدة ملف، وهو ملف `.migrate.lock` بجوار ملف القاعدة، وليس له قفل في الذاكرة؛ و`android` لديه حين يكون للـ helper اسم قاعدة بيانات).
+تُضبط إعدادات الترحيل في الكود على `Migrator.Builder`؛ ولا يوجد لها مفتاح properties. وتضيف `Migrator.of(manager, name)` قفل الاتصال نفسه تلقائيًا متى كان لدى الـ connector قفل (`pgsql` لديه؛ و`sqlite` لديه مع قاعدة ملف، وهو ملف `.migrate.lock` بجوار ملف القاعدة، وليس له قفل في الذاكرة؛ و`android` لديه حين يكون للـ helper اسم قاعدة بيانات).
 
 | الإعداد | النوع | الافتراضي | المعنى |
 |---|---|---|---|
@@ -274,7 +276,7 @@ database.connections.app.transaction_mode=immediate
 === "Java"
 
     ```java
-    Migrator migrator = db.migrator("main")
+    Migrator migrator = Migrator.of(db, "main")
             .table("schema_history")
             .allowMissingOnRollback()
             .migrations(migrations)
@@ -284,7 +286,7 @@ database.connections.app.transaction_mode=immediate
 === "Kotlin"
 
     ```kotlin
-    val migrator = db.migrator("main")
+    val migrator = Migrator.of(db, "main")
         .table("schema_history")
         .allowMissingOnRollback()
         .migrations(migrations)

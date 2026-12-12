@@ -73,7 +73,7 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
             .connector(AndroidConnector.of(() -> new AppDb(context), SQLiteQuery::of, SQLiteSchema::of))
             .build();
 
-    manager.migrator("app").migrations(migrations).build().run();
+    Migrator.of(manager, "app").migrations(migrations).build().run();
     QueryFactory db = manager.query();
     ```
 === "Kotlin"
@@ -97,7 +97,7 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
         .connector(AndroidConnector.of({ AppDb(context) }, SQLiteQuery::of, SQLiteSchema::of))
         .build()
 
-    manager.migrator("app").migrations(migrations).build().run()
+    Migrator.of(manager, "app").migrations(migrations).build().run()
     val db = manager.query()
     ```
 
@@ -105,7 +105,7 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
 helper's `onCreate` or `onUpgrade`. Make the first call off the main thread. The driver never
 closes the database; your app owns it.
 
-`AndroidConnector.of(...)` takes the two grammar factories once, here. After that your code asks the manager for `query()`, `schema()` and `migrator(name)` and never names a grammar class. Build the first connection off the main thread.
+`AndroidConnector.of(...)` takes the two grammar factories once, here. After that your code asks the manager for `query()`, `schema()` and `Migrator.of(manager, name)` and never names a grammar class. Build the first connection off the main thread.
 
 Without a manager, build a `Connection` with `Connection.builder().name("app").driver(AndroidSqliteDriver.of(new AppDb(context))).build()` and use `SQLiteSchema.of(connection)` and `SQLiteQuery.of(connection)`.
 

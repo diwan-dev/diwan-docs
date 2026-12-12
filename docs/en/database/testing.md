@@ -39,6 +39,8 @@ The module needs JUnit Jupiter 5.10 or later on your test classpath and does not
 
 `RefreshDatabase` is a JUnit extension. Register it in a field with `@RegisterExtension`. The factory takes three things: a supplier of the `QueryFactory` of your root connection, a function that builds the `Schema` for a connection, and the list of migrations that build the test schema.
 
+On the JVM, the SQLite examples need `diwan-database-sqlite-jdbc` on the test classpath, which brings the SQLite JDBC driver.
+
 SQLite:
 
 === "Java"
@@ -135,6 +137,7 @@ In truncate mode:
 - The table prefix of the connection is stripped from the listed names, and only tables that carry it are emptied. On PostgreSQL, tables outside `current_schema()` are qualified by their schema.
 - Internal tables are left alone: `spatial_ref_sys` on PostgreSQL, `android_metadata`, `room_master_table` and the FTS shadow tables on SQLite.
 - The extension fails with `DiwanDatabaseException` under `ExecutionMode.CONCURRENT`. Use rollback mode, or mark the class `@Execution(ExecutionMode.SAME_THREAD)`.
+- The default schema is read from the database: `main` on SQLite, `current_schema()` on PostgreSQL. On PostgreSQL, an empty `search_path` fails with `SEARCH_PATH_EMPTY`.
 
 ## Template mode
 
@@ -167,7 +170,7 @@ no commit is needed. Use truncate when the tests must run one at a time.
             name -> postgresManager(name),        // a manager on the database `name`
             PostgresSchema::of,
             List.of(new CreateUsersTable()))
-        .strategy(CopyStrategy.FILE_COPY);
+        .strategy(StandardCopyStrategy.FILE_COPY);
 
     static DatabaseManager postgresManager(String database) {
         ConnectionConfig connection = ConnectionConfig.builder("main").driver("pgsql")
@@ -195,7 +198,7 @@ no commit is needed. Use truncate when the tests must run one at a time.
             { name -> postgresManager(name) },    // a manager on the database `name`
             PostgresSchema::of,
             listOf(CreateUsersTable()))
-            .strategy(CopyStrategy.FILE_COPY)
+            .strategy(StandardCopyStrategy.FILE_COPY)
 
         fun postgresManager(database: String): DatabaseManager {
             val connection = ConnectionConfig.builder("main").driver("pgsql")
@@ -258,6 +261,16 @@ SQLite needs a folder. The extension builds the template there and copies it for
     }
     ```
 
+### One test class, every database
+
+The test kit names no database. Each database brings its own template engine, and the extension finds it on the class path. The same test class runs unchanged on SQLite and on PostgreSQL; only the connection setup differs.
+
+- SQLite needs `directory(Path)`. An in-memory SQLite database cannot be copied, so template mode on it fails with `TEMPLATE_DIRECTORY_REQUIRED`.
+- PostgreSQL ignores `directory(Path)`.
+- A database with no template engine fails with `TEMPLATE_DRIVER_UNSUPPORTED`.
+- Two engines that claim one database fail with `TEMPLATE_PROVIDER_CONFLICT`.
+- An engine that cannot be loaded fails with `TEMPLATE_PROVIDER_FAILED`.
+
 ### How the template works
 
 - The template is named after the migration list: `diwan_tpl_<hash8>`, where the hash covers the
@@ -283,8 +296,8 @@ SQLite needs a folder. The extension builds the template there and copies it for
   own sessions on the template after it builds it. A copy waits about two seconds for a session that
   is just closing; a session that stays open makes the copy fail with a `DiwanDatabaseException` that
   names the template.
-- `strategy(CopyStrategy)` sets the strategy of every copy. `FILE_COPY` copies the template's files
-  and forces two checkpoints. `WAL_LOG` replays the template through the write-ahead log, with no
+- `strategy(CopyStrategy)` sets the strategy of every copy. `StandardCopyStrategy.FILE_COPY` copies the template's files
+  and forces two checkpoints. `PostgresCopyStrategy.WAL_LOG` (module `diwan-database-pgsql`) replays the template through the write-ahead log, with no
   checkpoint but more log written. The default is `FILE_COPY` on PostgreSQL 15 or later and no
   clause on older servers. An explicit strategy on an older server fails when the first copy is made.
 - `FILE_COPY` runs a checkpoint before and after each copy, which costs more on a busy shared
@@ -295,7 +308,7 @@ SQLite needs a folder. The extension builds the template there and copies it for
 
 - `directory(Path)` names the folder of the template and the copies. Without it, template mode
   refuses to start with a `DiwanDatabaseException`. On a PostgreSQL target, `directory(Path)` is
-  refused with a `DiwanDatabaseException`.
+  ignored.
 - The extension creates the copies directory. The folder of the root data source's own file must
   exist before the run.
 - Each database is the file `<directory>/<name>.db`. `perDatabase` receives the absolute path of that
@@ -303,7 +316,7 @@ SQLite needs a folder. The extension builds the template there and copies it for
   and the opened path.
 - The template is migrated into a file of its own, checkpointed, and then moved into place. Each test
   copies that file, and after the test removes the copy with its `-wal`, `-shm` and `-journal` files.
-- `strategy(CopyStrategy)` applies to PostgreSQL only; SQLite ignores it.
+- `strategy(CopyStrategy)` accepts only `StandardCopyStrategy.FILE_COPY` on SQLite, which is the file copy it always does. Any other strategy is refused with `UNSUPPORTED_BY_DRIVER`.
 
 ### Options
 

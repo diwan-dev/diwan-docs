@@ -2,7 +2,7 @@
 
 Javadoc (توثيق الواجهة المولَّد من تعليقات Java) لكل وحدة، الإصدار 0.7.0، على javadoc.io:
 
-[`diwan-database`](https://javadoc.io/doc/org.aristonis/diwan-database/0.7.0) · [`diwan-database-sqlite`](https://javadoc.io/doc/org.aristonis/diwan-database-sqlite/0.7.0) · [`diwan-database-pgsql`](https://javadoc.io/doc/org.aristonis/diwan-database-pgsql/0.7.0) · [`diwan-database-android`](https://javadoc.io/doc/org.aristonis/diwan-database-android/0.7.0) · [`diwan-database-testing`](https://javadoc.io/doc/org.aristonis/diwan-database-testing/0.7.0) · [`diwan-database-eloquent`](https://javadoc.io/doc/org.aristonis/diwan-database-eloquent/0.7.0)
+[`diwan-database`](https://javadoc.io/doc/org.aristonis/diwan-database/0.7.0) · [`diwan-database-sqlite`](https://javadoc.io/doc/org.aristonis/diwan-database-sqlite/0.7.0) · [`diwan-database-sqlite-jdbc`](https://javadoc.io/doc/org.aristonis/diwan-database-sqlite-jdbc/0.7.0) · [`diwan-database-pgsql`](https://javadoc.io/doc/org.aristonis/diwan-database-pgsql/0.7.0) · [`diwan-database-android`](https://javadoc.io/doc/org.aristonis/diwan-database-android/0.7.0) · [`diwan-database-testing`](https://javadoc.io/doc/org.aristonis/diwan-database-testing/0.7.0) · [`diwan-database-eloquent`](https://javadoc.io/doc/org.aristonis/diwan-database-eloquent/0.7.0)
 
 ويمكنك أيضًا بناء موقع موحّد لكل الوحدات، فيه بحث عبرها، من المستودع بالأمر `./gradlew apiDocs`.
 
@@ -13,7 +13,8 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `diwan-database` | دائمًا | `Connection` و`TransactionScope` و`Migrator` و`Migration` و`Schema` و`Blueprint` و`QueryFactory` و`Builder` و`QueryCursor` و`DatabaseManager` |
 | `diwan-collections` | دائمًا، يجلبه `diwan-database` | `Enumerable` و`EnumerableList` و`AbstractEnumerableList` |
 | `diwan-contracts` | دائمًا، يجلبه `diwan-database` | `Arrayable` |
-| `diwan-database-sqlite` | تستعمل SQLite أو Android | `SQLiteSchema.of(db)` و`SQLiteQuery.of(db)` |
+| `diwan-database-sqlite` | تستعمل SQLite على Android، أو على JVM مع `diwan-database-sqlite-jdbc` | `SQLiteSchema.of(db)` و`SQLiteQuery.of(db)` |
+| `diwan-database-sqlite-jdbc` | تستعمل SQLite على JVM | `SQLiteConnector` |
 | `diwan-database-pgsql` | تستعمل PostgreSQL | `PostgresSchema.of(db)` و`PostgresQuery.of(db)` و`PostgresMigrationLock` |
 | `diwan-database-android` | تعمل على Android | `AndroidSqliteDriver` و`AndroidConnector` |
 | `diwan-database-testing` | اختباراتك تستعمل قاعدة البيانات (نطاق الاختبار) | `RefreshDatabase` و`DatabaseAssertions` |

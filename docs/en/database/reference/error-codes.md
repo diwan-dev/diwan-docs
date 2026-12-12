@@ -14,6 +14,8 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 `DiwanDatabaseException` or one of its subclasses; a driver failure is thrown as `QueryException` or
 `DriverException`, both `DiwanDatabaseDriverException`.
 
+The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 137 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 87 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 4), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
+
 | Code | Kind | Context keys | DWN | Meaning | What to do |
 |---|---|---|---|---|---|
 | `diwan.database.INVALID_CONFIG` | `CONFIG` | none | — | Thrown as `DatabaseConfigException`. The configuration is not valid. The message names the key, never its value. | Fix the configuration named in the message. |
@@ -39,7 +41,7 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 | `diwan.database.UNEXPECTED_DRIVER_RESULT` | `INTERNAL` | none | — | Thrown as `DiwanDatabaseException`. The driver returned a result Diwan cannot use (wrong shape or type). | Report it; check the driver and database version. |
 | `diwan.database.INVALID_COLUMN_LIST` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A column list is empty, has a blank or null name, or repeats a name. | Fix the list. |
 | `diwan.database.INVALID_DECIMAL_SCALE` | `USAGE` | `scale` | — | Thrown as `DiwanDatabaseException`. A decimal scale is negative. | Pass 0 or more. |
-| `diwan.database.INVALID_WHERE_OPERATOR` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. An operator is not valid for the value, row-value or existence form. | Use a valid operator. |
+| `diwan.database.INVALID_WHERE_OPERATOR` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. An operator is unknown or not supported by the database, or is not valid for the value, row-value or existence form. | Use a valid operator. |
 | `diwan.database.WHERE_VALUE_NOT_SCALAR` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A list or subquery was given where one value is needed. | Use whereIn or the subquery method. |
 | `diwan.database.INVALID_DATE_PART` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A day or month value is not a whole number. | Pass an integer. |
 | `diwan.database.INVALID_BETWEEN_VALUES` | `USAGE` | `count` | — | Thrown as `DiwanDatabaseException`. A between clause did not get exactly two values. | Pass two values. |
@@ -194,6 +196,8 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 | `diwan.database.TEMPLATE_OPTIONS_CONFLICT` | `USAGE` | `template` | — | Thrown as `DiwanDatabaseException`. A template was set up with other options. | One option set per database. |
 | `diwan.database.TEMPLATE_DIRECTORY_REQUIRED` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. Template mode on in-memory SQLite needs a directory. | Give directory(Path). |
 | `diwan.database.TEMPLATE_DRIVER_UNSUPPORTED` | `USAGE` | `driver` | — | Thrown as `DiwanDatabaseException`. Template mode does not support this driver. | Use another mode. |
+| `diwan.database.TEMPLATE_PROVIDER_CONFLICT` | `CONFIG` | `driver`, `providers` | — | Thrown as `DiwanDatabaseException`. Two template engines claim the same database. | Keep one engine on the class path. |
+| `diwan.database.TEMPLATE_PROVIDER_FAILED` | `CONFIG` | `provider` | — | Thrown as `DiwanDatabaseException`. A template engine could not be loaded. | Fix the engine module on the class path. |
 | `diwan.database.INVALID_COPY_NUMBER` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A copy number is negative. | Pass 0 or more. |
 | `diwan.database.INVALID_RUN_ID` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A run id has the wrong shape. | Use the fixed shape. |
 | `diwan.database.UNSAFE_DATABASE_NAME` | `INTERNAL` | none | — | Thrown as `DiwanDatabaseException`. A generated database name failed the safety check. | Report it. |
@@ -285,13 +289,16 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 | `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. A config file, stream or resource could not be read. The I/O failure is the cause. | Check the path and the file permissions. |
 | `diwan.database.DATABASE_FILE_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. A SQLite database file could not be created or deleted. The I/O failure is the cause. | Check the directory and its permissions. |
 | `diwan.database.DATE_VALUE_NOT_STORABLE` | `USAGE` | `model`, `column` | — | Thrown as `DiwanDatabaseException`. A value bound against a model date column cannot be put in the form the column stores. It is finer than the stored form and compared with `=`, `<>`, `in` or `not in`, or a range uses a date pattern that does not sort as text, or the column does not store numbers. | Bind a value the column can store, such as one truncated to the stored precision, or use a stored form that fits the comparison. |
+| `diwan.database.DIALECT_MODULE_MISSING` | `CONFIG` | `database`, `artifact` | — | Thrown as `DiwanDatabaseException`. The JDBC product is a database Diwan supports, but no dialect for it is on the class path. The message names the artifact to add. | Add the named artifact, such as `diwan-database-pgsql`, to the dependencies. |
+| `diwan.database.DIALECT_PROVIDER_FAILED` | `CONFIG` | `provider` | — | Thrown as `DiwanDatabaseException`. A dialect provider listed for service loading failed to load. The loading failure is the cause. | Check the provider class and its service entry, then fix or remove it. |
+| `diwan.database.DIALECT_WITHOUT_JDBC_DRIVER` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A dialect was set on a connection that uses a non-JDBC driver, so the dialect cannot apply. | Remove `dialect(...)` from the builder, or use a JDBC source. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | Thrown as `QueryException` or `DriverException`. A driver failure Diwan could not map to a code. `causeType` holds the class name of the cause. | Report it so it can get its own code.
 
 ## Driver codes
 
 A driver failure maps to one of these fifteen codes. They are the constants of `DiwanDatabaseDriverErrorCode`,
 a separate enum in the same namespace (`diwan.database`) as the package codes above, which are the constants
-of `DiwanDatabaseErrorCode`. `code()` gives the `diwan.database.` text, and the DWN column gives `dwnCode()`.
+of `DiwanDatabaseErrorCode` or of a module enum. `code()` gives the `diwan.database.` text, and the DWN column gives `dwnCode()`.
 
 | Code | Kind | Context keys | DWN | Meaning | What to do |
 |---|---|---|---|---|---|

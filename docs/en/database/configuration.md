@@ -158,6 +158,8 @@ database.connections.main.read.host=replica.internal
 
 Driver `sqlite`. Options are added to the JDBC URL, whether it comes from `url` or from `database`. A setting already written in the `url` itself is left as it is.
 
+On the JVM, the `sqlite` connector comes with `diwan-database-sqlite-jdbc`, which also brings the SQLite JDBC driver. On Android, see [Android](android.md).
+
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `database` | file path or `:memory:` | none | A file opens that database. `:memory:` (also an empty target, `file::memory:` or `mode=memory`) opens one private in-memory database that lives as long as the connection. Without `url` and `database` the connection throws `needs a database path or :memory:`. |
@@ -262,7 +264,7 @@ These are not read from a file. You set them on the builder when you create a co
 
 ## Migrations
 
-The migrations settings are set in code on the `Migrator.Builder`; no properties key exists for them. `manager.migrator(name)` already adds the connection's own lock when its connector has one (`pgsql` does; `sqlite` does for a file database, a `.migrate.lock` file beside the database file, and has none in memory; `android` does when the helper has a database name).
+The migrations settings are set in code on the `Migrator.Builder`; no properties key exists for them. `Migrator.of(manager, name)` already adds the connection's own lock when its connector has one (`pgsql` does; `sqlite` does for a file database, a `.migrate.lock` file beside the database file, and has none in memory; `android` does when the helper has a database name).
 
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
@@ -274,7 +276,7 @@ The migrations settings are set in code on the `Migrator.Builder`; no properties
 === "Java"
 
     ```java
-    Migrator migrator = db.migrator("main")
+    Migrator migrator = Migrator.of(db, "main")
             .table("schema_history")
             .allowMissingOnRollback()
             .migrations(migrations)
@@ -284,7 +286,7 @@ The migrations settings are set in code on the `Migrator.Builder`; no properties
 === "Kotlin"
 
     ```kotlin
-    val migrator = db.migrator("main")
+    val migrator = Migrator.of(db, "main")
         .table("schema_history")
         .allowMissingOnRollback()
         .migrations(migrations)

@@ -6,7 +6,7 @@ A `Connection` sends SQL to one database. A `DatabaseManager` builds named conne
 
 The manager reads configuration through a `ConfigSource` and builds each connection the first time you ask for it, once per name even under concurrent calls.
 
-Your code asks the manager for what it needs and never names a driver class: `manager.query()` returns the `QueryFactory`, `manager.schema()` the `Schema` and `manager.migrator(name)` a `Migrator.Builder`, all built from the connection's `driver` setting. Switching from SQLite to PostgreSQL is a configuration change.
+Your code asks the manager for what it needs and never names a driver class: `manager.query()` returns the `QueryFactory`, `manager.schema()` the `Schema` and `Migrator.of(manager, name)` a `Migrator.Builder`, all built from the connection's `driver` setting. Switching from SQLite to PostgreSQL is a configuration change.
 
 ```properties
 # database.properties
@@ -53,7 +53,7 @@ database.connections.cache.database=/var/lib/shop/cache.db
     val cache = db.schema("cache") // built on first use
     ```
 
-Other accessors: `connection(name)`, `migrator(name)` (a `Migrator.Builder`), `usingConnection(name, work)`, `getConnections()`, `hasConnection(name)`, `setDefaultConnection(name)`. An unknown name or a driver with no connector throws `DiwanDatabaseException` that lists the known names.
+Other accessors: `connection(name)`, `usingConnection(name, work)`, `getConnections()`, `hasConnection(name)`, `setDefaultConnection(name)`. An unknown name or a driver with no connector throws `DiwanDatabaseException` that lists the known names.
 
 ### Configuration keys
 
@@ -202,6 +202,8 @@ Driver notes:
 case. Unset, the driver's default applies, which is `deferred`. Diwan passes the value to the
 driver in the URL, unless the URL already names it.
 
+Both SQLite drivers, the JVM one and the Android one, read the option through the shared type `SqliteTransactionMode`.
+
 Use `immediate` when transactions read a row and then update it. Two such transactions under
 `deferred` both read first. The second one to write fails at once with a busy error, and
 `busy_timeout` does not help, because the lock it needs is only taken at the update. Under
@@ -317,6 +319,7 @@ option, this configuration key, the database default.
 |---|---|
 | `name(String)` | The name shown in errors and events. |
 | `dataSource(DataSource)` | The JDBC source. Use `driver(Driver)` instead for Android, or `connectionProvider(...)` inside Spring. |
+| `dialect(JdbcDialect)` | The database rules for the JDBC product. Diwan picks one from the product name when this is not set; see [Database dialect](#database-dialect). |
 | `tablePrefix(String)` | Letters, digits and underscores only. Raw SQL is never rewritten. |
 | `showBindingsInErrors(boolean)` | Off by default. See [Errors](errors.md). |
 | `threadBoundTransactions(boolean)` | On by default: root calls from a thread inside a transaction join it. See [Threads](#threads). |
@@ -339,6 +342,77 @@ The methods you call on it:
 Each call outside a transaction borrows a pooled connection and returns it before the call ends. `scalar` throws `MultipleColumnsSelectedException` when the row has more than one column.
 
 To get the factories from a `Connection` you built yourself, use the grammar module directly: `SQLiteQuery.of(db)` and `SQLiteSchema.of(db)`, or `PostgresQuery.of(db)` and `PostgresSchema.of(db)`.
+
+### Database dialect
+
+A dialect holds the rules of one database that the JDBC standard does not cover: how a failure is read, how a lock wait runs, and how an isolation level is set. Diwan picks the dialect from the JDBC product name when the first session opens. Diwan has dialects for SQLite and PostgreSQL. A product with no dialect gets the generic one, which reads failures by standard SQLSTATE only.
+
+To set the dialect yourself, for example when the product name is not the one you expect, pass it to the builder:
+
+=== "Java"
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .dialect(dialect)              // a JdbcDialect; replaces the one picked from the product name
+            .build();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .dialect(dialect)              // a JdbcDialect; replaces the one picked from the product name
+        .build()
+    ```
+
+The order of `dialect(...)` and `dataSource(...)` does not matter. The dialect also applies to the read data source (see [Read and write hosts](#read-and-write-hosts)).
+
+The PostgreSQL dialect is in the `diwan-database-pgsql` module, not in the core. Diwan finds it from the product name through Java's `ServiceLoader` when the module is on the class path or the module path. A connection that uses a plain `DataSource` for PostgreSQL needs that module. Without it, the first use of the connection fails with `diwan.database.DIALECT_MODULE_MISSING`, and the message names `diwan-database-pgsql`. `PostgresConnector` passes the dialect itself, so the lookup does not apply to it, but the module is still needed.
+
+To skip the lookup for a PostgreSQL `DataSource`, pass the dialect to the builder:
+
+=== "Java"
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .dialect(PostgresDialect.INSTANCE) // skips the ServiceLoader lookup
+            .build();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .dialect(PostgresDialect.INSTANCE) // skips the ServiceLoader lookup
+        .build()
+    ```
+
+The SQLite dialect is in the `diwan-database-sqlite-jdbc` module, not in the core. Diwan finds it from the product name when the module is on the class path or the module path. A connection that uses a plain `DataSource` for SQLite needs that module. Without it, the first use of the connection fails with `diwan.database.DIALECT_MODULE_MISSING`, and the message names `diwan-database-sqlite-jdbc`. `SQLiteConnector` passes the dialect itself.
+
+To pick the SQLite dialect yourself, pass `XerialDialect.INSTANCE` to the builder:
+
+=== "Java"
+    ```java
+    Connection db = Connection.builder()
+            .name("main")
+            .dataSource(dataSource)
+            .dialect(XerialDialect.INSTANCE) // skips the product name lookup
+            .build();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val db = Connection.builder()
+        .name("main")
+        .dataSource(dataSource)
+        .dialect(XerialDialect.INSTANCE) // skips the product name lookup
+        .build()
+    ```
+
+`DriverInfo.dialect()` names the dialect in use: `sqlite`, `postgresql` or `generic`. `databaseName()` still returns the product name. Read it with `db.getDriverInfo().dialect()`.
+
+Dialect setup raises two errors. `diwan.database.DIALECT_MODULE_MISSING` (CONFIG) means Diwan found a supported database whose dialect module is not on the class path; the message names the artifact to add. `diwan.database.DIALECT_WITHOUT_JDBC_DRIVER` (USAGE) means `dialect(...)` was set on a connection that uses a non-JDBC driver, where it cannot apply. The [Error codes](reference/error-codes.md) page lists every code.
 
 ## Transactions
 
@@ -1032,7 +1106,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `stickyWrites` | `Connection` | Runs a callback in a scope where, after the first successful write, reads stay on the write side. See [Read and write hosts](#read-and-write-hosts). | `db.stickyWrites(c -> handle(request))` |
 | `canDeferUntilCommit` | `Connection` | Tells whether `afterCommit(Runnable)` can wait for a commit on this connection. | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | Returns the name of the connection `connection()` uses on this thread. | `db.getDefaultConnection()` |
-| `seed` | `DatabaseManager` | Runs a seeder with the default connection, outside a transaction. See [Seeders](migrations.md#seeders). | `db.seed(UserSeeder::new)` |
+| `Seeding.run` | `Seeding` | Runs a seeder on the manager's default connection, outside a transaction. See [Seeders](migrations.md#seeders). | `Seeding.run(db, UserSeeder::new)` |
 | `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | Sets the isolation level of the outermost transaction. `isolation(level)` starts new options; `withIsolation(level)` changes a copy. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |
 | `TransactionOptions.readOnly` `withReadOnly` | `TransactionOptions` | Marks the outermost transaction read-only. `readOnly()` starts new options; `withReadOnly()` changes a copy. | `TransactionOptions.readOnly()` |
 | `isolation` `isReadOnly` | `TransactionOptions` | Read the settings back: the level as an `Optional` (empty when none was set), and whether read-only was asked for. | `options.isolation()` |

@@ -9,9 +9,8 @@ This page takes you from an empty project to a migrated table, a query and a mod
     ```kotlin
     dependencies {
         implementation("org.aristonis:diwan-database:0.7.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.7.0")
+        implementation("org.aristonis:diwan-database-sqlite-jdbc:0.7.0")
         implementation("org.aristonis:diwan-database-eloquent:0.7.0")   // only if you use models
-        runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
     }
     ```
 
@@ -20,9 +19,8 @@ This page takes you from an empty project to a migrated table, a query and a mod
     ```groovy
     dependencies {
         implementation 'org.aristonis:diwan-database:0.7.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.7.0'
+        implementation 'org.aristonis:diwan-database-sqlite-jdbc:0.7.0'
         implementation 'org.aristonis:diwan-database-eloquent:0.7.0'   // only if you use models
-        runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
     }
     ```
 
@@ -36,7 +34,7 @@ This page takes you from an empty project to a migrated table, a query and a mod
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
-      <artifactId>diwan-database-sqlite</artifactId>
+      <artifactId>diwan-database-sqlite-jdbc</artifactId>
       <version>0.7.0</version>
     </dependency>
     <dependency>
@@ -44,17 +42,13 @@ This page takes you from an empty project to a migrated table, a query and a mod
       <artifactId>diwan-database-eloquent</artifactId>
       <version>0.7.0</version>
     </dependency>
-    <dependency>
-      <groupId>org.xerial</groupId>
-      <artifactId>sqlite-jdbc</artifactId>
-      <version>3.54.1.0</version>
-      <scope>runtime</scope>
-    </dependency>
     ```
+
+`diwan-database-sqlite-jdbc` brings the xerial driver `org.xerial:sqlite-jdbc` 3.54.1.0 as a runtime dependency. Diwan is tested with that version. Your app may pin another `sqlite-jdbc` version; an older SQLite engine turns off the features that need a newer one, and Diwan reports the feature and the version it needs.
 
 `diwan-collections` and `diwan-contracts` arrive through `diwan-database`, so add no extra dependency lines.
 
-For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of the SQLite pair. On Java 24 or later, use PostgreSQL JDBC driver 42.7.6 or later. An older driver cannot abort a connection there, so a dropped session's connection is rolled back and returned to the pool, and the failure is reported. On Android, see [Android](android.md).
+For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of `diwan-database-sqlite-jdbc`. On Java 24 or later, use PostgreSQL JDBC driver 42.7.6 or later. An older driver cannot abort a connection there, so a dropped session's connection is rolled back and returned to the pool, and the failure is reported. On Android, see [Android](android.md).
 
 ## Open a connection
 
@@ -208,7 +202,7 @@ Run it with a `Migrator`:
 === "Java"
 
     ```java
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, "main")
             .add(new CreateUsersTable())
             .build();
 
@@ -219,7 +213,7 @@ Run it with a `Migrator`:
 === "Kotlin"
 
     ```kotlin
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, "main")
         .add(CreateUsersTable())
         .build()
 

@@ -8,6 +8,8 @@
 
 كل خطأ يرفعه Diwan Database بنفسه يحمل واحدًا من هذه الرموز أو واحدًا من رموز المشغّل أدناه. خطأ الحزمة يُرمى كـ `DiwanDatabaseException` أو إحدى فئاته الفرعية؛ وفشل المشغّل يُرمى كـ `QueryException` أو `DriverException`، وكلاهما `DiwanDatabaseDriverException`.
 
+تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 137 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 87 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 4)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
+
 | الرمز | التصنيف | مفاتيح السياق | DWN | المعنى | ماذا تفعل |
 |---|---|---|---|---|---|
 | `diwan.database.INVALID_CONFIG` | `CONFIG` | لا يوجد | — | يرميها `DatabaseConfigException`. الإعداد غير صالح. تذكر الرسالة المفتاح ولا تذكر قيمته أبدًا. | صحّح الإعداد الذي تسميه الرسالة. |
@@ -33,7 +35,7 @@
 | `diwan.database.UNEXPECTED_DRIVER_RESULT` | `INTERNAL` | لا يوجد | — | يرميها `DiwanDatabaseException`. أعاد المشغّل نتيجة لا يستطيع Diwan استعمالها (شكل أو نوع خاطئ). | أبلغ عنها، وتحقق من المشغّل وإصدار قاعدة البيانات. |
 | `diwan.database.INVALID_COLUMN_LIST` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. قائمة أعمدة فارغة، أو فيها اسم فارغ أو null، أو تكرر اسمًا. | صحّح القائمة. |
 | `diwan.database.INVALID_DECIMAL_SCALE` | `USAGE` | `scale` | — | يرميها `DiwanDatabaseException`. مقياس (scale) عشري سالب. | مرّر 0 أو أكثر. |
-| `diwan.database.INVALID_WHERE_OPERATOR` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. عامل (operator) غير صالح لصيغة القيمة أو قيمة الصف أو الوجود. | استعمل عاملًا صالحًا. |
+| `diwan.database.INVALID_WHERE_OPERATOR` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. عامل (operator) مجهول أو لا تدعمه قاعدة البيانات، أو غير صالح لصيغة القيمة أو قيمة الصف أو الوجود. | استعمل عاملًا صالحًا. |
 | `diwan.database.WHERE_VALUE_NOT_SCALAR` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. مُرّرت قائمة أو استعلام فرعي حيث تلزم قيمة واحدة. | استعمل whereIn أو دالة الاستعلام الفرعي. |
 | `diwan.database.INVALID_DATE_PART` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. قيمة اليوم أو الشهر ليست عددًا صحيحًا. | مرّر عددًا صحيحًا. |
 | `diwan.database.INVALID_BETWEEN_VALUES` | `USAGE` | `count` | — | يرميها `DiwanDatabaseException`. لم تأخذ جملة between قيمتين بالضبط. | مرّر قيمتين. |
@@ -188,6 +190,8 @@
 | `diwan.database.TEMPLATE_OPTIONS_CONFLICT` | `USAGE` | `template` | — | يرميها `DiwanDatabaseException`. أُعدّ قالب (template) بخيارات أخرى. | مجموعة خيارات واحدة لكل قاعدة بيانات. |
 | `diwan.database.TEMPLATE_DIRECTORY_REQUIRED` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. وضع القالب على SQLite في الذاكرة يحتاج مجلدًا. | أعطِ directory(Path). |
 | `diwan.database.TEMPLATE_DRIVER_UNSUPPORTED` | `USAGE` | `driver` | — | يرميها `DiwanDatabaseException`. وضع القالب لا يدعم هذا المشغّل. | استعمل وضعًا آخر. |
+| `diwan.database.TEMPLATE_PROVIDER_CONFLICT` | `CONFIG` | `driver`، `providers` | — | يرميها `DiwanDatabaseException`. محرّكا قوالب (template) يدّعيان قاعدة البيانات نفسها. | أبقِ محرّكًا واحدًا على class path. |
+| `diwan.database.TEMPLATE_PROVIDER_FAILED` | `CONFIG` | `provider` | — | يرميها `DiwanDatabaseException`. تعذّر تحميل محرّك قوالب (template). | أصلح وحدة المحرّك على class path. |
 | `diwan.database.INVALID_COPY_NUMBER` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. رقم نسخة سالب. | مرّر 0 أو أكثر. |
 | `diwan.database.INVALID_RUN_ID` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. معرّف التشغيل بشكل خاطئ. | استعمل الشكل الثابت. |
 | `diwan.database.UNSAFE_DATABASE_NAME` | `INTERNAL` | لا يوجد | — | يرميها `DiwanDatabaseException`. اسم قاعدة بيانات مولَّد فشل في فحص الأمان. | أبلغ عنها. |
@@ -279,11 +283,14 @@
 | `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّرت قراءة ملف إعداد أو stream أو مورد. سببها فشل الإدخال/الإخراج. | تحقق من المسار وأذونات الملف. |
 | `diwan.database.DATABASE_FILE_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّر إنشاء ملف قاعدة بيانات SQLite أو حذفه. سببها فشل الإدخال/الإخراج. | تحقق من المجلد وأذوناته. |
 | `diwan.database.DATE_VALUE_NOT_STORABLE` | `USAGE` | `model`, `column` | — | يرميها `DiwanDatabaseException`. قيمة مربوطة بعمود تاريخ في نموذج لا يمكن وضعها في الشكل الذي يخزّنه العمود. إما أنها أدق من الشكل المخزّن وتُقارن بـ `=` أو `<>` أو `in` أو `not in`، أو يستخدم النطاق نمط تاريخ لا يُرتّب كنص، أو أن العمود لا يخزّن الأرقام. | اربط قيمة يستطيع العمود تخزينها، مثل قيمة مقصوصة إلى الدقة المخزّنة، أو استخدم شكل تخزين يناسب المقارنة. |
+| `diwan.database.DIALECT_MODULE_MISSING` | `CONFIG` | `database`, `artifact` | — | يرميها `DiwanDatabaseException`. منتج JDBC قاعدة بيانات يدعمها Diwan لكن لا توجد لها لهجة في مسار الأصناف. تسمّي الرسالة الحزمة المطلوب إضافتها. | أضف الحزمة المذكورة، مثل `diwan-database-pgsql`، إلى الاعتماديات. |
+| `diwan.database.DIALECT_PROVIDER_FAILED` | `CONFIG` | `provider` | — | يرميها `DiwanDatabaseException`. فشل تحميل مزوّد لهجة مدرج للتحميل عبر الخدمات. سببها فشل التحميل. | تحقق من صنف المزوّد وسجل الخدمة ثم أصلحه أو أزله. |
+| `diwan.database.DIALECT_WITHOUT_JDBC_DRIVER` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. ضُبطت لهجة على اتصال يستخدم مشغّلاً غير JDBC فلا يمكن تطبيقها. | أزل `dialect(...)` من المنشئ، أو استخدم مصدر JDBC. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | يصل كـ `QueryException` أو `DriverException`. فشل من المشغّل لم يستطع Diwan ربطه برمز. يحمل `causeType` اسم صنف السبب. | بلّغ عنه ليحصل على رمزه الخاص.
 
 ## رموز المشغّل { #driver-codes }
 
-تقع أخطاء المشغّل في خمسة عشر رمزًا. هي ثوابت `DiwanDatabaseDriverErrorCode`، وهو enum منفصل في النطاق نفسه (`diwan.database`) الذي فيه رموز الحزمة أعلاه، وهي ثوابت `DiwanDatabaseErrorCode`. يعطي `code()` نص `diwan.database.`، ويعطي عمود DWN القيمة `dwnCode()`.
+تقع أخطاء المشغّل في خمسة عشر رمزًا. هي ثوابت `DiwanDatabaseDriverErrorCode`، وهو enum منفصل في النطاق نفسه (`diwan.database`) الذي فيه رموز الحزمة أعلاه، وهي ثوابت `DiwanDatabaseErrorCode` أو ثوابت enum وحدة. يعطي `code()` نص `diwan.database.`، ويعطي عمود DWN القيمة `dwnCode()`.
 
 | الرمز | التصنيف | مفاتيح السياق | DWN | المعنى | ماذا تفعل |
 |---|---|---|---|---|---|

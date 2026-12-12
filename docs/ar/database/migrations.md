@@ -59,7 +59,7 @@
 
 ### الترتيب { #order }
 
-تُنفَّذ الـ migrations المعلقة دائمًا مرتبة بالاسم، أيًّا كان الترتيب الذي أضفتها به. القائمة المبنية من عدة modules هي قائمة واحدة عند الـ migrator، فتُدمج بالاسم أيضًا: إن كانت أسماء migrations الـ module ب تُرتَّب قبل أسماء الـ module أ، وكان جدول في ب يشير إلى جدول في أ، فستُنفذ migration ب أولًا وتفشل بخطأ مثل `relation "accounts" does not exist`. سمِّ الـ migrations بحيث يتبع الترتيبُ الاعتمادياتِ، مثلًا بتاريخ كتابتها، أو ببادئة لكل module تُرتَّب بحسب الاعتماد.
+تُنفَّذ الـ migrations المعلقة دائمًا مرتبة بالاسم، أيًّا كان الترتيب الذي أضفتها به. الترتيب هو ترتيب النص العادي للأسماء (`String.compareTo`)، فيأتي `…_10_…` قبل `…_2_…`؛ اكتب التاريخ أو رقمًا ثابت العرض أولًا. القائمة المبنية من عدة modules هي قائمة واحدة عند الـ migrator، فتُدمج بالاسم أيضًا: إن كانت أسماء migrations الـ module ب تُرتَّب قبل أسماء الـ module أ، وكان جدول في ب يشير إلى جدول في أ، فستُنفذ migration ب أولًا وتفشل بخطأ مثل `relation "accounts" does not exist`. سمِّ الـ migrations بحيث يتبع الترتيبُ الاعتمادياتِ، مثلًا بتاريخ كتابتها، أو ببادئة لكل module تُرتَّب بحسب الاعتماد.
 
 ```text
 2026_01_10_000000_create_accounts_table   (module أ، تُنفذ أولًا)
@@ -70,14 +70,14 @@
 
 ## التشغيل والتراجع { #run-and-undo }
 
-تعيد `manager.migrator(name)` كائن `Migrator.Builder` لذلك الاتصال، مبنيًا من إعداده. بدون manager استعمل `Migrator.builder(SQLiteSchema.of(connection))` أو ما يقابله في `PostgresSchema`.
+تعيد `Migrator.of(manager, name)` (في `org.aristonis.diwan.database.migrations`) كائن `Migrator.Builder` لذلك الاتصال، مبنيًا من إعداده. بدون manager استعمل `Migrator.builder(SQLiteSchema.of(connection))` أو ما يقابله في `PostgresSchema`.
 
 === "Java"
 
     ```java
     import org.aristonis.diwan.database.migrations.Migrator;
 
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, "main")
             .add(new CreateUsersTable())
             .add(new AddBioToUsers())
             .build();
@@ -95,7 +95,7 @@
     ```kotlin
     import org.aristonis.diwan.database.migrations.Migrator
 
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, "main")
         .add(CreateUsersTable())
         .add(AddBioToUsers())
         .build()
@@ -180,7 +180,9 @@
         .build()
     ```
 
-جدول الـ migrations أعمدته `id` و`migration` (الاسم، حتى 191 حرفًا، فريد) و`batch` و`checksum` (حتى 64 حرفًا، يقبل null). لقراءة الأسماء المنفّذة استعمل `migrator.status()` أو `migrator.repository().getRan()`، لا SQL.
+جدول الـ migrations أعمدته `id` و`migration` (الاسم، حتى 191 حرفًا تُعدّ بنقاط Unicode، فريد) و`batch` و`checksum` (حتى 64 حرفًا، يقبل null). لقراءة الأسماء المنفّذة استعمل `migrator.status()` أو `migrator.repository().getRan()`، لا SQL.
+
+حدّ اسم الجدول، مع بادئته، تحدده قاعدة البيانات: PostgreSQL ‏63 بايت وSQLite بلا حد.
 
 ## مجموعات الـ migrations (Migration groups) { #migration-groups }
 
@@ -189,7 +191,7 @@
 === "Java"
 
     ```java
-    Migrator billing = manager.migrator("main")
+    Migrator billing = Migrator.of(manager, "main")
             .group("billing")                 // Migrator.Builder.group(String)
             .add(new CreateInvoicesTable())
             .build();
@@ -201,7 +203,7 @@
 === "Kotlin"
 
     ```kotlin
-    val billing = manager.migrator("main")
+    val billing = Migrator.of(manager, "main")
         .group("billing")                 // Migrator.Builder.group(String)
         .add(CreateInvoicesTable())
         .build()
@@ -227,7 +229,7 @@
 === "Java"
 
     ```java
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, "main")
             .add(new CreateUsersTable())
             .listener(new MigrationListener() {
                 @Override
@@ -246,7 +248,7 @@
 === "Kotlin"
 
     ```kotlin
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, "main")
         .add(CreateUsersTable())
         .listener(object : MigrationListener {
             override fun migrationStarted(event: MigrationEvent) {
@@ -269,7 +271,7 @@
 | `migrationFailed` | حين تفشل migration أو سجلها، قبل رمي الاستثناء مباشرة |
 | `migrationsEnded` | مرة واحدة، بعد آخر migration في استدعاء نجح |
 
-الـ `MigrationEvent` يحمل الاتجاه والاسم ورقم الـ batch وعلامة pretend واسم الاتصال. والـ `MigrationsEvent` يحمل الاتجاه وعلامة pretend واسم الاتصال. تُستدعى الـ listeners بترتيب تسجيلها على الـ thread (خيط تنفيذ) المستدعي. استثناء من `migrationsStarted` أو `migrationStarted` يوقف الاستدعاء قبل ذلك العمل. ومن أحداث "الانتهاء" الأخرى ينتشر بعد تسجيل العمل. ومن `migrationFailed` يُضاف كـ suppressed إلى `MigrationFailedException`. سجّل الـ listener (مستمع للأحداث) على الـ builder.
+الـ `MigrationEvent` يحمل الاتجاه والاسم ورقم الـ batch وعلامة pretend واسم الاتصال. والـ `MigrationsEvent` يحمل الاتجاه وعلامة pretend واسم الاتصال. تُستدعى الـ listeners بترتيب تسجيلها على الـ thread (خيط تنفيذ) المستدعي. استثناء من `migrationsStarted` أو `migrationStarted` يوقف الاستدعاء قبل ذلك العمل. ومن أحداث "الانتهاء" الأخرى ينتشر بعد تسجيل العمل. ومن `migrationFailed` يُضاف كـ suppressed إلى `MigrationFailedException`. سجّل الـ listener (مستمع للأحداث) على الـ builder بـ `Migrator.of(manager, name).listener(...)`؛ فالـ manager لا يحتفظ بأي منها.
 
 ## قفل الـ migration (Migration lock) { #migration-lock }
 
@@ -278,7 +280,7 @@
 | قاعدة البيانات | القفل | أين يعيش القفل |
 |---|---|---|
 | PostgreSQL | `PostgresMigrationLock`، وهو advisory lock (قفل استشاري في PostgreSQL) على مستوى الجلسة (session)، ويسمّيه الخيار `migration_lock` للاتصال عندما يبنيه الـ manager | جلسة على الخادم. إذا مات التطبيق أنهى الخادم الجلسة وحرّر القفل. |
-| SQLite أو Android مع ملف قاعدة بيانات | `FileMigrationLock` | ملف بجانب قاعدة البيانات اسمه `<database>.migrate.lock`. يحرره نظام التشغيل إذا مات التطبيق. يبقى الملف في مكانه بعد كل تشغيل. |
+| SQLite أو Android مع ملف قاعدة بيانات | `FileMigrationLock` (في `diwan-database-sqlite`) | ملف بجانب قاعدة البيانات اسمه `<database>.migrate.lock`. يحرره نظام التشغيل إذا مات التطبيق. يبقى الملف في مكانه بعد كل تشغيل. |
 | SQLite أو Android في الذاكرة | لا قفل | لا شيء يُشارَك مع عملية أخرى، فلا يوجد ما يُقفل. |
 
 يمنح الـ manager كل اتصال قفله، كما في الأمثلة أدناه. مدة الانتظار 60 ثانية افتراضيًا. على SQLite وAndroid يحددها الخيار `lock_wait`، مثل `5s` أو `500ms`. على PostgreSQL يضبط `lock_wait` الـ `lock_timeout` للجلسات، ويبقى للقفل مدة انتظاره الخاصة وهي 60 ثانية، ويمكن تغييرها بـ `PostgresMigrationLock(dataSource, name, wait, unit)`.
@@ -286,7 +288,7 @@
 === "Java"
 
     ```java
-    Migrator migrator = manager.migrator("main")     // carries the PostgreSQL lock by itself
+    Migrator migrator = Migrator.of(manager, "main")     // carries the PostgreSQL lock by itself
             .add(new CreateUsersTable())
             .build();
     ```
@@ -294,7 +296,7 @@
 === "Kotlin"
 
     ```kotlin
-    val migrator = manager.migrator("main")     // carries the PostgreSQL lock by itself
+    val migrator = Migrator.of(manager, "main")     // carries the PostgreSQL lock by itself
         .add(CreateUsersTable())
         .build()
     ```
@@ -319,7 +321,7 @@
         .build()
     ```
 
-على SQLite وAndroid مرّر `new FileMigrationLock(() -> databaseFile)` بالطريقة نفسها.
+على SQLite وAndroid مرّر `new FileMigrationLock(() -> databaseFile)` بالطريقة نفسها. الصنف في الحزمة `org.aristonis.diwan.database.sqlite`، وفي الـ artifact `diwan-database-sqlite`.
 
 بعض التفاصيل التي تنطبق على الأقفال أعلاه:
 
@@ -377,8 +379,8 @@
         }
     }
 
-    manager.seed(DatabaseSeeder::new);                                             // a DatabaseManager
-    manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true));
+    Seeding.run(manager, DatabaseSeeder::new);                                             // a DatabaseManager
+    Seeding.run(manager, DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true));
     ```
 
 === "Kotlin"
@@ -391,8 +393,8 @@
         }
     }
 
-    manager.seed(::DatabaseSeeder)                                             // a DatabaseManager
-    manager.seed(::DatabaseSeeder, SeedOptions.defaults().inTransaction(true))
+    Seeding.run(manager, ::DatabaseSeeder)                                             // a DatabaseManager
+    Seeding.run(manager, ::DatabaseSeeder, SeedOptions.defaults().inTransaction(true))
     ```
 
 تستطيع `SeedOptions` اختيار اتصال مسمى، ولف التشغيل كله في transaction واحدة، وإضافة `SeederListener`. والـ seeder الذي يستدعي نفسه، مباشرة أو عبر غيره، يرمي `DiwanDatabaseException` تذكر السلسلة.
@@ -430,7 +432,7 @@
         }
     }
 
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, "main")
             .add(new CreateCountriesTable())                    // name sorts before the seed
             .add(new SeedCountries(manager.query(), countries))
             .build();
@@ -455,7 +457,7 @@
         }
     }
 
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, "main")
         .add(CreateCountriesTable())                    // name sorts before the seed
         .add(SeedCountries(manager.query(), countries))
         .build()
