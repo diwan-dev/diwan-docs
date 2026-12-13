@@ -63,10 +63,13 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
         @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
     }
 
-    DatabaseConfig config = DatabaseConfig.builder()
-            .defaultConnection("app")
-            .connection(ConnectionConfig.builder("app").driver("android").build())
-            .build();
+    Map<String, String> entries = new HashMap<>();
+    entries.put("database.default", "app");
+    entries.put("database.connections.app.driver", "android");
+    entries.put("database.connections.app.transaction_mode", "immediate");
+    entries.put("database.connections.app.lock_wait", "5000");
+
+    DatabaseConfig config = DatabaseConfig.from(new MapSource(entries));
 
     DatabaseManager manager = DatabaseManager.builder()
             .config(config)
@@ -87,10 +90,14 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
         override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { }
     }
 
-    val config = DatabaseConfig.builder()
-        .defaultConnection("app")
-        .connection(ConnectionConfig.builder("app").driver("android").build())
-        .build()
+    val entries = mapOf(
+        "database.default" to "app",
+        "database.connections.app.driver" to "android",
+        "database.connections.app.transaction_mode" to "immediate",
+        "database.connections.app.lock_wait" to "5000",
+    )
+
+    val config = DatabaseConfig.from(MapSource(entries))
 
     val manager = DatabaseManager.builder()
         .config(config)
@@ -100,6 +107,8 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
     Migrator.of(manager, "app").migrations(migrations).build().run()
     val db = manager.query()
     ```
+
+`MapSource` is your own source, see [Your own source](configuration.md#your-own-source). `transaction_mode` is `immediate` or `exclusive` on Android; `deferred` is refused. `lock_wait` is whole milliseconds.
 
 `of(SQLiteOpenHelper)` opens the database on the first call that needs it, and that call runs the
 helper's `onCreate` or `onUpgrade`. Make the first call off the main thread. The driver never

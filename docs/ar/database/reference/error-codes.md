@@ -10,6 +10,8 @@
 
 تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 137 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 87 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 4)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
 
+أخطاء قيم الإعداد هي رموز contracts: `diwan.contracts.CONFIG_VALUE_INVALID` و`diwan.contracts.CONFIG_KEY_MALFORMED` (انظر رموز الأخطاء في diwan-contracts).
+
 | الرمز | التصنيف | مفاتيح السياق | DWN | المعنى | ماذا تفعل |
 |---|---|---|---|---|---|
 | `diwan.database.INVALID_CONFIG` | `CONFIG` | لا يوجد | — | يرميها `DatabaseConfigException`. الإعداد غير صالح. تذكر الرسالة المفتاح ولا تذكر قيمته أبدًا. | صحّح الإعداد الذي تسميه الرسالة. |
@@ -151,7 +153,7 @@
 | `diwan.database.DRIVER_SOURCE_REQUIRED` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. الـ builder بلا مصدر مشغّل. | اضبط واحدًا. |
 | `diwan.database.INVALID_ATTEMPTS` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. عدد المحاولات خارج النطاق. | مرّر أعدادًا صالحة. |
 | `diwan.database.SEEDER_CYCLE` | `USAGE` | `seeder` | — | يرميها `DiwanDatabaseException`. تستدعي الـ seeders بعضها في حلقة دائرية. | أزل الحلقة. |
-| `diwan.database.MISSING_CONFIG_KEY` | `CONFIG` | `key` | — | يرميها `DiwanDatabaseException`. مفتاح إعداد مطلوب غير موجود. | اضبط المفتاح. |
+| `diwan.database.MISSING_CONFIG_KEY` | `CONFIG` | `key` | — | لم يعد يُرمى: الإعداد يأتي عبر `ConfigSource` من contracts؛ بقي الرمز كي لا يُعاد استعماله؛ وقد يُحذف في 1.0. | لا شيء؛ انظر رموز الإعداد في contracts. |
 | `diwan.database.INSTANT_NOT_REPRESENTABLE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. لا يمكن تخزين لحظة (instant) بدقة الميكروثانية. | اقتطعها أو تحقق من نطاقها. |
 | `diwan.database.INSTANT_DATA_UNREADABLE` | `DATA` | لا يوجد | — | يرميها `DiwanDatabaseException`. القيمة المخزّنة ليست لحظة (instant). | أصلح البيانات المخزّنة. |
 | `diwan.database.NON_FINITE_BINDING` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. رُبط NaN أو ما لا نهاية. | اربط قيمة منتهية. |
@@ -280,7 +282,7 @@
 | `diwan.database.VALUE_NOT_CONVERTIBLE` | `DATA` | لا يوجد | — | يرميها `DiwanDatabaseException`. لا يمكن قراءة قيمة خام كرقم أو منطقي أو لحظة. | افحص القيمة. |
 | `diwan.database.INVALID_CAST_COLUMNS` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. خريطة CastColumns فارغة أو فيها اسم عمود فارغ. | مرّر أعمدة مسمّاة. |
 | `diwan.database.ROW_VALUE_OUT_OF_RANGE` | `DATA` | `column`, `expectedType` | — | يرميها `DiwanDatabaseException`. قيمة صف لا تتسع في النوع الذي تُقرأ به، مثل رقم يتجاوز نطاق long. | اقرأ العمود بنوع أوسع، مثل BigDecimal. |
-| `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّرت قراءة ملف إعداد أو stream أو مورد. سببها فشل الإدخال/الإخراج. | تحقق من المسار وأذونات الملف. |
+| `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | لا يوجد | — | لم يعد يُرمى: الإعداد يأتي عبر `ConfigSource` من contracts؛ بقي الرمز كي لا يُعاد استعماله؛ وقد يُحذف في 1.0. | لا شيء؛ انظر رموز الإعداد في contracts. |
 | `diwan.database.DATABASE_FILE_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّر إنشاء ملف قاعدة بيانات SQLite أو حذفه. سببها فشل الإدخال/الإخراج. | تحقق من المجلد وأذوناته. |
 | `diwan.database.DATE_VALUE_NOT_STORABLE` | `USAGE` | `model`, `column` | — | يرميها `DiwanDatabaseException`. قيمة مربوطة بعمود تاريخ في نموذج لا يمكن وضعها في الشكل الذي يخزّنه العمود. إما أنها أدق من الشكل المخزّن وتُقارن بـ `=` أو `<>` أو `in` أو `not in`، أو يستخدم النطاق نمط تاريخ لا يُرتّب كنص، أو أن العمود لا يخزّن الأرقام. | اربط قيمة يستطيع العمود تخزينها، مثل قيمة مقصوصة إلى الدقة المخزّنة، أو استخدم شكل تخزين يناسب المقارنة. |
 | `diwan.database.DIALECT_MODULE_MISSING` | `CONFIG` | `database`, `artifact` | — | يرميها `DiwanDatabaseException`. منتج JDBC قاعدة بيانات يدعمها Diwan لكن لا توجد لها لهجة في مسار الأصناف. تسمّي الرسالة الحزمة المطلوب إضافتها. | أضف الحزمة المذكورة، مثل `diwan-database-pgsql`، إلى الاعتماديات. |

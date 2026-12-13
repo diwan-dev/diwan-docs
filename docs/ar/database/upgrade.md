@@ -16,7 +16,7 @@
 - أُضيفت رموز أخطاء: 289 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
 - كل خطأ كان Diwan يرميه كـ `IllegalArgumentException` أو `IllegalStateException` أو `UnsupportedOperationException` عادية بسبب سوء استعمال أو إعداد أو حالة أو بيئة صار الآن `DiwanDatabaseException` برمز. و`catch (IllegalArgumentException | IllegalStateException e)` لم يعد يراها. التقط `DiwanException` أو `DiwanDatabaseException` واقرأ `errorCode()`. أنواع JDK التي تبقى مسرودة في [استثناءات Java الأصلية](reference/error-codes.md#native-java-exceptions).
 - قراءة `Row` لا تتسع في النوع المطلوب ترمي `ROW_VALUE_OUT_OF_RANGE` بدل `ArithmeticException`.
-- ملف إعداد غير مقروء يرمي `CONFIG_READ_FAILED`، وملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
+- ملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
 - علاقة من نوع خاطئ في استدعاء factory ترمي `RELATION_TYPE_MISMATCH` بدل `ClassCastException`.
 - كسر: يُقرأ `timezone` الآن لكل driver، وتكتب النماذج التواريخ والأوقات وتقرؤها به (انظر [المنطقة الزمنية](models.md#time-zone)). تطبيق PostgreSQL يضبط `timezone` غير UTC صارت طوابع نماذجه تُكتب وتُقرأ بتلك المنطقة. للإبقاء على التخزين القديم، تجاوز دالة النموذج `timeZone()` لتعيد `ZoneOffset.UTC`، أو رحّل الصفوف.
 - اتصالات SQLite وAndroid صارت تتحقق من `timezone` وترمي عند قيمة سيئة.
@@ -173,6 +173,127 @@
         }
         throw e
     }
+    ```
+
+### الإعداد (كسر) { #configuration-breaking }
+
+صار الإعداد يأتي فقط عبر `ConfigSource` من `diwan-contracts`، في `DatabaseConfig.from(source)`. ما الذي ينكسر:
+
+- حُذفت الحزمة `org.aristonis.diwan.database.config`: `ConfigSource` و`MapConfigSource` و`EnvConfigSource` و`PropertiesConfigSource` و`LayeredConfigSource` و`ConfigInterpolator` و`LockWaitOption`. المصادر الجاهزة من نصيب `diwan-config`؛ وإلا فاكتب مصدرك كما في [مصدرك الخاص](configuration.md#your-own-source).
+- حُذفت `DatabaseConfig.from(source, vars)`. لم يعد `${VAR}` يُستبدل ولا تُقرأ بيئة التشغيل: يصل هذا النص إلى المشغّل كما كُتب.
+- حُذفتا `DatabaseConfig.builder()` و`DatabaseConfig.Builder`. و`ConnectionConfig.builder(...)` و`ConnectionConfig.Builder` و`ReadSide.Builder` لم تعد عامة، وحُذفت `Builder.option(...)`.
+- حُذفت `ConnectionConfig.options()` وأُضيفت `ConnectionConfig.source()`.
+- تسرد `ConnectionConfig.toString()` أسماء الخيارات لا قيمها.
+- القيمة السيئة ترمي `ConfigException` من contracts (`CONFIG_VALUE_INVALID`)، وهو ليس `DiwanDatabaseException`. وقواعد المدى والمفاتيح المتقاطعة ما زالت ترمي `DatabaseConfigException` (`INVALID_CONFIG`).
+- لم يعد `MISSING_CONFIG_KEY` ولا `CONFIG_READ_FAILED` يُرميان.
+- `busy_timeout` الأكبر من 2147483647 يُرفض.
+- يُرفض `host` في PostgreSQL إذا حوى محارف عنوان (`/ ? # & ; = @`) أو مسافة أو محرف تحكّم.
+- تُرفض قيمة `database` في SQLite إذا حوت `?`؛ ضع إعدادات المشغّل في `url`.
+
+تُقرأ القيم كما كُتبت تمامًا، بلا قصّ للمسافات. هذه الصيغ أضيق مما كانت:
+
+| المفتاح | المقبول قبل | المقبول الآن |
+|---|---|---|
+| `port` و`read.port` | `+5432` و` 5432 ` | `5432` فقط |
+| `strict_transactions` و`thread_bound_transactions` | ` true ` و`TRUE` | `true` أو `false`، حالة ASCII، بلا مسافة |
+| `foreign_keys` | `true` و`false` و`1` و`0` و`on` و`off` ومسافات | `true` أو `false` فقط |
+| `lock_wait` | `5s` و`500ms` و`250` ومسافات وأحرف كبيرة | ميلي ثانية كاملة: `5000` |
+| `busy_timeout` | `+5` و` 5 ` وأرقام غير ASCII | ميلي ثانية كاملة: `5000`، صفر أو أكثر، حتى 2147483647 |
+| `transaction_mode` | مسافات وأحرف تشبه الحروف اللاتينية من كتابات أخرى | `deferred` أو `immediate` أو `exclusive`، حالة ASCII |
+| `timezone` | مسافات حول الاسم | بلا قصّ: ` Asia/Dubai ` تفشل، وكذلك القيمة الفارغة |
+
+خطوات الانتقال:
+
+1. استبدل الاستيرادات `database.config.*` بـ `org.aristonis.diwan.contracts.config.ConfigSource`. النواة تجلب `diwan-contracts` معها أصلًا.
+2. اختر من أين تأتي القيم: مصدر من `diwan-config`، أو مصدرك الخاص. قراءة الملفات والبيئة والتطبيق الطبقي و`${VAR}` يقوم بها المصدر أو شيفرتك.
+3. استبدل `DatabaseConfig.builder()...` بمصدر يحمل المفاتيح نفسها. في الاختبارات استعمل مصدرًا مبنيًا على Map.
+4. غيّر القيم: `lock_wait=5s` تصير `lock_wait=5000`؛ و`foreign_keys=on` أو `1` تصير `true`؛ واحذف المسافات وعلامات الزائد.
+5. التقط `ConfigException` بجانب `DatabaseConfigException` حول `from(...)`.
+6. القيمة التي ما زالت تحمل `${VAR}` تصل إلى المشغّل نصًا. حلّها قبل أن تصل إلى المصدر.
+
+=== "Java"
+    ```java
+    // Before
+    DatabaseConfig config = DatabaseConfig.from(
+            LayeredConfigSource.of(
+                    EnvConfigSource.system(),
+                    PropertiesConfigSource.of(Path.of("database.properties"))));
+
+    // After: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    DatabaseConfig config = DatabaseConfig.from(new MapSource(map));
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    val config = DatabaseConfig.from(
+        LayeredConfigSource.of(
+            EnvConfigSource.system(),
+            PropertiesConfigSource.of(Path.of("database.properties"))))
+
+    // After: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    val config = DatabaseConfig.from(MapSource(map))
+    ```
+
+وتتغير جملة الالتقاط بالطريقة نفسها:
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        DatabaseConfig.from(source);
+    } catch (DatabaseConfigException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        DatabaseConfig.from(source);
+    } catch (ConfigException | DatabaseConfigException e) {
+        report(e);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        DatabaseConfig.from(source)
+    } catch (e: DatabaseConfigException) {
+        report(e)
+    }
+
+    // After
+    try {
+        DatabaseConfig.from(source)
+    } catch (e: ConfigException) {
+        report(e)
+    } catch (e: DatabaseConfigException) {
+        report(e)
+    }
+    ```
+
+يقرأ الموصّل المخصص خياراته من `source()` بالمفتاح الكامل:
+
+=== "Java"
+    ```java
+    // Before
+    String size = config.options().get("pool_size");
+
+    // After
+    String size = config.source()
+            .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
+            .orElse("10");
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    val size = config.options()["pool_size"]
+
+    // After
+    val size = config.source()
+        .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
+        .orElse("10")
     ```
 
 ## من 0.6.0 إلى 0.7.0 { #060-to-070 }

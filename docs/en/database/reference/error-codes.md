@@ -16,6 +16,8 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 
 The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 137 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 87 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 4), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
 
+Config value errors are the contracts codes `diwan.contracts.CONFIG_VALUE_INVALID` and `diwan.contracts.CONFIG_KEY_MALFORMED` (see the diwan-contracts error codes).
+
 | Code | Kind | Context keys | DWN | Meaning | What to do |
 |---|---|---|---|---|---|
 | `diwan.database.INVALID_CONFIG` | `CONFIG` | none | — | Thrown as `DatabaseConfigException`. The configuration is not valid. The message names the key, never its value. | Fix the configuration named in the message. |
@@ -157,7 +159,7 @@ The package codes are split by who can raise them. `DiwanDatabaseErrorCode` hold
 | `diwan.database.DRIVER_SOURCE_REQUIRED` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. The builder has no driver source. | Set one. |
 | `diwan.database.INVALID_ATTEMPTS` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. An attempt count is out of range. | Pass valid counts. |
 | `diwan.database.SEEDER_CYCLE` | `USAGE` | `seeder` | — | Thrown as `DiwanDatabaseException`. Seeders call each other in a cycle. | Remove the cycle. |
-| `diwan.database.MISSING_CONFIG_KEY` | `CONFIG` | `key` | — | Thrown as `DiwanDatabaseException`. A required config key is absent. | Set the key. |
+| `diwan.database.MISSING_CONFIG_KEY` | `CONFIG` | `key` | — | No longer thrown: configuration comes through the contracts `ConfigSource`; kept so the code is never reused; may be removed in 1.0. | Nothing; see the contracts config codes. |
 | `diwan.database.INSTANT_NOT_REPRESENTABLE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. An instant cannot be stored at microsecond precision. | Truncate or range-check it. |
 | `diwan.database.INSTANT_DATA_UNREADABLE` | `DATA` | none | — | Thrown as `DiwanDatabaseException`. A stored value is not an instant. | Fix the stored data. |
 | `diwan.database.NON_FINITE_BINDING` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. NaN or infinity was bound. | Bind a finite value. |
@@ -286,7 +288,7 @@ The package codes are split by who can raise them. `DiwanDatabaseErrorCode` hold
 | `diwan.database.VALUE_NOT_CONVERTIBLE` | `DATA` | none | — | Thrown as `DiwanDatabaseException`. A raw value cannot be read as a number, boolean or moment. | Check the value. |
 | `diwan.database.INVALID_CAST_COLUMNS` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A CastColumns map is empty or has an empty column name. | Pass named columns. |
 | `diwan.database.ROW_VALUE_OUT_OF_RANGE` | `DATA` | `column`, `expectedType` | — | Thrown as `DiwanDatabaseException`. A row value does not fit the type it is read as, such as a number past the long range. | Read the column as a wider type, such as BigDecimal. |
-| `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. A config file, stream or resource could not be read. The I/O failure is the cause. | Check the path and the file permissions. |
+| `diwan.database.CONFIG_READ_FAILED` | `ENVIRONMENT` | none | — | No longer thrown: configuration comes through the contracts `ConfigSource`; kept so the code is never reused; may be removed in 1.0. | Nothing; see the contracts config codes. |
 | `diwan.database.DATABASE_FILE_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. A SQLite database file could not be created or deleted. The I/O failure is the cause. | Check the directory and its permissions. |
 | `diwan.database.DATE_VALUE_NOT_STORABLE` | `USAGE` | `model`, `column` | — | Thrown as `DiwanDatabaseException`. A value bound against a model date column cannot be put in the form the column stores. It is finer than the stored form and compared with `=`, `<>`, `in` or `not in`, or a range uses a date pattern that does not sort as text, or the column does not store numbers. | Bind a value the column can store, such as one truncated to the stored precision, or use a stored form that fits the comparison. |
 | `diwan.database.DIALECT_MODULE_MISSING` | `CONFIG` | `database`, `artifact` | — | Thrown as `DiwanDatabaseException`. The JDBC product is a database Diwan supports, but no dialect for it is on the class path. The message names the artifact to add. | Add the named artifact, such as `diwan-database-pgsql`, to the dependencies. |

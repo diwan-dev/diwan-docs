@@ -31,7 +31,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `...database.schema` | `Schema` و`Blueprint` و`ColumnDefinition` و`ForeignKeyDefinition` |
 | `...database.migrations` | `Migration` و`Migrator` و`MigrationChecksum` و`MigrationResult` |
 | `...database.query` | `QueryFactory` و`Builder` و`JoinClause` و`LengthAwarePage` و`SimplePage` و`CursorPage` و`Cursor` |
-| `...database.manager` و`...database.config` | `DatabaseManager` و`DatabaseConfig` ومصادر الإعداد |
+| `...database.manager` | `DatabaseManager` و`DatabaseConfig`. تأتي الإعدادات عبر `ConfigSource` من contracts (`org.aristonis.diwan.contracts.config`). |
 | `...database.eloquent` | `Model` و`ModelQuery` و`EloquentBuilder` و`ModelCollection` |
 | `...database.exception` | `QueryException` |
 | `...database.eloquent.page` | `ModelPage` |

@@ -323,7 +323,7 @@ Status and pretend calls take no lock. The lock depends on the database:
 | SQLite or Android, in-memory database | None | Nothing is shared with another process, so there is nothing to lock. |
 
 The manager gives each connection its lock, as in the examples below. The default wait is 60 seconds.
-On SQLite and Android, the `lock_wait` option sets it, such as `5s` or `500ms`. On PostgreSQL,
+On SQLite and Android, the `lock_wait` option sets it in whole milliseconds, such as `5000`. On PostgreSQL,
 `lock_wait` sets the `lock_timeout` of the sessions instead, and the lock keeps its own 60-second
 wait, which you can change with `PostgresMigrationLock(dataSource, name, wait, unit)`.
 

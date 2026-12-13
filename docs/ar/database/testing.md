@@ -169,11 +169,16 @@ PostgreSQL:
         .strategy(StandardCopyStrategy.FILE_COPY);
 
     static DatabaseManager postgresManager(String database) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("pgsql")
-                .host("localhost").port(5432).database(database)
-                .username("test_admin").password(System.getenv("TEST_DB_PASSWORD")).build();
+        Map<String, String> entries = new HashMap<>();
+        entries.put("database.default", "main");
+        entries.put("database.connections.main.driver", "pgsql");
+        entries.put("database.connections.main.host", "localhost");
+        entries.put("database.connections.main.port", "5432");
+        entries.put("database.connections.main.database", database);
+        entries.put("database.connections.main.username", "test_admin");
+        entries.put("database.connections.main.password", System.getenv("TEST_DB_PASSWORD"));
         return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(new MapSource(entries)))
                 .connector(new PostgresConnector())
                 .build();
     }
@@ -197,16 +202,24 @@ PostgreSQL:
             .strategy(StandardCopyStrategy.FILE_COPY)
 
         fun postgresManager(database: String): DatabaseManager {
-            val connection = ConnectionConfig.builder("main").driver("pgsql")
-                .host("localhost").port(5432).database(database)
-                .username("test_admin").password(System.getenv("TEST_DB_PASSWORD")).build()
+            val entries = mapOf(
+                "database.default" to "main",
+                "database.connections.main.driver" to "pgsql",
+                "database.connections.main.host" to "localhost",
+                "database.connections.main.port" to "5432",
+                "database.connections.main.database" to database,
+                "database.connections.main.username" to "test_admin",
+                "database.connections.main.password" to System.getenv("TEST_DB_PASSWORD"),
+            )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(MapSource(entries)))
                 .connector(PostgresConnector())
                 .build()
         }
     }
     ```
+
+`MapSource` هو المصدر الذي تكتبه بنفسك، انظر [مصدرك الخاص](configuration.md#your-own-source). الإعدادات أعلاه خرائط مفاتيح عادية تُقرأ عبر `DatabaseConfig.from(...)`.
 
 يحتاج SQLite إلى مجلد. يبني الـ extension القالب فيه، ثم ينسخه لكل اختبار:
 
@@ -224,9 +237,12 @@ PostgreSQL:
         .directory(DIRECTORY);
 
     static DatabaseManager sqliteManager(String file) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build();
+        Map<String, String> entries = new HashMap<>();
+        entries.put("database.default", "main");
+        entries.put("database.connections.main.driver", "sqlite");
+        entries.put("database.connections.main.database", file);
         return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(new MapSource(entries)))
                 .connector(new SQLiteConnector())
                 .build();
     }
@@ -248,9 +264,13 @@ PostgreSQL:
             .directory(DIRECTORY)
 
         fun sqliteManager(file: String): DatabaseManager {
-            val connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build()
+            val entries = mapOf(
+                "database.default" to "main",
+                "database.connections.main.driver" to "sqlite",
+                "database.connections.main.database" to file,
+            )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(MapSource(entries)))
                 .connector(SQLiteConnector())
                 .build()
         }

@@ -33,7 +33,7 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 | `...database.schema` | `Schema`, `Blueprint`, `ColumnDefinition`, `ForeignKeyDefinition` |
 | `...database.migrations` | `Migration`, `Migrator`, `MigrationChecksum`, `MigrationResult` |
 | `...database.query` | `QueryFactory`, `Builder`, `JoinClause`, `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` |
-| `...database.manager` and `...database.config` | `DatabaseManager`, `DatabaseConfig`, config sources |
+| `...database.manager` | `DatabaseManager`, `DatabaseConfig`. Configuration comes through the contracts `ConfigSource` (`org.aristonis.diwan.contracts.config`). |
 | `...database.eloquent` | `Model`, `ModelQuery`, `EloquentBuilder`, `ModelCollection` |
 | `...database.exception` | `QueryException` |
 | `...database.eloquent.page` | `ModelPage` |

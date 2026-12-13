@@ -61,10 +61,13 @@
         @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
     }
 
-    DatabaseConfig config = DatabaseConfig.builder()
-            .defaultConnection("app")
-            .connection(ConnectionConfig.builder("app").driver("android").build())
-            .build();
+    Map<String, String> entries = new HashMap<>();
+    entries.put("database.default", "app");
+    entries.put("database.connections.app.driver", "android");
+    entries.put("database.connections.app.transaction_mode", "immediate");
+    entries.put("database.connections.app.lock_wait", "5000");
+
+    DatabaseConfig config = DatabaseConfig.from(new MapSource(entries));
 
     DatabaseManager manager = DatabaseManager.builder()
             .config(config)
@@ -85,10 +88,14 @@
         override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { }
     }
 
-    val config = DatabaseConfig.builder()
-        .defaultConnection("app")
-        .connection(ConnectionConfig.builder("app").driver("android").build())
-        .build()
+    val entries = mapOf(
+        "database.default" to "app",
+        "database.connections.app.driver" to "android",
+        "database.connections.app.transaction_mode" to "immediate",
+        "database.connections.app.lock_wait" to "5000",
+    )
+
+    val config = DatabaseConfig.from(MapSource(entries))
 
     val manager = DatabaseManager.builder()
         .config(config)
@@ -98,6 +105,8 @@
     Migrator.of(manager, "app").migrations(migrations).build().run()
     val db = manager.query()
     ```
+
+`MapSource` هو المصدر الذي تكتبه بنفسك، انظر [مصدرك الخاص](configuration.md#your-own-source). قيمة `transaction_mode` على Android هي `immediate` أو `exclusive`، و`deferred` مرفوضة. و`lock_wait` بالميلي ثانية كاملة.
 
 تفتح `of(SQLiteOpenHelper)` قاعدة البيانات عند أول استدعاء يحتاجها، وهذا الاستدعاء يشغّل `onCreate` أو `onUpgrade` في الـ helper.
 اجعل الاستدعاء الأول خارج الـ main thread (خيط تنفيذ). لا يغلق الـ driver قاعدة البيانات أبدًا؛ تطبيقك يملكها.

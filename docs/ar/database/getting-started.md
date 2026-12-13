@@ -54,12 +54,14 @@
 
 صِف قاعدة البيانات في الإعداد ودع `DatabaseManager` يبني الاتصال عند أول استعمال. لا يذكر كودك أي صنف driver، فالانتقال إلى PostgreSQL لاحقًا تغيير في الإعداد فقط (`driver` يصبح `pgsql` مع host)، ويبقى الكود أدناه كما هو.
 
+المثال يقرأ إعداداته من `MapSource`، وهو صنف المصدر الصغير في [مصدرك الخاص](configuration.md#your-own-source).
+
 === "Java"
 
     ```java
     import org.aristonis.diwan.database.manager.DatabaseManager;
 
-    DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(Map.of(
+    DatabaseConfig config = DatabaseConfig.from(new MapSource(Map.of(
             "database.default", "main",
             "database.connections.main.driver", "sqlite",
             "database.connections.main.database", "app.db")));
@@ -78,7 +80,7 @@
     ```kotlin
     import org.aristonis.diwan.database.manager.DatabaseManager
 
-    val config = DatabaseConfig.from(MapConfigSource.of(mapOf(
+    val config = DatabaseConfig.from(MapSource(mapOf(
         "database.default" to "main",
         "database.connections.main.driver" to "sqlite",
         "database.connections.main.database" to "app.db")))

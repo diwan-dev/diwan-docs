@@ -9,13 +9,13 @@
 يطلب كودك من الـ manager ما يحتاجه ولا يذكر صنف driver أبدًا: `manager.query()` تعيد `QueryFactory` و`manager.schema()` تعيد `Schema` و`Migrator.of(manager, name)` تعيد `Migrator.Builder`، وكلها تُبنى من إعداد `driver` للاتصال. الانتقال من SQLite إلى PostgreSQL تغيير في الإعداد فقط.
 
 ```properties
-# database.properties
+# the keys, as a properties file
 database.default=main
 database.connections.main.driver=pgsql
 database.connections.main.host=db.internal
 database.connections.main.database=shop
 database.connections.main.username=shop
-database.connections.main.password=${DB_PASSWORD}
+database.connections.main.password=secret
 database.connections.main.sslmode=require
 database.connections.cache.driver=sqlite
 database.connections.cache.database=/var/lib/shop/cache.db
@@ -24,9 +24,13 @@ database.connections.cache.database=/var/lib/shop/cache.db
 === "Java"
 
     ```java
-    ConfigSource source = LayeredConfigSource.of(
-            EnvConfigSource.system(),                         // wins over the file
-            PropertiesConfigSource.of(Path.of("database.properties")));
+    ConfigSource source = new MapSource(Map.of(      // your own source
+            "database.default", "main",
+            "database.connections.main.driver", "pgsql",
+            "database.connections.main.host", "db.internal",
+            "database.connections.main.database", "shop",
+            "database.connections.main.username", "shop",
+            "database.connections.main.password", "secret"));
 
     DatabaseManager db = DatabaseManager.builder()
             .config(DatabaseConfig.from(source))
@@ -40,9 +44,13 @@ database.connections.cache.database=/var/lib/shop/cache.db
 === "Kotlin"
 
     ```kotlin
-    val source = LayeredConfigSource.of(
-        EnvConfigSource.system(),                         // wins over the file
-        PropertiesConfigSource.of(Path.of("database.properties")))
+    val source: ConfigSource = MapSource(mapOf(      // your own source
+        "database.default" to "main",
+        "database.connections.main.driver" to "pgsql",
+        "database.connections.main.host" to "db.internal",
+        "database.connections.main.database" to "shop",
+        "database.connections.main.username" to "shop",
+        "database.connections.main.password" to "secret"))
 
     val db = DatabaseManager.builder()
         .config(DatabaseConfig.from(source))
@@ -72,13 +80,13 @@ database.connections.cache.database=/var/lib/shop/cache.db
 | `thread_bound_transactions` | `true` افتراضيًا. القيمة `false` تمنع استدعاءات الاتصال الجذر من الانضمام إلى معاملة الخيط. انظر [الخيوط](#threads). |
 | `strict_transactions` | `true` افتراضيًا. لا يهم إلا حين تكون `thread_bound_transactions` قيمتها `false`. |
 | `sqlite`: `foreign_keys` و`busy_timeout` و`transaction_mode` | المفاتيح الأجنبية مفعّلة افتراضيًا. و`busy_timeout` هو مدة انتظار الجلسة للقفل بالميلي ثانية. و`transaction_mode` قيمته `deferred` (الافتراضية) أو `immediate` أو `exclusive`. انظر [خيارات SQLite](#sqlite-options). |
-| `lock_wait` | مدة انتظار الجملة للقفل: `5s` أو `500ms` أو ميلي ثوانٍ بأرقام فقط. انظر [انتظار القفل](#lock-wait). |
+| `lock_wait` | مدة انتظار الجملة للقفل بالميلي ثانية كاملة (`5000` تعني 5 ثوانٍ). انظر [انتظار القفل](#lock-wait). |
 | `pgsql`: `sslmode` و`search_path` (أو `schema`) | تُمرَّر إلى العنوان باسم `sslmode` و`currentSchema`. |
 | `timezone` | منطقة زمنية اختيارية لأوقات الجدار في قاعدة البيانات، مثل `Asia/Dubai`، لكل driver. وعلى `pgsql` تضبط أيضًا منطقة الجلسة. معطّلة افتراضيًا. انظر [الإعدادات](configuration.md#connection-keys-all-drivers). |
 
-أي مفتاح آخر يُحفظ كخيار نصي للـ connector. ويمكن أن تقرأ القيمة من البيئة: `${DB_PASSWORD}` يفشل إن لم يوجد، و`${DB_HOST:-localhost}` يرجع إلى قيمة بديلة، و`$${X}` يبقى نصًا حرفيًا. والإعداد الخاطئ يرمي `DatabaseConfigException`، وهو يسمّي الاتصال والمفتاح ولا يذكر القيمة أبدًا.
+أي مفتاح آخر يُحفظ كخيار نصي للـ connector. والقيم تُستعمل كما كُتبت تمامًا، بلا قصّ للفراغات ولا توسيع لـ `${VAR}`. والإعداد الخاطئ يرمي `DatabaseConfigException`، وهو يسمّي الاتصال والمفتاح ولا يذكر القيمة أبدًا.
 
-المصادر: `MapConfigSource` و`PropertiesConfigSource` و`EnvConfigSource` (المفتاح `database.connections.main.password` يقرأ `DATABASE_CONNECTIONS_MAIN_PASSWORD`) و`LayeredConfigSource` (أول مصدر فيه المفتاح يفوز). طبقة البيئة تتجاوز مفتاحًا موجودًا لكنها لا تنشئ اتصالًا.
+يأتي الإعداد من `ConfigSource` تقدّمه إلى `DatabaseConfig.from(source)`. اكتب مصدرك بنفسك، انظر [مصدرك الخاص](configuration.md#your-own-source)؛ وحزمة `diwan-config` تقدّم مصادر جاهزة.
 
 ### مضيفا القراءة والكتابة (read and write hosts) { #read-and-write-hosts }
 
@@ -89,7 +97,7 @@ database.connections.main.driver=pgsql
 database.connections.main.host=primary.internal
 database.connections.main.database=shop
 database.connections.main.username=shop
-database.connections.main.password=${DB_PASSWORD}
+database.connections.main.password=secret
 database.connections.main.read.host=replica.internal
 ```
 
@@ -97,29 +105,6 @@ database.connections.main.read.host=replica.internal
 
 كل قيمة لا تذكرها تؤخذ من الاتصال نفسه، فالمثال أعلاه يقرأ بالقاعدة والمستخدم وكلمة المرور نفسها. ويبقى `url` الأساسي فقط إذا لم يضع جانب القراءة أيًّا من `url` و`host` و`port` و`database`؛ فإن وضع واحدًا منها بنى جانب القراءة عنوانه بنفسه. `ConnectionConfig.read()` تعيد `Optional<ReadSide>` فيه ما وُضع تحت `read.` فقط، و`ConnectionConfig.readConfig()` تعيد الإعداد الذي ينتهي إليه جانب القراءة على هيئة `Optional<ConnectionConfig>` (فارغ إن لم يوجد جانب قراءة).
 
-وفي الكود استعمل `ConnectionConfig.builder(...).read(side -> side.host("replica.internal"))`. الجانب الفارغ يعني أنه لا يوجد جانب قراءة، والاستدعاء المتأخر لـ `read(...)` يحل محل السابق.
-
-=== "Java"
-
-    ```java
-    ConnectionConfig main = ConnectionConfig.builder("main")
-            .driver("pgsql")
-            .host("primary.internal")
-            .database("shop")
-            .read(side -> side.host("replica.internal"))   // an empty side means none
-            .build();
-    ```
-
-=== "Kotlin"
-
-    ```kotlin
-    val main = ConnectionConfig.builder("main")
-        .driver("pgsql")
-        .host("primary.internal")
-        .database("shop")
-        .read { side -> side.host("replica.internal") }   // an empty side means none
-        .build()
-    ```
 
 تعمل الجملة على جانب القراءة فقط عندما تتحقق الشروط كلها:
 
@@ -210,15 +195,15 @@ database.connections.main.read.host=replica.internal
 
 على Android يختار الخيار نفسه الاستدعاء الذي يبدأ المعاملة. بلا ضبط أو مع `exclusive` يُستعمل `beginTransaction()`. ومع `immediate` يُستعمل `beginTransactionNonExclusive()`. أما `deferred` فيُرفض عند فتح الاتصال، لأن Android لا يستطيع بدء معاملة deferred. في وضع WAL يتشابه `immediate` و`exclusive`. وAndroid يرتّب الكتّاب في طابور داخل التطبيق الواحد أصلًا، فـ`immediate` هناك يطابق في الغالب سلوك JDBC.
 
-على Android أضف `diwan-database-android` و`diwan-database-sqlite` (انظر [Android](android.md))، ثم ابنِ الإعدادات في الكود:
+على Android أضف `diwan-database-android` و`diwan-database-sqlite` (انظر [Android](android.md))، ثم اقرأ الإعدادات من مصدرك الخاص (انظر [مصدرك الخاص](configuration.md#your-own-source)):
 
 === "Java"
 
     ```java
-    DatabaseConfig config = DatabaseConfig.builder()
-            .defaultConnection("app")
-            .connection(ConnectionConfig.builder("app").driver("android").build())
-            .build();
+    ConfigSource source = new MapSource(Map.of(      // your own source
+            "database.default", "app",
+            "database.connections.app.driver", "android"));
+    DatabaseConfig config = DatabaseConfig.from(source);
 
     DatabaseManager db = DatabaseManager.builder()
             .config(config)
@@ -229,10 +214,10 @@ database.connections.main.read.host=replica.internal
 === "Kotlin"
 
     ```kotlin
-    val config = DatabaseConfig.builder()
-        .defaultConnection("app")
-        .connection(ConnectionConfig.builder("app").driver("android").build())
-        .build()
+    val source: ConfigSource = MapSource(mapOf(      // your own source
+        "database.default" to "app",
+        "database.connections.app.driver" to "android"))
+    val config = DatabaseConfig.from(source)
 
     val db = DatabaseManager.builder()
         .config(config)
@@ -242,11 +227,11 @@ database.connections.main.read.host=replica.internal
 
 ### انتظار القفل (lock wait) { #lock-wait }
 
-يحدد `lock_wait` كم تنتظر الجلسة القفل قبل أن تستسلم. اكتبه `5s` أو `500ms` أو ميلي ثوانٍ بأرقام فقط (`5000`).
+يحدد `lock_wait` كم تنتظر الجلسة القفل قبل أن تستسلم. اكتبه بالميلي ثانية كاملة: `5000` تعني 5 ثوانٍ. والمدى من 1 إلى 2147483647. وأي صيغة أخرى، مثل `5s`، ترمي `ConfigException` من contracts.
 
 ```properties
 database.connections.main.driver=pgsql
-database.connections.main.lock_wait=5s
+database.connections.main.lock_wait=5000
 ```
 
 - PostgreSQL: يُطبَّق عند اتصال الجلسة، كخيار بدء pgjdbc ‏`-c lock_timeout`. وقيمة `options` التي تضعها أنت تبقى، ويُضاف إليها `lock_wait`.

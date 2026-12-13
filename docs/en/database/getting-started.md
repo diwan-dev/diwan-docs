@@ -54,12 +54,14 @@ For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` inste
 
 Describe the database in configuration and let `DatabaseManager` build the connection on first use. Your code never names a driver class, so moving to PostgreSQL later is a configuration change (`driver` is `pgsql`, plus a host) and the code below stays the same.
 
+The example reads its settings from `MapSource`, the small source class in [Your own source](configuration.md#your-own-source).
+
 === "Java"
 
     ```java
     import org.aristonis.diwan.database.manager.DatabaseManager;
 
-    DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(Map.of(
+    DatabaseConfig config = DatabaseConfig.from(new MapSource(Map.of(
             "database.default", "main",
             "database.connections.main.driver", "sqlite",
             "database.connections.main.database", "app.db")));
@@ -78,7 +80,7 @@ Describe the database in configuration and let `DatabaseManager` build the conne
     ```kotlin
     import org.aristonis.diwan.database.manager.DatabaseManager
 
-    val config = DatabaseConfig.from(MapConfigSource.of(mapOf(
+    val config = DatabaseConfig.from(MapSource(mapOf(
         "database.default" to "main",
         "database.connections.main.driver" to "sqlite",
         "database.connections.main.database" to "app.db")))

@@ -253,7 +253,8 @@ unchanged.
 | `DiwanDatabaseException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | `scalar` read a row with several columns. |
 | `ListenerFailedException` | A listener threw after the statement succeeded. The statement is not undone. The cause is the first listener failure. |
-| `DatabaseConfigException` | A bad configuration. Code `INVALID_CONFIG`. |
+| `DatabaseConfigException` | A bad configuration: a value out of range, a bad name or a rule across keys. Code `INVALID_CONFIG`. |
+| `ConfigException` (`org.aristonis.diwan.contracts.config`) | A value in the wrong form, such as port `abc`, `lock_wait=5s` or `foreign_keys=on`. Code `diwan.contracts.CONFIG_VALUE_INVALID`, kind `CONFIG`, context `key` and `type`. It is not a `DiwanDatabaseException`, so catch it next to `DatabaseConfigException`. A malformed key gives `diwan.contracts.CONFIG_KEY_MALFORMED` (kind `USAGE`). The message never holds the value. |
 | `DiwanDatabaseException` | An unknown connection name (`UNKNOWN_CONNECTION`), a driver with no connector (`NO_CONNECTOR_REGISTERED`), `attempts` below 1 (`INVALID_ATTEMPTS`), a closed manager (`MANAGER_CLOSED`), or a listener that asked for the connection being built (`CONNECTION_REQUESTED_WHILE_BUILDING`). |
 
 ### Schema and migrations

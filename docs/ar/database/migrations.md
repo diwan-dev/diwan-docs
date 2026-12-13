@@ -283,7 +283,7 @@
 | SQLite أو Android مع ملف قاعدة بيانات | `FileMigrationLock` (في `diwan-database-sqlite`) | ملف بجانب قاعدة البيانات اسمه `<database>.migrate.lock`. يحرره نظام التشغيل إذا مات التطبيق. يبقى الملف في مكانه بعد كل تشغيل. |
 | SQLite أو Android في الذاكرة | لا قفل | لا شيء يُشارَك مع عملية أخرى، فلا يوجد ما يُقفل. |
 
-يمنح الـ manager كل اتصال قفله، كما في الأمثلة أدناه. مدة الانتظار 60 ثانية افتراضيًا. على SQLite وAndroid يحددها الخيار `lock_wait`، مثل `5s` أو `500ms`. على PostgreSQL يضبط `lock_wait` الـ `lock_timeout` للجلسات، ويبقى للقفل مدة انتظاره الخاصة وهي 60 ثانية، ويمكن تغييرها بـ `PostgresMigrationLock(dataSource, name, wait, unit)`.
+يمنح الـ manager كل اتصال قفله، كما في الأمثلة أدناه. مدة الانتظار 60 ثانية افتراضيًا. على SQLite وAndroid يحددها الخيار `lock_wait`، بالميلي ثانية كاملة، مثل `5000`. على PostgreSQL يضبط `lock_wait` الـ `lock_timeout` للجلسات، ويبقى للقفل مدة انتظاره الخاصة وهي 60 ثانية، ويمكن تغييرها بـ `PostgresMigrationLock(dataSource, name, wait, unit)`.
 
 === "Java"
 

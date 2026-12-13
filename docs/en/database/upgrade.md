@@ -17,7 +17,7 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - Error codes were added: 289 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
 - Every error Diwan raised as a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException` for misuse, configuration, state or environment is now a `DiwanDatabaseException` with a code. `catch (IllegalArgumentException | IllegalStateException e)` no longer sees them. Catch `DiwanException` or `DiwanDatabaseException` and read `errorCode()`. The JDK types that stay are listed under [Native Java exceptions](reference/error-codes.md#native-java-exceptions).
 - A `Row` read that does not fit the asked type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`.
-- An unreadable config file throws `CONFIG_READ_FAILED`, and a SQLite database file that cannot be created or deleted throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`.
+- A SQLite database file that cannot be created or deleted throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`.
 - A relation of the wrong type in a factory call throws `RELATION_TYPE_MISMATCH` instead of `ClassCastException`.
 - BREAKING: `timezone` is now read for every driver, and models write and read date-times in it (see [Time zone](models.md#time-zone)). A PostgreSQL app that sets a non-UTC `timezone` now gets model timestamps written and read in that zone. To keep the old storage, override the model hook `timeZone()` to return `ZoneOffset.UTC`, or migrate the rows.
 - SQLite and Android connections now check `timezone` and throw on a bad value.
@@ -174,6 +174,127 @@ Code that compared the old code for a busy database changes to the new one:
         }
         throw e
     }
+    ```
+
+### Configuration (breaking)
+
+Config now comes only through the `ConfigSource` of `diwan-contracts`, in `DatabaseConfig.from(source)`. What breaks:
+
+- The package `org.aristonis.diwan.database.config` is removed: `ConfigSource`, `MapConfigSource`, `EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource`, `ConfigInterpolator` and `LockWaitOption`. Ready-made sources belong to `diwan-config`; otherwise write your own, as shown in [Your own source](configuration.md#your-own-source).
+- `DatabaseConfig.from(source, vars)` is removed. `${VAR}` is no longer replaced and the environment is not read: such text reaches the driver as written.
+- `DatabaseConfig.builder()` and `DatabaseConfig.Builder` are removed. `ConnectionConfig.builder(...)`, `ConnectionConfig.Builder` and `ReadSide.Builder` are no longer public, and `Builder.option(...)` is removed.
+- `ConnectionConfig.options()` is removed and `ConnectionConfig.source()` is added.
+- `ConnectionConfig.toString()` lists the option names, not the values.
+- A bad value throws the contracts `ConfigException` (`CONFIG_VALUE_INVALID`), which is not a `DiwanDatabaseException`. Range and cross-key rules still throw `DatabaseConfigException` (`INVALID_CONFIG`).
+- `MISSING_CONFIG_KEY` and `CONFIG_READ_FAILED` are no longer thrown.
+- `busy_timeout` above 2147483647 is refused.
+- A PostgreSQL `host` that holds URL characters (`/ ? # & ; = @`), a space or a control character is refused.
+- A SQLite `database` value that holds `?` is refused; put driver settings in `url`.
+
+Values are read exactly as written, with no trim. These forms are narrower than before:
+
+| Key | Accepted before | Accepted now |
+|---|---|---|
+| `port`, `read.port` | `+5432`, ` 5432 ` | `5432` only |
+| `strict_transactions`, `thread_bound_transactions` | ` true `, `TRUE` | `true` or `false`, ASCII case, no space |
+| `foreign_keys` | `true`, `false`, `1`, `0`, `on`, `off`, spaces | `true` or `false` only |
+| `lock_wait` | `5s`, `500ms`, `250`, spaces, upper case | whole milliseconds: `5000` |
+| `busy_timeout` | `+5`, ` 5 `, non-ASCII digits | whole milliseconds: `5000`, 0 or more, up to 2147483647 |
+| `transaction_mode` | spaces, other-script look-alike letters | `deferred`, `immediate` or `exclusive`, ASCII case |
+| `timezone` | spaces around the name | no trim: ` Asia/Dubai ` fails, and so does an empty value |
+
+To move:
+
+1. Replace the `database.config.*` imports with `org.aristonis.diwan.contracts.config.ConfigSource`. The core already brings `diwan-contracts` with it.
+2. Choose where the values come from: a source from `diwan-config`, or your own source. Reading files and the environment, layering and `${VAR}` are then done by that source or by your code.
+3. Replace `DatabaseConfig.builder()...` with a source that holds the same keys. In tests, use a map-backed source.
+4. Change the values: `lock_wait=5s` becomes `lock_wait=5000`; `foreign_keys=on` or `1` becomes `true`; remove spaces and plus signs.
+5. Catch `ConfigException` next to `DatabaseConfigException` around `from(...)`.
+6. A value that still holds `${VAR}` reaches the driver as text. Resolve it before it gets to the source.
+
+=== "Java"
+    ```java
+    // Before
+    DatabaseConfig config = DatabaseConfig.from(
+            LayeredConfigSource.of(
+                    EnvConfigSource.system(),
+                    PropertiesConfigSource.of(Path.of("database.properties"))));
+
+    // After: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    DatabaseConfig config = DatabaseConfig.from(new MapSource(map));
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    val config = DatabaseConfig.from(
+        LayeredConfigSource.of(
+            EnvConfigSource.system(),
+            PropertiesConfigSource.of(Path.of("database.properties"))))
+
+    // After: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    val config = DatabaseConfig.from(MapSource(map))
+    ```
+
+The catch changes the same way:
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        DatabaseConfig.from(source);
+    } catch (DatabaseConfigException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        DatabaseConfig.from(source);
+    } catch (ConfigException | DatabaseConfigException e) {
+        report(e);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        DatabaseConfig.from(source)
+    } catch (e: DatabaseConfigException) {
+        report(e)
+    }
+
+    // After
+    try {
+        DatabaseConfig.from(source)
+    } catch (e: ConfigException) {
+        report(e)
+    } catch (e: DatabaseConfigException) {
+        report(e)
+    }
+    ```
+
+A custom connector reads its options from `source()`, with the full key:
+
+=== "Java"
+    ```java
+    // Before
+    String size = config.options().get("pool_size");
+
+    // After
+    String size = config.source()
+            .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
+            .orElse("10");
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    val size = config.options()["pool_size"]
+
+    // After
+    val size = config.source()
+        .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
+        .orElse("10")
     ```
 
 ## 0.6.0 to 0.7.0

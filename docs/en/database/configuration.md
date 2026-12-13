@@ -1,58 +1,42 @@
 # Configuration reference
 
-Every configuration key Diwan reads, in one place. The keys are the same for Maven and Gradle: Diwan reads them at run time from a properties file, environment variables or a map, so nothing here depends on the build tool.
+Every configuration key Diwan reads, in one place. The keys are the same for Maven and Gradle: Diwan reads them at run time from a source you give it, so nothing here depends on the build tool.
 
-Put the properties file in `src/main/resources` (for example `database.properties`); a test-only file goes in `src/test/resources`. Both folders are the same for Maven and Gradle, and both end up on the classpath. Load the file with `PropertiesConfigSource.fromClasspath("database.properties")`, or from a path with `PropertiesConfigSource.of(Path.of(...))`.
+Configuration comes only through the contracts `ConfigSource` (`org.aristonis.diwan.contracts.config.ConfigSource`), in `DatabaseConfig.from(source)`. A source answers one question: what is the value of this key. The rules are:
 
-A bad value throws `DatabaseConfigException`, which names the connection and the key and never prints the value, so a mistyped secret does not reach a log.
+- Values are read exactly as written. Diwan does not trim them, change their case or accept a wider form than the typed getter of the contracts accepts.
+- A connection name and an option name read from a source contain no dot, because a key is walked one segment at a time.
+- The source must not change after `from`: the drivers read their options from it again when a connection opens.
+- A missing key and a key stored as `null` both mean "not set", so the default applies. An empty string is a value.
 
-## Config sources and precedence
+The `diwan-config` package gives ready sources: a map, the environment, a properties file, layered sources and `${VAR}` references. You can also write your own, see [Your own source](#your-own-source).
 
-A `ConfigSource` answers one question: what is the value of this key. `DatabaseConfig.from(source)` reads every key below from it.
+## Errors
 
-| Source | Reads from | Notes |
-|---|---|---|
-| `PropertiesConfigSource` | A `.properties` file: a `Path`, an `InputStream` or a classpath resource | Read as UTF-8. A missing file throws `DiwanDatabaseException`. |
-| `EnvConfigSource` | Environment variables (`EnvConfigSource.system()`) or a map you give it (`EnvConfigSource.of(map)`) | A key is looked up as written first, then as its upper-case form with each `.` replaced by `_`. `database.connections.main.password` reads `DATABASE_CONNECTIONS_MAIN_PASSWORD`. |
-| `MapConfigSource` | A `Map<String, String>` | The map is copied; a `null` key or value is refused. |
-| `LayeredConfigSource` | Several sources | The first source that has the key wins: `LayeredConfigSource.of(first, second, ...)`. |
+- A value with the wrong form (a port that is not a number, a `foreign_keys` that is not `true` or `false`) is the contracts `ConfigException` with code `CONFIG_VALUE_INVALID`. It is not a `DiwanDatabaseException`. Its message names the full key, for example `database.connections.main.port`, and never the value. It reaches the caller of `from(...)`, or of the call that opens the connection, as thrown.
+- A rule only Diwan knows (a range, two keys that must agree, a name that must exist) is a `DatabaseConfigException` with code `INVALID_CONFIG`. It names the connection and the key and never prints the value, so a mistyped secret does not reach a log.
 
-An environment layer can override a key that another source defines, but it cannot create a connection: the connection names are listed from the keys the layers contain, and environment names are upper case.
-
-### Interpolation
-
-Any value can read a variable:
-
-| Form | Result |
-|---|---|
-| `${NAME}` | The value of `NAME`; throws if it is not set. |
-| `${NAME:-fallback}` | The value of `NAME`, or `fallback` when it is not set. |
-| `$${NAME}` | The literal text `${NAME}`. |
-
-The variables come from the second argument of `DatabaseConfig.from(source, vars)`, which is the system environment when you use `from(source)`. A reference that is not closed, nested inside another, or has no name throws `DatabaseConfigException`.
-
-### Building the manager from config
+## Building the manager from config
 
 === "Java"
-
     ```java
-    ConfigSource source = LayeredConfigSource.of(
-            EnvConfigSource.system(),                              // wins over the file
-            PropertiesConfigSource.fromClasspath("database.properties"));
+    ConfigSource source = new MapSource(Map.of(
+            "database.default", "main",
+            "database.connections.main.driver", "sqlite",
+            "database.connections.main.database", ":memory:"));
 
     DatabaseManager db = DatabaseManager.builder()
             .config(DatabaseConfig.from(source))
             .connector(new SQLiteConnector(), new PostgresConnector())
             .build();
     ```
-
 === "Kotlin"
-
     ```kotlin
-    val source: ConfigSource = LayeredConfigSource.of(
-        EnvConfigSource.system(),                                  // wins over the file
-        PropertiesConfigSource.fromClasspath("database.properties"),
-    )
+    val source: ConfigSource = MapSource(mapOf(
+        "database.default" to "main",
+        "database.connections.main.driver" to "sqlite",
+        "database.connections.main.database" to ":memory:",
+    ))
 
     val db = DatabaseManager.builder()
         .config(DatabaseConfig.from(source))
@@ -60,41 +44,18 @@ The variables come from the second argument of `DatabaseConfig.from(source, vars
         .build()
     ```
 
+`MapSource` is the class from [Your own source](#your-own-source), or any source from `diwan-config`.
+
 !!! warning "Build the manager once"
     Build the `DatabaseManager` once at application startup, share it, close it at shutdown (it is `AutoCloseable`). Each manager keeps its own cache of built connections per name. If you use models, call `ConnectionResolver.setDefault(...)` once as well; it belongs to the eloquent module (see [Models](models.md)). With a data source supplier each manager builds its own pool, and without one every session opens its own physical connection. A manager built per request or per loop step and never closed keeps its connections open, memory grows, and the database eventually reaches its connection limit.
 
-A map works the same way and needs no file:
-
-=== "Java"
-
-    ```java
-    DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(Map.of(
-            "database.default", "main",
-            "database.connections.main.driver", "sqlite",
-            "database.connections.main.database", ":memory:")));
-    ```
-
-=== "Kotlin"
-
-    ```kotlin
-    val config = DatabaseConfig.from(
-        MapConfigSource.of(
-            mapOf(
-                "database.default" to "main",
-                "database.connections.main.driver" to "sqlite",
-                "database.connections.main.database" to ":memory:",
-            ),
-        ),
-    )
-    ```
-
 ## database.default
 
-| Key | Type | Default | Read by | Meaning |
-|---|---|---|---|---|
-| `database.default` | text: a connection name | none, required | all drivers | The connection `manager.connection()`, `manager.query()` and `manager.schema()` use when you give no name. |
+| Key | Getter | Accepted values | Unit | Default | Error when bad |
+|---|---|---|---|---|---|
+| `database.default` | `getString` | a connection name | none | none, required | Missing or stored as `null`: `DatabaseConfigException`, `Missing config key [database.default]`. A name with no connection under `database.connections.<name>`: `DatabaseConfigException` that lists the known connections. |
 
-It must name a connection that is configured under `database.connections.<name>`. A missing key throws `Missing config key [database.default]`; a name with no connection throws an error that lists the known connections.
+It is the connection `manager.connection()`, `manager.query()` and `manager.schema()` use when you give no name.
 
 ```properties
 database.default=main
@@ -104,29 +65,33 @@ database.default=main
 
 A connection is `database.connections.<name>.<key>`. The `<name>` is the segment you choose; it is how you ask the manager for the connection and it appears in every error.
 
-| Key | Type | Default | Read by | Meaning |
-|---|---|---|---|---|
-| `driver` | text | none, required | all | `sqlite`, `pgsql` or `android`: the name of a registered connector. A connection with no driver throws. |
-| `url` | JDBC URL | none | `sqlite`, `pgsql` | A complete JDBC URL. When set, `host`, `port` and (for `pgsql`) `database` are not used. The URL is masked wherever the config prints. |
-| `host` | text | none | `pgsql` | Server host. An IPv6 address is bracketed for you. Required for `pgsql` when there is no `url`. |
-| `port` | whole number, 1 to 65535 | `5432` for `pgsql` | `pgsql` | Server port. Anything else throws `must be a whole number` or `port must be between 1 and 65535`. |
-| `database` | text | none | `sqlite`, `pgsql` | For `pgsql`, the database name (required without `url`). For `sqlite`, a file path or `:memory:` (required without `url`). |
-| `username` | text | none | `sqlite`, `pgsql` | Login name, passed to the JDBC driver. |
-| `password` | text | none | `sqlite`, `pgsql` | Password, passed to the JDBC driver. Masked as `***` wherever the config prints. |
-| `prefix` | text | empty | all | Added in front of every table name. ASCII letters, digits and underscores only. |
-| `timezone` | text | none | all | The zone the database's wall times are in: an IANA name (`Asia/Dubai`), `UTC` or an offset (`+03:00`). Models write and read date-times in it (see [Time zone](models.md#time-zone)). On `pgsql` it also sets the session zone of every connection. A bad value throws. |
-| `strict_transactions` | `true` or `false` (any case) | `true` | all | Refuses a call from a thread that is inside a transaction it opened but goes through the root connection, when `thread_bound_transactions` is off (with binding on, the thread's root calls join the transaction instead). Switch it off only for code that writes outside the transaction on purpose. Any other value throws `must be true or false`. |
-| `thread_bound_transactions` | `true` or `false` (any case) | `true` | all | A root `transaction(...)` binds the thread that called it, so every other call that thread makes on the root (models, queries, relations) runs inside the transaction. Other threads are not joined. Switch it off to give the thread's root calls their own session again. Any other value throws `must be true or false`. |
+| Key | Getter | Accepted values | Unit | Default | Error when bad |
+|---|---|---|---|---|---|
+| `driver` | `getString` | `sqlite`, `pgsql` or `android`: the name of a registered connector | none | none, required | Missing or blank: `DatabaseConfigException`, `needs a driver`. |
+| `url` | `getString` | A complete JDBC URL. When set, `host`, `port` and (for `pgsql`) `database` are not used. Masked wherever the config prints. | none | none | none |
+| `host` | `getString` | Server host: a name, an IPv4 address, a bracketed IPv6 address, or several hosts separated by commas. An IPv6 address is bracketed for you. Required for `pgsql` when there is no `url`. | none | none | `pgsql`: a host holding `/ ? # & ; = @ \` `[` `]`, `%` (outside brackets), a space or a control character throws `DatabaseConfigException` |
+| `port` | `getInt` | A whole number from 1 to 65535: digits with an optional leading minus, no plus sign, no space | none | `5432` for `pgsql` | Not a whole number: `ConfigException`. Outside 1 to 65535: `DatabaseConfigException`, `port must be between 1 and 65535`. |
+| `database` | `getString` | For `pgsql`, the database name (required without `url`). For `sqlite`, a file path or `:memory:` (required without `url`). | none | none | `sqlite`: a value holding `?` throws `DatabaseConfigException`; put driver settings in `url` instead |
+| `username` | `getString` | Login name, passed to the JDBC driver | none | none | none |
+| `password` | `getString` | Password, passed to the JDBC driver. Masked as `***` wherever the config prints. | none | none | none |
+| `prefix` | `getString` | ASCII letters, digits and underscores only, added in front of every table name | none | empty | `DiwanDatabaseException` when the connection is built. |
+| `timezone` | `getString`, then the zone check | An IANA id (`Asia/Dubai`), a short id, `UTC` or a whole-minute offset (`+03:00`), as written. An empty value or one with a space fails. | none | none | `DatabaseConfigException`, `option timezone must name a time zone, a short id or a whole-minute offset` (or a message about characters that are not allowed). |
+| `strict_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `ConfigException`. |
+| `thread_bound_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `ConfigException`. |
 
-Any other key directly under a connection is kept as a text option for the connector; the sections below list the ones the connectors read. An unknown option is ignored.
+- `timezone` is the zone the database's wall times are in. Models write and read date-times in it (see [Time zone](models.md#time-zone)). On `pgsql` it also sets the session zone of every connection.
+- `strict_transactions` refuses a call from a thread that is inside a transaction it opened but goes through the root connection, when `thread_bound_transactions` is off (with binding on, the thread's root calls join the transaction instead). Switch it off only for code that writes outside the transaction on purpose.
+- `thread_bound_transactions`: a root `transaction(...)` binds the thread that called it, so every other call that thread makes on the root (models, queries, relations) runs inside the transaction. Other threads are not joined. Switch it off to give the thread's root calls their own session again.
+
+Any other key directly under a connection is an option for the connector: its name is listed on the connection and the connector reads it when the connection opens. The sections below list the ones the connectors read. An unknown option is ignored.
 
 ```properties
 database.connections.main.driver=pgsql
-database.connections.main.host=${DB_HOST:-localhost}
+database.connections.main.host=localhost
 database.connections.main.port=5432
 database.connections.main.database=shop
 database.connections.main.username=shop
-database.connections.main.password=${DB_PASSWORD}
+database.connections.main.password=change-me
 database.connections.main.prefix=app_
 ```
 
@@ -134,23 +99,23 @@ database.connections.main.prefix=app_
 
 A connection can name a second database for plain reads, under `database.connections.<name>.read.<key>`. See [Read and write hosts](connections.md#read-and-write-hosts).
 
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `read.host` | text | the connection's `host` | Host of the read database. |
-| `read.port` | whole number, 1 to 65535 | the connection's `port` | Port of the read database. |
-| `read.database` | text | the connection's `database` | Database name, or the file path for `sqlite`. |
-| `read.username` | text | the connection's `username` | Login for the read database. |
-| `read.password` | text | the connection's `password` | Password for the read database. Masked as `***` wherever the config prints. |
-| `read.url` | JDBC URL | the connection's `url`, only when `read` sets none of `url`, `host`, `port` and `database` | A complete JDBC URL for the read database. Masked wherever the config prints. |
+| Key | Getter | Accepted values | Unit | Default | Error when bad |
+|---|---|---|---|---|---|
+| `read.host` | `getString` | Host of the read database | none | the connection's `host` | none |
+| `read.port` | `getInt` | A whole number from 1 to 65535 | none | the connection's `port` | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException` that names `database.connections.<name>.read.port`. |
+| `read.database` | `getString` | Database name, or the file path for `sqlite` | none | the connection's `database` | none |
+| `read.username` | `getString` | Login for the read database | none | the connection's `username` | none |
+| `read.password` | `getString` | Password for the read database. Masked as `***` wherever the config prints. | none | the connection's `password` | none |
+| `read.url` | `getString` | A complete JDBC URL for the read database. Masked wherever the config prints. | none | the connection's `url`, only when `read` sets none of `url`, `host`, `port` and `database` | none |
 
-Any other key under `read.` is refused with a `DatabaseConfigException` that names the connection and the key. Whatever you do not set under `read.` the read side takes from the connection, including `driver` and `prefix`. A `sqlite` read side opens its database read-only, and an in-memory database cannot have one. On Android a read side is not accepted: the connection throws a `DatabaseConfigException` that names the connection.
+`read` is a group, not a value: giving `read` a value of its own, or any key under it other than the six above, throws a `DatabaseConfigException` that names the connection and the key. Whatever you do not set under `read.` the read side takes from the connection, including `driver` and `prefix`. A `sqlite` read side opens its database read-only, and an in-memory database cannot have one. On Android a read side is not accepted: the connection throws a `DatabaseConfigException` that names the connection.
 
 ```properties
 database.connections.main.driver=pgsql
 database.connections.main.host=primary.internal
 database.connections.main.database=shop
 database.connections.main.username=shop
-database.connections.main.password=${DB_PASSWORD}
+database.connections.main.password=change-me
 database.connections.main.read.host=replica.internal
 ```
 
@@ -160,19 +125,23 @@ Driver `sqlite`. Options are added to the JDBC URL, whether it comes from `url` 
 
 On the JVM, the `sqlite` connector comes with `diwan-database-sqlite-jdbc`, which also brings the SQLite JDBC driver. On Android, see [Android](android.md).
 
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `database` | file path or `:memory:` | none | A file opens that database. `:memory:` (also an empty target, `file::memory:` or `mode=memory`) opens one private in-memory database that lives as long as the connection. Without `url` and `database` the connection throws `needs a database path or :memory:`. |
-| `foreign_keys` | `true`/`false`, `1`/`0`, `on`/`off` | `true` | Turns on foreign key enforcement for every session. Any other value throws `must be true or false`. |
-| `busy_timeout` | whole number of milliseconds, 0 or more | driver default (file); `30000` (in-memory) | How long a session waits for a lock before it fails. A negative or non-numeric value throws. |
-| `lock_wait` | duration: `5s`, `500ms` or digits as milliseconds | none | The same wait as `busy_timeout`, written as a duration. When both are set they must give the same number of milliseconds, or the connection throws. Must be greater than 0 and at most 2147483647 ms. On a file database it also sets how long a migration waits for the migration file lock (60 seconds when unset). |
-| `transaction_mode` | `deferred`, `immediate`, `exclusive` (any case) | the SQLite driver default, `deferred` | The kind of transaction `BEGIN` starts. Any other value throws `must be deferred, immediate or exclusive`. |
+| Key | Getter | Accepted values | Unit | Default | Error when bad |
+|---|---|---|---|---|---|
+| `database` | `getString` | A file path or `:memory:`. A file opens that database. `:memory:` (also an empty target, `file::memory:` or `mode=memory`) opens one private in-memory database that lives as long as the connection. | none | none | Without `url` and `database`: `DatabaseConfigException`, `needs a database path or :memory:`. |
+| `foreign_keys` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `ConfigException`. |
+| `busy_timeout` | `getLong` | A whole number from 0 to 2147483647 | milliseconds (`5000` = 5 seconds) | driver default (file); `30000` (in-memory) | Not a whole number: `ConfigException`. Below 0 or above 2147483647: `DatabaseConfigException`, `must be a number of milliseconds from 0 to 2147483647`. |
+| `lock_wait` | `getLong` | A whole number from 1 to 2147483647 | milliseconds (`5000` = 5 seconds) | none | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException`, `must be between 1 and 2147483647 milliseconds`. |
+| `transaction_mode` | `getEnum` | `deferred`, `immediate` or `exclusive`, any ASCII case | none | the SQLite driver default, `deferred` | `ConfigException`. |
+
+- `foreign_keys` turns on foreign key enforcement for every session.
+- `busy_timeout` is how long a session waits for a lock before it fails. `lock_wait` is the same wait under the name every driver shares. When both are set they must give the same number of milliseconds, or the connection throws a `DatabaseConfigException`, `name the same wait and must agree`. On a file database `lock_wait` also sets how long a migration waits for the migration file lock (60 seconds when unset).
+- `transaction_mode` is the kind of transaction `BEGIN` starts. Other letters that only look like these words (a dotless `i`, a long `s`) are refused.
 
 ```properties
 database.connections.main.driver=sqlite
 database.connections.main.database=/var/lib/shop/shop.db
 database.connections.main.foreign_keys=true
-database.connections.main.lock_wait=5s
+database.connections.main.lock_wait=5000
 database.connections.main.transaction_mode=immediate
 ```
 
@@ -180,24 +149,24 @@ database.connections.main.transaction_mode=immediate
 
 Driver `pgsql`. See also [connection keys](#connection-keys-all-drivers) for `host`, `port`, `database`, `username` and `password`.
 
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `sslmode` | text | none | Added to the URL as the `sslmode` parameter (`disable`, `require`, `verify-full` and so on, as the PostgreSQL JDBC driver defines them). Skipped when the `url` already has it or the value is blank. |
-| `search_path` | text | none | Added to the URL as `currentSchema`: the schema the session uses first. Skipped when the `url` already has `currentSchema`. |
-| `schema` | text | none | The same as `search_path`; used only when `search_path` is not set. |
-| `lock_wait` | duration: `5s`, `500ms` or digits as milliseconds | none | Adds `-c lock_timeout=<ms>` to the URL `options` parameter: how long a statement waits for a lock. Must be greater than 0 and at most 2147483647 ms, otherwise the connection throws. |
-| `migration_lock` | text | `diwan-migrations` | Name of the migration lock, a session advisory lock. Connections that name the same lock wait for each other. A blank value throws. |
+| Key | Getter | Accepted values | Unit | Default | Error when bad |
+|---|---|---|---|---|---|
+| `sslmode` | `getString` | `disable`, `require`, `verify-full` and so on, as the PostgreSQL JDBC driver defines them. Added to the URL as the `sslmode` parameter; skipped when the `url` already has it. | none | none | none; an empty value is passed on as an empty parameter. |
+| `search_path` | `getString` | The schema the session uses first. Added to the URL as `currentSchema`; skipped when the `url` already has `currentSchema`. | none | none | none |
+| `schema` | `getString` | The same as `search_path`; used only when `search_path` is not set | none | none | none |
+| `lock_wait` | `getLong` | A whole number from 1 to 2147483647. Adds `-c lock_timeout=<ms>` to the URL `options` parameter: how long a statement waits for a lock. | milliseconds (`5000` = 5 seconds) | none | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException`. |
+| `migration_lock` | `getString` | Name of the migration lock, a session advisory lock. Connections that name the same lock wait for each other. | none | `diwan-migrations` | Blank: `DatabaseConfigException`, `must not be blank`. |
 
-The `timezone` key is shared by every driver (see [connection keys](#connection-keys-all-drivers)). On PostgreSQL Diwan also runs `SET TIME ZONE` on each connection it hands out, whether the data source is built from the settings or supplied. A pool that resets sessions with `DISCARD ALL` or `RESET ALL` undoes it: set the zone in the pool's init SQL or on the server instead. An offset such as `+03:00` means UTC+3. With no `timezone`, PostgreSQL converts a value with the session zone, which follows the JVM. Store an `Instant` in a `timestamptz` column, which keeps the moment whatever the zone. Setting `timezone` also changes how the server prints `now()` and what a `timestamp` default holds. Changing it does not change stored rows: see [Time zone](models.md#time-zone).
+The `timezone` key is shared by every driver (see [connection keys](#connection-keys-all-drivers)). On PostgreSQL Diwan also runs `SET TIME ZONE` on each connection it hands out, whether the data source is built from the settings or supplied. A pool that resets sessions with `DISCARD ALL` or `RESET ALL` undoes it: set the zone in the pool's init SQL or on the server instead. An offset such as `+03:00` means UTC+3. With no `timezone`, PostgreSQL converts a value with the session zone, which follows the JVM. Store an `Instant` in a `timestamptz` column, which keeps the moment whatever the zone.
 
-A `pgsql` connection also gets a migration lock, a session advisory lock that keeps two processes from migrating one database at once. It uses the name `diwan-migrations` unless `migration_lock` names it otherwise, as in `database.connections.main.migration_lock=billing`. A blank name throws. Separate applications that share one database should each use their own name, or they wait for each other's migrations.
+A `pgsql` connection also gets a migration lock, a session advisory lock that keeps two processes from migrating one database at once. It uses the name `diwan-migrations` unless `migration_lock` names it otherwise, as in `database.connections.main.migration_lock=billing`. Separate applications that share one database should each use their own name, or they wait for each other's migrations.
 
 ```properties
 database.connections.main.driver=pgsql
 database.connections.main.url=jdbc:postgresql://db.internal:5432/shop
 database.connections.main.sslmode=require
 database.connections.main.search_path=app
-database.connections.main.lock_wait=10s
+database.connections.main.lock_wait=10000
 database.connections.main.timezone=UTC
 ```
 
@@ -205,20 +174,125 @@ database.connections.main.timezone=UTC
 
 Driver `android`. The database itself comes from the `SQLiteOpenHelper` you give `AndroidConnector.of(...)` in code, so the connection keys `url`, `host`, `port`, `database`, `username` and `password` are not read. `prefix`, `strict_transactions` and `thread_bound_transactions` still apply. See [Android](android.md).
 
-| Key | Type | Default | Meaning |
-|---|---|---|---|
-| `lock_wait` | duration: `5s`, `500ms` or digits as milliseconds | unset: the database keeps its own timeout | How long a session waits for a lock. It also sets how long a migration waits for the migration file lock (60 seconds when unset). Must be greater than 0, otherwise the connection throws. |
-| `transaction_mode` | `immediate` or `exclusive` (any case) | `exclusive` | `immediate` uses a non-exclusive transaction. `deferred` throws (Android cannot begin one) and so does any other value. |
+| Key | Getter | Accepted values | Unit | Default | Error when bad |
+|---|---|---|---|---|---|
+| `lock_wait` | `getLong` | A whole number from 1 to 2147483647. It is how long a session waits for a lock. It also sets how long a migration waits for the migration file lock (60 seconds when unset). | milliseconds (`5000` = 5 seconds) | unset: the database keeps its own timeout | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException`. |
+| `transaction_mode` | `getEnum` | `immediate` or `exclusive`, any ASCII case. `immediate` uses a non-exclusive transaction. | none | `exclusive` | Any other text: `ConfigException`. `deferred`: `DatabaseConfigException`, `Android cannot begin a deferred transaction; use immediate or exclusive`. |
 
 ```properties
 database.connections.app.driver=android
-database.connections.app.lock_wait=3s
+database.connections.app.lock_wait=3000
 database.connections.app.transaction_mode=immediate
 ```
 
-## Settings in code
+## Custom connectors
 
-These are not read from a file. You set them on the builder when you create a connection yourself with `Connection.builder()`; a connector built through `DatabaseManager` sets `name`, `tablePrefix`, `strictTransactions` and `threadBoundTransactions` from the config for you.
+A connector reads its own options from the source the user gave, through `config.source()`. The full key is `DatabaseConfig.CONNECTIONS + "." + config.name() + "." + option`, so an error names the connection that is wrong:
+
+=== "Java"
+    ```java
+    String key = DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size";
+    int poolSize = config.source().getInt(key).orElse(10);
+    ```
+=== "Kotlin"
+    ```kotlin
+    val key = DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size"
+    val poolSize = config.source().getInt(key).orElse(10)
+    ```
+
+Use the typed getters and no parser of your own, so your keys follow the same rules as the ones above. The names of the options a connection has are listed in its `toString()`, never their values.
+
+## Your own source
+
+A source is a class with two methods, `get` and `keys`. This one reads a map. The key helpers in `ConfigKeys` check the keys and split them into segments the way the contract needs.
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import java.util.HashMap;
+    import java.util.List;
+    import java.util.Map;
+    import java.util.Optional;
+    import java.util.Set;
+    import java.util.TreeSet;
+    import org.aristonis.diwan.contracts.config.ConfigKeys;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    final class MapSource implements ConfigSource {
+        private final Map<String, String> entries;
+
+        MapSource(Map<String, String> entries) {
+            this.entries = new HashMap<>(entries);
+        }
+
+        @Override
+        public Optional<String> get(String key) {
+            ConfigKeys.requireKey(key);
+            return Optional.ofNullable(entries.get(key));
+        }
+
+        @Override
+        public Set<String> keys(String prefix) {
+            ConfigKeys.requirePrefix(prefix);
+            List<String> head = prefix.isEmpty()
+                    ? Collections.<String>emptyList()
+                    : ConfigKeys.segments(prefix);
+            Set<String> names = new TreeSet<>();
+            for (String key : entries.keySet()) {
+                List<String> parts = ConfigKeys.segments(key);
+                if (parts.size() > head.size() && parts.subList(0, head.size()).equals(head)) {
+                    names.add(parts.get(head.size()));
+                }
+            }
+            return Collections.unmodifiableSet(names);
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.util.Collections
+    import java.util.Optional
+    import java.util.TreeSet
+    import org.aristonis.diwan.contracts.config.ConfigKeys
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class MapSource(entries: Map<String, String>) : ConfigSource {
+        private val entries: Map<String, String> = HashMap(entries)
+
+        override fun get(key: String): Optional<String> {
+            ConfigKeys.requireKey(key)
+            return Optional.ofNullable(entries[key])
+        }
+
+        override fun keys(prefix: String): Set<String> {
+            ConfigKeys.requirePrefix(prefix)
+            val head: List<String> =
+                if (prefix.isEmpty()) emptyList() else ConfigKeys.segments(prefix)
+            val names = TreeSet<String>()
+            for (key in entries.keys) {
+                val parts = ConfigKeys.segments(key)
+                if (parts.size > head.size && parts.subList(0, head.size) == head) {
+                    names.add(parts[head.size])
+                }
+            }
+            return Collections.unmodifiableSet(names)
+        }
+    }
+    ```
+
+On Android API 28, write `new HashMap<>()` and `Collections.emptyList()` as above; do not use `Map.of`, `List.of` or `Set.of`, which Android only has from a later API level.
+
+Check the class with the contract kit from `org.aristonis:diwan-contracts-testing` (test scope):
+
+```java
+new ConfigSourceContract(MapSource::new).verifyAll();
+```
+
+`verifyAll()` skips the check that runs under the Turkish locale, because it changes the JVM default locale. Run that check alone, from `checks()`, and never in parallel with other tests.
+
+## Connection settings in code
+
+These are not config keys. You set them on `Connection.builder()` when you assemble a connection yourself; a connector built through `DatabaseManager` sets `name`, `tablePrefix`, `strictTransactions` and `threadBoundTransactions` from the config for you.
 
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
@@ -233,7 +307,6 @@ These are not read from a file. You set them on the builder when you create a co
 | `DatabaseManager.builder().dataSource(name, supplier)` | `Supplier<DataSource>` | none | Gives a connection your own data source (for example a pool) instead of the JDBC URL from the config. |
 
 === "Java"
-
     ```java
     Connection connection = Connection.builder()
             .name("main")
@@ -248,7 +321,6 @@ These are not read from a file. You set them on the builder when you create a co
     ```
 
 === "Kotlin"
-
     ```kotlin
     val connection = Connection.builder()
         .name("main")
@@ -262,6 +334,7 @@ These are not read from a file. You set them on the builder when you create a co
         .build()
     ```
 
+
 ## Migrations
 
 The migrations settings are set in code on the `Migrator.Builder`; no properties key exists for them. `Migrator.of(manager, name)` already adds the connection's own lock when its connector has one (`pgsql` does; `sqlite` does for a file database, a `.migrate.lock` file beside the database file, and has none in memory; `android` does when the helper has a database name).
@@ -274,7 +347,6 @@ The migrations settings are set in code on the `Migrator.Builder`; no properties
 | `allowMissingOnRollback()` | none | off: rollback and reset are refused when a record has no migration | Lets them go ahead and reports unknown records as `NOT_FOUND`. |
 
 === "Java"
-
     ```java
     Migrator migrator = Migrator.of(db, "main")
             .table("schema_history")
@@ -284,7 +356,6 @@ The migrations settings are set in code on the `Migrator.Builder`; no properties
     ```
 
 === "Kotlin"
-
     ```kotlin
     val migrator = Migrator.of(db, "main")
         .table("schema_history")
@@ -292,6 +363,7 @@ The migrations settings are set in code on the `Migrator.Builder`; no properties
         .migrations(migrations)
         .build()
     ```
+
 
 ## Full example
 
@@ -301,16 +373,16 @@ database.default=main
 
 # PostgreSQL, the main database
 database.connections.main.driver=pgsql
-database.connections.main.host=${DB_HOST:-localhost}
+database.connections.main.host=localhost
 database.connections.main.port=5432
 database.connections.main.database=shop
 database.connections.main.username=shop
-database.connections.main.password=${DB_PASSWORD}
+database.connections.main.password=change-me
 database.connections.main.prefix=app_
 database.connections.main.strict_transactions=true
 database.connections.main.sslmode=require
 database.connections.main.search_path=app
-database.connections.main.lock_wait=10s
+database.connections.main.lock_wait=10000
 
 # SQLite, a local cache
 database.connections.cache.driver=sqlite
@@ -325,6 +397,8 @@ database.connections.test.database=:memory:
 
 # Android (the helper is given in code)
 database.connections.app.driver=android
-database.connections.app.lock_wait=3s
+database.connections.app.lock_wait=3000
 database.connections.app.transaction_mode=immediate
 ```
+
+A source from `diwan-config` can load this file; the keys and plain values above are the only input Diwan needs.
