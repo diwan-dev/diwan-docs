@@ -11,6 +11,8 @@
 | [`Arrayable<K, V>`](arrayable.md) | `org.aristonis.diwan.contracts.support` | كائن يحوّل نفسه إلى `Map` من بيانات مفاتيح وقيم بسيطة. |
 | [أساس الأخطاء](errors.md): `DiwanException` و`ErrorCode` و`ErrorKind` و`DiwanCoreErrorCode` | `org.aristonis.diwan.contracts.error` | أساس كل خطأ في حزم Diwan: رمز ثابت ونوع وmap للسياق. |
 | [Config](config.md): `ConfigSource` و`ConfigRepository` و`ConfigValues` | `org.aristonis.diwan.contracts.config` | مصدر للقراءة فقط لقيم الإعدادات بمفتاح مفصول بنقاط، ومستودع قابل للكتابة فوقه. |
+| [التحقق (Validation)](validation.md): `ValidationRule` و`Failures` و`Validator` و`Factory` و`ValidationErrors` و`ValidationException` | `org.aristonis.diwan.contracts.validation` | قواعد تفحص بيانات الإدخال، ومدقّق يشغّلها مرة واحدة، وأخطاء يعرضها مجمّعة بحسب الحقل. |
+| [حقيبة الرسائل (Message bag)](message-bag.md): `MessageBag` و`MessageProvider` | `org.aristonis.diwan.contracts.support` | حقيبة مرتبة من الرسائل النصية مجمّعة تحت مفاتيح، مع مجموعة اختبار لحقيبتك. |
 
 يُضاف العقد حين تحتاجه مكتبة من مكتبات Diwan، فتبقى الحزمة صغيرة.
 
@@ -20,6 +22,8 @@
 - [Arrayable](arrayable.md): طبّق العقد واقرأ الكائنات التي تطبّقه.
 - [الأخطاء](errors.md): التقط أخطاء Diwan وعرّف رموز الأخطاء لحزمة.
 - [الإعدادات (Config)](config.md): اقرأ قيم الإعدادات وطبّق مصدر إعدادات.
+- [التحقق (Validation)](validation.md): اكتب قاعدة وشغّل مدقّقًا واقرأ أخطاءه.
+- [حقيبة الرسائل (Message bag)](message-bag.md): اجمع الرسائل تحت مفاتيح واختبر حقيبتك.
 - [رموز الأخطاء](reference/error-codes.md): كل رمز تشحنه Diwan Contracts.
 - [وكلاء الذكاء الاصطناعي](ai/index.md): قواعد ومهارات حتى يكتب وكيل البرمجة كود Diwan Contracts صحيحًا.
 

@@ -19,6 +19,13 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Read an exact decimal (money, rates) with `getString` and convert it yourself. | `getDouble` is approximate. | [Config](../config.md) |
 | Treat a stored `null` as empty, the same as a missing key. | A source has one way to say a value is absent. | [Config](../config.md) |
 | Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, and `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`. Take both from `org.aristonis:diwan-contracts-testing`. | The test kit checks the behavior every source and repository must share. | [Config](../config.md) |
+| Run `MessageBagContract.verifyAll()` against every `MessageBag` you write. Its checks are named `bag.*`. | The test kit checks the behavior every bag must share. | [Message bag](../message-bag.md) |
+| Build every `ValidationErrors` implementation immutable. | Callers share the result and must not see it change. | [Validation](../validation.md) |
+| Run `UncompromisedVerifierContract.verifyAll()` against every `UncompromisedVerifier` you write. Its checks are named `verifier.*`. | The test kit checks the behavior every verifier must share, with no network. | [Validation](../validation.md) |
+| Give `ruleName()` the same text every time, matching `[a-z][a-z0-9_]*`. | A message key `<field>.<ruleName>` is split at its last dot, so a dot or a colon in the name breaks the lookup. | [Validation](../validation.md) |
+| Keep the map a `DataAwareRule` gets as given, and build one rule for each validator. | The validator shares one read-only view with every data-aware rule, so a copy is waste and a shared rule holds the wrong view. | [Validation](../validation.md) |
+| Encode field paths and bag keys before you log them. | They are not sanitized and may hold user text. | [Validation](../validation.md) |
+| Fail closed in an `UncompromisedVerifier`: throw `ValidationException.verifierUnavailable()` when you get no answer. | Returning `true` would accept a value that was never checked. | [Validation](../validation.md) |
 
 ## Never
 
@@ -32,7 +39,14 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Put a configuration value in an error's message, context or cause. | A configuration value can be a secret. | [Config](../config.md) |
 | Split a list value on commas. | Each indexed child is one element, so `a,b` is one element. | [Config](../config.md) |
 | Rely on a form that is rejected today staying rejected. | The accepted forms of a typed read may grow, never shrink. | [Config](../config.md) |
-| Change or reuse a shipped error code. | Callers depend on the code staying the same. Add a new code instead. | [Errors](../errors.md) |
+| Change or remove a shipped error code except on purpose, as a BREAKING change. Never reuse a removed code. | Callers depend on the code staying the same. Add a new code instead. | [Errors](../errors.md) |
 | Return or log `originalMessage()`. | It can hold row values or personal data. Use it for local debugging only. | [Errors](../errors.md) |
+| Put the input value in a rule's failure message. | The message is used as given and reaches logs and screens. | [Validation](../validation.md) |
+| Throw for a wrong-typed value in a rule. | A wrong type is a rule failure. Report it through `fail`. | [Validation](../validation.md) |
+| Call `sometimes` or `after` after the first result call. | It throws `VALIDATION_ALREADY_RUN`. | [Validation](../validation.md) |
+| Call a result method from inside a rule. | It throws `VALIDATION_RUN_IN_PROGRESS`. | [Validation](../validation.md) |
+| Copy the data map in a `DataAwareRule`, or share one rule instance between validators. | The map is one read-only view for every rule, and a shared rule keeps the view of the last validator. | [Validation](../validation.md) |
+| Log or serialize `errors()`, or deserialize untrusted data into a `ValidationException`. | `input()` always returns the raw value, and the errors are empty after deserialization. | [Validation](../validation.md) |
+| Rely on `errors()` of a deserialized `ValidationException`. | The errors are transient, so the list is empty after deserialization. | [Validation](../validation.md) |
 
 See also [Getting started](../getting-started.md) for the module name and the requirements.

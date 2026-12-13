@@ -17,6 +17,11 @@ codes are listed in the order they were added. For how to catch and read them, s
 | `diwan.contracts.CONFIG_KEYS_CLASH` | `USAGE` | `key`, `otherKey` | A bulk write holds two keys on one path, where one is a prefix of the other. `key` holds the first key; `otherKey` holds the key it clashes with. | Keep only one of the two keys in the bulk write. |
 | `diwan.contracts.CONFIG_ENUM_AMBIGUOUS` | `USAGE` | `type` | An enum type has two constants that differ only by letter case, so a text cannot pick one. `type` holds the class name of the enum type. | Rename one of the constants, or avoid reading this enum by text. |
 | `diwan.contracts.CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | `type` | The constants of an enum type cannot be listed because a shrinker removed `values()`. `type` holds the class name of the enum type. | Keep `values()` of the enum in the shrinker rules. |
+| `diwan.contracts.VALIDATION_FAILED` | `DATA` | `fieldCount`, `errorCount` | `validate()`, `validated()` or `validateResolved()` ran and at least one rule failed. | Read `errors()` of the exception and show the messages. This is a normal case, not a bug. |
+| `diwan.contracts.VALIDATION_ALREADY_RUN` | `USAGE` | none | `sometimes` or `after` was called after the first result. | Register `sometimes` and `after` before calling `fails()`, `errors()`, `validate()` or any other result method. |
+| `diwan.contracts.VALIDATION_VERIFIER_UNAVAILABLE` | `TRANSIENT` | none | A verifier could not reach its source, so the value is not accepted. | Retry later, or show a message that the check is not available. Do not treat the value as safe. |
+| `diwan.contracts.MESSAGE_EMPTY` | `USAGE` | `key` | An empty message was given to `add` or `merge`. `key` holds the key. | Pass a non-empty message. |
+| `diwan.contracts.VALIDATION_RUN_IN_PROGRESS` | `USAGE` | none | A result method (`fails()`, `errors()`, `validate()` and the others) was called while the run was in progress, for example from inside a rule. | Do not read the result from inside a rule. Use the attribute, the value and `Failures` that the rule is given. |
 
 ## Native Java exceptions
 
@@ -24,5 +29,6 @@ These cases throw a standard Java exception, not a Diwan error, so they carry no
 
 | Exception | When it is thrown |
 |---|---|
-| `NullPointerException` | A key, prefix, type, map or value argument is null. |
-| `UnsupportedOperationException` | The caller changes an unmodifiable result: the keys, a list or the map from `toMap`. |
+| `NullPointerException` | A key, prefix, type, map, value, message, rule or data argument is null. |
+| `IllegalArgumentException` | A threshold given to a verifier is negative. |
+| `UnsupportedOperationException` | The caller changes an unmodifiable result: the keys, a list the map from `toMap`, or a result list, set or map. |

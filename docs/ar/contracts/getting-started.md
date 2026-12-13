@@ -8,7 +8,7 @@
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-contracts:0.3.0")
+        implementation("org.aristonis:diwan-contracts:0.4.0")
     }
     ```
 
@@ -16,7 +16,7 @@
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-contracts:0.3.0'
+        implementation 'org.aristonis:diwan-contracts:0.4.0'
     }
     ```
 
@@ -26,7 +26,7 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts</artifactId>
-      <version>0.3.0</version>
+      <version>0.4.0</version>
     </dependency>
     ```
 
@@ -58,10 +58,18 @@ module com.example.app {
 مجموعة الاختبار ملف مستقل هو `org.aristonis:diwan-contracts-testing`، وحزمتها `org.aristonis.diwan.contracts.testing`. أضفه إلى مسار الاختبار في مشروعك:
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
 ```
+
+## التحقق (Validation) { #validation }
+
+تضم الحزمة `org.aristonis.diwan.contracts.validation` الأنواع `ValidationRule` و`Failures` و`Validator` و`Factory` و`ValidationErrors` و`ValidationException`. يستعملها كودك حين يكتب قاعدة أو يشغّل مدقّقًا على بيانات الإدخال. وتضم الحزمة `org.aristonis.diwan.contracts.support` الواجهة `MessageBag` التي تجمع الرسائل تحت مفاتيح. انظر [التحقق (Validation)](validation.md) و[حقيبة الرسائل (Message bag)](message-bag.md).
+
+في ملف الاختبار نفسه مجموعة لحقيبتك، `new MessageBagContract(MyBag::new).verifyAll()`، ومجموعة لمدقّق كلمات المرور المسرَّبة عندك، `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`.
 
 ## الخطوات التالية { #next-steps }
 
 - [Arrayable](arrayable.md): حوّل كائناتك إلى بيانات مفاتيح وقيم بسيطة.
 - [الإعدادات (Config)](config.md): اقرأ قيم الإعدادات وطبّق مصدرًا.
+- [التحقق (Validation)](validation.md): اكتب قاعدة واقرأ أخطاء المدقّق.
+- [حقيبة الرسائل (Message bag)](message-bag.md): اجمع الرسائل تحت مفاتيح.

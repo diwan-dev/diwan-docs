@@ -15,6 +15,11 @@
 | `diwan.contracts.CONFIG_KEYS_CLASH` | `USAGE` | `key`, `otherKey` | تحمل الكتابة الجماعية مفتاحين على مسار واحد، أحدهما بادئة للآخر. يحمل `key` المفتاح الأول، ويحمل `otherKey` المفتاح الذي يتعارض معه. | أبقِ أحد المفتاحين فقط في الكتابة الجماعية. |
 | `diwan.contracts.CONFIG_ENUM_AMBIGUOUS` | `USAGE` | `type` | في نوع enum ثابتان يختلفان في حالة الأحرف فقط، فلا يستطيع النص اختيار أحدهما. يحمل `type` اسم صنف نوع enum. | غيّر اسم أحد الثابتين، أو تجنّب قراءة هذا enum من نص. |
 | `diwan.contracts.CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | `type` | لا يمكن سرد ثوابت نوع enum لأن أداة التقليص (shrinker) أزالت `values()`. يحمل `type` اسم صنف نوع enum. | أبقِ `values()` الخاصة بالـ enum في قواعد أداة التقليص. |
+| `diwan.contracts.VALIDATION_FAILED` | `DATA` | `fieldCount`, `errorCount` | شُغّلت `validate()` أو `validated()` أو `validateResolved()` وفشلت قاعدة واحدة على الأقل. | اقرأ `errors()` من الاستثناء واعرض الرسائل. هذه حالة عادية لا علة. |
+| `diwan.contracts.VALIDATION_ALREADY_RUN` | `USAGE` | لا شيء | استُدعيت `sometimes` أو `after` بعد أول نتيجة. | سجّل `sometimes` و`after` قبل استدعاء `fails()` أو `errors()` أو `validate()` أو أي دالة نتيجة أخرى. |
+| `diwan.contracts.VALIDATION_VERIFIER_UNAVAILABLE` | `TRANSIENT` | لا شيء | لم يصل المتحقّق (verifier) إلى مصدره، فلا تُقبل القيمة. | أعد المحاولة لاحقًا، أو اعرض رسالة بأن الفحص غير متاح. لا تعدّ القيمة آمنة. |
+| `diwan.contracts.MESSAGE_EMPTY` | `USAGE` | `key` | أُعطيت `add` أو `merge` رسالة فارغة. يحمل `key` المفتاح. | مرّر رسالة غير فارغة. |
+| `diwan.contracts.VALIDATION_RUN_IN_PROGRESS` | `USAGE` | لا شيء | استُدعيت دالة نتيجة (`fails()` أو `errors()` أو `validate()` وغيرها) والتشغيل جارٍ، مثلًا من داخل قاعدة. | لا تقرأ النتيجة من داخل قاعدة. استعمل الخاصية والقيمة و`Failures` التي تُعطاها القاعدة. |
 
 ## استثناءات Java الأصلية
 
@@ -22,5 +27,6 @@
 
 | الاستثناء | متى يُطلق |
 |---|---|
-| `NullPointerException` | وسيط المفتاح أو البادئة أو النوع أو الخريطة أو القيمة يساوي null. |
-| `UnsupportedOperationException` | يعدّل المستدعي نتيجة غير قابلة للتعديل: المفاتيح، أو قائمة، أو الخريطة من `toMap`. |
+| `NullPointerException` | وسيط المفتاح أو البادئة أو النوع أو الخريطة أو القيمة أو الرسالة أو القاعدة أو البيانات يساوي null. |
+| `IllegalArgumentException` | العتبة المعطاة للمتحقّق (verifier) سالبة. |
+| `UnsupportedOperationException` | يعدّل المستدعي نتيجة غير قابلة للتعديل: المفاتيح، أو قائمة، أو الخريطة من `toMap`، أو قائمة أو مجموعة أو خريطة نتيجة. |
