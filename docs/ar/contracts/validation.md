@@ -12,7 +12,7 @@
 | `Failures` | دالة الاستدعاء التي تبلّغ بها القاعدة عن فشل. |
 | `DataAwareRule` | قاعدة تحتاج أيضًا إلى map الإدخال كاملة. |
 | `ValidatorAwareRule` | قاعدة تحتاج أيضًا إلى المدقِّق الذي يشغّلها. |
-| `Factory` | يبني `Validator` من البيانات والقواعد والرسائل المخصصة وأسماء الحقول. |
+| `Factory` | يبني `Validator` من البيانات والقواعد. لا يغيّر نص القاعدة أبدًا. |
 | `Validator` | يشغّل القواعد مرة واحدة ويعطي النتيجة. هو أيضًا `MessageProvider`. |
 | `ValidationErrors` | كل أخطاء تشغيل واحد، مجمّعة حسب الحقل بترتيب الإدراج. |
 | `FieldErrors` | أخطاء حقل واحد. يجد الخطأ باسم القاعدة. |
@@ -21,11 +21,11 @@
 | `UncompromisedVerifier` | الخطاف الذي تستعمله قاعدة كلمات المرور المسرَّبة لتسأل مصدرًا خارجيًا. |
 | `ValidatesWhenResolved` | كائن إدخال يفحص نفسه عند إنشائه. |
 
-‏مجموعة اختبار لمدقّق كلمات المرور المسرَّبة عندك، `UncompromisedVerifierContract`، في ملف الاختبار المستقل. انظر [اختبر مدقّقك (Test your own verifier)](#test-your-own-verifier).
+‏مجموعة اختبار لمدقِّقك الخاص، `ValidatorContract`، في ملف الاختبار المستقل. انظر [اختبر مدقِّقك الخاص (Test your own validator)](#test-your-own-validator). مجموعة اختبار لمدقّق كلمات المرور المسرَّبة عندك، `UncompromisedVerifierContract`، في ملف الاختبار المستقل. انظر [اختبر مدقّقك (Test your own verifier)](#test-your-own-verifier).
 
 ## اكتب قاعدة { #write-a-rule }
 
-‏للقاعدة اسم ودالة واحدة. `ruleName()` هو الاسم المستعمل في مفاتيح الرسائل المخصصة وفي `FieldErrors.rule(name)`. يعيد النص نفسه في كل استدعاء ويطابق `[a-z][a-z0-9_]*`: حرف صغير أولًا ثم أحرف صغيرة أو أرقام أو شرطات سفلية. لا نقطة فيه ولا نقطتان رأسيتان، لأن مفتاح الرسالة `<field>.<ruleName>` يُقسَّم عند آخر نقطة. `implicit()` تعيد `false` ما لم تتجاوزها.
+‏للقاعدة اسم ودالة واحدة. `ruleName()` هو الاسم المستعمل في `FieldErrors.rule(name)` وفي تطبيق يبحث به عن ترجمة. يعيد النص نفسه في كل استدعاء ويطابق `[a-z][a-z0-9_]*`: حرف صغير أولًا ثم أحرف صغيرة أو أرقام أو شرطات سفلية. لا نقطة فيه ولا نقطتان رأسيتان. `implicit()` تعيد `false` ما لم تتجاوزها. الرسالة التي تبلّغ بها القاعدة جملة تامة، ويجوز أن تذكر الحقل.
 
 ‏تبلّغ القاعدة عن الفشل عبر `Failures` ثم تعود. لا ترمي استثناءً بسبب مدخل سيئ. القيمة من نوع خاطئ فشل كغيرها، لا استثناء. ولا تضع القاعدة القيمة في رسالتها أبدًا، لأن القيمة قد تكون كلمة مرور أو رمزًا.
 
@@ -49,7 +49,7 @@
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (!(value instanceof String) || ((String) value).length() > limit) {
-                fail.fail("The :attribute must be a text of at most " + limit + " characters.");
+                fail.fail("The " + attribute + " must be a text of at most " + limit + " characters.");
             }
         }
     }
@@ -64,7 +64,7 @@
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value !is String || value.length > limit) {
-                fail.fail("The :attribute must be a text of at most $limit characters.")
+                fail.fail("The $attribute must be a text of at most $limit characters.")
             }
         }
     }
@@ -77,7 +77,7 @@
 - `fail(message)` تبلّغ على الحقل الذي تعمل القاعدة من أجله.
 - `fail(attribute, message)` تبلّغ على حقل آخر، لقاعدة تفحص مجموعة حقول.
 
-‏تُستعمل الرسالة كما أُعطيت. النص الوحيد الذي يستبدله المدقِّق هو `:attribute`، فيصير اسم العرض من `attributes`. ولا تحمل الرسالة قيمة الإدخال أبدًا. ولا تكون فارغة أبدًا: الرسالة الفارغة تُرفض بـ `MESSAGE_EMPTY`، الرمز نفسه الذي تستعمله [حقيبة الرسائل](message-bag.md). يجوز للقاعدة أن تبلّغ عن أكثر من فشل في استدعاء واحد لـ `validate`.
+‏تُستعمل الرسالة كما أُعطيت. لا يغيّرها المدقِّق أبدًا. هي جملة تامة، ويجوز أن تذكر الحقل، ولا تحمل قيمة الإدخال أبدًا. ولا تكون فارغة أبدًا: الرسالة الفارغة تُرفض بـ `MESSAGE_EMPTY`، الرمز نفسه الذي تستعمله [حقيبة الرسائل](message-bag.md). يجوز للقاعدة أن تبلّغ عن أكثر من فشل في استدعاء واحد لـ `validate`.
 
 ## المفقود و null { #missing-and-null }
 
@@ -108,7 +108,7 @@
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (value == null) {
-                fail.fail("The :attribute is required.");
+                fail.fail("The " + attribute + " is required.");
             }
         }
     }
@@ -125,7 +125,7 @@
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value == null) {
-                fail.fail("The :attribute is required.")
+                fail.fail("The $attribute is required.")
             }
         }
     }
@@ -167,7 +167,7 @@
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (!Objects.equals(value, data.get(other))) {
-                fail.fail("The :attribute must match the " + other + " field.");
+                fail.fail("The " + attribute + " must match the " + other + " field.");
             }
         }
     }
@@ -189,7 +189,7 @@
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value != data[other]) {
-                fail.fail("The :attribute must match the $other field.")
+                fail.fail("The $attribute must match the $other field.")
             }
         }
     }
@@ -201,10 +201,11 @@
 
 ‏يجوز أن يحوي مفتاح القاعدة `*` كجزء مسار كامل. يمثّل كل عنصر موجود في القائمة أو كل قيمة في map عند ذلك الموضع. تأخذ القاعدة حينئذ المسار الفعلي، مثل `tags.1`. إذا لم يكن هناك عناصر لا يعمل شيء.
 
-‏الصيغة الثانية، `make(data, rules, messages, attributes)`، تضيف معاملين من نوع map.
+‏فهرس القائمة في مفتاح القاعدة هو `0|[1-9][0-9]*`. `tags.01` و`tags.+1` لا تسمّيان أي عنصر في قائمة. هذا ينطبق فقط حين يشير الجزء إلى قائمة. وحين يشير إلى map يُطابَق الجزء مع مفاتيحها بـ `equals`، فيُوجد مفتاح مثل `01`.
 
-- `messages` مفتاحها `<field>.<ruleName>`، مثل `name.max_length`. يُقسَّم المفتاح عند آخر نقطة، فقد يحوي جزء الحقل نقاطًا. تستبدل نص تلك القاعدة لذلك الحقل.
-- `attributes` تربط الحقل باسم عرض. يحل الاسم محل `:attribute` في نص الرسالة. لا يُملأ أي عنصر نائب آخر، ولا يضع المدقِّق قيمة الإدخال في رسالة أبدًا.
+### حجم الإدخال { #size-of-input }
+
+‏لا يضع العقد أي حد على الإدخال. حدّد حجم الجسم وعمق التداخل وطول القائمة في طبقة المحلِّل (parser) أو HTTP، قبل أن تستدعي `make`. في JSON، يضبط `StreamReadConstraints` في Jackson هذه الحدود. أبقِ عدد مفاتيح القواعد التي فيها عدة أجزاء `*` قليلًا، لأن كل `*` يضاعف المسارات التي يزورها التشغيل.
 
 === "Java"
     ```java
@@ -224,10 +225,7 @@
         Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
         rules.put("name", Arrays.<ValidationRule>asList(new Required(), new MaxLength(5)));
         rules.put("tags.*", Collections.<ValidationRule>singletonList(new MaxLength(3)));
-        Map<String, String> messages =
-                Collections.singletonMap("name.max_length", ":attribute is too long.");
-        Map<String, String> attributes = Collections.singletonMap("name", "Full name");
-        return factory.make(data, rules, messages, attributes);
+        return factory.make(data, rules);
     }
     ```
 === "Kotlin"
@@ -242,21 +240,19 @@
             "name" to listOf(Required(), MaxLength(5)),
             "tags.*" to listOf(MaxLength(3)),
         )
-        val messages = mapOf("name.max_length" to ":attribute is too long.")
-        val attributes = mapOf("name" to "Full name")
-        return factory.make(data, rules, messages, attributes)
+        return factory.make(data, rules)
     }
     ```
 
 ## شغّل مرة واحدة { #run-once }
 
-‏أول استدعاء لـ `fails()` أو `errors()` أو `failed()` أو `validated()` أو `validate()` أو `getMessageBag()` يشغّل كل قاعدة مرة واحدة. الاستدعاءات اللاحقة تعيد النتيجة نفسها ولا تشغّل شيئًا.
+‏أول استدعاء لـ `fails()` أو `errors()` أو `failed()` أو `validated()` أو `validate()` أو `getMessageBag()` يشغّل القواعد مرة واحدة. تعمل كل قواعد الحقل افتراضيًا، فالقاعدة التي تفشل لا تتخطى القواعد التي بعدها. القاعدة التي تتوقف مبكرًا هي قاعدة تلفّ غيرها. الاستدعاءات اللاحقة تعيد النتيجة نفسها ولا تشغّل شيئًا.
 
 ‏`sometimes(...)` تضيف قواعد لحقول حين يتحقق شرط على البيانات. `after(rule)` تضيف `ValidationRule` يعمل مرة واحدة بعد كل قواعد الحقول. كلتاهما يجب أن تسبق أول استدعاء للنتيجة. إذا استُدعيتا بعد التشغيل ترميان `ValidationException` برمز `VALIDATION_ALREADY_RUN`.
 
 ‏تُستدعى قاعدة `after` بالخاصية `""` وبـ map الإدخال للقراءة فقط قيمةً لها. تبلّغ بـ `fail(attribute, message)`، أما `fail(message)` فتسجّل تحت `""`. تحمل أخطاؤها `ruleName()` الخاص بها. ويجوز أن تطبّق أيضًا `DataAwareRule`.
 
-‏القاعدة التي ترمي استثناءً تنهي التشغيل. يرمي أول استدعاء للنتيجة ذلك الاستثناء، ويرميه كل استدعاء لاحق مرة أخرى دون تشغيل شيء. للمحاولة من جديد ابنِ مدقِّقًا جديدًا. واستدعاء نتيجة من داخل قاعدة والتشغيل جارٍ يرمي `ValidationException` برمز `VALIDATION_RUN_IN_PROGRESS`. وإذا رمى شرط `sometimes` استثناءً، يخرج الاستثناء من `sometimes(...)` ولا يُخزَّن شيء ويبقى المدقِّق صالحًا للاستعمال.
+‏القاعدة التي ترمي استثناءً أو `Error` تنهي التشغيل. يعيد أول استدعاء للنتيجة رمي ذلك الكائن نفسه، ويرمي كل استدعاء لاحق للنتيجة الكائن نفسه مرة أخرى دون تشغيل شيء. أما `VirtualMachineError` (`StackOverflowError` و`OutOfMemoryError` و`InternalError`) فهو الاستثناء: يمرّ عبر التشغيل دون أن يُخزَّن، ويجب ألا يُستعمل المدقِّق بعده. للمحاولة من جديد ابنِ مدقِّقًا جديدًا. ولمعالجة حالة واحدة دون إنهاء التشغيل، لفّ القاعدة: انظر [تعامل مع قاعدة ترمي](#handle-a-throwing-rule). واستدعاء نتيجة من داخل قاعدة والتشغيل جارٍ يرمي `ValidationException` برمز `VALIDATION_RUN_IN_PROGRESS`. وإذا رمى شرط `sometimes` استثناءً، يخرج الاستثناء من `sometimes(...)` ولا يُخزَّن شيء ويبقى المدقِّق صالحًا للاستعمال.
 
 === "Java"
     ```java
@@ -311,6 +307,107 @@
     }
     ```
 
+## تعامل مع قاعدة ترمي { #handle-a-throwing-rule }
+
+‏القاعدة التي ترمي تنهي التشغيل للمدقِّق كله. لإبقاء التشغيل جاريًا، لفّ القاعدة بقاعدة من عندك. يلتقط الغلاف الـ`Throwable` ويقرّر ماذا يفعل به:
+
+- يُعاد رمي `VirtualMachineError`. العملية ليست في حال تسمح لها بالمتابعة.
+- يُعاد رمي `ValidationException` برمز `VALIDATION_RUN_IN_PROGRESS`. فهو يبلّغ عن سوء استعمال للمدقِّق، لا عن عطل في القاعدة.
+- عند `InterruptedException` يعيد الغلاف رفع علم المقاطعة.
+- كل `Throwable` آخر يُسجَّل عبر مسجِّل (logger) التطبيق نفسه: صنفه ومكدّسه، ولا يُسجَّل أبدًا قيمة الإدخال. ثم يسجّل الغلاف فشلًا للحقل عبر `Failures.fail`، فيُبلَّغ عن الحقل بأنه غير صالح وتعمل بقية الحقول.
+
+‏الرمي لا يُعامَل أبدًا كنجاح.
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationException;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class Guarded implements ValidationRule {
+        private static final System.Logger LOG = System.getLogger("app.validation");
+        private static final String RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS";
+
+        private final ValidationRule inner;
+
+        Guarded(ValidationRule inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public String ruleName() {
+            return inner.ruleName();
+        }
+
+        @Override
+        public boolean implicit() {
+            return inner.implicit();
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            try {
+                inner.validate(attribute, value, fail);
+            } catch (VirtualMachineError fatal) {
+                throw fatal;
+            } catch (Throwable thrown) {
+                if (thrown instanceof ValidationException
+                        && RUN_IN_PROGRESS.equals(((ValidationException) thrown).errorCode().code())) {
+                    throw (ValidationException) thrown;
+                }
+                if (thrown instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                LOG.log(System.Logger.Level.ERROR,
+                        "Rule " + inner.ruleName() + " threw " + thrown.getClass().getName(), thrown);
+                fail.fail("The " + attribute + " could not be checked. Try again later.");
+            }
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationException
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Guarded(private val inner: ValidationRule) : ValidationRule {
+        private companion object {
+            val LOG: System.Logger = System.getLogger("app.validation")
+            const val RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS"
+        }
+
+        override fun ruleName(): String = inner.ruleName()
+
+        override fun implicit(): Boolean = inner.implicit()
+
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            try {
+                inner.validate(attribute, value, fail)
+            } catch (fatal: VirtualMachineError) {
+                throw fatal
+            } catch (thrown: Throwable) {
+                if (thrown is ValidationException && thrown.errorCode().code() == RUN_IN_PROGRESS) {
+                    throw thrown
+                }
+                if (thrown is InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+                LOG.log(
+                    System.Logger.Level.ERROR,
+                    "Rule ${inner.ruleName()} threw ${thrown.javaClass.name}",
+                    thrown,
+                )
+                fail.fail("The $attribute could not be checked. Try again later.")
+            }
+        }
+    }
+    ```
+
+‏يقرّر الغلاف، لقاعدة واحدة، ما معنى الرمي. أما المدقِّق نفسه فلا يعدّ الرمي نجاحًا أبدًا. وبلا غلاف يرمي أول استدعاء للنتيجة الـ`Throwable` الخاص بالقاعدة. الغلاف أعلاه يبلّغ عن فشل بعد أن يلتقط ويسجّل، فلا يضيع أي خطأ. سطر السجل يحوي اسم القاعدة والـ`Throwable`، ولا يحوي أبدًا قيمة الإدخال.
+
+‏لقاعدة قد تفشل لوقت قصير، كاستدعاء خدمة خارجية، يستطيع قسم catch أن يستدعي القاعدة الداخلية مرة أخرى عددًا ثابتًا من المرات قبل أن يسجّل الفشل. احفظ العدد في ثابت مسمّى. أعد المحاولة فقط لقاعدة تفشل قبل أن تستدعي `fail`: الرسالة المسجَّلة في محاولة تبقى مسجَّلة في التي بعدها.
+
 ## اقرأ الأخطاء { #read-the-errors }
 
 ‏`errors()` تعيد `ValidationErrors`، مجمّعة حسب الحقل بترتيب الإدراج.
@@ -319,9 +416,9 @@
 - `has(name)` و`fields()` و`all()` و`isEmpty()` و`count()` تقرأ النتيجة كاملة. `count()` عدد الأخطاء، لا عدد الحقول.
 - `toMap()` تعطي كل حقل مع قائمة أخطائه كنسخة غير قابلة للتعديل.
 
-‏`ValidationError` فيه `field()` و`input()` و`message()` و`rule()`. `input()` هي القيمة الخام التي فشلت، و`null` إذا كان الحقل مفقودًا. إخفاء القيمة الحساسة قبل عرضها أو تسجيلها مهمة التطبيق. لا تسجّل `errors()` ولا تسلسلها كما هي، لأن `input()` تعيد القيمة الخام دائمًا. ومسارات الحقول لا تُنظَّف أيضًا، فعامل المسار الآتي من بيانات المستخدم على أنه بيانات مستخدم وهرّبه (encode) قبل تسجيله.
+‏`ValidationError` فيه `field()` و`input()` و`message()` و`rule()`. `input()` هي القيمة الخام التي فشلت، و`null` إذا كان الحقل مفقودًا. إخفاء القيمة الحساسة قبل عرضها أو تسجيلها مهمة التطبيق. لا تسجّل `errors()` ولا تسلسلها كما هي، لأن `input()` تعيد القيمة الخام دائمًا. ومسارات الحقول لا تُنظَّف أيضًا. قد يحمل المسار نص مستخدم، مثل سطر جديد أو محارف تحكم أو وسوم markup. هرّبه (escape) قبل أن تسجّله، وشفّره (encode) بصيغة المخرج، مثل HTML أو JSON، قبل أن ترسله.
 
-‏`validated()` تعيد مفاتيح الإدخال الحاضرة التي لها قاعدة خاصة بها فقط، مع الـ maps الأم اللازمة لحملها. المفتاح الأم الذي له قاعدة ولا قاعدة تحته يعود بقيمته كاملة، لأن تلك القيمة هي ما فحصته القاعدة. وحين يكون للأم وللمفاتيح تحتها قواعد، يعود المفاتيح التي لها قواعد تحتها فقط. النتيجة نسخة متداخلة غير قابلة للتعديل بترتيب القواعد.
+‏`validated()` تعيد مفاتيح الإدخال الحاضرة التي لها قاعدة خاصة بها فقط، مع الـ maps الأم اللازمة لحملها. المفتاح الأم الذي له قاعدة ولا قاعدة تحته يعود بقيمته كاملة، لأن تلك القيمة هي ما فحصته القاعدة. وحين يكون للأم وللمفاتيح تحتها قواعد، يعود المفاتيح التي لها قواعد تحتها فقط. المفتاح الحاضر الذي قيمته null يبقى بالقيمة null. وتأتي المفاتيح بترتيب القواعد. النتيجة نسخة متداخلة غير قابلة للتعديل تحفظ شكل الإدخال: الـ map تبقى map، وعناصر القائمة المحفوظة تبقى List بترتيب الإدخال، مرقَّمة من 0.
 
 ‏`failed()` في المدقِّق تعيد `Map<String, List<ValidationRule>>`: لكل حقل فاشل، القواعد التي فشلت.
 
@@ -347,6 +444,109 @@
         return error.map { it.message() }.orElse("no max_length error, $total in all")
     }
     ```
+
+## ترجم رسالة خطأ { #translate-an-error-message }
+
+المدقِّق لا يعرض النص ولا يترجمه. رسالة الخطأ جملة إنجليزية واحدة جاهزة. قد تذكر اسم الحقل، ولا تحمل قيمة الإدخال أبدًا. والعقد لا يحمل `Locale`.
+
+التطبيق يترجم بنفسه بأدوات منصته. يقرأ `error.rule().ruleName()` و`error.field()`، ثم يبحث عن نص لاسم القاعدة ويضع الحقل فيه. وإذا لم يجد نصًا، يعرض `error.message()`.
+
+في تطبيق سطح المكتب، باستخدام `ResourceBundle` للغة المستخدم:
+
+=== "Java"
+    ```java
+    import java.text.MessageFormat;
+    import java.util.Locale;
+    import java.util.ResourceBundle;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+
+    // messages_ar.properties: validation.max_length=الحقل {0} طويل جدا.
+    static String translate(ValidationError error, Locale locale) {
+        ResourceBundle bundle = ResourceBundle.getBundle("messages", locale);
+        String key = "validation." + error.rule().ruleName();
+        return bundle.containsKey(key)
+                ? MessageFormat.format(bundle.getString(key), error.field())
+                : error.message();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.text.MessageFormat
+    import java.util.Locale
+    import java.util.ResourceBundle
+    import org.aristonis.diwan.contracts.validation.ValidationError
+
+    // messages_ar.properties: validation.max_length=الحقل {0} طويل جدا.
+    fun translate(error: ValidationError, locale: Locale): String {
+        val bundle = ResourceBundle.getBundle("messages", locale)
+        val key = "validation." + error.rule().ruleName()
+        return if (bundle.containsKey(key)) {
+            MessageFormat.format(bundle.getString(key), error.field())
+        } else {
+            error.message()
+        }
+    }
+    ```
+
+في تطبيق ويب يعمل بـ Spring، باستخدام `MessageSource` ولغة الطلب:
+
+=== "Java"
+    ```java
+    import java.util.Locale;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+    import org.springframework.context.MessageSource;
+
+    static String translate(MessageSource messageSource, ValidationError error, Locale locale) {
+        return messageSource.getMessage(
+                "validation." + error.rule().ruleName(),
+                new Object[] {error.field()},
+                error.message(),
+                locale);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.util.Locale
+    import org.aristonis.diwan.contracts.validation.ValidationError
+    import org.springframework.context.MessageSource
+
+    fun translate(messageSource: MessageSource, error: ValidationError, locale: Locale): String =
+        messageSource.getMessage(
+            "validation." + error.rule().ruleName(),
+            arrayOf(error.field()),
+            error.message(),
+            locale,
+        )
+    ```
+
+على Android، باستخدام موارد النصوص بلغة الجهاز:
+
+=== "Java"
+    ```java
+    import android.content.Context;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+
+    // res/values-ar/strings.xml: <string name="validation_max_length">الحقل %1$s طويل جدا.</string>
+    static String translate(Context context, ValidationError error) {
+        String name = "validation_" + error.rule().ruleName();
+        int id = context.getResources().getIdentifier(name, "string", context.getPackageName());
+        return id != 0 ? context.getString(id, error.field()) : error.message();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import android.content.Context
+    import org.aristonis.diwan.contracts.validation.ValidationError
+
+    // res/values-ar/strings.xml: <string name="validation_max_length">الحقل %1$s طويل جدا.</string>
+    fun translate(context: Context, error: ValidationError): String {
+        val name = "validation_" + error.rule().ruleName()
+        val id = context.resources.getIdentifier(name, "string", context.packageName)
+        return if (id != 0) context.getString(id, error.field()) else error.message()
+    }
+    ```
+
+اسم القاعدة هو المفتاح، فتحتفظ القاعدة بنص واحد لكل الحقول. استعمل اسم قاعدة يصلح اسم مورد في أندرويد، مثل `max_length`. والبديل هو جملة القاعدة نفسها، فالقاعدة التي لم تُترجم تبقى رسالتها مقروءة.
 
 ## ValidationException { #validationexception }
 
@@ -423,7 +623,7 @@
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (!(value instanceof CharSequence) || !verifier.verify((CharSequence) value, 0)) {
-                fail.fail("The :attribute has appeared in a data leak. Choose another.");
+                fail.fail("The " + attribute + " has appeared in a data leak. Choose another.");
             }
         }
     }
@@ -439,11 +639,166 @@
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value !is CharSequence || !verifier.verify(value, 0)) {
-                fail.fail("The :attribute has appeared in a data leak. Choose another.")
+                fail.fail("The $attribute has appeared in a data leak. Choose another.")
             }
         }
     }
     ```
+
+## اختبر مدقِّقك الخاص { #test-your-own-validator }
+
+‏إذا كتبت `Factory` خاصًا بك، تفحصه مجموعة اختبار العقد `ValidatorContract` مقابل كل قاعدة أعلاه. هي Java عادية. القاعدة المكسورة `AssertionError`، فيستطيع أي إطار اختبار تشغيلها، ولا تحتاج أي اعتماد إضافي. هي في ملف الاختبار `org.aristonis:diwan-contracts-testing`، بإصدار jar العقود نفسه. أضفها في نطاق الاختبار، كما في [حقيبة الرسائل (Message bag)](message-bag.md#test-your-own-bag).
+
+=== "Gradle (Kotlin)"
+
+    ```kotlin
+    testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
+    ```
+
+=== "Gradle (Groovy)"
+
+    ```groovy
+    testImplementation 'org.aristonis:diwan-contracts-testing:0.4.0'
+    ```
+
+=== "Maven"
+
+    ```xml
+    <dependency>
+      <groupId>org.aristonis</groupId>
+      <artifactId>diwan-contracts-testing</artifactId>
+      <version>0.4.0</version>
+      <scope>test</scope>
+    </dependency>
+    ```
+
+أعطِ المجموعة مزوِّدًا يرجع مصنعًا جديدًا في كل استدعاء، مثل `MyFactory::new` في Java أو `{ MyFactory() }` في Kotlin. تستدعي المجموعة المزوِّد مرة لكل فحص، فيأخذ كل فحص مصنعه الخاص ولا يرى فحصٌ حالةَ فحص آخر. المزوِّد الذي يرجع نسخة مشتركة يكسر هذه القاعدة. والمزوِّد الذي يرجع `null` يُفشل الفحص الذي طلب المصنع. تعطي المجموعة المصنع قواعدها الخاصة، فلا تحتاج قواعد تطبيقك.
+
+‏`verifyAll()` يشغّل كل الفحوص ويبلّغ عن كل القواعد المكسورة معًا. و`checks()` يرجع `ContractCheck` واحدًا لكل قاعدة، مع `name()` و`run()`، ليبلّغ إطار الاختبار عن كل قاعدة وحدها.
+
+JUnit، دالة اختبار واحدة، أو اختبار ديناميكي واحد لكل فحص:
+
+=== "Java"
+
+    ```java
+    import java.util.stream.Stream;
+    import org.aristonis.diwan.contracts.testing.ValidatorContract;
+    import org.junit.jupiter.api.DynamicTest;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.TestFactory;
+
+    class MyValidatorContractTest {
+
+        @Test
+        void followsTheValidatorContract() {
+            new ValidatorContract(MyFactory::new).verifyAll();
+        }
+
+        @TestFactory
+        Stream<DynamicTest> checks() {
+            return new ValidatorContract(MyFactory::new).checks().stream()
+                    .map(check -> DynamicTest.dynamicTest(check.name(), check::run));
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ValidatorContract
+    import org.junit.jupiter.api.DynamicTest
+    import org.junit.jupiter.api.Test
+    import org.junit.jupiter.api.TestFactory
+
+    class MyValidatorContractTest {
+
+        @Test
+        fun followsTheValidatorContract() {
+            ValidatorContract { MyFactory() }.verifyAll()
+        }
+
+        @TestFactory
+        fun checks(): List<DynamicTest> =
+            ValidatorContract { MyFactory() }.checks()
+                .map { check -> DynamicTest.dynamicTest(check.name()) { check.run() } }
+    }
+    ```
+
+TestNG، دالة اختبار واحدة:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.testing.ValidatorContract;
+    import org.testng.annotations.Test;
+
+    public class MyValidatorContractTest {
+
+        @Test
+        public void followsTheValidatorContract() {
+            new ValidatorContract(MyFactory::new).verifyAll();
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ValidatorContract
+    import org.testng.annotations.Test
+
+    class MyValidatorContractTest {
+
+        @Test
+        fun followsTheValidatorContract() {
+            ValidatorContract { MyFactory() }.verifyAll()
+        }
+    }
+    ```
+
+Kotest، اختبار واحد لكل فحص:
+
+=== "Java"
+
+    ```java
+    // Kotest is a Kotlin framework. In a Java project use JUnit or TestNG above.
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import io.kotest.core.spec.style.FunSpec
+    import org.aristonis.diwan.contracts.testing.ValidatorContract
+
+    class MyValidatorContractTest : FunSpec({
+        ValidatorContract { MyFactory() }.checks().forEach { check ->
+            test(check.name()) { check.run() }
+        }
+    })
+    ```
+
+تحتوي المجموعة على 56 فحصًا. لكل اسم الشكل `validator.<group>.<rule>`.
+
+| المجموعة | ما تفحصه |
+|---|---|
+| `validator.run.*` | التشغيل يستدعي كل قاعدة مرة واحدة، أيًّا كانت دالة النتيجة الأولى، والاستدعاءات اللاحقة تعطي النتيجة نفسها |
+| `validator.throwing.*` | القاعدة التي ترمي تجعل كل استدعاء لاحق يرمي الكائن نفسه، ولا تعمل القاعدة مرة أخرى |
+| `validator.progress.*` | دالة نتيجة تُستدعى من داخل قاعدة تُرفض بخطأ استعمال، ويبقى المدقِّق صالحًا للاستعمال |
+| `validator.sometimes.*` | القواعد الشرطية تعمل بترتيب الاستدعاء، وتنسخ مدخلها عند الاستدعاء، وتُرفض بعد التشغيل |
+| `validator.after.*` | قواعد after تعمل مرة واحدة، بعد قواعد الحقول، بسمة فارغة ومدخل للقراءة فقط |
+| `validator.report.*` | القاعدة الناجحة لا تترك خطأ، وكل فشل يذهب إلى حقله المسمّى |
+| `validator.errors.*` | تُوجد الأخطاء بالحقل واسم القاعدة، وتُعدّ لكل خطأ، والمدخل المفقود هو null |
+| `validator.input.*` | القواعد الضمنية تعمل مع المدخل المفقود، والقيم الحاضرة الزائفة تصل إلى كل قاعدة |
+| `validator.make.*` | `make` ينسخ البيانات والقواعد، فلا تصل تغييرات المستدعي اللاحقة إلى المدقِّق |
+| `validator.wildcard.*` | النجمة تتوسع إلى مسار لكل عنصر، وتُعالج العناصر الفارغة وغير الحاويات |
+| `validator.path.*` | فهارس القوائم أرقام عادية فقط |
+| `validator.messages.*` | تُحفظ الرسائل كما أُعطيت، وحقيبة الرسائل تعكس الأخطاء |
+| `validator.validated.*` | البيانات المتحقَّق منها تحتفظ بالمفاتيح المفحوصة فقط، بشكل المدخل |
+| `validator.order.*` | الحقول الفاشلة تحتفظ بالترتيب المسجَّل، وكل قاعدة فاشلة تحتفظ بهويتها |
+| `validator.readOnly.*` | النتائج المرجَعة لا تُغيَّر ولا تتبع تغييرات المصدر اللاحقة |
+| `validator.leak.*` | لا نص خطأ ولا تتبّع ولا مسار حقل يحمل قيمة مدخل |
+
+اسم الفحص لا يتغير ولا يختفي بعد صدوره. عندما تكبر القواعد تُضاف فحوص في الإصدار نفسه، فقد تُفشل نسخة جديدة من المجموعة تنفيذًا نجح مع القديمة.
 
 ## اختبر مدقّقك { #test-your-own-verifier }
 

@@ -14,7 +14,7 @@ They live in package `org.aristonis.diwan.contracts.validation`. They were added
 | `Failures` | The callback a rule uses to report a failure. |
 | `DataAwareRule` | A rule that also needs the whole input map. |
 | `ValidatorAwareRule` | A rule that also needs the validator that runs it. |
-| `Factory` | Builds a `Validator` from data, rules, custom messages and attribute names. |
+| `Factory` | Builds a `Validator` from data and rules. It never changes rule text. |
 | `Validator` | Runs the rules once and gives the result. It is also a `MessageProvider`. |
 | `ValidationErrors` | All errors of one run, grouped by field in insertion order. |
 | `FieldErrors` | The errors of one field. It finds an error by rule name. |
@@ -23,16 +23,18 @@ They live in package `org.aristonis.diwan.contracts.validation`. They were added
 | `UncompromisedVerifier` | The hook a leaked-password rule uses to ask an outside source. |
 | `ValidatesWhenResolved` | An input object that checks itself when it is created. |
 
-A kit for your own verifier, `UncompromisedVerifierContract`, is in the separate test artifact. See
+A kit for your own validator, `ValidatorContract`, is in the separate test artifact. See
+[Test your own validator](#test-your-own-validator). A kit for your own verifier,
+`UncompromisedVerifierContract`, is in the separate test artifact. See
 [Test your own verifier](#test-your-own-verifier).
 
 ## Write a rule
 
-A rule has a name and one method. `ruleName()` is the name used in custom message keys and in
-`FieldErrors.rule(name)`. It returns the same text on every call and matches `[a-z][a-z0-9_]*`: a
-lowercase letter first, then lowercase letters, digits or underscores. It has no dot and no colon,
-because a message key `<field>.<ruleName>` is split at its last dot. `implicit()` is `false`
-unless you override it.
+A rule has a name and one method. `ruleName()` is the name used in `FieldErrors.rule(name)` and by
+an application to find a translation. It returns the same text on every call and matches
+`[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, digits or underscores. It has
+no dot and no colon. `implicit()` is `false` unless you override it. The message a rule reports is
+a finished sentence that may name the field.
 
 A rule reports a failure through `Failures` and returns. It never throws for bad input. A value of
 the wrong type is a failure like any other, not an exception. A rule never puts the value in its
@@ -58,7 +60,7 @@ message, because the value may be a password or a token.
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (!(value instanceof String) || ((String) value).length() > limit) {
-                fail.fail("The :attribute must be a text of at most " + limit + " characters.");
+                fail.fail("The " + attribute + " must be a text of at most " + limit + " characters.");
             }
         }
     }
@@ -73,7 +75,7 @@ message, because the value may be a password or a token.
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value !is String || value.length > limit) {
-                fail.fail("The :attribute must be a text of at most $limit characters.")
+                fail.fail("The $attribute must be a text of at most $limit characters.")
             }
         }
     }
@@ -87,8 +89,8 @@ message, because the value may be a password or a token.
 - `fail(attribute, message)` reports against another attribute, for a rule that checks a group of
   fields.
 
-The message is used as given. The only text the validator replaces is `:attribute`, which becomes
-the display name from `attributes`. The message never holds the input value. It is never empty: an
+The message is used as given. The validator never changes it. It is a finished sentence that may
+name the field and never holds the input value. It is never empty: an
 empty message is rejected with
 `MESSAGE_EMPTY`, the same code the [message bag](message-bag.md) uses. A rule may report more than
 one failure in one call of `validate`.
@@ -122,7 +124,7 @@ Override `implicit()` for a rule that must fail on a missing field, such as a "r
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (value == null) {
-                fail.fail("The :attribute is required.");
+                fail.fail("The " + attribute + " is required.");
             }
         }
     }
@@ -139,7 +141,7 @@ Override `implicit()` for a rule that must fail on a missing field, such as a "r
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value == null) {
-                fail.fail("The :attribute is required.")
+                fail.fail("The $attribute is required.")
             }
         }
     }
@@ -187,7 +189,7 @@ for each validator: one instance shared between validators would hold the view o
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (!Objects.equals(value, data.get(other))) {
-                fail.fail("The :attribute must match the " + other + " field.");
+                fail.fail("The " + attribute + " must match the " + other + " field.");
             }
         }
     }
@@ -209,7 +211,7 @@ for each validator: one instance shared between validators would hold the view o
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value != data[other]) {
-                fail.fail("The :attribute must match the $other field.")
+                fail.fail("The $attribute must match the $other field.")
             }
         }
     }
@@ -224,12 +226,14 @@ A rule key may contain `*` as a whole path segment. It stands for each existing 
 value at that place. The rule then gets the concrete path, such as `tags.1`. When there are no
 items, nothing runs.
 
-The second form, `make(data, rules, messages, attributes)`, adds two maps.
+A list index in a rule key is `0|[1-9][0-9]*`. `tags.01` and `tags.+1` name no list item. This applies only when the segment addresses a list. When it addresses a map, the segment is matched against the map keys by `equals`, so a key such as `01` is found.
 
-- `messages` is keyed `<field>.<ruleName>`, for example `name.max_length`. The key is split at the
-  last dot, so the field part may hold dots. It replaces the text of that rule for that field.
-- `attributes` maps a field to a display name. The name replaces `:attribute` in the message text.
-  No other placeholder is filled, and the validator never puts the input value into a message.
+### Size of input
+
+The contract sets no limit on the input. Bound the body size, the nesting depth and the list length
+at the parser or HTTP layer, before you call `make`. For JSON, Jackson's `StreamReadConstraints`
+sets these limits. Keep the number of rule keys with several `*` segments small, because each `*`
+multiplies the paths the run visits.
 
 === "Java"
     ```java
@@ -249,10 +253,7 @@ The second form, `make(data, rules, messages, attributes)`, adds two maps.
         Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
         rules.put("name", Arrays.<ValidationRule>asList(new Required(), new MaxLength(5)));
         rules.put("tags.*", Collections.<ValidationRule>singletonList(new MaxLength(3)));
-        Map<String, String> messages =
-                Collections.singletonMap("name.max_length", ":attribute is too long.");
-        Map<String, String> attributes = Collections.singletonMap("name", "Full name");
-        return factory.make(data, rules, messages, attributes);
+        return factory.make(data, rules);
     }
     ```
 === "Kotlin"
@@ -267,28 +268,32 @@ The second form, `make(data, rules, messages, attributes)`, adds two maps.
             "name" to listOf(Required(), MaxLength(5)),
             "tags.*" to listOf(MaxLength(3)),
         )
-        val messages = mapOf("name.max_length" to ":attribute is too long.")
-        val attributes = mapOf("name" to "Full name")
-        return factory.make(data, rules, messages, attributes)
+        return factory.make(data, rules)
     }
     ```
 
 ## Run once
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or
-`getMessageBag()` runs every rule once. Later calls return the same result and run nothing.
+`getMessageBag()` runs the rules once. Every rule of a field runs by default, so a rule that fails
+does not skip the rules after it. A rule that stops early is a rule that wraps others. Later calls
+return the same result and run nothing.
 
 `sometimes(...)` adds rules for fields when a condition on the data is true. `after(rule)` adds a
 `ValidationRule` that runs once after all field rules. Both must come before the first result call.
-Called after the run, they throw `ValidationException` with code `VALIDATION_ALREADY_RUN`.
+Called once the run has started, during it or after it, they throw `ValidationException` with code
+`VALIDATION_ALREADY_RUN`.
 
 An `after` rule is called with the attribute `""` and the read-only input map as its value. It
 reports with `fail(attribute, message)`; `fail(message)` records under `""`. Its errors carry its own
 `ruleName()`. It may also implement `DataAwareRule`.
 
-A rule that throws ends the run. The first result call throws that exception, and every later
-result call throws the same exception again without running anything. To try again, build a new
-validator. A result call made from inside a rule, while the run is in progress, throws
+A rule that throws an exception or an `Error` ends the run. The first result call rethrows that same
+object, and every later result call throws the same object again without running anything. A
+`VirtualMachineError` (`StackOverflowError`, `OutOfMemoryError`, `InternalError`) is the exception:
+it passes through the run unstored, and the validator must not be used after one. To try again,
+build a new validator. To handle one case without ending the run, wrap the rule: see
+[Handle a throwing rule](#handle-a-throwing-rule). A result call made from inside a rule, while the run is in progress, throws
 `ValidationException` with code `VALIDATION_RUN_IN_PROGRESS`. If a `sometimes` condition throws,
 the exception leaves `sometimes(...)`, nothing is stored and the validator stays usable.
 
@@ -345,6 +350,117 @@ the exception leaves `sometimes(...)`, nothing is stored and the validator stays
     }
     ```
 
+## Handle a throwing rule
+
+A rule that throws ends the run for the whole validator. To keep the run going, wrap the rule in
+a rule of your own. The wrapper catches the `Throwable` and decides what to do with it:
+
+- A `VirtualMachineError` is rethrown. The process is in no state to carry on.
+- A `ValidationException` with code `VALIDATION_RUN_IN_PROGRESS` is rethrown. It reports a
+  misuse of the validator, not a fault in the rule.
+- On an `InterruptedException` the wrapper sets the interrupt flag again.
+- Every other throwable is logged through the application's own logger: its class and stack, and
+  never the input value. Then the wrapper records a failure for the field through
+  `Failures.fail`, so the field is reported as invalid and the other fields still run.
+
+A throw is never treated as a pass.
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationException;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class Guarded implements ValidationRule {
+        private static final System.Logger LOG = System.getLogger("app.validation");
+        private static final String RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS";
+
+        private final ValidationRule inner;
+
+        Guarded(ValidationRule inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public String ruleName() {
+            return inner.ruleName();
+        }
+
+        @Override
+        public boolean implicit() {
+            return inner.implicit();
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            try {
+                inner.validate(attribute, value, fail);
+            } catch (VirtualMachineError fatal) {
+                throw fatal;
+            } catch (Throwable thrown) {
+                if (thrown instanceof ValidationException
+                        && RUN_IN_PROGRESS.equals(((ValidationException) thrown).errorCode().code())) {
+                    throw (ValidationException) thrown;
+                }
+                if (thrown instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                LOG.log(System.Logger.Level.ERROR,
+                        "Rule " + inner.ruleName() + " threw " + thrown.getClass().getName(), thrown);
+                fail.fail("The " + attribute + " could not be checked. Try again later.");
+            }
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationException
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Guarded(private val inner: ValidationRule) : ValidationRule {
+        private companion object {
+            val LOG: System.Logger = System.getLogger("app.validation")
+            const val RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS"
+        }
+
+        override fun ruleName(): String = inner.ruleName()
+
+        override fun implicit(): Boolean = inner.implicit()
+
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            try {
+                inner.validate(attribute, value, fail)
+            } catch (fatal: VirtualMachineError) {
+                throw fatal
+            } catch (thrown: Throwable) {
+                if (thrown is ValidationException && thrown.errorCode().code() == RUN_IN_PROGRESS) {
+                    throw thrown
+                }
+                if (thrown is InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+                LOG.log(
+                    System.Logger.Level.ERROR,
+                    "Rule ${inner.ruleName()} threw ${thrown.javaClass.name}",
+                    thrown,
+                )
+                fail.fail("The $attribute could not be checked. Try again later.")
+            }
+        }
+    }
+    ```
+
+The wrapper decides, for one rule, what a throw means. The validator itself never treats a throw
+as a pass. Without a wrapper, the first result call throws the rule's `Throwable`. The wrapper
+above reports a failure after it catches and logs, so no error is lost. The log line holds the
+rule name and the throwable, never the input value.
+
+For a rule that may fail for a short time, such as a call to an outside service, the catch block
+can call the inner rule again a fixed number of times before it records the failure. Keep the
+count in a named constant. Retry only a rule that fails before it calls `fail`: a message recorded
+on one try stays recorded on the next.
+
 ## Read the errors
 
 `errors()` returns `ValidationErrors`, grouped by field in insertion order.
@@ -358,14 +474,16 @@ the exception leaves `sometimes(...)`, nothing is stored and the validator stays
 A `ValidationError` has `field()`, `input()`, `message()` and `rule()`. `input()` is the raw value
 that failed, and `null` when the field was missing. Masking a sensitive value before it is shown
 or logged is the job of the application. Do not log or serialize `errors()` as it is, because
-`input()` always returns the raw value. Field paths are not sanitized either, so treat a path that
-came from user data as user data and encode it before you log it.
+`input()` always returns the raw value. Field paths are not sanitized either. A path can hold user
+text, such as a newline, control characters or markup. Escape it before you log it, and encode it
+for the output format, for example HTML or JSON, before you send it out.
 
 `validated()` returns only the input keys that are present and have a rule of their own, plus the
-parent maps needed to hold them. A parent key with a rule and no rule under it comes back with its
-whole value, because that value is what the rule checked. When a parent and keys under it both have
-rules, only the ruled keys under it come back. The result is an unmodifiable nested copy in rule
-order.
+parent maps or lists needed to hold them. A parent key with a rule and no rule under it comes back
+with its whole value, because that value is what the rule checked. When a parent and keys under it
+both have rules, only the ruled keys under it come back. A present key whose value is null is kept with the value null. The keys come in rule order. The result is an unmodifiable nested copy
+that keeps the input shape: a map stays a map, and kept list items stay a List in input order,
+renumbered from 0.
 
 `failed()` on the validator returns `Map<String, List<ValidationRule>>`: for each failed field, the
 rules that failed.
@@ -392,6 +510,114 @@ rules that failed.
         return error.map { it.message() }.orElse("no max_length error, $total in all")
     }
     ```
+
+## Translate an error message
+
+The validator never renders or translates text. The message of an error is one finished English
+sentence. It may name the field and never holds the input value. The contract carries no `Locale`.
+
+An application translates on its own, with the tools of its platform. It reads `error.rule().ruleName()`
+and `error.field()`, looks up a text for the rule name and puts the field into it. When no text is
+found, it shows `error.message()`.
+
+On a desktop app, with a `ResourceBundle` for the user's locale:
+
+=== "Java"
+    ```java
+    import java.text.MessageFormat;
+    import java.util.Locale;
+    import java.util.ResourceBundle;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+
+    // messages_ar.properties: validation.max_length=الحقل {0} طويل جدا.
+    static String translate(ValidationError error, Locale locale) {
+        ResourceBundle bundle = ResourceBundle.getBundle("messages", locale);
+        String key = "validation." + error.rule().ruleName();
+        return bundle.containsKey(key)
+                ? MessageFormat.format(bundle.getString(key), error.field())
+                : error.message();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.text.MessageFormat
+    import java.util.Locale
+    import java.util.ResourceBundle
+    import org.aristonis.diwan.contracts.validation.ValidationError
+
+    // messages_ar.properties: validation.max_length=الحقل {0} طويل جدا.
+    fun translate(error: ValidationError, locale: Locale): String {
+        val bundle = ResourceBundle.getBundle("messages", locale)
+        val key = "validation." + error.rule().ruleName()
+        return if (bundle.containsKey(key)) {
+            MessageFormat.format(bundle.getString(key), error.field())
+        } else {
+            error.message()
+        }
+    }
+    ```
+
+In a Spring web app, with the `MessageSource` and the locale of the request:
+
+=== "Java"
+    ```java
+    import java.util.Locale;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+    import org.springframework.context.MessageSource;
+
+    static String translate(MessageSource messageSource, ValidationError error, Locale locale) {
+        return messageSource.getMessage(
+                "validation." + error.rule().ruleName(),
+                new Object[] {error.field()},
+                error.message(),
+                locale);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.util.Locale
+    import org.aristonis.diwan.contracts.validation.ValidationError
+    import org.springframework.context.MessageSource
+
+    fun translate(messageSource: MessageSource, error: ValidationError, locale: Locale): String =
+        messageSource.getMessage(
+            "validation." + error.rule().ruleName(),
+            arrayOf(error.field()),
+            error.message(),
+            locale,
+        )
+    ```
+
+On Android, with the string resources of the device language:
+
+=== "Java"
+    ```java
+    import android.content.Context;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+
+    // res/values-ar/strings.xml: <string name="validation_max_length">الحقل %1$s طويل جدا.</string>
+    static String translate(Context context, ValidationError error) {
+        String name = "validation_" + error.rule().ruleName();
+        int id = context.getResources().getIdentifier(name, "string", context.getPackageName());
+        return id != 0 ? context.getString(id, error.field()) : error.message();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import android.content.Context
+    import org.aristonis.diwan.contracts.validation.ValidationError
+
+    // res/values-ar/strings.xml: <string name="validation_max_length">الحقل %1$s طويل جدا.</string>
+    fun translate(context: Context, error: ValidationError): String {
+        val name = "validation_" + error.rule().ruleName()
+        val id = context.resources.getIdentifier(name, "string", context.packageName)
+        return if (id != 0) context.getString(id, error.field()) else error.message()
+    }
+    ```
+
+The rule name is the key, so a rule keeps one text for every field. Use a rule name that is a valid
+resource name on Android, such as `max_length`. The fallback is the rule's own sentence, so an
+untranslated rule still shows a readable message.
 
 ## ValidationException
 
@@ -480,7 +706,7 @@ is its own concern.
         @Override
         public void validate(String attribute, Object value, Failures fail) {
             if (!(value instanceof CharSequence) || !verifier.verify((CharSequence) value, 0)) {
-                fail.fail("The :attribute has appeared in a data leak. Choose another.");
+                fail.fail("The " + attribute + " has appeared in a data leak. Choose another.");
             }
         }
     }
@@ -496,11 +722,178 @@ is its own concern.
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             if (value !is CharSequence || !verifier.verify(value, 0)) {
-                fail.fail("The :attribute has appeared in a data leak. Choose another.")
+                fail.fail("The $attribute has appeared in a data leak. Choose another.")
             }
         }
     }
     ```
+
+## Test your own validator
+
+If you write your own `Factory`, the contract test kit `ValidatorContract` checks it against every
+rule above. It is plain Java. A broken rule is an `AssertionError`, so any test framework can run
+it, and it needs no extra dependency. It lives in the test artifact
+`org.aristonis:diwan-contracts-testing`, in the same version as the contracts jar. Add it in test
+scope, as shown on [Message bag](message-bag.md#test-your-own-bag).
+
+=== "Gradle (Kotlin)"
+
+    ```kotlin
+    testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
+    ```
+
+=== "Gradle (Groovy)"
+
+    ```groovy
+    testImplementation 'org.aristonis:diwan-contracts-testing:0.4.0'
+    ```
+
+=== "Maven"
+
+    ```xml
+    <dependency>
+      <groupId>org.aristonis</groupId>
+      <artifactId>diwan-contracts-testing</artifactId>
+      <version>0.4.0</version>
+      <scope>test</scope>
+    </dependency>
+    ```
+
+Give the kit a supplier that returns a new factory on every call, such as `MyFactory::new` in Java
+or `{ MyFactory() }` in Kotlin. The kit calls the supplier once for every check, so each check
+gets its own factory and no check sees another check's state. A supplier that returns a shared
+instance breaks that rule. A supplier that returns `null` fails the check that asked for the
+factory. The kit supplies its own rules to the factory, so your application rules are not needed.
+
+`verifyAll()` runs every check and reports all the broken rules together. `checks()` returns one
+`ContractCheck` per rule, with `name()` and `run()`, so a test framework can report each rule on
+its own.
+
+JUnit, one test method, or one dynamic test per check:
+
+=== "Java"
+
+    ```java
+    import java.util.stream.Stream;
+    import org.aristonis.diwan.contracts.testing.ValidatorContract;
+    import org.junit.jupiter.api.DynamicTest;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.TestFactory;
+
+    class MyValidatorContractTest {
+
+        @Test
+        void followsTheValidatorContract() {
+            new ValidatorContract(MyFactory::new).verifyAll();
+        }
+
+        @TestFactory
+        Stream<DynamicTest> checks() {
+            return new ValidatorContract(MyFactory::new).checks().stream()
+                    .map(check -> DynamicTest.dynamicTest(check.name(), check::run));
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ValidatorContract
+    import org.junit.jupiter.api.DynamicTest
+    import org.junit.jupiter.api.Test
+    import org.junit.jupiter.api.TestFactory
+
+    class MyValidatorContractTest {
+
+        @Test
+        fun followsTheValidatorContract() {
+            ValidatorContract { MyFactory() }.verifyAll()
+        }
+
+        @TestFactory
+        fun checks(): List<DynamicTest> =
+            ValidatorContract { MyFactory() }.checks()
+                .map { check -> DynamicTest.dynamicTest(check.name()) { check.run() } }
+    }
+    ```
+
+TestNG, one test method:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.testing.ValidatorContract;
+    import org.testng.annotations.Test;
+
+    public class MyValidatorContractTest {
+
+        @Test
+        public void followsTheValidatorContract() {
+            new ValidatorContract(MyFactory::new).verifyAll();
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ValidatorContract
+    import org.testng.annotations.Test
+
+    class MyValidatorContractTest {
+
+        @Test
+        fun followsTheValidatorContract() {
+            ValidatorContract { MyFactory() }.verifyAll()
+        }
+    }
+    ```
+
+Kotest, one test per check:
+
+=== "Java"
+
+    ```java
+    // Kotest is a Kotlin framework. In a Java project use JUnit or TestNG above.
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import io.kotest.core.spec.style.FunSpec
+    import org.aristonis.diwan.contracts.testing.ValidatorContract
+
+    class MyValidatorContractTest : FunSpec({
+        ValidatorContract { MyFactory() }.checks().forEach { check ->
+            test(check.name()) { check.run() }
+        }
+    })
+    ```
+
+The kit has 56 checks. Each name has the shape `validator.<group>.<rule>`.
+
+| Group | What it checks |
+|---|---|
+| `validator.run.*` | a run calls each rule once, whichever result method comes first, and later calls give the same result |
+| `validator.throwing.*` | a rule that throws makes every later call throw the same object, and the rule does not run again |
+| `validator.progress.*` | a result method called from inside a rule is refused with a usage error, and the validator stays usable |
+| `validator.sometimes.*` | conditional rules run in call order, copy their input at the call, and are refused after the run |
+| `validator.after.*` | after rules run once, after the field rules, with an empty attribute and a read-only input |
+| `validator.report.*` | a passing rule leaves no error, and each failure goes to its named field |
+| `validator.errors.*` | errors are found by field and rule name, counted per error, and missing input is null |
+| `validator.input.*` | implicit rules run for missing input, and present falsy values reach every rule |
+| `validator.make.*` | `make` copies the data and the rules, so later changes by the caller do not reach the validator |
+| `validator.wildcard.*` | a star expands to one path per item, and empty or non-container items are handled |
+| `validator.path.*` | list indexes are plain digits only |
+| `validator.messages.*` | messages are kept as given, and the message bag mirrors the errors |
+| `validator.validated.*` | validated data keeps only the checked keys, in the shape of the input |
+| `validator.order.*` | failed fields keep the recorded order, and each failed rule keeps its identity |
+| `validator.readOnly.*` | returned results cannot be changed and do not follow later changes to the source |
+| `validator.leak.*` | no error text, trace or field path holds an input value |
+
+A check name never changes and never disappears once shipped. When the rules grow, checks are added
+in the same release, so a new version of the kit can fail an implementation that passed the old
+one.
 
 ## Test your own verifier
 

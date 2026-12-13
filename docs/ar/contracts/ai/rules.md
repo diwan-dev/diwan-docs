@@ -22,6 +22,7 @@
 | شغّل `MessageBagContract.verifyAll()` على كل `MessageBag` تكتبه. أسماء فحوصها `bag.*`. | عدة الاختبار تفحص السلوك الذي يجب أن تشترك فيه كل حقيبة. | [حقيبة الرسائل (Message bag)](../message-bag.md) |
 | ابنِ كل تطبيق لـ `ValidationErrors` غير قابل للتعديل. | يتشارك المستدعون النتيجة ويجب ألا يروها تتغير. | [التحقق (Validation)](../validation.md) |
 | شغّل `UncompromisedVerifierContract.verifyAll()` على كل `UncompromisedVerifier` تكتبه. أسماء فحوصها `verifier.*`. | عدة الاختبار تفحص السلوك الذي يجب أن تشترك فيه كل أداة تحقق، دون شبكة. | [التحقق (Validation)](../validation.md) |
+| شغّل `ValidatorContract.verifyAll()` على كل `Factory` تكتبه. أسماء فحوصها `validator.*`. | عدة الاختبار تفحص السلوك الذي يجب أن تشترك فيه كل `Factory`. | [التحقق (Validation)](../validation.md) |
 | أعطِ `ruleName()` النص نفسه في كل مرة، مطابقًا لـ `[a-z][a-z0-9_]*`. | يُقسَّم مفتاح الرسالة `<field>.<ruleName>` عند آخر نقطة، فنقطة أو نقطتان رأسيتان في الاسم تكسران البحث. | [التحقق (Validation)](../validation.md) |
 | أبقِ الـ map التي تصل `DataAwareRule` كما هي، وابنِ قاعدة واحدة لكل مدقّق (validator). | يشارك المدقّق كل قاعدة واعية بالبيانات عرضًا واحدًا للقراءة فقط، فالنسخ هدر، والقاعدة المشتركة تحمل العرض الخطأ. | [التحقق (Validation)](../validation.md) |
 | رمِّز مسارات الحقول ومفاتيح الحقيبة قبل أن تسجّلها. | لا تُنقّى، وقد تحوي نصًّا من المستخدم. | [التحقق (Validation)](../validation.md) |
