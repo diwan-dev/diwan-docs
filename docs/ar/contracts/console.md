@@ -1,0 +1,433 @@
+# Console
+
+‏`ConsoleKernel` هو عقد المدخل الذي يشغّل أوامر مسمّاة لتطبيق واحد. تستدعيه مكتبة Diwan أو كودك لتشغيل أمر باسمه، إما من الكود بـ `call` وإما من سطر الأوامر بـ `handle`. تطبّق النواة (kernel) مرة واحدة لتطبيقك، فيرى كل مستدعٍ القواعد نفسها للأسماء والوسائط والإخراج ورمز الخروج والأخطاء.
+
+‏النوع في الحزمة `org.aristonis.diwan.contracts.console`. تصف هذه الصفحة العقد فقط. لا يحمل jar العقود نواة ولا نوع أمر ولا اعتمادًا خاصًا به لهذا الغرض.
+
+‏العقد لا يسمّي منصة. النوع نفسه يخدم مدخل طرفية أو عامل طابور أو خادمًا أو تطبيق Android. رمز الخروج (exit status) يخص نقطة الدخول، لا النواة أبدًا.
+
+## الأعضاء { #the-members }
+
+| العضو | ما يفعله |
+|---|---|
+| `void bootstrap()` | يجهّز التطبيق ويسجّل الأوامر. يعمل مرة واحدة لكل نواة. |
+| `int handle(List<String> arguments, PrintWriter output)` | يشغّل الأمر الذي يسمّيه الرمز الأول ويعيد رمز خروجه. يبدأ وحدة عمل واحدة. |
+| `int call(String command, List<String> arguments, PrintWriter output)` | يشغّل الأمر المسمّى من الكود ويعيد رمز خروجه. |
+| `List<String> commandNames()` | يسرد كل اسم تقبله `call`، مع الأسماء البديلة (aliases)، بترتيب `String.compareTo`. |
+| `void terminate(List<String> arguments, int status)` | ينهي وحدة العمل التي بدأها تشغيل `handle`. |
+| `int DEFAULT_MAX_CALL_DEPTH` | الحد الافتراضي للاستدعاءات المتداخلة: 16. |
+| `int maxCallDepth()` | حد التداخل الذي تستعمله هذه النواة فعلًا. دالة افتراضية (default) تعيد `DEFAULT_MAX_CALL_DEPTH`، وقبل التهيئة أيضًا، ما لم يقرأ المطبّق مفتاحه عند بنائها. |
+
+‏اقرأ `maxCallDepth()`، لا الثابت، لمعرفة الحد المعمول به. الثابت قيمة وقت التصريف تُنسخ إلى ملفات class عند مستدعيها، فتغييره تغيير كاسر.
+
+## القواعد { #the-rules }
+
+‏كل مطبّق يتبع هذه القواعد.
+
+‏**البحث.** يجب أن يساوي الاسم اسمًا مسجّلًا أو اسمًا بديلًا تمامًا. المطابقة حساسة لحالة الأحرف، ولا يُقصّ الاسم، ولا يُختصر، ولا يُصرَّف نمطًا أبدًا. البادئة أو حالة أحرف أخرى أمر غير معروف.
+
+‏**الرموز.** الوسائط هي رموز (tokens) قائمة `List<String>`. الرمز الأول في `handle` هو اسم الأمر. اسم `call` معامل مستقل، وقائمتها تحمل الرموز التي بعد الاسم فقط. لا وسائط تعني `List.of()`. القائمة الفارغة في `handle` تشغّل الأمر الافتراضي الموثّق في مطبّقك، وقواعد الرمز تبقى سارية.
+
+‏**النسخ.** تُنسخ القائمة مرة واحدة عند الدخول. لا ترى النواة تغييرات المستدعي اللاحقة، ولا تحتفظ بمرجع إلى القائمة.
+
+‏**القيم الفارغة.** أمر أو قائمة أو عنصر أو كاتب `null` يرمي `NullPointerException` قبل التهيئة (bootstrap) وقبل أن تبدأ أي وحدة.
+
+‏**الكاتب.** يذهب الإخراج إلى كاتب المستدعي فقط. لا تحتفظ النواة بحالة آخر إخراج، وليس لها دالة `output()`. تفرّغ الكاتب (flush) قبل أن تعود، عند النجاح وعند الفشل وعند انتشار `Error` أيضًا. فشل الكتابة لا يغيّر الرمز: `PrintWriter.checkError` لا تُقرأ لهذا. لا تغلقه أبدًا ولا تخزّنه. الوحدة لا تغيّر أي `Locale` افتراضي ولا `user.timezone` ولا خاصية نظام، ولا الإخراج القياسي ولا إخراج الأخطاء القياسي.
+
+‏**الرمز.** رمز الخروج من 0 إلى 255، و0 يعني النجاح فقط. الإخفاق الذي تبلّغ عنه النواة هو 1. العملية الأم على POSIX ترى 8 بتات فقط، وفي Windows رمز بـ 32 بتًا يجب تجنّب 259 فيه، فرمز أمر خارج 0 إلى 255 يُبلَّغ عنه 1. لا يُقصّ إلى الحد ولا يُقنَّع، فـ 256 ليس 0. هذا يسري في `handle` وفي `call`. تستلم `terminate` الرمز الذي تعيده `handle`.
+
+‏**سياسة Throwable.**
+
+| الدالة | `DiwanException` | `Exception` أخرى | `Error` |
+|---|---|---|---|
+| `handle` | الرمز 1، لا يُرمى | الرمز 1، لا يُرمى | ينتشر |
+| `call` | يمرّ دون تغيير | يُغلَّف في `DiwanException` برمز `DiwanCoreErrorCode.UNKNOWN` | ينتشر |
+
+‏يحمل الغلاف مفتاح السياق `causeType` باسم صنف السبب فقط، ويحتفظ بالسبب، ولا قيمة في رسالته. هذا يسري على إخفاق الأمر وعلى إخفاق التهيئة. إذا كانت `Exception` هي `InterruptedException`، تعيد النواة رفع علم المقاطعة للخيط الحالي قبل أن تبلّغ: الرمز 1 في `handle`، و`DiwanException` المغلِّفة في `call`.
+
+‏**أمر غير معروف.** `call` ترمي `DiwanException` من النوع `ErrorKind.USAGE` بلا سبب أجنبي. `handle` تعيد الرمز 1 ولا ترمي. العقد لا يسمّي رمزًا لهذه الحالة: الحزمة التي تطبّق النواة تملك الرمز وصياغة الرسالة. المستدعي الذي يحتاج الحالة بالضبط يطابق `ErrorCode.code()`.
+
+‏**الإخفاق لا يكون صامتًا.** كل `Exception` تحوّلها `handle` إلى الرمز 1 يُبلَّغ عنها إلى كاتب المستدعي سطرًا واحدًا خاليًا من الوسائط التي بعد كلمة الأمر. السطر هو رسالة `DiwanException`، أو اسم الصنف فقط لأي `Exception` أخرى. الرمز ليس الأثر الوحيد أبدًا.
+
+‏**الخصوصية.** لا يحمل أي نص خطأ ولا أي نص تكتبه النواة وسيطًا بعد كلمة الأمر. كيف يُرمَّز الأمر غير المعروف وكيف تُصاغ رسالته يخص الحزمة المطبِّقة. لا رسالة تحمل قيمًا. رسالة الاستثناء الأجنبي لا تُنسخ أبدًا، يُنسخ اسم صنفه فقط في `causeType`. السبب المحفوظ على المستدعي أن يسجّله، والنواة لا تكتبه أبدًا.
+
+‏**التهيئة (Bootstrap).** الخطوة كلها تعمل مرة واحدة لكل نواة. الاستدعاء الثاني بعد النجاح لا يفعل شيئًا. المستدعي الثاني الذي يصل والأول لم يُنهِ عمله ينتظر ولا يعود إلا بعد أن ينتهي الأول، فلا يرى أي مستدعٍ نواة نصف جاهزة. التهيئة الفاشلة نهائية لكائن النواة هذا: كل استدعاء لاحق يرمي من جديد (و`handle` تعيد 1 من جديد)، ولا تُجرى محاولة جديدة. لإعادة المحاولة أنشئ نواة جديدة. `handle` و`call` و`commandNames` تشغّل التهيئة بنفسها، فالاستدعاء الصريح اختياري. أما `terminate` فلا. إذا فشلت التهيئة يُفرَج عن كل مستدعٍ منتظر بالإخفاق نفسه. استدعاء `bootstrap` أو `handle` أو `call` أو `commandNames` من الخيط الذي يشغّل التهيئة يرمي فورًا `DiwanException` من النوع `USAGE` (و`handle` تعيد 1) ولا ينتظر نفسه أبدًا.
+
+‏**التداخل وحد العمق.** `handle` و`call` وحدة واحدة لكل منهما. الاستدعاء من داخل أمر يعمل على الخيط نفسه متداخل. يبقى في الوحدة الخارجية، بلا تهيئة ثانية ولا `terminate` ثانية. `handle` من داخل أمر تُعدّ استدعاءً متداخلًا. `handle` أو `call` في أعلى المستوى هو المستوى 1، فحد n يسمح بتشغيل n مستويات ويرمي المستوى n+1. يُعدّ العمق لكل خيط ويُستعاد بعد كل استدعاء، حتى الفاشل. الوحدة وعمقها تخصّ الخيط الذي بدأها. العمل المسلَّم إلى خيط آخر ليس متداخلًا: الاستدعاء هناك استدعاء جديد في أعلى المستوى. الاستدعاء الذي يتجاوز الحد يرمي `DiwanException` من النوع `USAGE` تسمّي رسالته الحد الفعلي، لا الثابت.
+
+‏يجوز للمطبّق أن يقرأ حده من مفتاح في إعداداته عبر `ConfigSource`. الحزمة المطبِّقة توثّق هذا المفتاح، وهل تقرؤه عند الإنشاء أم عند التهيئة. هذا العقد لا يوثّق مفتاحًا. القيمة 1 على الأقل. قيمة أقل من 1 أو ليست عددًا تُفشل التهيئة بـ `DiwanException` من النوع `CONFIG`، بلا رجوع إلى الافتراضي ولا نص وسائط في الرسالة.
+
+‏**الإنهاء (Terminate).** `terminate` تنهي وحدة واحدة. ليست إغلاقًا للتطبيق، والقتل القسري لا يشغّلها أبدًا. يستدعيها كود المدخل في كتلة `finally` بعد `handle`، بالرمز الذي أعادته `handle`، أو 1 إذا خرج `Error` من `handle`. بعد ذلك يخرج كود المدخل بالرمز، أو، إذا خرج `Error` من `handle`، يترك الـ `Error` يكمل انتشاره بعد `terminate`. `handle` لا تستدعيها، ولا تتبع `call` أي `terminate`. تعمل على الخيط الذي استدعى `handle`. لا تعتمد وحدة عليها لحفظ حالة دائمة. لا تفعل شيئًا إذا لم تعمل وحدة، فـ `terminate(null, status)` بعد `handle` رفضت مدخلها لا تخفي `NullPointerException` أبدًا. لا تشغّل التهيئة. أي `Exception` داخلها تبقى داخلها: خطوات الإنهاء الباقية تعمل، والمطبّق يبلّغ عنها ولا يتجاهلها بصمت. أما `Error` فتنتشر.
+
+‏**أمان الخيوط.** المطبّقات آمنة للخيوط. يجوز لعدة خيوط استدعاء `handle` و`call` و`commandNames` على نواة واحدة معًا. مخرجات الاستدعاءات المتزامنة لا تختلط أبدًا.
+
+‏**لا حالة عامة.** لا بيانات لكل استدعاء، مثل آخر إخراج أو وقت البدء أو كائن يُبنى متأخرًا، تعيش في حقل. تعيش النواة بعمر التطبيق، وتخدم نواة واحدة وحدات واحدة بعد أخرى أو معًا.
+
+## شغّل أمرًا من الكود { #run-a-command-from-code }
+
+‏`call` للكود الذي يشغّل أمرًا باسمه. الرموز لا تشمل الاسم. المثال يلتقط `DiwanException` الخاصة بأمر غير معروف ويقرأ نوعها:
+
+=== "Java"
+
+    ```java
+    import java.io.PrintWriter;
+    import java.io.StringWriter;
+    import java.util.List;
+    import org.aristonis.diwan.contracts.console.ConsoleKernel;
+    import org.aristonis.diwan.contracts.error.DiwanException;
+    import org.aristonis.diwan.contracts.error.ErrorKind;
+
+    final class Reports {
+
+        static String run(ConsoleKernel kernel) {
+            StringWriter text = new StringWriter();
+            PrintWriter output = new PrintWriter(text);
+            try {
+                int status = kernel.call("report", List.of("2026"), output);
+                return status + ": " + text;
+            } catch (DiwanException e) {
+                if (e.errorCode().kind() == ErrorKind.USAGE) {
+                    return "unknown command or nesting too deep";
+                }
+                throw e;
+            }
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import java.io.PrintWriter
+    import java.io.StringWriter
+    import org.aristonis.diwan.contracts.console.ConsoleKernel
+    import org.aristonis.diwan.contracts.error.DiwanException
+    import org.aristonis.diwan.contracts.error.ErrorKind
+
+    class Reports {
+
+        fun run(kernel: ConsoleKernel): String {
+            val text = StringWriter()
+            val output = PrintWriter(text)
+            try {
+                val status = kernel.call("report", listOf("2026"), output)
+                return "$status: $text"
+            } catch (e: DiwanException) {
+                if (e.errorCode().kind() == ErrorKind.USAGE) {
+                    return "unknown command or nesting too deep"
+                }
+                throw e
+            }
+        }
+    }
+    ```
+
+## شغّل من سطر الأوامر { #run-from-the-command-line }
+
+‏تستدعي نقطة الدخول `handle` بكل الرموز، وتستدعي `terminate` في كتلة `finally`، وتخرج بالرمز. تبدأ بالرمز 1، فـ `Error` الخارج من `handle` يعطي `terminate` الرمز 1 أيضًا، ثم يكمل الـ `Error` انتشاره بعد `terminate`. لا تغلق نقطة الدخول الكاتب أبدًا، لأن النواة فرّغته أصلًا:
+
+=== "Java"
+
+    ```java
+    import java.io.PrintWriter;
+    import java.util.List;
+    import org.aristonis.diwan.contracts.console.ConsoleKernel;
+
+    final class Main {
+
+        static void run(ConsoleKernel kernel, String[] args) {
+            PrintWriter output = new PrintWriter(System.out);
+            List<String> arguments = List.of(args);
+            int status = 1;
+            try {
+                status = kernel.handle(arguments, output);
+            } finally {
+                kernel.terminate(arguments, status);
+            }
+            System.exit(status);
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import java.io.PrintWriter
+    import kotlin.system.exitProcess
+    import org.aristonis.diwan.contracts.console.ConsoleKernel
+
+    object Main {
+
+        fun run(kernel: ConsoleKernel, args: Array<String>) {
+            val output = PrintWriter(System.out)
+            val arguments = args.toList()
+            var status = 1
+            try {
+                status = kernel.handle(arguments, output)
+            } finally {
+                kernel.terminate(arguments, status)
+            }
+            exitProcess(status)
+        }
+    }
+    ```
+
+## طبّقه { #implement-it }
+
+‏المثال التالي نواة صغيرة تتبع القواعد أعلاه. أوامرها lambdas في map، وأمرها الافتراضي `list`، وليس فيها عمل تهيئة ولا خطوات إنهاء. تملك رمزين من النوع `USAGE`، واحدًا لأمر غير معروف وواحدًا لتداخل أعمق من اللازم. المطبّق الحقيقي يضيف أوامره وإعداداته وخطوات إنهائه:
+
+=== "Java"
+
+    ```java
+    import java.io.PrintWriter;
+    import java.util.List;
+    import java.util.Map;
+    import java.util.Objects;
+    import java.util.Set;
+    import org.aristonis.diwan.contracts.console.ConsoleKernel;
+    import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode;
+    import org.aristonis.diwan.contracts.error.DiwanException;
+    import org.aristonis.diwan.contracts.error.ErrorCode;
+    import org.aristonis.diwan.contracts.error.ErrorKind;
+
+    enum AppErrorCode implements ErrorCode {
+        UNKNOWN_COMMAND,
+        TOO_DEEP;
+
+        @Override
+        public String namespace() {
+            return "app";
+        }
+
+        @Override
+        public String caseName() {
+            return name();
+        }
+
+        @Override
+        public ErrorKind kind() {
+            return ErrorKind.USAGE;
+        }
+
+        @Override
+        public Set<String> contextKeys() {
+            return Set.of();
+        }
+    }
+
+    final class AppException extends DiwanException {
+
+        AppException(ErrorCode code, String message, Map<String, Object> context) {
+            super(code, message, context);
+        }
+
+        AppException(ErrorCode code, String message, Map<String, Object> context, Throwable cause) {
+            super(code, message, context, cause);
+        }
+    }
+
+    final class AppKernel implements ConsoleKernel {
+
+        interface Command {
+            int run(List<String> arguments, PrintWriter output) throws Exception;
+        }
+
+        private static final int MAX_STATUS = 255;
+        private static final String DEFAULT_COMMAND = "list";
+
+        private final Map<String, Command> commands;
+        private final ThreadLocal<Integer> depth = ThreadLocal.withInitial(() -> 0);
+
+        AppKernel(Map<String, Command> commands) {
+            this.commands = Map.copyOf(commands);
+        }
+
+        @Override
+        public void bootstrap() {
+        }
+
+        @Override
+        public int handle(List<String> arguments, PrintWriter output) {
+            List<String> tokens = List.copyOf(arguments);
+            Objects.requireNonNull(output, "output");
+            String name = tokens.isEmpty() ? DEFAULT_COMMAND : tokens.get(0);
+            List<String> rest = tokens.isEmpty() ? tokens : tokens.subList(1, tokens.size());
+            try {
+                return call(name, rest, output);
+            } catch (DiwanException e) {
+                output.println(e.getMessage());
+                return 1;
+            } finally {
+                output.flush();
+            }
+        }
+
+        @Override
+        public int call(String command, List<String> arguments, PrintWriter output) {
+            Objects.requireNonNull(command, "command");
+            List<String> tokens = List.copyOf(arguments);
+            Objects.requireNonNull(output, "output");
+            int level = depth.get();
+            if (level >= maxCallDepth()) {
+                throw new AppException(
+                        AppErrorCode.TOO_DEEP, "more than " + maxCallDepth() + " nested calls", Map.of());
+            }
+            Command found = commands.get(command);
+            if (found == null) {
+                throw new AppException(AppErrorCode.UNKNOWN_COMMAND, "unknown command", Map.of());
+            }
+            depth.set(level + 1);
+            try {
+                int status = found.run(tokens, output);
+                return status < 0 || status > MAX_STATUS ? 1 : status;
+            } catch (DiwanException e) {
+                throw e;
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new AppException(
+                        DiwanCoreErrorCode.UNKNOWN,
+                        "unexpected failure",
+                        Map.of("causeType", e.getClass().getName()),
+                        e);
+            } finally {
+                depth.set(level);
+                output.flush();
+            }
+        }
+
+        @Override
+        public List<String> commandNames() {
+            return commands.keySet().stream().sorted().toList();
+        }
+
+        @Override
+        public void terminate(List<String> arguments, int status) {
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import java.io.PrintWriter
+    import org.aristonis.diwan.contracts.console.ConsoleKernel
+    import org.aristonis.diwan.contracts.error.DiwanCoreErrorCode
+    import org.aristonis.diwan.contracts.error.DiwanException
+    import org.aristonis.diwan.contracts.error.ErrorCode
+    import org.aristonis.diwan.contracts.error.ErrorKind
+
+    enum class AppErrorCode : ErrorCode {
+        UNKNOWN_COMMAND,
+        TOO_DEEP;
+
+        override fun namespace(): String = "app"
+
+        override fun caseName(): String = name
+
+        override fun kind(): ErrorKind = ErrorKind.USAGE
+
+        override fun contextKeys(): Set<String> = emptySet()
+    }
+
+    class AppException : DiwanException {
+
+        constructor(code: ErrorCode, message: String, context: Map<String, Any>) :
+            super(code, message, context)
+
+        constructor(code: ErrorCode, message: String, context: Map<String, Any>, cause: Throwable) :
+            super(code, message, context, cause)
+    }
+
+    fun interface Command {
+        fun run(arguments: List<String>, output: PrintWriter): Int
+    }
+
+    class AppKernel(commands: Map<String, Command>) : ConsoleKernel {
+
+        private val commands: Map<String, Command> = commands.toMap()
+        private val depth: ThreadLocal<Int> = ThreadLocal.withInitial { 0 }
+
+        override fun bootstrap() {
+        }
+
+        override fun handle(arguments: List<String>, output: PrintWriter): Int {
+            val tokens = arguments.toList()
+            val name = if (tokens.isEmpty()) DEFAULT_COMMAND else tokens[0]
+            val rest = if (tokens.isEmpty()) tokens else tokens.subList(1, tokens.size)
+            try {
+                return call(name, rest, output)
+            } catch (e: DiwanException) {
+                output.println(e.message)
+                return 1
+            } finally {
+                output.flush()
+            }
+        }
+
+        override fun call(command: String, arguments: List<String>, output: PrintWriter): Int {
+            val tokens = arguments.toList()
+            val level: Int = depth.get()
+            if (level >= maxCallDepth()) {
+                throw AppException(
+                    AppErrorCode.TOO_DEEP,
+                    "more than ${maxCallDepth()} nested calls",
+                    emptyMap<String, Any>(),
+                )
+            }
+            val found = commands[command]
+                ?: throw AppException(
+                    AppErrorCode.UNKNOWN_COMMAND,
+                    "unknown command",
+                    emptyMap<String, Any>(),
+                )
+            depth.set(level + 1)
+            try {
+                val status = found.run(tokens, output)
+                return if (status < 0 || status > MAX_STATUS) 1 else status
+            } catch (e: DiwanException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is InterruptedException) Thread.currentThread().interrupt()
+                throw AppException(
+                    DiwanCoreErrorCode.UNKNOWN,
+                    "unexpected failure",
+                    mapOf<String, Any>("causeType" to e.javaClass.name),
+                    e,
+                )
+            } finally {
+                depth.set(level)
+                output.flush()
+            }
+        }
+
+        override fun commandNames(): List<String> = commands.keys.sorted()
+
+        override fun terminate(arguments: List<String>?, status: Int) {
+        }
+
+        private companion object {
+            const val MAX_STATUS = 255
+            const val DEFAULT_COMMAND = "list"
+        }
+    }
+    ```
+
+‏المثال يرتّب بـ `sorted()`، وهي تستعمل الترتيب الطبيعي لـ `String` بلا لغة محلية (locale)، كما يطلب العقد. النواة التي تُهيَّأ من عدة خيوط تحتاج قفلًا أو صنف holder حول عمل التهيئة الخاص بها، لأن العقد يطلب أن ينتظر المستدعي الثاني الأول.
+
+## ما ليس في العقود { #what-is-not-in-contracts }
+
+‏`ConsoleKernel` هو المدخل الذي يشغّل أمرًا باسمه فقط. jar العقود لا يحمل:
+
+- طابورًا، ولا أي طريقة لتشغيل أمر لاحقًا أو على خيط آخر؛
+- نوع تطبيق يملك النواة والإعدادات والمزوّدين (providers)؛
+- قفلًا يسمح بنسخة واحدة فقط من الأمر في الوقت نفسه؛
+- طريقة لسؤال المستخدم عن وسيط ناقص؛
+- نوع أمر. الأوامر لك، وحزمة Diwan التي تقدّم أوامر تعرّف نوعها الخاص لها؛
+- رمز خطأ لأمر غير معروف أو لتداخل أعمق من اللازم. الحزمة التي تطبّق النواة تملك هذين الرمزين.
+
+## انظر أيضًا { #see-also }
+
+- [Errors](errors.md) لـ `DiwanException` و`ErrorKind` ورموز الأخطاء.
+- [Config](config.md) لـ `ConfigSource`، وهي الطريقة التي يقرأ بها المطبّق مفتاح حد العمق.

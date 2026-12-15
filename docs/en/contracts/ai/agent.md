@@ -20,7 +20,10 @@ holds the validation package (`ValidationRule`, `Failures`, `Validator`, `Factor
 `ValidationErrors`, `ValidationException`, `ValidatesWhenResolved`, `DataAwareRule`,
 `ValidatorAwareRule`, `UncompromisedVerifier`) and the support types `MessageBag` and
 `MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
-(`UncompromisedVerifierContract`) and for validators (`ValidatorContract`).
+(`UncompromisedVerifierContract`) and for validators (`ValidatorContract`). It also holds the JSON
+types `Jsonable` and `JsonEncoder` and the exception `JsonEncodingException` (all in the `support`
+package), with the test kits `JsonEncoderContract` and `JsonableContract`. It also holds the console package
+(`ConsoleKernel`).
 
 ## Entry point
 
@@ -132,10 +135,23 @@ always returns the raw value, and masking sensitive input is the application's j
 paths and bag keys before logging them. `ValidationException` keeps its errors transient (empty
 after deserialization); never deserialize untrusted data into it.
 
+## Console entry point
+
+`org.aristonis.diwan.contracts.console.ConsoleKernel` runs commands by name for one application:
+`handle(List<String>, PrintWriter)` for the command line (the first token is the name) and
+`call(String, List<String>, PrintWriter)` from code. Lookup is exact and case-sensitive. An unknown
+command makes `call` throw a `DiwanException` of kind `USAGE` and makes `handle` return status 1; the
+contract names no code for it, so the implementing package owns it. The entry code calls `handle`,
+then `terminate(arguments, status)` in a `finally` block, then exits with the status; start the status
+at 1 so an `Error` still gives `terminate` a status. `call` is not followed by `terminate`. The
+nested-call limit is read through `maxCallDepth()`, never the constant `DEFAULT_MAX_CALL_DEPTH`.
+
 ## Rules
 
 Always:
 
+- Exit the process from the entry code, never from the kernel: the kernel returns a status, and the
+  entry code exits with it after `terminate`.
 - Return a non-null map from `toMap()`. An object with no data returns an empty map.
 - Keep every key non-null. Values may be `null`.
 - Document whether the returned map is a fresh copy or a read-only view of the object's state.

@@ -14,6 +14,7 @@
 | [التحقق (Validation)](validation.md): `ValidationRule` و`Failures` و`Validator` و`Factory` و`ValidationErrors` و`ValidationException` | `org.aristonis.diwan.contracts.validation` | قواعد تفحص بيانات الإدخال، ومدقّق يشغّلها مرة واحدة، وأخطاء يعرضها مجمّعة بحسب الحقل. |
 | [حقيبة الرسائل (Message bag)](message-bag.md): `MessageBag` و`MessageProvider` | `org.aristonis.diwan.contracts.support` | حقيبة مرتبة من الرسائل النصية مجمّعة تحت مفاتيح، مع مجموعة اختبار لحقيبتك. |
 | [JSON](json.md): `Jsonable` و`JsonEncoder` و`JsonEncodingException` | `org.aristonis.diwan.contracts.support` | كائن يكتب نفسه نص JSON، ومشفِّر (encoder) يكتب قيمة نص JSON، والخطأ الذي يرميه المشفِّر. تفحص مجموعات الاختبار مشفِّرك وأصناف `Jsonable` عندك. |
+| [Console](console.md): `ConsoleKernel` | `org.aristonis.diwan.contracts.console` | النواة (kernel) التي تشغّل الأوامر المسمّاة لتطبيق واحد، من الكود أو من سطر الأوامر. |
 
 يُضاف العقد حين تحتاجه مكتبة من مكتبات Diwan، فتبقى الحزمة صغيرة.
 
@@ -26,6 +27,7 @@
 - [التحقق (Validation)](validation.md): اكتب قاعدة وشغّل مدقّقًا واقرأ أخطاءه.
 - [حقيبة الرسائل (Message bag)](message-bag.md): اجمع الرسائل تحت مفاتيح واختبر حقيبتك.
 - [JSON](json.md): اكتب الكائنات نص JSON، واكتب مشفِّرك واختبره.
+- [Console](console.md): شغّل الأوامر المسمّاة من الكود أو من سطر الأوامر، وطبّق النواة (kernel) مرة واحدة لتطبيقك.
 - [رموز الأخطاء](reference/error-codes.md): كل رمز تشحنه Diwan Contracts.
 - [وكلاء الذكاء الاصطناعي](ai/index.md): قواعد ومهارات حتى يكتب وكيل البرمجة كود Diwan Contracts صحيحًا.
 

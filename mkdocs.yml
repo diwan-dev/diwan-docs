@@ -90,6 +90,7 @@ nav:
       - Validation: contracts/validation.md
       - Message bag: contracts/message-bag.md
       - JSON: contracts/json.md
+      - Console: contracts/console.md
       - Reference:
           - Error codes: contracts/reference/error-codes.md
       - AI agents:
@@ -149,6 +150,7 @@ plugins:
             Validation: "التحقق"
             Message bag: "حقيبة الرسائل"
             JSON: "JSON"
+            Console: "سطر الأوامر (Console)"
             AI agents: "وكلاء الذكاء الاصطناعي (AI agents)"
             AI agents overview: "نظرة عامة على وكلاء الذكاء الاصطناعي (AI agents)"
             Agent rules file: "ملف قواعد الـ agent"
