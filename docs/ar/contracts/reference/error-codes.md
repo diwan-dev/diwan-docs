@@ -20,6 +20,11 @@
 | `diwan.contracts.VALIDATION_VERIFIER_UNAVAILABLE` | `TRANSIENT` | لا شيء | لم يصل المتحقّق (verifier) إلى مصدره، فلا تُقبل القيمة. | أعد المحاولة لاحقًا، أو اعرض رسالة بأن الفحص غير متاح. لا تعدّ القيمة آمنة. |
 | `diwan.contracts.MESSAGE_EMPTY` | `USAGE` | `key` | أُعطيت `add` أو `merge` رسالة فارغة. يحمل `key` المفتاح. | مرّر رسالة غير فارغة. |
 | `diwan.contracts.VALIDATION_RUN_IN_PROGRESS` | `USAGE` | لا شيء | استُدعيت دالة نتيجة (`fails()` أو `errors()` أو `validate()` وغيرها) والتشغيل جارٍ، مثلًا من داخل قاعدة. | لا تقرأ النتيجة من داخل قاعدة. استعمل الخاصية والقيمة و`Failures` التي تُعطاها القاعدة. |
+| `diwan.contracts.JSON_UNSUPPORTED_TYPE` | `USAGE` | `type` | صادف المشفِّر (encoder) قيمة نوعها خارج نموذج القيم، مثل كائن مخصص. يحمل `type` اسم صنف ذلك النوع. يرمي المشفِّر `JsonEncodingException`. | اجعل الصنف `Jsonable` أو `Arrayable`، أو حوّل القيمة إلى نوع مدعوم أولًا. راجع [JSON](../json.md). |
+| `diwan.contracts.JSON_NOT_FINITE` | `USAGE` | لا شيء | قيمة `Float` أو `Double` تساوي NaN أو لا نهائية، وJSON لا يستطيع حملها. يرمي المشفِّر `JsonEncodingException`. | استبدل القيمة برقم محدود قبل الكتابة. راجع [JSON](../json.md). |
+| `diwan.contracts.JSON_KEY_NOT_STRING` | `USAGE` | `type` | مفتاح خريطة يساوي `null` أو ليس `String`. يحمل `type` اسم صنف المفتاح، أو `null` عند مفتاح null. يرمي المشفِّر `JsonEncodingException`. | استعمل مفاتيح `String` فقط. راجع [JSON](../json.md). |
+| `diwan.contracts.JSON_TOO_DEEP` | `USAGE` | `depth` | تتداخل قيمة أعمق من الحد: 512 مستوى من قيم `Map` و`List` و`Arrayable`. يحمل `depth` العمق الذي توقف عنده المشفِّر، 513 على الأقل. يرمي المشفِّر `JsonEncodingException`. | قلّل التداخل إلى 512 مستوى أو أقل. راجع [JSON](../json.md). |
+| `diwan.contracts.JSON_INVALID_TEXT` | `USAGE` | لا شيء | نص قيمة أو مفتاح خريطة يحمل نصف زوج UTF-16 (surrogate) منفردًا أو معكوسًا، وهذا ليس نصًا صالحًا. لا يستبدله المشفِّر أبدًا ويرمي `JsonEncodingException`. | أصلح النص عند مكان بنائه، ليقع كل نصف زوج UTF-16 (surrogate) في زوج صالح. راجع [JSON](../json.md). |
 
 ## استثناءات Java الأصلية
 

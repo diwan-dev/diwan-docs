@@ -22,6 +22,11 @@ codes are listed in the order they were added. For how to catch and read them, s
 | `diwan.contracts.VALIDATION_VERIFIER_UNAVAILABLE` | `TRANSIENT` | none | A verifier could not reach its source, so the value is not accepted. | Retry later, or show a message that the check is not available. Do not treat the value as safe. |
 | `diwan.contracts.MESSAGE_EMPTY` | `USAGE` | `key` | An empty message was given to `add` or `merge`. `key` holds the key. | Pass a non-empty message. |
 | `diwan.contracts.VALIDATION_RUN_IN_PROGRESS` | `USAGE` | none | A result method (`fails()`, `errors()`, `validate()` and the others) was called while the run was in progress, for example from inside a rule. | Do not read the result from inside a rule. Use the attribute, the value and `Failures` that the rule is given. |
+| `diwan.contracts.JSON_UNSUPPORTED_TYPE` | `USAGE` | `type` | The JSON encoder met a value whose type is outside the value model, such as a custom object. `type` holds the class name of that type. The encoder throws `JsonEncodingException`. | Make the class `Jsonable` or `Arrayable`, or convert the value to a supported type first. See [JSON](../json.md). |
+| `diwan.contracts.JSON_NOT_FINITE` | `USAGE` | none | A `Float` or `Double` value is NaN or infinite, which JSON cannot hold. The encoder throws `JsonEncodingException`. | Replace the value with a finite number before encoding. See [JSON](../json.md). |
+| `diwan.contracts.JSON_KEY_NOT_STRING` | `USAGE` | `type` | A map key is `null` or is not a `String`. `type` holds the class name of the key, or `null` for a null key. The encoder throws `JsonEncodingException`. | Use `String` keys only. See [JSON](../json.md). |
+| `diwan.contracts.JSON_TOO_DEEP` | `USAGE` | `depth` | A value nests deeper than the limit of 512 levels of `Map`, `List` and `Arrayable` values. `depth` holds the depth where the encoder stopped, at least 513. The encoder throws `JsonEncodingException`. | Reduce the nesting to 512 levels or less. See [JSON](../json.md). |
+| `diwan.contracts.JSON_INVALID_TEXT` | `USAGE` | none | A string value or a map key holds a lone or reversed UTF-16 surrogate, which is not valid text. The encoder never replaces it and throws `JsonEncodingException`. | Fix the text where it is built, so every surrogate sits in a valid pair. See [JSON](../json.md). |
 
 ## Native Java exceptions
 
