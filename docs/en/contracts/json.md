@@ -155,10 +155,11 @@ These five codes are the failures the encoder finds itself. Three more cases fol
 - A `toJson()` or `toMap()` that returns `null` ends in `JSON_UNSUPPORTED_TYPE`, with the class of
   that object as the type.
 - An unexpected failure inside the JSON library of an adapter ends in the shared `UNKNOWN` code of
-  Diwan. It carries the class name of the library exception only, never its message or cause.
+  Diwan. The context key `causeType` holds the class name of the library exception, and the
+  library exception is kept as the cause.
 
-A message and a context hold a class name, a depth or a fixed phrase, and never a value. No cause
-is ever attached. Classify an error by its code, not by its wording:
+A message and a context hold a class name, a depth or a fixed phrase, and never a value. The five
+`JSON_*` codes never carry a cause. Classify an error by its code, not by its wording:
 
 === "Java"
 
@@ -271,13 +272,16 @@ Replace it with your library's writer. The `catch` blocks are the part that matt
 
 Rules for an adapter:
 
-- Do not copy the message of the library's exception into the Diwan error, and do not attach it
-  as a cause. Do not add it as a suppressed exception, and do not write a log line that holds a
+- For the five `JSON_*` codes, do not copy the message of the library's exception into the Diwan
+  error, and do not attach it as a cause. Do not add it as a suppressed exception, and do not write a log line that holds a
   value from it. The message may hold a value, such as a password inside a map. The factories take
   only a class, a depth or nothing, so a value cannot reach the error by accident. A type name in
   an error is a class name, never a value.
 - For a library failure that matches none of the codes above, throw the shared `UNKNOWN` code with
-  the class name of the library exception only.
+  the class name of the library exception in `causeType`, and pass the library exception as the
+  cause. `getMessage()` holds only the code and your own text, so it is safe to log.
+  `originalMessage()` returns the library's text, for local debugging only, because it may hold
+  user data. Use your own subclass of the package root exception.
 - Check the whole value tree before you call the library. Some libraries do not reject a lone
   surrogate, write NaN as text, or allow more than 512 levels. Your adapter must reject these
   itself, with `JSON_INVALID_TEXT`, `JSON_NOT_FINITE` and `JSON_TOO_DEEP`.
