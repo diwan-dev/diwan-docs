@@ -1,0 +1,22 @@
+# Error codes
+
+This page lists every code Diwan Config ships. A shipped code changes or is removed only on purpose,
+as a BREAKING change; a removed code is never reused. The codes are listed in the order they were
+added. For how to catch and read them, see [Errors](../errors.md).
+
+| Code | Kind | Context keys | Meaning | What to do |
+|---|---|---|---|---|
+| `diwan.config.READ_FAILED` | `ENVIRONMENT` | `source` | A properties file, stream or class path resource could not be read, or it holds a malformed `\u` escape. `source` holds the file or resource name, or `stream`, never a full path. The original failure is the cause. | Check that the file exists and is readable UTF-8, or that the resource is on the class path. |
+| `diwan.config.INTERPOLATION_SYNTAX` | `CONFIG` | `key` | A `${...}` reference in a value is unclosed, empty, nested or has a malformed name. `key` holds the configuration key whose value has the reference. | Fix the reference in that value. Write `$${` for a literal `${`. |
+| `diwan.config.INTERPOLATION_VARIABLE_MISSING` | `CONFIG` | `key`, `variable` | A `${NAME}` reference without a fallback names a variable that the variables source does not have. `key` holds the configuration key whose value has the reference; `variable` holds the variable name. | Set the variable, or write a fallback as `${NAME:-fallback}`. |
+
+## Codes from Diwan Contracts
+
+The sources also raise `diwan.contracts.CONFIG_KEY_MALFORMED`. It is listed in the
+[contracts error codes](../../contracts/reference/error-codes.md).
+
+## Native Java exceptions
+
+| Exception | When it is thrown |
+|---|---|
+| `NullPointerException` | A factory argument, a key, a prefix, a layer or a map name is null. |

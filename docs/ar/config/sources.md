@@ -1,0 +1,203 @@
+# المصادر
+
+‏كل مصدر ينفّذ `ConfigSource`، فله `get` و`keys` وكل دوال القراءة محددة النوع الموصوفة في [Config](../contracts/config.md). تعطي هذه الصفحة القواعد الخاصة بكل مصدر.
+
+‏المصادر هي جانب المدخلات في الإعدادات: بيئة العملية ونص `.env` وملفات properties. يقرأ صنف الإعدادات في الحزمة الأسماء التي يحتاجها منها بالاسم المطابق تمامًا، مثل `env.get("DB_HOST")`، ويخزّن كل قيمة تحت مفتاح الإعدادات الخاص بالحزمة. المصدر ليس شجرة إعدادات تطبيقك.
+
+هذه القواعد تسري على المصادر الخمسة كلها:
+
+- يُبنى المصدر مرة واحدة عبر دالة مصنع ثابتة ولا يتغير بعدها. يستطيع أي عدد من الخيوط قراءته في وقت واحد.
+- المفتاح الذي فيه نقاط يُمشى جزءًا جزءًا، كما في [قواعد المفاتيح](../contracts/config.md#keys).
+- `toString()` ورسائل الأخطاء تذكر المفاتيح والمتغيرات والملفات، ولا تذكر أبدًا قيمة.
+- يجوز أن يحمل الاسم قيمة وتحته أسماء أيضًا، مثل `FOO` و`FOO.BAR`. يحتفظ كل اسم بقيمته، ولا يرفض أي مصدر هذا الزوج. والمفتاح المعيب يُرفض بـ `CONFIG_KEY_MALFORMED`.
+
+## MapConfigSource { #mapconfigsource }
+
+قيم مكتوبة في الكود.
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.config.MapConfigSource;
+
+    MapConfigSource source = MapConfigSource.of(Map.of(
+            "DB_HOST", "localhost",
+            "DB_PORT", "5432"));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigSource
+
+    val source = MapConfigSource.of(
+        mapOf("DB_HOST" to "localhost", "DB_PORT" to "5432")
+    )
+    ```
+
+القواعد:
+
+- تُنسخ الـ map عند بناء المصدر. التغييرات اللاحقة في الـ map لا يراها المصدر.
+- القيم نصوص. القيمة `null` هي null مخزّن: المفتاح موجود، و`get` تعيد له نتيجة فارغة.
+- المفتاح المعيب (فارغ، أو فيه مقطع فارغ مثل `a..b`) يفشل عند البناء بـ `CONFIG_KEY_MALFORMED`.
+- الـ map `null` أو المفتاح `null` يفشل بـ `NullPointerException`.
+
+## EnvConfigSource { #envconfigsource }
+
+‏متغيرات البيئة. `EnvConfigSource.system()` تأخذ لقطة من بيئة العملية عند استدعائها؛ والتغييرات اللاحقة في البيئة لا تُرى.
+
+=== "Java"
+
+    ```java
+    import java.util.Set;
+    import org.aristonis.diwan.config.EnvConfigSource;
+
+    EnvConfigSource env = EnvConfigSource.system();
+    String home = env.get("HOME").orElse("");
+    Set<String> skipped = env.skippedNames();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.EnvConfigSource
+
+    val env = EnvConfigSource.system()
+    val home: String = env.get("HOME").orElse("")
+    val skipped: Set<String> = env.skippedNames()
+    ```
+
+القواعد:
+
+- الأسماء مطابقة تمامًا. `DB_HOST` مفتاح واحد بمقطع واحد. لا طيّ لحالة الأحرف ولا تحويل من `_` إلى `.`، فـ `get("db.host")` لا تجد `DB_HOST` أبدًا. اقرأ اسم البيئة باسمه المطابق تمامًا، كما في `env.get("DB_HOST")`، ودع صنف الإعدادات في الحزمة يخزّن النتيجة تحت مفتاح الإعدادات الخاص به. ويمكن للملف أيضًا أن يشير إلى الاسم بـ `${DB_HOST}` عبر [`InterpolatingConfigSource`](#interpolatingconfigsource).
+- قد تحوي البيئة أسماء ليست مفاتيح صالحة (اسم فارغ، أو `a..b`، أو نقطة في البداية أو النهاية، أو أسماء Windows التي تبدأ بـ `=`). لا تُفشل `system()` بدء تطبيقك بسببها. فهي تتخطى هذه الأسماء وحدها. وكل اسم آخر يُبقى بقيمته، فيُبقى `FOO` و`FOO.BAR` معًا. النتيجة لا تتوقف على ترتيب البيئة.
+- لا يُتخطى شيء بصمت. `skippedNames()` تسرد الأسماء المتخطاة بترتيب النصوص الطبيعي، ولا تسرد قيمها أبدًا.
+- `EnvConfigSource.of(map)` تبني مصدرًا صارمًا من map أسماء ونصوص. يتصرف مثل `MapConfigSource.of`: لا يُتخطى شيء، و`skippedNames()` فارغة، والاسم المعيب يفشل عند البناء. مخصص للاختبارات.
+- Windows: `System.getenv` تجد الاسم دون اعتبار لحالة الأحرف، لكن اللقطة تراعي الحالة، فـ `Path` و`PATH` اسمان مختلفان هنا. استعمل الكتابة التي يعرضها لك النظام.
+- Android: لا يستطيع التطبيق ضبط بيئة عمليته. استعمل `MapConfigSource` أو `PropertiesConfigSource` هناك.
+
+## PropertiesConfigSource { #propertiesconfigsource }
+
+‏ملف `.properties` أو stream مفتوح أو مورد في class path، يُقرأ مرة واحدة بترميز UTF-8.
+
+=== "Java"
+
+    ```java
+    import java.io.InputStream;
+    import java.nio.file.Path;
+    import org.aristonis.diwan.config.PropertiesConfigSource;
+
+    PropertiesConfigSource fromFile = PropertiesConfigSource.of(Path.of("database.properties"));
+    PropertiesConfigSource fromResource = PropertiesConfigSource.fromClasspath("diwan.properties");
+
+    static PropertiesConfigSource fromStream(InputStream stream) {
+        return PropertiesConfigSource.of(stream);
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import java.io.InputStream
+    import java.nio.file.Path
+    import org.aristonis.diwan.config.PropertiesConfigSource
+
+    val fromFile = PropertiesConfigSource.of(Path.of("database.properties"))
+    val fromResource = PropertiesConfigSource.fromClasspath("diwan.properties")
+
+    fun fromStream(stream: InputStream): PropertiesConfigSource = PropertiesConfigSource.of(stream)
+    ```
+
+القواعد:
+
+- الصياغة هي صياغة ملفات properties في Java: يُفصل المفتاح عن قيمته بـ `=` أو `:` أو مسافة بيضاء؛ والسطر الذي يبدأ بـ `#` أو `!` تعليق؛ والشرطة المائلة الخلفية في النهاية تكمل القيمة في السطر التالي؛ وتُقرأ التسلسلات مثل `\n` و`\u00e9`.
+- يُقرأ النص بترميز UTF-8 إلى نهايته عند تشغيل دالة المصنع. لا يحتفظ المصدر بملف ولا stream بعد ذلك.
+- `of(Path)` تقرأ ملفًا. و`of(InputStream)` تقرأ stream. و`fromClasspath(name)` تقرأ موردًا من class path: يُجرَّب محمّل صنف السياق أولًا، ثم محمّل هذه المكتبة، وتُهمل الشرطة المائلة في أول الاسم.
+- لا يُغلق الـ stream. أنت من فتحه، فأنت من يغلقه.
+- لا يستطيع ملف properties حمل null مخزّن: المفتاح بلا قيمة يُقرأ نصًا فارغًا.
+- الملف المفقود أو غير القابل للقراءة، والمورد غير الموجود، وتسلسل `\u` المعيب تفشل بـ `READ_FAILED`. يُحفظ الفشل الأصلي سببًا (cause). لا يذكر الخطأ إلا اسم الملف أو اسم المورد أو `stream`، ولا مسار مجلد ولا قيمة أبدًا.
+- تُفحص المفاتيح كما في كل مصدر: `CONFIG_KEY_MALFORMED` عند البناء.
+- Android: الـ asset ليس في class path. افتحه بمدير الـ assets ومرر الـ stream إلى `of(InputStream)`. و`fromClasspath` تعمل فقط لمورد مضمّن في التطبيق.
+
+## LayeredConfigSource { #layeredconfigsource }
+
+عدة مصادر بترتيب أولوية، مثل بيئة العملية فوق ملف `.env` أو properties. اكتب الأعلى أولوية أولًا. يجيب عن قراءات بالاسم لصنف الإعدادات في الحزمة؛ وليس شجرة إعدادات تطبيقك.
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.LayeredConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    ConfigSource env = LayeredConfigSource.of(processEnv, dotEnv, defaults);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.LayeredConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    val env: ConfigSource = LayeredConfigSource.of(processEnv, dotEnv, defaults)
+    ```
+
+القواعد:
+
+- أول طبقة فيها قيمة للاسم تفوز. لا تُسأل الطبقات التالية. الـ null المخزّن ليس قيمة، فتجيب الطبقة التالية.
+- لا شيء غير ذلك يُدمج أو يُفحص. لا قواعد للقوائم ولا للـ maps، ولا فحص عند بناء المصدر. قد يكون الاسم قيمة في طبقة وله أسماء تحته في أخرى؛ وكل قراءة تتبع قاعدة الأولى تفوز نفسها.
+- `keys(prefix)` هي اتحاد أسماء كل الطبقات، فيمكن أن يأتي `DB_HOST` من طبقة و`DB_PORT` من أخرى.
+- `getStringList` تجري نداءً واحدًا إلى أول طبقة فيها الاسم، فالطبقة التي قد تتغير تُقرأ لقطةً واحدة. لا تختلط العناصر بين الطبقات.
+- المصفوفة `null` أو الطبقة `null` تفشل بـ `NullPointerException`.
+
+## InterpolatingConfigSource { #interpolatingconfigsource }
+
+تستبدل المراجع في قيم مصدر واحد بقيم من مصدر آخر. الوسيط الأول يحمل المراجع؛ والثاني يوفّر المتغيرات.
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.config.InterpolatingConfigSource;
+    import org.aristonis.diwan.config.MapConfigSource;
+
+    MapConfigSource values = MapConfigSource.of(Map.of(
+            "DB_URL", "jdbc:postgresql://${DB_HOST:-127.0.0.1}/app"));
+    MapConfigSource variables = MapConfigSource.of(Map.of("DB_HOST", "db.internal"));
+
+    InterpolatingConfigSource source = InterpolatingConfigSource.of(values, variables);
+    String url = source.get("DB_URL").orElse(""); // jdbc:postgresql://db.internal/app
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.InterpolatingConfigSource
+    import org.aristonis.diwan.config.MapConfigSource
+
+    val values = MapConfigSource.of(
+        mapOf("DB_URL" to "jdbc:postgresql://\${DB_HOST:-127.0.0.1}/app")
+    )
+    val variables = MapConfigSource.of(mapOf("DB_HOST" to "db.internal"))
+
+    val source = InterpolatingConfigSource.of(values, variables)
+    val url: String = source.get("DB_URL").orElse("") // jdbc:postgresql://db.internal/app
+    ```
+
+تُقرأ القواعد النحوية مرة واحدة، من اليسار إلى اليمين:
+
+| النص | النتيجة |
+|---|---|
+| `${NAME}` | قيمة `NAME` في مصدر المتغيرات. |
+| `${NAME:-fallback}` | القيمة الافتراضية عندما يكون `NAME` غير موجود أو مضبوطًا على النص الفارغ، كما في الـ shell. |
+| `$${` | النص الحرفي `${`. يتابع الفحص بعده. |
+| `$` لا تتبعها `{` | نص عادي. |
+
+القواعد:
+
+- المراجع لا تتداخل، ولا يُفحص نص الاستبدال مرة ثانية. القيمة التي يجلبها متغير وتحوي بنفسها `${...}` تبقى كما هي.
+- اسم المتغير يجب أن يكون مفتاح إعداد صالحًا بلا مسافات بيضاء ولا محارف تحكم. المحرفان `$` والشرطة المائلة الخلفية في القيم والمتغيرات والقيم الافتراضية يُنسخان كما هما.
+- كل قيمة تُحلّ مرة واحدة، عند بناء المصدر. مصدر المتغيرات الذي يتغير لاحقًا لا يُقرأ ثانية، والمصدر نفسه لا يتغير بعد البناء.
+- لذلك يفشل المتغير المفقود بلا قيمة افتراضية عند البناء، لا عند أول قراءة.
+- المرجع غير المغلق أو المتداخل أو ذو الاسم الفارغ أو المعيب يفشل بـ `INTERPOLATION_SYNTAX`. والمتغير المفقود بلا قيمة افتراضية يفشل بـ `INTERPOLATION_VARIABLE_MISSING`. كلاهما يحمل المفتاح، والثاني يحمل أيضًا اسم المتغير، ولا يحمل أي منهما قيمة.
+- المصدر `null` أو مصدر المتغيرات `null` يفشل بـ `NullPointerException`.

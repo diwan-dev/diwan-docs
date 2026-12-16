@@ -1,0 +1,99 @@
+# Diwan Config rules
+
+Diwan Config (`org.aristonis:diwan-config`) gives Java ready-made sources of configuration values
+for the `ConfigSource` contract of `org.aristonis:diwan-contracts`: `MapConfigSource`,
+`EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource` and
+`InterpolatingConfigSource`, with the error type `DiwanConfigException` and its code enum
+`DiwanConfigErrorCode`. It runs on Java 17 or later and on Android 9 (API 28) or later, and its
+only runtime dependency is `org.aristonis:diwan-contracts`. All public types are in the package
+`org.aristonis.diwan.config`.
+
+These sources are the input side: the process environment, `.env` text and properties files. A
+package's config class reads them by exact name, for example `env.getString("DB_HOST")`, and puts
+each value under its own config key. They are not the application's config tree; never present a
+properties file or a layered source as the application's config.
+
+Diwan Config is optional. Every Diwan package reads its settings through its own config class and
+a `ConfigSource`; a package never needs Diwan Config to work. Use this library when you want one of
+the five sources below instead of writing your own `ConfigSource`.
+
+## Entry points
+
+Every source is built once with a static factory and never changes afterwards. You read it through
+the `ConfigSource` interface.
+
+```java
+ConfigSource map = MapConfigSource.of(Map.of("db.host", "localhost", "db.port", "5432"));
+EnvConfigSource env = EnvConfigSource.system();                       // copy of System.getenv()
+EnvConfigSource fixedEnv = EnvConfigSource.of(Map.of("DB_HOST", "db1")); // for tests, no real environment
+Set<String> dropped = env.skippedNames();                              // names that were not valid keys, never values
+ConfigSource file = PropertiesConfigSource.of(Path.of("app.properties"));        // UTF-8
+ConfigSource stream = PropertiesConfigSource.of(inputStream);                    // UTF-8, you close the stream
+ConfigSource bundled = PropertiesConfigSource.fromClasspath("diwan.properties");
+ConfigSource layered = LayeredConfigSource.of(map, file);              // first source with a name wins
+ConfigSource resolved = InterpolatingConfigSource.of(file, env);       // ${NAME} in file values read from env
+
+Optional<Integer> port = env.getInt("DB_PORT");                        // a name, read by exact spelling
+String host = env.require("DB_HOST");                                  // throws when missing
+```
+
+`${...}` grammar in `InterpolatingConfigSource`: `${NAME}` takes the value of `NAME` from the
+variables source, `${NAME:-fallback}` uses the fallback when `NAME` is missing or empty, and `$${`
+is the literal text `${`. A `$` not followed by `{` is plain text. Replacement text is not scanned
+again and references do not nest.
+
+## Rules
+
+Always:
+
+- Build a source once and keep it. Every source is immutable and safe to read from many threads.
+  A change to the map, the file or the environment after the build is not seen; build a new source.
+- Read through the `ConfigSource` getters: `get`, `require`, `getString`, `getInt`, `getLong`,
+  `getDouble`, `getBoolean`, `getEnum`, `getDuration` and `getStringList`. The typed getters return
+  an `Optional`, empty for a missing key. `require` throws instead.
+- Expect a stored `null` to read as empty, the same as a missing key.
+- Use dot names such as `db.host`. A key is walked segment by segment. An empty key, an empty
+  segment (`a..b`, a leading or trailing dot) is malformed and throws.
+- Expect every source to keep a value and the names below it: `FOO` and `FOO.BAR` are two names.
+  No source throws `CONFIG_KEYS_CLASH`; that code belongs to a repository bulk write, not to these
+  sources.
+- Expect `LayeredConfigSource` to be a plain overwrite: the first layer that has a name wins, names
+  from all layers merge, and `getStringList` asks one layer. There are no list or map rules and no
+  check at build.
+- Use `EnvConfigSource` names exactly as the environment has them. There is no case folding and no
+  `_` to `.` mapping, so `get("db.host")` never finds `DB_HOST`. To read an environment name as a
+  config key, put the environment under an `InterpolatingConfigSource` as the variables source, or
+  read `env.getString("DB_HOST")` yourself and put the value under your own config key.
+- Expect `EnvConfigSource.system()` not to fail on bad environment names. It skips only names that
+  are not valid keys; read `skippedNames()` to see what was skipped. `EnvConfigSource.of(Map)` is strict and throws.
+- Expect `InterpolatingConfigSource.of(source, variables)` to resolve every value at build, so a
+  bad reference fails there and not at the first read.
+- Catch `ConfigException` (from diwan-contracts) for key and value problems, `DiwanConfigException`
+  for the errors of this library, or `DiwanException` for the errors of every Diwan package. All are
+  unchecked. Match on the code, not the message text. The codes:
+  - `diwan.config.READ_FAILED` (context `source`): a properties file or resource is missing or
+    cannot be read or decoded. The context holds the file or resource name without a directory.
+  - `diwan.config.INTERPOLATION_SYNTAX` (context `key`): a `${...}` reference is unclosed, nested,
+    empty or has a malformed name.
+  - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (context `key`, `variable`): `${NAME}` has no
+    fallback and the variables source has no `NAME`.
+  - `CONFIG_KEY_MALFORMED` comes from diwan-contracts as `ConfigException`.
+- Expect messages, context and `toString` to name keys, variable names and file names, and never a
+  configuration value.
+
+Never:
+
+- Never put a secret in code or in a properties file you commit. Read it from the environment or a
+  file outside the repository.
+- Never print or log a value in a message of your own that you read with `require`; the library's
+  own messages hold no value, so keep yours the same.
+- Never change a map after passing it to a source and expect the source to follow. It was copied.
+- Never rely on `EnvConfigSource` being case-insensitive, even on Windows.
+- Never use reflection or annotations to load configuration through this library; there is none.
+- Never write a second `ConfigSource` for a job one of the five sources already does.
+
+## Docs
+
+The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/config/`. The Javadoc is
+the exact reference for every type. A skill that matches the task is in `skills/`:
+`diwan-config-usage` for writing code and `diwan-config-report-issue` for reporting a bug.

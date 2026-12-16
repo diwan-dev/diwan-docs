@@ -1,0 +1,85 @@
+# Diwan Config
+
+‏تعطي Diwan Config مصادر جاهزة لعقد `ConfigSource` في Diwan Contracts: قيم من map، ومن متغيرات البيئة، ومن ملف `.properties`، ومن عدة مصادر بترتيب أولوية، ومع حلّ المراجع `${NAME}`. هي اختيارية. هذه المصادر هي جانب المدخلات في الإعدادات: بيئة العملية ونص `.env` وملفات properties. يقرأ صنف الإعدادات في الحزمة الأسماء التي يحتاجها منها بالاسم المطابق تمامًا، مثل `env.get("DB_HOST")`، ويخزّن كل قيمة تحت مفتاح الإعدادات الخاص بالحزمة. وليست شجرة إعدادات تطبيقك. ويمكنك أيضًا كتابة مصدرك الخاص؛ راجع [Config](../contracts/config.md) في توثيق العقود.
+
+## المصادر { #sources }
+
+‏في الإصدار 0.1.0 خمسة مصادر، كلها في الحزمة `org.aristonis.diwan.config`:
+
+| المصدر | ما يقرأه |
+|---|---|
+| [`MapConfigSource`](sources.md#mapconfigsource) | قيم مكتوبة في الكود، من map مفاتيحها نقطية ونصوصها قيم. |
+| [`EnvConfigSource`](sources.md#envconfigsource) | لقطة من بيئة العملية، بأسماء مطابقة تمامًا. |
+| [`PropertiesConfigSource`](sources.md#propertiesconfigsource) | ملف `.properties` أو stream أو مورد في class path، يُقرأ بترميز UTF-8. |
+| [`LayeredConfigSource`](sources.md#layeredconfigsource) | عدة مصادر بترتيب أولوية: يفوز أول مصدر فيه الاسم. |
+| [`InterpolatingConfigSource`](sources.md#interpolatingconfigsource) | مصدر آخر، تُستبدل فيه المراجع `${NAME}` بقيم من مصدر ثالث. |
+
+كلها أصناف نهائية (final) تُبنى بدوال مصنع ثابتة. كل واحد منها غير قابل للتغيير بعد بنائه، وآمن للقراءة من عدة خيوط. مثال قصير:
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    ConfigSource env = MapConfigSource.of(Map.of(
+            "DB_HOST", "localhost",
+            "DB_PORT", "5432"));
+    int port = env.getInt("DB_PORT").orElse(5432);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    val env: ConfigSource = MapConfigSource.of(
+        mapOf("DB_HOST" to "localhost", "DB_PORT" to "5432")
+    )
+    val port: Int = env.getInt("DB_PORT").orElse(5432)
+    ```
+
+## التثبيت { #install }
+
+=== "Gradle (Kotlin)"
+
+    ```kotlin
+    dependencies {
+        implementation("org.aristonis:diwan-config:0.1.0")
+    }
+    ```
+
+=== "Gradle (Groovy)"
+
+    ```groovy
+    dependencies {
+        implementation 'org.aristonis:diwan-config:0.1.0'
+    }
+    ```
+
+=== "Maven"
+
+    ```xml
+    <dependency>
+      <groupId>org.aristonis</groupId>
+      <artifactId>diwan-config</artifactId>
+      <version>0.1.0</version>
+    </dependency>
+    ```
+
+‏الاعتماد الوحيد هو Diwan Contracts. على module path اسم الوحدة `org.aristonis.diwan.config`، وهي تصدّر حزمة واحدة هي `org.aristonis.diwan.config`.
+
+## المتطلبات { #requirements }
+
+- Java 17 أو أحدث وقت التشغيل. ملف الـ JAR مبني بـ bytecode عادي لـ Java 17.
+- Android 9 (API 28) أو أحدث.
+- يستطيع كود Kotlin استدعاء كل نوع وكل دالة.
+
+## الخطوات التالية { #next-steps }
+
+- [البدء](getting-started.md): ابنِ مصدرًا واقرأ قيمًا محددة النوع.
+- [المصادر](sources.md): قواعد كل مصدر.
+- [الأخطاء](errors.md): الرموز التي تطلقها المصادر.
+- [رموز الأخطاء](reference/error-codes.md): جدول الرموز المنشورة.

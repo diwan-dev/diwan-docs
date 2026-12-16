@@ -76,6 +76,26 @@
         }
       ],
       "defaultVersion": "main"
+    },
+    {
+      "key": "config",
+      "title": "Config",
+      "source": "docs/{lang}/config/",
+      "defaultPage": "index.md",
+      "repository": "https://github.com/diwan-dev/diwan-config",
+      "versions": [
+        {
+          "name": "main",
+          "title": "main",
+          "ref": "main"
+        },
+        {
+          "name": "0.x",
+          "title": "0.1.0",
+          "ref": "config/0.x"
+        }
+      ],
+      "defaultVersion": "main"
     }
   ],
   "versioning": {

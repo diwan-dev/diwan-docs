@@ -1,0 +1,93 @@
+# Diwan Config
+
+Diwan Config gives ready-made sources for the `ConfigSource` contract of Diwan Contracts: values from
+a map, from environment variables, from a `.properties` file, from several sources in priority order,
+and with `${NAME}` references resolved. It is optional. These sources are the input side of
+configuration: the process environment, `.env` text and properties files. A package's config class
+reads the names it needs from them by exact name, such as `env.get("DB_HOST")`, and stores each value
+under its own config key. They are not the config tree of your application. You can also write your
+own source; see [Config](../contracts/config.md) in the contracts docs.
+
+## Sources
+
+Version 0.1.0 has five sources, all in package `org.aristonis.diwan.config`:
+
+| Source | What it reads |
+|---|---|
+| [`MapConfigSource`](sources.md#mapconfigsource) | Values written in code, from a map of dot keys to text. |
+| [`EnvConfigSource`](sources.md#envconfigsource) | A snapshot of the process environment, with exact names. |
+| [`PropertiesConfigSource`](sources.md#propertiesconfigsource) | A `.properties` file, stream or classpath resource, read as UTF-8. |
+| [`LayeredConfigSource`](sources.md#layeredconfigsource) | Several sources in priority order: the first that has a name wins. |
+| [`InterpolatingConfigSource`](sources.md#interpolatingconfigsource) | Another source, with `${NAME}` references replaced by values from a third source. |
+
+All five are final classes built with static factories. Each one is immutable once built and safe to
+read from many threads. A short example:
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    ConfigSource env = MapConfigSource.of(Map.of(
+            "DB_HOST", "localhost",
+            "DB_PORT", "5432"));
+    int port = env.getInt("DB_PORT").orElse(5432);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    val env: ConfigSource = MapConfigSource.of(
+        mapOf("DB_HOST" to "localhost", "DB_PORT" to "5432")
+    )
+    val port: Int = env.getInt("DB_PORT").orElse(5432)
+    ```
+
+## Install
+
+=== "Gradle (Kotlin)"
+
+    ```kotlin
+    dependencies {
+        implementation("org.aristonis:diwan-config:0.1.0")
+    }
+    ```
+
+=== "Gradle (Groovy)"
+
+    ```groovy
+    dependencies {
+        implementation 'org.aristonis:diwan-config:0.1.0'
+    }
+    ```
+
+=== "Maven"
+
+    ```xml
+    <dependency>
+      <groupId>org.aristonis</groupId>
+      <artifactId>diwan-config</artifactId>
+      <version>0.1.0</version>
+    </dependency>
+    ```
+
+The only dependency is Diwan Contracts. On the module path, the module is
+`org.aristonis.diwan.config`; it exports one package, `org.aristonis.diwan.config`.
+
+## Requirements
+
+- Java 17 or later at run time. The JAR is plain Java 17 bytecode.
+- Android 9 (API 28) or later.
+- Kotlin code can call every type and method.
+
+## Next steps
+
+- [Getting started](getting-started.md): build a source and read typed values.
+- [Sources](sources.md): the rules of each source.
+- [Errors](errors.md): the codes the sources raise.
+- [Error codes](reference/error-codes.md): the table of shipped codes.

@@ -14,6 +14,7 @@ through Diwan, and each operation is logged, checked and has a status.
 | [Database](database/index.md) | A database layer for Java: connections, nested transactions, schema and query builders, migrations, models with relations. SQLite, PostgreSQL, Android. | 0.7.0 on Maven Central |
 | [Collections](collections/index.md) | Read-only sequences that turn into plain JDK collections. | 0.1.0 on Maven Central |
 | [Contracts](contracts/index.md) | Shared interfaces the Diwan libraries implement and accept, and their shared error codes. | 0.3.0 on Maven Central |
+| [Config](config/index.md) | Settings for your app: read values from sources, typed and checked, with error codes. | 0.1.0 in work |
 
 All Java packages use the groupId `org.aristonis`, need Java 17 or later and have no runtime
 dependency.

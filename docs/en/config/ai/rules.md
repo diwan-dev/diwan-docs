@@ -1,0 +1,32 @@
+# Rules
+
+These are the rules in `ai/AGENTS.md`, each with its reason and the page that explains it.
+
+## Always
+
+| Rule | Why | Read |
+|---|---|---|
+| Build a source once and keep it. | Every source is immutable and safe to read from many threads. A later change to the map, the file or the environment is not seen. | [Sources](../sources.md) |
+| Read through the `ConfigSource` getters. Typed getters return an `Optional`; `require` throws. | A missing key is an empty `Optional`, not an error, unless you ask with `require`. | [Getting started](../getting-started.md#read-typed-values) |
+| Expect a stored `null` to read as empty. | It is the same as a missing key. | [Sources](../sources.md#mapconfigsource) |
+| Use dot names such as `db.host`. | A key is walked segment by segment. An empty key or empty segment is malformed and throws. | [Sources](../sources.md#mapconfigsource) |
+| Expect every source to keep a value and the names below it. | `FOO` and `FOO.BAR` are two names. No source throws `CONFIG_KEYS_CLASH`; that code belongs to a repository bulk write. | [Sources](../sources.md) |
+| Expect `LayeredConfigSource` to be a plain overwrite. | The first layer that has a name wins, names from all layers merge, and `getStringList` asks one layer. There are no list or map rules and no check at build. | [Sources](../sources.md#layeredconfigsource) |
+| Treat the sources as the input side, not as the application's config. | A package's config class reads them by exact name, for example `env.getString("DB_HOST")`, and puts each value under its own config key. | [Sources](../sources.md) |
+| Use `EnvConfigSource` names exactly as the environment has them. | There is no case folding and no `_` to `.` mapping, so `get("db.host")` never finds `DB_HOST`. A package's config class reads `DB_HOST` by that exact name. | [Sources](../sources.md#envconfigsource) |
+| Expect `EnvConfigSource.system()` not to fail on bad names; read `skippedNames()`. | It skips only names that are not valid keys. `EnvConfigSource.of(Map)` is strict and throws. | [Sources](../sources.md#envconfigsource) |
+| Expect `InterpolatingConfigSource.of(source, variables)` to resolve every value at build. | A bad reference fails at build, not at the first read. | [Sources](../sources.md#interpolatingconfigsource) |
+| Catch `ConfigException`, `DiwanConfigException` or `DiwanException`, and match on the code. | All are unchecked. The message text can change; the code does not. | [Errors](../errors.md#codes-of-this-package) |
+| Expect messages and context to name keys, variables and file names, never a value. | A configuration value can be a secret. | [Errors](../errors.md) |
+
+## Never
+
+| Rule | Why | Read |
+|---|---|---|
+| Put a secret in code or in a properties file you commit. | Read it from the environment or a file outside the repository. | [Sources](../sources.md#envconfigsource) |
+| Print or log a value you read with `require` in a message of your own. | The library's messages hold no value, so keep yours the same. | [Errors](../errors.md) |
+| Change a map after passing it to a source and expect the source to follow. | The map was copied at build. | [Sources](../sources.md#mapconfigsource) |
+| Rely on `EnvConfigSource` being case-insensitive, even on Windows. | It never folds case. | [Sources](../sources.md#envconfigsource) |
+| Use reflection or annotations to load configuration through this library. | There is none. | [Diwan Config](../index.md) |
+| Write a second `ConfigSource` for a job one of the five sources already does. | Layering and `${NAME}` references cover the common cases. | [Sources](../sources.md) |
+| Put secrets or personal data in an issue or a report. | Issues are public. | [Report an issue](report-issue.md) |
