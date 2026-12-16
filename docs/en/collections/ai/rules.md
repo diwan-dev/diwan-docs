@@ -17,7 +17,13 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Import only from `org.aristonis.diwan.collection`. | It is the only package the module exports to your code. | [Getting started](../getting-started.md#modules) |
 | Expect `Arr.get` and `Arr.has` to tell a missing path from a stored `null`. | Only a missing path gets the fallback; a stored `null` is returned as `null`. | [Paths](../paths.md#read-a-value) |
 | Expect `Arr.set`, `forget`, `dot` and `undot` to leave the input unchanged. | Untouched branches are the same objects as in the input, so do not change the input afterwards. | [Paths](../paths.md#write-and-remove) |
-| Expect `Arr.undot` and `Arr.set` to build a list only when the keys are `0` to `n-1` in order. | Any other nested node is a map. | [Paths](../paths.md#list-or-map) |
+| Expect a `String` path to split on every dot. Reach a key that holds a dot with the segment-list form. | `Arr.dataGet(root, List.of("a.b"), null)` and `Arr.dataSet(root, List.of("a.b"), value)` use each segment as given. | [Paths](../paths.md#keys-that-contain-dots) |
+| Expect an empty path or an empty segment to throw `PATH_MALFORMED`. | `""`, `"."`, `"a."`, `".a"` and `"a..b"` are rejected, never read as a key. | [Paths](../paths.md#how-a-path-is-read) |
+| Expect a write through a scalar or a stored `null` to throw `PATH_SET_CONFLICT`. | The input is unchanged; a write at the last segment replaces the value. | [Paths](../paths.md#a-write-that-cannot-continue) |
+| Expect a `Map` you pass to stay a `Map` and a `List` to stay a `List`. | On a list, the index equal to the size appends, a larger index throws, and `forget` shifts the rest. | [Paths](../paths.md#list-or-map) |
+| Expect `Arr.undot` to build a list only when the keys are `0` to `n-1` in order. | Any other nested node is a map. | [Paths](../paths.md#list-or-map) |
+| Expect `Arr.dot` to throw `PATH_KEY_NOT_SEGMENT` for a bad key and `PATH_CYCLE` for a cycle. | It flattens deep nesting without a depth limit. | [Paths](../paths.md#flatten-and-expand) |
+| Expect an `Arr` error to carry no key, path text or value. | It holds only the member name, a position or depth and class names. | [Error codes](../error-codes.md#the-codes) |
 | Expect `*` in `Arr.dataGet` and `Arr.dataSet` to read or write every element. | There is no way to name a literal key `*`. | [Paths](../paths.md#wildcard-paths) |
 
 ## Never

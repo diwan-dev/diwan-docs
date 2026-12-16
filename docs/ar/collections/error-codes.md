@@ -20,8 +20,12 @@
 | `diwan.collections.SIZE_TOO_SMALL` | استخدام | `size` | `chunk(size)` و`sliding(size, step)` حين تكون `size` أقل من 1، و`forPage(page, perPage)` حين تكون `perPage` أقل من 1. و`size` تحمل تلك القيمة. |
 | `diwan.collections.SUM_OVERFLOW` | بيانات | لا شيء | `sum` حين لا يتسع المجموع الدقيق لكل القيم في `long`، بعد قراءة كل القيم. |
 | `diwan.collections.SCALE_TOO_SMALL` | استخدام | `scale` | `percentage(test, scale)` و`percentageDecimal` و`sumDecimal` بصيغتيهما، حين تكون `scale` أقل من 0. و`scale` تحمل القيمة التي مررتها. |
-| `diwan.collections.PATH_VALUE_TYPE_MISMATCH` | بيانات | `path`, `expected`, `actual` | `getAs` حين لا تكون القيمة في المسار نسخة من النوع المطلوب. و`path` هو المسار بالنقاط، و`expected` الصنف المطلوب و`actual` الصنف الموجود؛ وكلاهما اسم صنف، لا القيمة نفسها. |
+| `diwan.collections.PATH_VALUE_TYPE_MISMATCH` | بيانات | `member`, `expected`, `actual` | `getAs` حين لا تكون القيمة في المسار نسخة من النوع المطلوب. و`member` يسمّي العملية، و`expected` الصنف المطلوب و`actual` الصنف الموجود؛ وكلاهما اسم صنف، لا القيمة نفسها. |
 | `diwan.collections.EMPTY_PATH` | استخدام | `member` | `dataGet` و`dataSet` بقائمة مقاطع فارغة. و`member` يسمّي العملية. |
+| `diwan.collections.PATH_MALFORMED` | استخدام | `member`, `position` | مسار `String` فارغ أو فيه مقطع فارغ. و`position` فهرس المقطع الفارغ. أصلح المسار. |
+| `diwan.collections.PATH_SET_CONFLICT` | بيانات | `member`, `position`, `actual` | كتابة تصادف قيمة لا تستطيع الكتابة فيها، مثل قيمة مفردة أو `null` مخزّنة، أو فهرس قائمة بعد النهاية. و`position` هو المقطع و`actual` اسم صنف القيمة التي صودفت. افحص البيانات أو اكتب عند مسار أقصر. |
+| `diwan.collections.PATH_KEY_NOT_SEGMENT` | بيانات | `member`, `depth` | صادفت `dot` مفتاحًا فارغًا أو فيه نقطة. و`depth` عمق التداخل. غيّر اسم المفتاح أو اقرأه بصيغة قائمة المقاطع. |
+| `diwan.collections.PATH_CYCLE` | بيانات | `member`, `depth` | صادفت `dot` خريطة أو قائمة تحوي نفسها. و`depth` هو الموضع الذي أُغلقت فيه الدورة. أزل الدورة. |
 
 قيم السياق أعداد أو أسماء، ولا تكون أبدًا عنصرًا من القائمة.
 
@@ -54,11 +58,17 @@ diwan.collections.SCALE_TOO_SMALL: percentage scale must be at least 0: -1
 الرمز الذي يرفض قيمة من نوع خاطئ أو مسارًا فارغًا يذكر القيمة والصنف المتوقع، أو العملية. مثال:
 
 ```text
-diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value at path a.i is java.lang.Integer, expected java.lang.String
+diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value is java.lang.Integer, expected java.lang.String
 ```
 
 ```text
 diwan.collections.EMPTY_PATH: dataGet segments must not be empty
+```
+
+خطأ المسار يذكر العضو وموضعًا أو عمقًا، ولا يذكر مفتاحًا ولا نص المسار ولا قيمة:
+
+```text
+diwan.collections.PATH_MALFORMED: dataGet path has an empty segment at position 1
 ```
 
 ## أخطاء تبقى من أنواع JDK { #errors-that-stay-jdk-types }

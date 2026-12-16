@@ -40,8 +40,9 @@ All the examples below read this tree:
 
 ## How a path is read
 
-A path is split on every dot, and empty segments are kept: `"a..b"` has the segments `a`, an empty
-one and `b`, and `"a."` has `a` and an empty one. The segments are then walked one at a time:
+A `String` path is always split on every dot, so `"app.db.host"` has the segments `app`, `db` and
+`host`. A key that holds a dot is reached with the [segment-list form](#keys-that-contain-dots).
+The segments are then walked one at a time:
 
 - A `Map` is read by the key that equals the segment exactly.
 - A `List` is read by an index written as digits only: no sign and no leading zero, except `0`
@@ -49,8 +50,9 @@ one and `b`, and `"a."` has `a` and an empty one. The segments are then walked o
 - Anything else is not a node. An object with getters, an array or a `Set` is never walked, and a
   path that reaches one is missing.
 
-A cycle in the data is not detected. A member that meets one recurses until a
-`StackOverflowError`.
+An empty path or a path with an empty segment (`""`, `"."`, `"a."`, `".a"`, `"a..b"`) throws a
+`DiwanCollectionsException` with the code `PATH_MALFORMED`. The message holds the member name and
+the position of the empty segment, never the path text.
 
 ## Read a value
 
@@ -72,9 +74,7 @@ A cycle in the data is not detected. A member that meets one recurses until a
     val debug = Arr.get(config, "app.debug", "x")          // null (stored null)
     ```
 
-`get` returns `Object` in Java and `Any?` in Kotlin. Before it splits the path, `get` tries the
-whole path as one key of the root, so a key that contains dots is found.
-
+`get` returns `Object` in Java and `Any?` in Kotlin.
 A stored `null` is a value, not a missing path: `debug` above is `null`, and the fallback `"x"` is
 not used. The fallback is only a plain value. A `Supplier` or a Kotlin lambda given as the
 fallback is returned as it is and never called.
@@ -130,8 +130,8 @@ Any other value throws a `DiwanCollectionsException` with the code `PATH_VALUE_T
     }
     ```
 
-The message reads `diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value at path app.name is
-java.lang.String, expected java.lang.Integer`. It holds the path and class names only, never the
+The message reads `diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value is java.lang.String,
+expected java.lang.Integer`. It holds the member name and class names only, never the path or the
 value. See [Error codes](error-codes.md).
 
 ## Check that a path exists
@@ -193,10 +193,34 @@ read-only `EnumerableMap`, and the input is never changed:
     Arr.get(config, "app.port", null)  // 8080, the input is unchanged
     ```
 
-`set` never tries the whole path as one key, so a path with dots always walks. It creates the
-missing nodes, and a `null`, a scalar or a missing node on the path is replaced by a new map
-without an error. The value is stored as it is and may be `null`. `forget` tries the whole path as
-one key first, and a missing path changes nothing and throws nothing.
+`set` creates the missing nodes as new maps. The value is stored as it is and may be `null`. A
+`Map` you pass stays a `Map` and a `List` stays a `List`. `forget` on a missing path changes
+nothing and throws nothing.
+
+### A write that cannot continue
+
+A write that has to go through a scalar or a stored `null` (`0`, `""` and `false` included) throws
+a `DiwanCollectionsException` with the code `PATH_SET_CONFLICT`, and the input is unchanged.
+Writing at the last segment replaces whatever is stored there:
+
+=== "Java"
+
+    ```java
+    Arr.set(config, "app.name", "Other");      // replaces the String at the last segment
+    Arr.set(config, "app.name.first", "D");    // PATH_SET_CONFLICT: app.name is a String
+    Arr.set(config, "app.debug.level", 1);     // PATH_SET_CONFLICT: app.debug is null
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    Arr.set(config, "app.name", "Other")      // replaces the String at the last segment
+    Arr.set(config, "app.name.first", "D")    // PATH_SET_CONFLICT: app.name is a String
+    Arr.set(config, "app.debug.level", 1)     // PATH_SET_CONFLICT: app.debug is null
+    ```
+
+The message holds the member name, the position of the segment and the class name of the value
+met, never the path text or the value.
 
 ### Only the path is copied
 
@@ -208,29 +232,31 @@ input. You hand the input over, so:
 
 ### List or map
 
-A node you write is a list when its keys are the indexes `0` to `n-1` in order, with `n` at least
-1, and a map otherwise. The root is always a map. This decides what an append, a gap and a removal
-give:
+A node you pass keeps its type: a `Map` stays a `Map` and a `List` stays a `List`. On a list, the
+index equal to the size appends, and `forget` removes the element and shifts the rest down. A
+larger index, or a segment that is not an index, throws `PATH_SET_CONFLICT`:
 
 === "Java"
 
     ```java
-    Map<String, Object> appended = Arr.set(config, "tags.2", "c");  // tags: [a, b, c]
-    Map<String, Object> gap = Arr.set(config, "tags.5", "z");       // tags: {0=a, 1=b, 5=z}
-    Map<String, Object> middle = Arr.forget(config, "tags.0");      // tags: {1=b}
+    Map<String, Object> appended = Arr.set(config, "tags.2", "c"); // tags: [a, b, c]
+    Map<String, Object> removed = Arr.forget(config, "tags.0");    // tags: [b]
+    Arr.set(config, "tags.5", "z");     // PATH_SET_CONFLICT: index past the end
+    Arr.set(config, "tags.first", "z"); // PATH_SET_CONFLICT: not an index
     ```
 
 === "Kotlin"
 
     ```kotlin
     val appended = Arr.set(config, "tags.2", "c") // tags: [a, b, c]
-    val gap = Arr.set(config, "tags.5", "z")      // tags: {0=a, 1=b, 5=z}
-    val middle = Arr.forget(config, "tags.0")     // tags: {1=b}
+    val removed = Arr.forget(config, "tags.0")    // tags: [b]
+    Arr.set(config, "tags.5", "z")                // PATH_SET_CONFLICT: index past the end
+    Arr.set(config, "tags.first", "z")            // PATH_SET_CONFLICT: not an index
     ```
 
-A write at the index equal to the size appends and keeps a list. A write beyond the size leaves a
-gap, so the node becomes a map. Removing the only element of a list leaves an empty list, and
-removing any other element leaves a map keyed by the remaining indexes, which are not renumbered.
+A node that `Arr` creates itself, for example in `undot`, is a list only when its keys are the
+indexes `0` to `n-1` in order, with `n` at least 1, and a map otherwise. The root of `set`, `forget`
+and `undot` is always a map.
 
 ## Flatten and expand
 
@@ -263,17 +289,19 @@ nested maps and lists:
 
 `dot` flattens a nested map or list that has entries, and a list item takes its index as the key
 segment. An empty nested map or list and every other value is a leaf and is stored as the same
-object. When two entries give an equal flat key, the later value replaces the earlier one and keeps
-its position.
+object. Deep nesting is flattened without a limit on the depth. `dot` throws
+`PATH_KEY_NOT_SEGMENT` for a key that is empty or holds a dot, because the flat key could not be
+read back, and `PATH_CYCLE` for a map or list that contains itself.
 
-`undot` splits every key on every dot, with no shortcut for a key that holds a literal dot. Entries
-apply in order, and a later key replaces what an earlier key built. The root is always a map, even
-when its keys are `0` and `1`. Both results are new read-only `EnumerableMap` values.
+`undot` splits every key on every dot. Entries apply in order. A node it builds is a list only when
+its keys are `0` to `n-1` in order, so `a.0` and `a.1` give a list and `a.0` and `a.2` give a map.
+The root is always a map, even when its keys are `0` and `1`. A key that would write through a
+scalar throws `PATH_SET_CONFLICT`. Both results are new read-only `EnumerableMap` values.
 
 ## Wildcard paths
 
 `dataGet` and `dataSet` take any node as the root, a map or a list, or `null`. They add the
-wildcard segment `*`, and they never try the whole path as one key.
+wildcard segment `*`. A `null` root makes `dataSet` start a map, and a scalar root throws.
 
 ### Read with `*`
 
@@ -329,20 +357,22 @@ last segment, and otherwise by the write of the rest of the path. The keys stay:
 
 A map root gives an `EnumerableMap` and a list root gives an `EnumerableList`, by the list or map
 rule above. The result is read-only, the input is left unchanged, and every untouched branch is
-the same object as in the input. A `*` over something that is not a map or a list replaces it by
-an empty map and writes nothing. A `null` or scalar root becomes an empty map.
+the same object as in the input. A `null` root starts a map. A scalar root, or a `*` that meets a scalar, throws
+`PATH_SET_CONFLICT`.
 
 ### Keys that contain dots
 
 A path string is always split on every dot. To name a key that holds a dot, pass the segments as a
-`List<String>`. Each segment is used as given:
+`List<String>`. Each segment is used as given, in `dataGet` and in `dataSet`:
 
 === "Java"
 
     ```java
     Map<String, Object> root = new LinkedHashMap<>();
     root.put("a.b", "dotted");
-    Object value = Arr.dataGet(root, Arrays.asList("a.b"), null); // dotted
+    Object value = Arr.dataGet(root, List.of("a.b"), null); // dotted
+    Object written = Arr.dataSet(root, List.of("a.b"), "new");
+    // {a.b=new}
     ```
 
 === "Kotlin"
@@ -350,6 +380,8 @@ A path string is always split on every dot. To name a key that holds a dot, pass
     ```kotlin
     val root = mapOf("a.b" to "dotted")
     val value = Arr.dataGet(root, listOf("a.b"), null) // dotted
+    val written = Arr.dataSet(root, listOf("a.b"), "new")
+    // {a.b=new}
     ```
 
 An empty list of segments throws a `DiwanCollectionsException` with the code `EMPTY_PATH`. The
@@ -375,9 +407,14 @@ A segment equal to `*` is always the wildcard. There is no way to name a literal
 |---|---|
 | `PATH_VALUE_TYPE_MISMATCH` | `getAs` finds a value that is not an instance of the requested class. |
 | `EMPTY_PATH` | `dataGet` or `dataSet` gets an empty list of segments. |
+| `PATH_MALFORMED` | A `String` path is empty or has an empty segment. |
+| `PATH_SET_CONFLICT` | A write meets a value it cannot write into, or a list index past the end. |
+| `PATH_KEY_NOT_SEGMENT` | `dot` meets a key that is empty or holds a dot. |
+| `PATH_CYCLE` | `dot` meets a map or list that contains itself. |
 
-A `null` argument throws `NullPointerException` named by the parameter. Both codes are described
-in [Error codes](error-codes.md).
+Every error carries only the member name, a position or depth and class names, never a key, the
+path text or a value. A `null` argument throws `NullPointerException` named by the parameter. All
+codes are described in [Error codes](error-codes.md).
 
 ## Thread safety
 

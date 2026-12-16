@@ -23,8 +23,12 @@ Every code starts with `diwan.collections.`.
 | `diwan.collections.SIZE_TOO_SMALL` | usage | `size` | `chunk(size)` and `sliding(size, step)` when `size` is below 1, and `forPage(page, perPage)` when `perPage` is below 1. `size` holds that value. |
 | `diwan.collections.SUM_OVERFLOW` | data | none | `sum` when the exact total of all values does not fit a long, after every value was read. |
 | `diwan.collections.SCALE_TOO_SMALL` | usage | `scale` | `percentage(test, scale)`, `percentageDecimal` and `sumDecimal` in both forms, when `scale` is below 0. `scale` holds the value you passed. |
-| `diwan.collections.PATH_VALUE_TYPE_MISMATCH` | data | `path`, `expected`, `actual` | `getAs` when the value at the path is not an instance of the requested type. `path` is the dot path, `expected` the requested class and `actual` the class found; both are class names, never the value. |
+| `diwan.collections.PATH_VALUE_TYPE_MISMATCH` | data | `member`, `expected`, `actual` | `getAs` when the value at the path is not an instance of the requested type. `member` names the operation, `expected` is the requested class and `actual` the class found; both are class names, never the value. |
 | `diwan.collections.EMPTY_PATH` | usage | `member` | `dataGet` and `dataSet` with an empty list of segments. `member` names the operation. |
+| `diwan.collections.PATH_MALFORMED` | usage | `member`, `position` | A `String` path is empty or has an empty segment. `position` is the index of the empty segment. Fix the path. |
+| `diwan.collections.PATH_SET_CONFLICT` | data | `member`, `position`, `actual` | A write meets a value it cannot write into, such as a scalar or a stored null, or a list index past the end. `position` is the segment and `actual` the class name of the value met. Check the data or write at a shorter path. |
+| `diwan.collections.PATH_KEY_NOT_SEGMENT` | data | `member`, `depth` | `dot` met a key that is empty or holds a dot. `depth` is the nesting depth. Rename the key or read it with the segment-list form. |
+| `diwan.collections.PATH_CYCLE` | data | `member`, `depth` | `dot` met a map or list that contains itself. `depth` is where the cycle closed. Remove the cycle. |
 
 Context values are numbers or names, never an item of the list.
 
@@ -61,11 +65,17 @@ A code that rejects a value of the wrong type or an empty path names the value a
 class, or the operation. For example:
 
 ```text
-diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value at path a.i is java.lang.Integer, expected java.lang.String
+diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value is java.lang.Integer, expected java.lang.String
 ```
 
 ```text
 diwan.collections.EMPTY_PATH: dataGet segments must not be empty
+```
+
+A path error names the member and a position or depth, never a key, the path text or a value:
+
+```text
+diwan.collections.PATH_MALFORMED: dataGet path has an empty segment at position 1
 ```
 
 ## Errors that stay JDK types

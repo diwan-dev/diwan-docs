@@ -37,13 +37,13 @@
 
 ## كيف يُقرأ المسار { #how-a-path-is-read }
 
-يُقسَّم المسار عند كل نقطة، وتُحفظ المقاطع الفارغة: المسار `"a..b"` فيه المقطع `a` ومقطع فارغ ثم `b`، والمسار `"a."` فيه `a` ومقطع فارغ. ثم تُعبَر المقاطع واحدًا واحدًا:
+مسار `String` يُقسَّم دائمًا عند كل نقطة، فالمسار `"app.db.host"` فيه المقاطع `app` و`db` و`host`. والمفتاح الذي فيه نقطة يُوصَل إليه [بصيغة قائمة المقاطع](#keys-that-contain-dots). ثم تُعبَر المقاطع واحدًا واحدًا:
 
 - تُقرأ `Map` بالمفتاح الذي يساوي المقطع تمامًا.
 - تُقرأ `List` بفهرس مكتوب بأرقام فقط: بلا إشارة وبلا صفر في أوله، إلا `0` نفسه. ويجب أن يكون الفهرس أقل من حجم القائمة.
 - أي شيء غير ذلك ليس عقدة. الكائن ذو دوال الجلب (getters) والمصفوفة و`Set` لا تُعبَر أبدًا، والمسار الذي يصل إلى أحدها مفقود.
 
-لا تُكتشف الدورة (cycle) في البيانات. العضو الذي يصادف واحدة يعيد الاستدعاء على نفسه حتى يرمي `StackOverflowError`.
+المسار الفارغ أو الذي فيه مقطع فارغ (`""` و`"."` و`"a."` و`".a"` و`"a..b"`) يرمي `DiwanCollectionsException` بالرمز `PATH_MALFORMED`. وتحوي الرسالة اسم العضو وموضع المقطع الفارغ، ولا تحوي نص المسار أبدًا.
 
 ## اقرأ قيمة { #read-a-value }
 
@@ -65,7 +65,7 @@
     val debug = Arr.get(config, "app.debug", "x")          // null (stored null)
     ```
 
-تعيد `get` النوع `Object` في Java والنوع `Any?` في Kotlin. وقبل أن تقسّم المسار، تجرّب `get` المسار كله مفتاحًا واحدًا في الجذر، فيُعثر على المفتاح الذي يحوي نقاطًا.
+تعيد `get` النوع `Object` في Java والنوع `Any?` في Kotlin.
 
 القيمة المخزّنة `null` قيمة وليست مسارًا مفقودًا: `debug` أعلاه هي `null`، ولا تُستعمل القيمة البديلة `"x"`. والقيمة البديلة قيمة عادية فقط. فـ`Supplier` أو دالة لامدا (lambda) في Kotlin تُعطى بديلةً تعود كما هي ولا تُستدعى أبدًا.
 
@@ -117,8 +117,8 @@
     }
     ```
 
-تقرأ الرسالة `diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value at path app.name is
-java.lang.String, expected java.lang.Integer`. وفيها المسار وأسماء الأصناف فقط، ولا تحوي القيمة أبدًا. انظر [رموز الأخطاء](error-codes.md).
+تقرأ الرسالة `diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value is java.lang.String,
+expected java.lang.Integer`. وفيها اسم العضو وأسماء الأصناف فقط، ولا تحوي المسار ولا القيمة أبدًا. انظر [رموز الأخطاء](error-codes.md).
 
 ## تحقق من وجود مسار { #check-that-a-path-exists }
 
@@ -176,7 +176,29 @@ java.lang.String, expected java.lang.Integer`. وفيها المسار وأسم�
     Arr.get(config, "app.port", null)  // 8080, the input is unchanged
     ```
 
-لا تجرّب `set` المسار كله مفتاحًا واحدًا، فالمسار ذو النقاط يُعبَر دائمًا. وتنشئ العقد المفقودة، وتستبدل بخريطة جديدة، دون خطأ، كل `null` أو قيمة مفردة أو عقدة مفقودة على المسار. وتُخزَّن القيمة كما هي وقد تكون `null`. أما `forget` فتجرّب المسار كله مفتاحًا واحدًا أولًا، والمسار المفقود لا يغيّر شيئًا ولا يرمي شيئًا.
+تنشئ `set` العقد المفقودة خرائط جديدة. وتُخزَّن القيمة كما هي وقد تكون `null`. و`Map` التي تمرّرها تبقى `Map` و`List` تبقى `List`. أما `forget` على مسار مفقود فلا تغيّر شيئًا ولا ترمي شيئًا.
+
+### كتابة لا تستطيع المتابعة { #a-write-that-cannot-continue }
+
+الكتابة التي يجب أن تمرّ عبر قيمة مفردة أو `null` مخزّنة (ومنها `0` و`""` و`false`) ترمي `DiwanCollectionsException` بالرمز `PATH_SET_CONFLICT`، ويبقى المدخل دون تغيير. أما الكتابة عند المقطع الأخير فتستبدل ما هو مخزّن هناك:
+
+=== "Java"
+
+    ```java
+    Arr.set(config, "app.name", "Other");      // replaces the String at the last segment
+    Arr.set(config, "app.name.first", "D");    // PATH_SET_CONFLICT: app.name is a String
+    Arr.set(config, "app.debug.level", 1);     // PATH_SET_CONFLICT: app.debug is null
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    Arr.set(config, "app.name", "Other")      // replaces the String at the last segment
+    Arr.set(config, "app.name.first", "D")    // PATH_SET_CONFLICT: app.name is a String
+    Arr.set(config, "app.debug.level", 1)     // PATH_SET_CONFLICT: app.debug is null
+    ```
+
+تحوي الرسالة اسم العضو وموضع المقطع واسم صنف القيمة التي صودفت، ولا تحوي نص المسار ولا القيمة أبدًا.
 
 ### المسار وحده يُنسخ { #only-the-path-is-copied }
 
@@ -187,25 +209,27 @@ java.lang.String, expected java.lang.Integer`. وفيها المسار وأسم�
 
 ### قائمة أم خريطة { #list-or-map }
 
-العقدة التي تكتبها قائمة حين تكون مفاتيحها هي الفهارس من `0` إلى `n-1` بالترتيب، و`n` واحد على الأقل، وخريطة فيما عدا ذلك. أما الجذر فخريطة دائمًا. وهذا يحدّد ما تعطيه الإضافة في النهاية والفجوة والحذف:
+العقدة التي تمرّرها تحتفظ بنوعها: `Map` تبقى `Map` و`List` تبقى `List`. وفي القائمة، الفهرس المساوي للحجم يضيف في النهاية، و`forget` تحذف العنصر وتزيح الباقي. والفهرس الأكبر، أو المقطع الذي ليس فهرسًا، يرمي `PATH_SET_CONFLICT`:
 
 === "Java"
 
     ```java
-    Map<String, Object> appended = Arr.set(config, "tags.2", "c");  // tags: [a, b, c]
-    Map<String, Object> gap = Arr.set(config, "tags.5", "z");       // tags: {0=a, 1=b, 5=z}
-    Map<String, Object> middle = Arr.forget(config, "tags.0");      // tags: {1=b}
+    Map<String, Object> appended = Arr.set(config, "tags.2", "c"); // tags: [a, b, c]
+    Map<String, Object> removed = Arr.forget(config, "tags.0");    // tags: [b]
+    Arr.set(config, "tags.5", "z");     // PATH_SET_CONFLICT: index past the end
+    Arr.set(config, "tags.first", "z"); // PATH_SET_CONFLICT: not an index
     ```
 
 === "Kotlin"
 
     ```kotlin
     val appended = Arr.set(config, "tags.2", "c") // tags: [a, b, c]
-    val gap = Arr.set(config, "tags.5", "z")      // tags: {0=a, 1=b, 5=z}
-    val middle = Arr.forget(config, "tags.0")     // tags: {1=b}
+    val removed = Arr.forget(config, "tags.0")    // tags: [b]
+    Arr.set(config, "tags.5", "z")                // PATH_SET_CONFLICT: index past the end
+    Arr.set(config, "tags.first", "z")            // PATH_SET_CONFLICT: not an index
     ```
 
-الكتابة عند الفهرس المساوي للحجم تضيف في النهاية وتبقي القائمة قائمة. والكتابة بعد الحجم تترك فجوة، فتصير العقدة خريطة. وحذف العنصر الوحيد من قائمة يترك قائمة فارغة، وحذف أي عنصر آخر يترك خريطة مفاتيحها الفهارس الباقية، دون إعادة ترقيم.
+العقدة التي تنشئها `Arr` بنفسها، مثل ما في `undot`، قائمة فقط حين تكون مفاتيحها الفهارس من `0` إلى `n-1` بالترتيب، و`n` واحد على الأقل، وخريطة فيما عدا ذلك. وجذر `set` و`forget` و`undot` خريطة دائمًا.
 
 ## سطّح وافرد { #flatten-and-expand }
 
@@ -235,13 +259,13 @@ java.lang.String, expected java.lang.Integer`. وفيها المسار وأسم�
     // {a={b=1, c=2}, l=[x, y]}
     ```
 
-تسطّح `dot` الخريطة أو القائمة المتداخلة التي فيها مدخلات، ويأخذ عنصر القائمة فهرسه مقطعًا في المفتاح. والخريطة أو القائمة المتداخلة الفارغة وكل قيمة أخرى ورقة (leaf) وتُخزَّن بوصفها الكائن نفسه. وحين يعطي مدخلان المفتاح المسطّح نفسه، تحل القيمة اللاحقة محل السابقة وتأخذ موضعها.
+تسطّح `dot` الخريطة أو القائمة المتداخلة التي فيها مدخلات، ويأخذ عنصر القائمة فهرسه مقطعًا في المفتاح. والخريطة أو القائمة المتداخلة الفارغة وكل قيمة أخرى ورقة (leaf) وتُخزَّن بوصفها الكائن نفسه. ويُسطَّح التداخل العميق دون حد للعمق. وترمي `dot` الرمز `PATH_KEY_NOT_SEGMENT` للمفتاح الفارغ أو الذي فيه نقطة، لأن المفتاح المسطّح لا يمكن قراءته ثانية، والرمز `PATH_CYCLE` للخريطة أو القائمة التي تحوي نفسها.
 
-تقسّم `undot` كل مفتاح عند كل نقطة، بلا استثناء لمفتاح فيه نقطة حرفية. وتُطبَّق المدخلات بالترتيب، ويحل المفتاح اللاحق محل ما بناه سابقه. والجذر خريطة دائمًا، حتى حين يكون مفتاحاه `0` و`1`. ونتيجتا الدالتين قيمتا `EnumerableMap` جديدتان للقراءة فقط.
+تقسّم `undot` كل مفتاح عند كل نقطة. وتُطبَّق المدخلات بالترتيب. والعقدة التي تبنيها قائمة فقط حين تكون مفاتيحها `0` إلى `n-1` بالترتيب، فالمفتاحان `a.0` و`a.1` يعطيان قائمة، والمفتاحان `a.0` و`a.2` يعطيان خريطة. والجذر خريطة دائمًا، حتى حين يكون مفتاحاه `0` و`1`. والمفتاح الذي يكتب عبر قيمة مفردة يرمي `PATH_SET_CONFLICT`. ونتيجتا الدالتين قيمتا `EnumerableMap` جديدتان للقراءة فقط.
 
 ## مسارات النجمة { #wildcard-paths }
 
-تقبل `dataGet` و`dataSet` أي عقدة جذرًا، خريطة أو قائمة، أو `null`. وتضيفان مقطع النجمة `*`، ولا تجرّبان المسار كله مفتاحًا واحدًا أبدًا.
+تقبل `dataGet` و`dataSet` أي عقدة جذرًا، خريطة أو قائمة، أو `null`. وتضيفان مقطع النجمة `*`. والجذر `null` يجعل `dataSet` تبدأ خريطة، والجذر المفرد يرمي خطأ.
 
 ### اقرأ بـ`*` { #read-with }
 
@@ -291,18 +315,20 @@ java.lang.String, expected java.lang.Integer`. وفيها المسار وأسم�
     // users is unchanged: [{name=Ada, age=36}, {name=Grace}]
     ```
 
-الجذر الخريطة يعطي `EnumerableMap` والجذر القائمة يعطي `EnumerableList`، بقاعدة القائمة أو الخريطة أعلاه. والنتيجة للقراءة فقط، والمدخل لا يتغير، وكل فرع لم يُلمس هو الكائن نفسه الموجود في المدخل. والنجمة على شيء ليس خريطة ولا قائمة تستبدله بخريطة فارغة ولا تكتب شيئًا. والجذر `null` أو المفرد يصير خريطة فارغة.
+الجذر الخريطة يعطي `EnumerableMap` والجذر القائمة يعطي `EnumerableList`، بقاعدة القائمة أو الخريطة أعلاه. والنتيجة للقراءة فقط، والمدخل لا يتغير، وكل فرع لم يُلمس هو الكائن نفسه الموجود في المدخل. والجذر `null` يبدأ خريطة. والجذر المفرد، أو نجمة تصادف قيمة مفردة، يرمي `PATH_SET_CONFLICT`.
 
 ### مفاتيح فيها نقاط { #keys-that-contain-dots }
 
-نص المسار يُقسَّم دائمًا عند كل نقطة. ولتسمية مفتاح فيه نقطة، مرّر المقاطع في `List<String>`. يُستعمل كل مقطع كما هو:
+نص المسار يُقسَّم دائمًا عند كل نقطة. ولتسمية مفتاح فيه نقطة، مرّر المقاطع في `List<String>`. يُستعمل كل مقطع كما هو، في `dataGet` وفي `dataSet`:
 
 === "Java"
 
     ```java
     Map<String, Object> root = new LinkedHashMap<>();
     root.put("a.b", "dotted");
-    Object value = Arr.dataGet(root, Arrays.asList("a.b"), null); // dotted
+    Object value = Arr.dataGet(root, List.of("a.b"), null); // dotted
+    Object written = Arr.dataSet(root, List.of("a.b"), "new");
+    // {a.b=new}
     ```
 
 === "Kotlin"
@@ -310,6 +336,8 @@ java.lang.String, expected java.lang.Integer`. وفيها المسار وأسم�
     ```kotlin
     val root = mapOf("a.b" to "dotted")
     val value = Arr.dataGet(root, listOf("a.b"), null) // dotted
+    val written = Arr.dataSet(root, listOf("a.b"), "new")
+    // {a.b=new}
     ```
 
 قائمة المقاطع الفارغة ترمي `DiwanCollectionsException` بالرمز `EMPTY_PATH`. وتقرأ الرسالة `diwan.collections.EMPTY_PATH: dataGet segments must not be empty`. والمقطع `null` يرمي `NullPointerException`.
@@ -332,8 +360,12 @@ java.lang.String, expected java.lang.Integer`. وفيها المسار وأسم�
 |---|---|
 | `PATH_VALUE_TYPE_MISMATCH` | تجد `getAs` قيمة ليست نسخة من الصنف المطلوب. |
 | `EMPTY_PATH` | تأخذ `dataGet` أو `dataSet` قائمة مقاطع فارغة. |
+| `PATH_MALFORMED` | مسار `String` فارغ أو فيه مقطع فارغ. |
+| `PATH_SET_CONFLICT` | كتابة تصادف قيمة لا تستطيع الكتابة فيها، أو فهرس قائمة بعد النهاية. |
+| `PATH_KEY_NOT_SEGMENT` | تصادف `dot` مفتاحًا فارغًا أو فيه نقطة. |
+| `PATH_CYCLE` | تصادف `dot` خريطة أو قائمة تحوي نفسها. |
 
-الوسيط `null` يرمي `NullPointerException` باسم المعامل. والرمزان موصوفان في [رموز الأخطاء](error-codes.md).
+لا يحمل أي خطأ إلا اسم العضو وموضعًا أو عمقًا وأسماء أصناف، ولا مفتاحًا ولا نص المسار ولا قيمة أبدًا. والوسيط `null` يرمي `NullPointerException` باسم المعامل. كل الرموز موصوفة في [رموز الأخطاء](error-codes.md).
 
 ## أمان الخيوط { #thread-safety }
 
