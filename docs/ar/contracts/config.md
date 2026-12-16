@@ -12,6 +12,7 @@
 | `ConfigRepository` | `ConfigSource` يمكن تغييره أثناء التشغيل بينما تقرأ منه خيوط أخرى. يضيف `has` و`set` و`setAll` و`prepend` و`push` و`toMap`. |
 | `ConfigKeys` | فحوص ثابتة (static) للمفاتيح والبادئات وفهارس القوائم. يستدعيها المطبّقون أولًا. |
 | `ConfigValues` | قواعد القيم التي يستدعيها كل مستودع: تفحص القيمة المكتوبة وتنسخها، وتعطي النص الأصلي للقيمة البسيطة. هي لكاتب المستودع. |
+| `ConfigFile` | تعريف الإعدادات لحزمة واحدة: مفتاحها، وmap متداخلة واحدة بكل مفتاح مع قيمته الافتراضية. |
 | `ConfigException` | خطأ منطقة الإعدادات. يحمل `DiwanContractsErrorCode` ولا يُبنى إلا عبر دوال المصنع الثابتة. |
 
 ## المفاتيح { #keys }
@@ -30,9 +31,13 @@
 
 ## اقرأ قيمًا محددة النوع { #read-typed-values }
 
-‏`get(key)` تعيد النص المخزَّن على شكل `Optional<String>`. المفتاح المفقود يعطي نتيجة فارغة. النص الفارغ قيمة، فيُعاد `Optional.of("")`. نص المفتاح الذي له أبناء فارغ.
+‏`get(key)` تعيد النص المخزَّن على شكل `Optional<String>`. المفتاح المفقود يعطي نتيجة فارغة. النص الفارغ قيمة، فيُعاد `Optional.of("")`. المفتاح الذي له أبناء فقط ولا قيمة له فارغ، و`keys` تبقى تعرض أبناءه.
 
 ‏الدوال المسماة تحوّل النص إلى قيمة محددة النوع. كل واحدة تعيد `Optional`، فارغًا إذا لم يكن للمفتاح قيمة. `require(key)` تعيد النص وترمي خطأ إذا لم يوجد. استعمل الدوال المسماة أولًا. من Kotlin استدعِ `getInt("x")`، لا `get("x", Int::class.java)`.
+
+‏في الحزمة تقع هذه القراءات داخل `ConfigFile` الخاص بها، وهو يقرأ البيئة بالاسم الدقيق، والقيمة الحرفية في
+`orElse` هي القيمة الافتراضية الوحيدة للمفتاح (انظر [ملف الإعدادات](#config-file)). والكود الذي يقرأ الخريطة
+المنسوخة للحزمة لا يضيف قيمة افتراضية من عنده.
 
 === "Java"
     ```java
@@ -42,15 +47,15 @@
 
     enum LogLevel { DEBUG, INFO, WARN }
 
-    static void read(ConfigSource config) {
-        String host = config.require("database.host");
-        int port = config.getInt("database.port").orElse(5432);
-        long maxRows = config.getLong("database.maxRows").orElse(1000L);
-        double ratio = config.getDouble("pool.ratio").orElse(0.5);
-        boolean isEnabled = config.getBoolean("cache.enabled").orElse(false);
-        Duration timeout = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5));
-        LogLevel level = config.getEnum("log.level", LogLevel.class).orElse(LogLevel.INFO);
-        List<String> servers = config.getStringList("cache.servers");
+    static void read(ConfigSource env) {
+        String host = env.getString("database.host").orElse("localhost");
+        int port = env.getInt("database.port").orElse(5432);
+        long maxRows = env.getLong("database.maxRows").orElse(1000L);
+        double ratio = env.getDouble("pool.ratio").orElse(0.5);
+        boolean isEnabled = env.getBoolean("cache.enabled").orElse(false);
+        Duration timeout = env.getDuration("database.timeout").orElse(Duration.ofSeconds(5));
+        LogLevel level = env.getEnum("log.level", LogLevel.class).orElse(LogLevel.INFO);
+        List<String> servers = env.getStringList("cache.servers");
     }
     ```
 === "Kotlin"
@@ -60,15 +65,15 @@
 
     enum class LogLevel { DEBUG, INFO, WARN }
 
-    fun read(config: ConfigSource) {
-        val host: String = config.require("database.host")
-        val port: Int = config.getInt("database.port").orElse(5432)
-        val maxRows: Long = config.getLong("database.maxRows").orElse(1000L)
-        val ratio: Double = config.getDouble("pool.ratio").orElse(0.5)
-        val isEnabled: Boolean = config.getBoolean("cache.enabled").orElse(false)
-        val timeout: Duration = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5))
-        val level: LogLevel = config.getEnum("log.level", LogLevel::class.java).orElse(LogLevel.INFO)
-        val servers: List<String> = config.getStringList("cache.servers")
+    fun read(env: ConfigSource) {
+        val host: String = env.getString("database.host").orElse("localhost")
+        val port: Int = env.getInt("database.port").orElse(5432)
+        val maxRows: Long = env.getLong("database.maxRows").orElse(1000L)
+        val ratio: Double = env.getDouble("pool.ratio").orElse(0.5)
+        val isEnabled: Boolean = env.getBoolean("cache.enabled").orElse(false)
+        val timeout: Duration = env.getDuration("database.timeout").orElse(Duration.ofSeconds(5))
+        val level: LogLevel = env.getEnum("log.level", LogLevel::class.java).orElse(LogLevel.INFO)
+        val servers: List<String> = env.getStringList("cache.servers")
     }
     ```
 
@@ -146,12 +151,15 @@
 
 === "Java"
     ```java
+    import java.util.Map;
     import org.aristonis.diwan.contracts.config.ConfigException;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigValues;
 
-    static int readPort(ConfigSource config) {
+    static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
         try {
-            return config.getInt("database.port").orElse(5432);
+            return ConfigValues.copyTree(file.values(env));
         } catch (ConfigException e) {
             String code = e.errorCode().caseName();
             Object key = e.context().get("key");
@@ -162,11 +170,13 @@
 === "Kotlin"
     ```kotlin
     import org.aristonis.diwan.contracts.config.ConfigException
+    import org.aristonis.diwan.contracts.config.ConfigFile
     import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigValues
 
-    fun readPort(config: ConfigSource): Int {
+    fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
         try {
-            return config.getInt("database.port").orElse(5432)
+            return ConfigValues.copyTree(file.values(env))
         } catch (e: ConfigException) {
             val code = e.errorCode().caseName()
             val key = e.context()["key"]
@@ -383,6 +393,167 @@
 
 ‏الدالة الافتراضية `getStringList` تستدعي `get` مرة للمفتاح، و`keys` مرة، و`get` مرة لكل عنصر، أي `n + 1` قراءة لـ `n` عنصرًا. هذا صحيح فقط إذا لم يتغيّر المصدر بين الاستدعاءات. المصدر الذي قد يتغيّر، ومنه المصدر الذي يغلّف مستودعًا، يجب أن يتجاوز `getStringList` ويبني القائمة من لقطة واحدة، فلا تكون القائمة خليطًا من كتابتين. المصدر الذي يغلّف مستودعًا مصدر يتغيّر. ولهذا يعيد `ConfigRepository` تعريف الدالة دون قيمة افتراضية.
 
+## ملف الإعدادات { #config-file }
+
+‏`ConfigFile` هو تعريف الإعدادات لحزمة واحدة. هو صنف تشحنه الحزمة، ويحوي كل مفتاح تقرؤه الحزمة مع القيمة الافتراضية لكل مفتاح، في مكان واحد، مكتوبًا ككود. يستطيع التطبيق قراءة الصنف ونسخه.
+
+```java
+public interface ConfigFile {
+    String key();
+    Map<String, Object> values(ConfigSource env);
+}
+```
+
+- ‏`key()` هي بادئة الحزمة، اسم واحد بسيط مثل `database`. لا نقطة فيه ولا مسافة بيضاء ولا محرف تحكم، ويعطي النص نفسه في كل استدعاء.
+- ‏`values(env)` تبني map متداخلة واحدة بكل مفتاح تقرؤه الحزمة. شكلها شكل `ConfigRepository.toMap()`: المفاتيح هي الأجزاء الأولى، والفرع map متداخلة، والقائمة `List`، والأوراق هي الأنواع التي يقبلها المستودع.
+
+### اكتب ConfigFile { #write-a-configfile }
+
+‏اكتب صنفًا واحدًا عامًّا (public) غير نهائي (non-final) لكل حزمة، وابنِ الـ map كلها داخل `values`.
+
+- ‏القيمة الافتراضية literal مكتوب في الصنف، مثل `env.getInt("DB_PORT").orElse(5432)`. الـ literal هو المكان الوحيد الذي تعيش فيه القيمة الافتراضية.
+- ‏لا تأتي أي قيمة من ثابت، حتى الحد: كل قيمة تُكتب في الخريطة نفسها، فيجد القارئ القيم كلها في مكان
+  واحد.
+- ‏الأسماء التي تمررها إلى `env` (`DB_PORT`) هي أسماء بحث. يقرأ الصنف كل واحد باسمه الدقيق. ليست مفاتيح إعدادات، والدوال المحددة النوع في `ConfigSource` هي الطريقة الوحيدة التي يقرأ بها الصنف البيئة.
+- ‏المفتاح الذي لا قيمة افتراضية له يُترك خارج الـ map، أي أنه غير مضبوط. لا تقبل `Map.of` القيمة `null`، فالصنف الذي يحتاج `null` مخزَّنة يضعها في `LinkedHashMap`.
+- ‏`ConfigFile` الصحيح لا يرمي أبدًا على بيئة فارغة. لا يستدعي `env.require()`. المفتاح المطلوب يفشل في الحزمة التي تُبنى من الملف، لا في الملف نفسه.
+
+=== "Java"
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public class DatabaseConfigFile implements ConfigFile {
+
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                "host", env.getString("DB_HOST").orElse("localhost"),
+                "port", env.getInt("DB_PORT").orElse(5432),
+                "pool", Map.of("max", env.getInt("DB_POOL_MAX").orElse(10)),
+                "options", List.of("ssl", "pooled"),
+                "maxRows", env.getInt("DB_MAX_ROWS").orElse(1000));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    open class DatabaseConfigFile : ConfigFile {
+
+        override fun key(): String = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to env.getString("DB_HOST").orElse("localhost"),
+            "port" to env.getInt("DB_PORT").orElse(5432),
+            "pool" to mapOf("max" to env.getInt("DB_POOL_MAX").orElse(10)),
+            "options" to listOf("ssl", "pooled"),
+            "maxRows" to env.getInt("DB_MAX_ROWS").orElse(1000),
+        )
+    }
+    ```
+
+‏تعيش أصناف الإعدادات في مجلد `config` في جذر الحزمة. هذا تنظيم فقط، ولا شيء يفحصه.
+
+### خذ ConfigFile في حزمة { #take-a-configfile-in-a-package }
+
+‏الحزمة التي تأخذ `ConfigFile` تفعل شيئين. تتحقق أن `file.key()` هي بادئتها هي، وتنسخ الشجرة مرة واحدة وتقرأ النسخة فقط:
+
+=== "Java"
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigValues;
+
+    static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
+        if (!"database".equals(file.key())) {
+            throw new IllegalArgumentException("This is not the database config file");
+        }
+        return ConfigValues.copyTree(file.values(env));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigValues
+
+    fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
+        require(file.key() == "database") { "This is not the database config file" }
+        return ConfigValues.copyTree(file.values(env))
+    }
+    ```
+
+‏`copyTree` تنسخ الشجرة ثم تفحص النسخة. النتيجة غير قابلة للتعديل، ومفاتيحها مرتبة في كل مستوى. أي تغيير لاحق في الـ map التي أعادها الصنف لا يصل إلى النسخة. حد العمق هو `ConfigValues.DEFAULT_MAX_TREE_DEPTH`، وقيمته 32. `copyTree(tree, maxDepth)` تضع حدًّا آخر، ويجب ألا يقل `maxDepth` عن 3.
+
+| الخطأ | متى |
+|---|---|
+| `ConfigException` مع `CONFIG_KEY_MALFORMED` | مفتاح في الشجرة فارغ أو فيه نقطة. |
+| `ConfigException` مع `CONFIG_UNSUPPORTED_VALUE` | الشجرة أعمق من الحد، أو map تحوي نفسها، أو مفتاح ليس `String`، أو قيمة من نوع غير مدعوم. |
+| `NullPointerException` | الشجرة، أو مفتاح فيها، `null`. |
+| `IllegalArgumentException` | `maxDepth` أقل من 3. |
+
+‏كلا خطأي `ConfigException` يسمّي المفتاح الكامل بالنقاط، مثل `database.pool.max`، ولا يسمّي القيمة أبدًا، لأن القيمة قد تكون كلمة مرور أو token. ورقة `null` المخزَّنة تبقى.
+
+### تجاوز ConfigFile { #override-a-configfile }
+
+‏يغيّر التطبيق إعدادات حزمة كما ينشر ملف إعدادات: ينسخ الصنف إلى مجلد الإعدادات عنده، ويبقي المفتاح، ويعدّل القيم التي يريد تغييرها. لا دمج ولا نقطة امتداد، فتذكر النسخة كل مفتاح يريده التطبيق. ثم يمرر التطبيق نسخته أينما تأخذ الحزمة `ConfigFile`.
+
+=== "Java"
+    ```java
+    package com.example.app.config;
+
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public class AppDatabaseConfigFile implements ConfigFile {
+
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                "host", "db.internal",
+                "port", env.getInt("DB_PORT").orElse(5433),
+                "pool", Map.of("max", 20));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    package com.example.app.config
+
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class AppDatabaseConfigFile : ConfigFile {
+
+        override fun key() = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to "db.internal",
+            "port" to env.getInt("DB_PORT").orElse(5433),
+            "pool" to mapOf("max" to 20),
+        )
+    }
+    ```
+
+‏الصنف الفرعي الذي يستبدل `values()` يعمل بالطريقة نفسها، لأن صنف الحزمة عام وغير نهائي؛ ويبقى الاستبدال يذكر كل مفتاح، لأن شيئًا لا يُدمج.
+
 ## شغّل مجموعة الاختبار { #run-the-test-kit }
 
 ‏تفحص المجموعة (kit) كل قاعدة في عقد `ConfigSource` على تطبيقك. هي Java عادية. القاعدة المكسورة `AssertionError`، فيستطيع أي إطار اختبار تشغيلها، ولا تضيف أي اعتماد. تُنشر كملف مستقل هو `org.aristonis:diwan-contracts-testing`، ولا يحملها jar وقت التشغيل أبدًا. صفوفها في الحزمة `org.aristonis.diwan.contracts.testing`.
@@ -483,6 +654,46 @@
     ```
 
 ‏كل فحص يبني نسخته الخاصة، فلا تتشارك الفحوص حالة ويمكن تشغيلها بأي ترتيب. فحص واحد، هو `source.typed.enumTurkishLocale`، يغيّر اللغة الافتراضية (locale) للعملية كلها ليثبت أن القيمة تُقرأ بالطريقة نفسها في كل لغة، ثم يعيدها. هو جزء من `checks()` لكن `verifyAll()` تتركه. شغّله وحده، ولا تشغّله أبدًا بالتوازي مع اختبارات تعتمد على اللغة الافتراضية.
+
+### افحص ConfigFile { #check-a-configfile }
+
+‏يفحص `ConfigFileContract` الـ `ConfigFile` بالطريقة نفسها. أعطِه مصنعًا يعيد `ConfigFile` جديدًا. يستدعي `values` ببيئة لا تحوي أي اسم، فالصنف الذي يستدعي `env.require()` يفشل في `configFile.values.passesCopyTree`. تشغّل `verifyAll()` الفحوص الأربعة وتبلّغ عن كل قاعدة مكسورة معًا، وتعيد `checks()` `ContractCheck` واحدًا لكل قاعدة.
+
+| الفحص | القاعدة |
+|---|---|
+| `configFile.key.oneSegment` | `key()` اسم واحد بسيط: ليس null ولا فارغًا، بلا نقطة ولا مسافة بيضاء ولا محرف تحكم، يُفحص دون تقليم، ويعطي النص نفسه في كل استدعاء. |
+| `configFile.values.neverNull` | `values(env)` لا تعيد `null` أبدًا. |
+| `configFile.values.passesCopyTree` | الشجرة تجتاز `ConfigValues.copyTree`. |
+| `configFile.values.sameOnTwoCalls` | استدعاءان يعطيان كائني map مختلفين بمحتوى متساوٍ وترتيب إدخال واحد في كل مستوى. |
+
+‏أسماء الفحوص لا تتغير أبدًا بعد صدورها.
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.testing.ConfigFileContract;
+    import org.junit.jupiter.api.Test;
+
+    class DatabaseConfigFileTest {
+
+        @Test
+        void followsTheConfigFileContract() {
+            new ConfigFileContract(DatabaseConfigFile::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ConfigFileContract
+    import org.junit.jupiter.api.Test
+
+    class DatabaseConfigFileTest {
+
+        @Test
+        fun followsTheConfigFileContract() {
+            ConfigFileContract { DatabaseConfigFile() }.verifyAll()
+        }
+    }
+    ```
 
 ## اختبر مستودعًا { #test-a-repository }
 

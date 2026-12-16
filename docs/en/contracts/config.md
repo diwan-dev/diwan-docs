@@ -14,6 +14,7 @@ They live in package `org.aristonis.diwan.contracts.config`. They were added in 
 | `ConfigRepository` | A `ConfigSource` that can also be changed at run time while other threads read it. It adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap`. |
 | `ConfigKeys` | Static checks for keys, prefixes and list indexes. Implementations call them first. |
 | `ConfigValues` | The value rules every repository calls: check and copy a written value, and give the native text of a scalar. It is for the author of a repository. |
+| `ConfigFile` | The config definition of one package: its key and one nested map of every key with its default. |
 | `ConfigException` | The error of the config area. It carries a `DiwanContractsErrorCode` and is built only through its static factories. |
 
 ## Keys
@@ -38,12 +39,16 @@ A source built from flat keys keeps both a key's value and the keys below it: wi
 ## Read typed values
 
 `get(key)` returns the stored text as an `Optional<String>`. A missing key gives an empty result.
-An empty string is a value, so it is returned as `Optional.of("")`. The text of a key that has
-children is empty.
+An empty string is a value, so it is returned as `Optional.of("")`. A key that has only children
+and no value of its own is empty, and `keys` still lists those children.
 
 The named getters turn the text into a typed value. Each returns an `Optional`, empty when the key
 has no value. `require(key)` returns the text and throws when there is none. Use the named getters
 first. From Kotlin, call `getInt("x")`, not `get("x", Int::class.java)`.
+
+In a package these reads live inside its `ConfigFile`, which reads the environment by exact name; the
+literal in `orElse` is the key's one default (see [Config file](#config-file)). Code that reads the
+package's copied map adds no default of its own.
 
 === "Java"
     ```java
@@ -53,15 +58,15 @@ first. From Kotlin, call `getInt("x")`, not `get("x", Int::class.java)`.
 
     enum LogLevel { DEBUG, INFO, WARN }
 
-    static void read(ConfigSource config) {
-        String host = config.require("database.host");
-        int port = config.getInt("database.port").orElse(5432);
-        long maxRows = config.getLong("database.maxRows").orElse(1000L);
-        double ratio = config.getDouble("pool.ratio").orElse(0.5);
-        boolean isEnabled = config.getBoolean("cache.enabled").orElse(false);
-        Duration timeout = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5));
-        LogLevel level = config.getEnum("log.level", LogLevel.class).orElse(LogLevel.INFO);
-        List<String> servers = config.getStringList("cache.servers");
+    static void read(ConfigSource env) {
+        String host = env.getString("database.host").orElse("localhost");
+        int port = env.getInt("database.port").orElse(5432);
+        long maxRows = env.getLong("database.maxRows").orElse(1000L);
+        double ratio = env.getDouble("pool.ratio").orElse(0.5);
+        boolean isEnabled = env.getBoolean("cache.enabled").orElse(false);
+        Duration timeout = env.getDuration("database.timeout").orElse(Duration.ofSeconds(5));
+        LogLevel level = env.getEnum("log.level", LogLevel.class).orElse(LogLevel.INFO);
+        List<String> servers = env.getStringList("cache.servers");
     }
     ```
 === "Kotlin"
@@ -71,15 +76,15 @@ first. From Kotlin, call `getInt("x")`, not `get("x", Int::class.java)`.
 
     enum class LogLevel { DEBUG, INFO, WARN }
 
-    fun read(config: ConfigSource) {
-        val host: String = config.require("database.host")
-        val port: Int = config.getInt("database.port").orElse(5432)
-        val maxRows: Long = config.getLong("database.maxRows").orElse(1000L)
-        val ratio: Double = config.getDouble("pool.ratio").orElse(0.5)
-        val isEnabled: Boolean = config.getBoolean("cache.enabled").orElse(false)
-        val timeout: Duration = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5))
-        val level: LogLevel = config.getEnum("log.level", LogLevel::class.java).orElse(LogLevel.INFO)
-        val servers: List<String> = config.getStringList("cache.servers")
+    fun read(env: ConfigSource) {
+        val host: String = env.getString("database.host").orElse("localhost")
+        val port: Int = env.getInt("database.port").orElse(5432)
+        val maxRows: Long = env.getLong("database.maxRows").orElse(1000L)
+        val ratio: Double = env.getDouble("pool.ratio").orElse(0.5)
+        val isEnabled: Boolean = env.getBoolean("cache.enabled").orElse(false)
+        val timeout: Duration = env.getDuration("database.timeout").orElse(Duration.ofSeconds(5))
+        val level: LogLevel = env.getEnum("log.level", LogLevel::class.java).orElse(LogLevel.INFO)
+        val servers: List<String> = env.getStringList("cache.servers")
     }
     ```
 
@@ -171,12 +176,15 @@ the text of a parse failure quotes its input.
 
 === "Java"
     ```java
+    import java.util.Map;
     import org.aristonis.diwan.contracts.config.ConfigException;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigValues;
 
-    static int readPort(ConfigSource config) {
+    static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
         try {
-            return config.getInt("database.port").orElse(5432);
+            return ConfigValues.copyTree(file.values(env));
         } catch (ConfigException e) {
             String code = e.errorCode().caseName();
             Object key = e.context().get("key");
@@ -187,11 +195,13 @@ the text of a parse failure quotes its input.
 === "Kotlin"
     ```kotlin
     import org.aristonis.diwan.contracts.config.ConfigException
+    import org.aristonis.diwan.contracts.config.ConfigFile
     import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigValues
 
-    fun readPort(config: ConfigSource): Int {
+    fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
         try {
-            return config.getInt("database.port").orElse(5432)
+            return ConfigValues.copyTree(file.values(env))
         } catch (e: ConfigException) {
             val code = e.errorCode().caseName()
             val key = e.context()["key"]
@@ -432,6 +442,187 @@ between those calls. A source that can change, including one that wraps a reposi
 one snapshot, so the list is never a mix of two writes. A source that wraps a repository is a changing source. `ConfigRepository` declares the method again
 without a default for this reason.
 
+## Config file
+
+A `ConfigFile` is the config definition of one package. It is a class the package ships, and it
+holds every key the package reads together with the default of each key, in one place, written as
+code. An application can read the class and copy it.
+
+```java
+public interface ConfigFile {
+    String key();
+    Map<String, Object> values(ConfigSource env);
+}
+```
+
+- `key()` is the package prefix, one plain name such as `database`. It has no dot, no whitespace and
+  no control character, and it gives the same text on every call.
+- `values(env)` builds one nested map of every key the package reads. The map has the shape of
+  `ConfigRepository.toMap()`: the keys are the first segments, a branch is a nested map, a list is a
+  `List`, and the leaves are the types a repository accepts.
+
+### Write a ConfigFile
+
+Write one public, non-final class per package and build the whole map inside `values`.
+
+- A default is a literal written in the class, such as `env.getInt("DB_PORT").orElse(5432)`. The
+  literal is the one place the default lives.
+- No value comes from a constant, a limit included: every value is written in the map, so a
+  reader finds all of them in one place.
+- The names you pass to `env` (`DB_PORT`) are lookups. The class reads each one by its exact name.
+  They are not config keys, and the typed getters of `ConfigSource` are the only way the class reads
+  the environment.
+- A key with no default is left out of the map, which means it is not set. `Map.of` cannot hold
+  `null`, so a class that needs a stored `null` puts it in a `LinkedHashMap`.
+- A correct `ConfigFile` never throws on an empty environment. It never calls `env.require()`. A
+  required key fails in the package that is built from the file, not in the file itself.
+
+=== "Java"
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public class DatabaseConfigFile implements ConfigFile {
+
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                "host", env.getString("DB_HOST").orElse("localhost"),
+                "port", env.getInt("DB_PORT").orElse(5432),
+                "pool", Map.of("max", env.getInt("DB_POOL_MAX").orElse(10)),
+                "options", List.of("ssl", "pooled"),
+                "maxRows", env.getInt("DB_MAX_ROWS").orElse(1000));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    open class DatabaseConfigFile : ConfigFile {
+
+        override fun key(): String = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to env.getString("DB_HOST").orElse("localhost"),
+            "port" to env.getInt("DB_PORT").orElse(5432),
+            "pool" to mapOf("max" to env.getInt("DB_POOL_MAX").orElse(10)),
+            "options" to listOf("ssl", "pooled"),
+            "maxRows" to env.getInt("DB_MAX_ROWS").orElse(1000),
+        )
+    }
+    ```
+
+Config classes live in the `config` folder of the package root. This is organisation only, and
+nothing checks it.
+
+### Take a ConfigFile in a package
+
+The package that takes a `ConfigFile` does two things. It checks that `file.key()` is its own prefix,
+and it copies the tree once and reads only the copy:
+
+=== "Java"
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigValues;
+
+    static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
+        if (!"database".equals(file.key())) {
+            throw new IllegalArgumentException("This is not the database config file");
+        }
+        return ConfigValues.copyTree(file.values(env));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigValues
+
+    fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
+        require(file.key() == "database") { "This is not the database config file" }
+        return ConfigValues.copyTree(file.values(env))
+    }
+    ```
+
+`copyTree` copies the tree and then checks the copy. The result is unmodifiable, and its keys are
+sorted at every level. A later change to the map the class returned does not reach the copy. The
+depth limit is `ConfigValues.DEFAULT_MAX_TREE_DEPTH`, which is 32. `copyTree(tree, maxDepth)` sets
+another limit, and `maxDepth` must be at least 3.
+
+| Error | When |
+|---|---|
+| `ConfigException` with `CONFIG_KEY_MALFORMED` | A key in the tree is empty or has a dot. |
+| `ConfigException` with `CONFIG_UNSUPPORTED_VALUE` | The tree is deeper than the limit, a map holds itself, a key is not a `String`, or a value has an unsupported type. |
+| `NullPointerException` | The tree, or a key in it, is `null`. |
+| `IllegalArgumentException` | `maxDepth` is below 3. |
+
+Both `ConfigException` errors name the full dotted key, such as `database.pool.max`, and never the
+value, because a value may be a password or a token. A stored `null` leaf is kept.
+
+### Override a ConfigFile
+
+An application changes a package's config the way it would publish a config file: it copies the
+class into its own config folder, keeps the key, and edits the values it wants to change. There is
+no merge and no extension point, so the copy states every key the application wants. The
+application then passes its copy wherever the package takes a `ConfigFile`.
+
+=== "Java"
+    ```java
+    package com.example.app.config;
+
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public class AppDatabaseConfigFile implements ConfigFile {
+
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                "host", "db.internal",
+                "port", env.getInt("DB_PORT").orElse(5433),
+                "pool", Map.of("max", 20));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    package com.example.app.config
+
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class AppDatabaseConfigFile : ConfigFile {
+
+        override fun key() = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to "db.internal",
+            "port" to env.getInt("DB_PORT").orElse(5433),
+            "pool" to mapOf("max" to 20),
+        )
+    }
+    ```
+
+A subclass that replaces `values()` works the same way, because the package class is public and not
+final; the replacement still states every key, since nothing is merged.
+
 ## Run the test kit
 
 The kit checks every rule of the `ConfigSource` contract against your implementation. It is plain
@@ -544,6 +735,49 @@ Each check builds its own instance, so checks share no state and may run in any 
 value is read the same way in every locale, and restores it afterwards. It is part of `checks()`, but
 `verifyAll()` leaves it out. Run it on its own, never in parallel with tests that depend on the
 default locale.
+
+### Check a ConfigFile
+
+`ConfigFileContract` checks a `ConfigFile` the same way. Give it a factory that returns a new
+`ConfigFile`. It calls `values` with an env that holds no name at all, so a class that calls
+`env.require()` fails `configFile.values.passesCopyTree`. `verifyAll()` runs the four checks and
+reports every broken rule together, and `checks()` returns one `ContractCheck` per rule.
+
+| Check | Rule |
+|---|---|
+| `configFile.key.oneSegment` | `key()` is one plain name: not null, not empty, no dot, no whitespace, no control character, checked untrimmed, and the same text on every call. |
+| `configFile.values.neverNull` | `values(env)` never returns `null`. |
+| `configFile.values.passesCopyTree` | The tree passes `ConfigValues.copyTree`. |
+| `configFile.values.sameOnTwoCalls` | Two calls give two different map objects with equal content and the same entry order at every level. |
+
+The names never change once shipped.
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.testing.ConfigFileContract;
+    import org.junit.jupiter.api.Test;
+
+    class DatabaseConfigFileTest {
+
+        @Test
+        void followsTheConfigFileContract() {
+            new ConfigFileContract(DatabaseConfigFile::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.ConfigFileContract
+    import org.junit.jupiter.api.Test
+
+    class DatabaseConfigFileTest {
+
+        @Test
+        fun followsTheConfigFileContract() {
+            ConfigFileContract { DatabaseConfigFile() }.verifyAll()
+        }
+    }
+    ```
 
 ## Test a repository
 
