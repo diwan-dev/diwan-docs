@@ -210,7 +210,9 @@ A data failure, `DWN-DAT-0001`, can also name why the database refused the value
 A failure can have more than one kind. Its code is the first of these whose kind it has: unique, foreign key, check, not null, commit outcome unknown, lock wait timeout, concurrency, connection lost, cancelled, corruption, I/O error, insufficient resources, read-only, access denied, data exception. For example, a failure with both
 `CONCURRENCY` and `CONNECTION_LOST` reports `DWN-TXN-0001`.
 
-Codes are public API. A code never changes its meaning, is never renumbered and is never reused. A
+Codes are public API. A shipped code (its name, kind and context keys) changes or is removed only
+on purpose, as a BREAKING change: a minor version bump while the version is 0.x, a major bump from
+1.0. A removed code is never reused with another meaning. A
 new failure gets a new code, and a new driver only maps its own errors to the existing codes. New Diwan codes are added at the end of the list. Write
 code against `code()`, not against the message text or the vendor code.
 
