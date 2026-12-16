@@ -427,6 +427,182 @@
 - نوع أمر. الأوامر لك، وحزمة Diwan التي تقدّم أوامر تعرّف نوعها الخاص لها؛
 - رمز خطأ لأمر غير معروف أو لتداخل أعمق من اللازم. الحزمة التي تطبّق النواة تملك هذين الرمزين.
 
+## اختبر نواتك { #test-your-own-kernel }
+
+‏إذا كتبت `ConsoleKernel` خاصة بك، تفحصها مجموعة اختبار العقد `KernelContract` مقابل كل قاعدة أعلاه. هي Java عادية. القاعدة المكسورة `AssertionError`، فيستطيع أي إطار اختبار تشغيلها، ولا تضيف أي اعتماد. هي تركيب (composition) لا صنف أساس. تعيش في ملف الاختبار `org.aristonis:diwan-contracts-testing`، بإصدار jar العقود نفسه. أضفها في نطاق الاختبار كما في [Message bag](message-bag.md#test-your-own-bag). لا يحمل jar وقت التشغيل المجموعة أبدًا.
+
+‏تشغّل المجموعة 56 فحصًا، أسماؤها `kernel.<group>.<rule>`. تشغّل `verifyAll()` منها 55 وتترك `kernel.locale.turkishLookup`، لأنه يغيّر اللغة الافتراضية للـ JVM. تعيد `checks()` الـ 56 كلها، بواحد `ContractCheck` لكل قاعدة، مع `name()` و`run()`.
+
+### الـ fixture { #the-fixture }
+
+‏تعطي المجموعة مصنعًا. يبني كل فحص نواه الخاصة من المصنع، مع `KernelFixture` جديد، ويعيد المصنع نواة جديدة مبنية من هذا الـ fixture. قد يستدعي الفحص المصنع أكثر من مرة. أعضاء الـ fixture:
+
+| العضو | ما يفعله مصنعك به |
+|---|---|
+| `Map<String, KitCommand> commands()` | يسجّل كل مدخل في النواة باسمه. تحفظ الـ map ترتيب الإدخال ولا تكون فارغة أبدًا. |
+| `Map<String, String> aliases()` | يسجّل كل مدخل اسمًا بديلًا. كل قيمة مفتاح في `commands()`. |
+| `String defaultCommand()` | يجعله الأمر الذي تشغّله قائمة وسائط فارغة. هو مفتاح في `commands()`. |
+| `void bootstrapStep()` | يستدعيه مرة واحدة داخل عمل التهيئة الخاص بالنواة، لا في الباني. |
+| `void endStep(List<String> arguments, int status)` | يستدعيه من `terminate` الخاصة بالنواة. |
+
+‏لـ `KitCommand` دالة واحدة، هي `int run(List<String> arguments, PrintWriter output) throws
+Exception`. تكتب المجموعة كل الأجسام. تُبنى الأسماء وقت التشغيل، فلا تنجح نواة لأنها تعرف اسمًا ثابتًا. تستدعي أنت الـ fixture ولا تنفّذه؛ وقد تُضاف أعضاء إليه لاحقًا كدوال افتراضية (default methods).
+
+‏يجب أن يعيد المصنع نواة جديدة في كل استدعاء. يجب ألا يهيّئ النواة، وألا يشغّل أمرًا قبل أن يعود. المصنع الذي يفعل ذلك يُفشل الفحص الذي طلب النواة.
+
+‏بما أن `KitCommand.run` تعلن `throws Exception`، فإن جسم أمر في نواتك لا يعلنها يحتاج إلى مهايئ (adapter) كما في المثال التالي: يعيد رمي `RuntimeException` أو `Error` كما هما، ويغلّف الاستثناء المفحوص `Exception`. الجسم الذي يعلن `throws Exception` يقبل `command::run` مباشرة. مرّر خطوة التهيئة بالشكل `fixture::bootstrapStep`، ولا تمرّر `fixture.bootstrapStep()` أبدًا.
+
+### استدعِ المجموعة { #call-the-kit }
+
+‏المثال التالي يستخدم `MyKernel`، وهي نواة خاصة بك. تأخذ `register` فيها جسم أمر لا يعلن `throws Exception`، لذلك يهيّئ مصنع Java كل `KitCommand` بمهايئ. يسجّل المصنع مداخل `commands()` و`aliases()`، ويضبط الأمر الافتراضي، ويوصل `bootstrapStep()` و`endStep(...)` بالنواة. ينتهي الاختبار بـ `verifyAll()`:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.testing.KernelContract;
+    import org.junit.jupiter.api.Test;
+
+    class MyKernelContractTest {
+
+        static KernelContract kit() {
+            return new KernelContract(fixture -> {
+                MyKernel kernel = new MyKernel();
+                fixture.commands().forEach((name, command) ->
+                        kernel.register(name, (arguments, output) -> {
+                            try {
+                                return command.run(arguments, output);
+                            } catch (RuntimeException | Error e) {
+                                throw e;
+                            } catch (Exception e) {
+                                throw new IllegalStateException(e);
+                            }
+                        }));
+                fixture.aliases().forEach(kernel::alias);
+                kernel.setDefault(fixture.defaultCommand());
+                kernel.onBootstrap(fixture::bootstrapStep);
+                kernel.onTerminate(fixture::endStep);
+                return kernel;
+            });
+        }
+
+        @Test
+        void followsTheKernelContract() {
+            kit().verifyAll();
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.KernelContract
+    import org.junit.jupiter.api.Test
+
+    class MyKernelContractTest {
+
+        fun kit() = KernelContract { fixture ->
+            val kernel = MyKernel()
+            fixture.commands().forEach { (name, command) ->
+                kernel.register(name) { arguments, output -> command.run(arguments, output) }
+            }
+            fixture.aliases().forEach { (alias, name) -> kernel.alias(alias, name) }
+            kernel.setDefault(fixture.defaultCommand())
+            kernel.onBootstrap { fixture.bootstrapStep() }
+            kernel.onTerminate { arguments, status -> fixture.endStep(arguments, status) }
+            kernel
+        }
+
+        @Test
+        fun followsTheKernelContract() {
+            kit().verifyAll()
+        }
+    }
+    ```
+
+‏لا تتوقف `verifyAll()` عند أول قاعدة مكسورة. يسرد خطؤها كل قاعدة مكسورة باسمها، واحدة في كل سطر، ويرفق كل فشل خطأً مكتومًا (suppressed). لتقرير كل قاعدة على حدة، اكتب اختبارًا لكل عنصر من `checks()`، باسم `name()`.
+
+### فحص اللغة { #the-locale-check }
+
+‏الفحص `kernel.locale.turkishLookup` يغيّر اللغة الافتراضية للـ JVM للعملية كلها ليثبت أن أسماء الأوامر تُطابَق بالطريقة نفسها في كل لغة، ثم يعيدها بعد ذلك. شغّله وحده، ولا تشغّله أبدًا بالتوازي مع اختبارات تعتمد على اللغة الافتراضية. مع JUnit، خذ قفل اللغة:
+
+=== "Java"
+
+    ```java
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.parallel.ResourceLock;
+    import org.junit.jupiter.api.parallel.Resources;
+
+    class MyKernelLocaleTest {
+
+        @Test
+        @ResourceLock(Resources.LOCALE)
+        void matchesNamesInEveryLocale() {
+            MyKernelContractTest.kit().checks().stream()
+                    .filter(check -> check.name().equals("kernel.locale.turkishLookup"))
+                    .forEach(check -> check.run());
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.junit.jupiter.api.Test
+    import org.junit.jupiter.api.parallel.ResourceLock
+    import org.junit.jupiter.api.parallel.Resources
+
+    class MyKernelLocaleTest {
+
+        @Test
+        @ResourceLock(Resources.LOCALE)
+        fun matchesNamesInEveryLocale() {
+            MyKernelContractTest().kit().checks()
+                .filter { it.name() == "kernel.locale.turkishLookup" }
+                .forEach { check -> check.run() }
+        }
+    }
+    ```
+
+‏المثال يعيد استخدام `kit()` من المثال الأول، فيبني الاختباران النواة بالطريقة نفسها.
+
+### مجموعات الفحوص { #the-check-groups }
+
+‏المجموعات الـ 15 أدناه. لكل اسم فحص الشكل `kernel.<group>.<rule>`.
+
+| المجموعة | ما تفحصه |
+|---|---|
+| `lookup` | يعمل الأمر باسمه الدقيق أو باسم بديل. البادئة أو حالة أحرف أخرى أو اسم محشو أو نمط كلها أسماء غير معروفة. |
+| `args` | يستلم الأمر الرموز بعد اسمه، بالترتيب. القائمة الفارغة تصل إلى الأمر، و`handle` الفارغة تشغّل الأمر الافتراضي. تغيير قائمة المستدعي لا يُرى. |
+| `nulls` | `call` و`handle` ترفضان `null` قبل بدء أي عمل. |
+| `writer` | يذهب الخرج إلى كاتب المستدعي. يُفرَّغ قبل عودة الاستدعاء، ولا يُغلق أبدًا، وحالة الخطأ فيه تبقي الرمز. |
+| `status` | الرمز داخل المدى يمر كما هو. الرمز خارج المدى يصبح 1. تستلم `terminate` رمز `handle`. |
+| `throwable` | تحوّل `handle` الاستثناء إلى سطر فشل واحد. تبقي `call` على `DiwanException` كما هي وتغلّف أي استثناء آخر. الـ `Error` ينتشر وتبقى راية المقاطعة. |
+| `unknown` | الأمر غير المعروف خطأ استخدام من `call`، وسطر واحد برمز 1 من `handle`. |
+| `privacy` | لا ينسخ الفشل وسيطًا ولا رسالة استثناء غريب إلى نصه. |
+| `terminate` | لا تفعل `terminate` شيئًا لتشغيل بلا وحدة. وحدة `handle` تنتهي مرة واحدة. لا تنهي `call` وحدة أبدًا. استثناء من خطوة إنهاء يبقى في الداخل، والـ `Error` ينتشر. |
+| `bootstrap` | عمل التهيئة يجري مرة واحدة. الفشل نهائي ويحرر المستدعين المنتظرين. المستدعي الثاني ينتظر الأول. الاستدعاء من داخل التهيئة خطأ استخدام. |
+| `depth` | حد الاستدعاء المتداخل يسمح بعدد المستويات المساوي للحد تمامًا. تُحسب `handle` مستوى واحدًا. العدّ لكل خيط ويُستعاد بعد الفشل، وفحص الحد يسبق التهيئة. |
+| `units` | على وحدات كثيرة تجري خطوة التهيئة مرة واحدة. الوحدات في الوقت نفسه تحتفظ بكتّابها ووسائطها ورمزها. الوحدة الفاشلة لا تقصّر التالية. |
+| `global` | تترك الوحدة اللغات الافتراضية والمنطقة الزمنية وخصائص النظام و`System.out` و`System.err` كما وجدتها. |
+| `names` | تحوي `commandNames()` الأسماء والأسماء البديلة المسجّلة تمامًا، بترتيب `String.compareTo`، للقراءة فقط، ولقطة. |
+| `locale` | تُطابَق الأسماء بالطريقة نفسها حين تكون اللغة الافتراضية التركية. هذا هو الفحص الذي تتركه `verifyAll()`. |
+
+### ما لا تثبّته المجموعة { #what-the-kit-does-not-pin }
+
+‏لا تفحص المجموعة هذه القواعد، فلا يفشل فحص إذا كسرتها نواتك. اختبرها بنفسك:
+
+- قيمة سيئة لحد العمق. هي خطأ إعداد يحتاج مفتاحك الخاص، فلا تستطيع المجموعة ضبطها.
+- قاعدة أن النواة لا تحتفظ بمرجع إلى قائمة الوسائط أو إلى الكاتب بعد عودة الاستدعاء.
+- تغيير قائمة الوسائط من خيط آخر أثناء النسخ.
+- التسريبات داخل المطبّق، مثل thread-locals والذواكر المؤقتة (caches).
+- `Exception` تُلقيه خطوة إنهاء يُبلَّغ عنه، وتبقى خطوات الإنهاء الأخرى تعمل بعده.
+- نواة ينتظر فيها المستدعون بالدوران (تبقى `RUNNABLE`) بدل الحجب: تُبلغ فحوص التهيئة عنها بأنها لا تنتظر.
+- خروج العملية ونقطة دخول المنصة، مثل دالة `main`.
+
+‏لا تملك النواة دالة `output()`، فتقرأ المجموعة الخرج من الكاتب الذي تمرره إلى `call` و`handle` فقط.
+
+‏تتحرك المجموعة مع إصدار العقد. حين تكبر قاعدة تتغير الفحوص المطابقة في الإصدار نفسه، فقد يُفشل إصدار جديد من المجموعة نواة نجحت مع القديم. اسم الفحص لا يتغير بعد شحنه.
+
 ## انظر أيضًا { #see-also }
 
 - [Errors](errors.md) لـ `DiwanException` و`ErrorKind` ورموز الأخطاء.

@@ -500,6 +500,213 @@ first.
 - an error code for an unknown command or for nesting that is too deep. The package that implements
   the kernel owns those codes.
 
+## Test your own kernel
+
+If you write your own `ConsoleKernel`, the contract test kit `KernelContract` checks it against
+every rule above. It is plain Java. A broken rule is an `AssertionError`, so any test framework can
+run it, and it needs no extra dependency. It is composition and not a base class to extend. It
+lives in the test artifact `org.aristonis:diwan-contracts-testing`, in the same version as the
+contracts jar. Add it in test scope, as shown on [Message bag](message-bag.md#test-your-own-bag).
+The runtime jar never holds the kit.
+
+The kit runs 56 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 55 of them and leaves
+out `kernel.locale.turkishLookup`, which sets the JVM default locale. `checks()` returns all 56,
+one `ContractCheck` per rule, with `name()` and `run()`.
+
+### The fixture
+
+You give the kit a factory. Each check builds its own kernels from the factory, with a new
+`KernelFixture`, and the factory returns a new kernel built from that fixture. A check may call the
+factory more than once. The fixture has these members:
+
+| Member | What your factory does with it |
+|---|---|
+| `Map<String, KitCommand> commands()` | Registers every entry in the kernel, under its name. The map keeps insertion order and is never empty. |
+| `Map<String, String> aliases()` | Registers every entry as an alternative name. Each value is a key of `commands()`. |
+| `String defaultCommand()` | Sets it as the command that an empty argument list runs. It is a key of `commands()`. |
+| `void bootstrapStep()` | Calls it once inside the kernel's own bootstrap work, never in the constructor. |
+| `void endStep(List<String> arguments, int status)` | Calls it from the kernel's own `terminate`. |
+
+A `KitCommand` has one method, `int run(List<String> arguments, PrintWriter output) throws
+Exception`. The kit writes every body. The names are built at run time, so a kernel cannot pass by
+knowing a fixed name. You call the fixture and do not implement it; members may be added later as
+default methods.
+
+The factory must return a new kernel on every call. It must not bootstrap the kernel and must not
+run a command before it returns. A factory that does fails the check that asked for the kernel.
+
+Because `KitCommand.run` declares `throws Exception`, a command body in your kernel that does not
+declare it needs an adapter, as in the example below: it rethrows a `RuntimeException` or an
+`Error` as it is and wraps a checked `Exception`. A body that declares `throws Exception` can take
+`command::run` directly. Pass the bootstrap step as `fixture::bootstrapStep`, never as
+`fixture.bootstrapStep()`.
+
+### Call the kit
+
+The example below uses `MyKernel`, a kernel of your own. Its `register` takes a command body that
+does not declare `throws Exception`, so the Java factory adapts each `KitCommand`. The factory registers the entries of `commands()` and `aliases()`,
+sets the default command, and wires `bootstrapStep()` and `endStep(...)` into the kernel. The test
+ends with `verifyAll()`:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.testing.KernelContract;
+    import org.junit.jupiter.api.Test;
+
+    class MyKernelContractTest {
+
+        static KernelContract kit() {
+            return new KernelContract(fixture -> {
+                MyKernel kernel = new MyKernel();
+                fixture.commands().forEach((name, command) ->
+                        kernel.register(name, (arguments, output) -> {
+                            try {
+                                return command.run(arguments, output);
+                            } catch (RuntimeException | Error e) {
+                                throw e;
+                            } catch (Exception e) {
+                                throw new IllegalStateException(e);
+                            }
+                        }));
+                fixture.aliases().forEach(kernel::alias);
+                kernel.setDefault(fixture.defaultCommand());
+                kernel.onBootstrap(fixture::bootstrapStep);
+                kernel.onTerminate(fixture::endStep);
+                return kernel;
+            });
+        }
+
+        @Test
+        void followsTheKernelContract() {
+            kit().verifyAll();
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.KernelContract
+    import org.junit.jupiter.api.Test
+
+    class MyKernelContractTest {
+
+        fun kit() = KernelContract { fixture ->
+            val kernel = MyKernel()
+            fixture.commands().forEach { (name, command) ->
+                kernel.register(name) { arguments, output -> command.run(arguments, output) }
+            }
+            fixture.aliases().forEach { (alias, name) -> kernel.alias(alias, name) }
+            kernel.setDefault(fixture.defaultCommand())
+            kernel.onBootstrap { fixture.bootstrapStep() }
+            kernel.onTerminate { arguments, status -> fixture.endStep(arguments, status) }
+            kernel
+        }
+
+        @Test
+        fun followsTheKernelContract() {
+            kit().verifyAll()
+        }
+    }
+    ```
+
+`verifyAll()` does not stop at the first broken rule. Its error lists every broken rule by name,
+one per line, and attaches each failure as a suppressed error. To report each rule on its own, make
+one test per element of `checks()`, named by `name()`.
+
+### The locale check
+
+The check `kernel.locale.turkishLookup` sets the JVM default locale for the whole process to prove
+that command names are matched the same way in every locale, and restores it afterwards. Run it on
+its own, never in parallel with tests that depend on the default locale. With JUnit, hold the
+locale lock:
+
+=== "Java"
+
+    ```java
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.parallel.ResourceLock;
+    import org.junit.jupiter.api.parallel.Resources;
+
+    class MyKernelLocaleTest {
+
+        @Test
+        @ResourceLock(Resources.LOCALE)
+        void matchesNamesInEveryLocale() {
+            MyKernelContractTest.kit().checks().stream()
+                    .filter(check -> check.name().equals("kernel.locale.turkishLookup"))
+                    .forEach(check -> check.run());
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.junit.jupiter.api.Test
+    import org.junit.jupiter.api.parallel.ResourceLock
+    import org.junit.jupiter.api.parallel.Resources
+
+    class MyKernelLocaleTest {
+
+        @Test
+        @ResourceLock(Resources.LOCALE)
+        fun matchesNamesInEveryLocale() {
+            MyKernelContractTest().kit().checks()
+                .filter { it.name() == "kernel.locale.turkishLookup" }
+                .forEach { check -> check.run() }
+        }
+    }
+    ```
+
+The example reuses `kit()` from the first example, so both tests build the kernel the same way.
+
+### The check groups
+
+The 15 groups are listed below. Each check name has the shape `kernel.<group>.<rule>`.
+
+| Group | What it checks |
+|---|---|
+| `lookup` | A command runs by its exact name or by an alias. A prefix, another case, a padded name or a pattern is unknown. |
+| `args` | The command gets the tokens after its name, in order. An empty list reaches the command, and an empty `handle` runs the default command. A change to the caller's list is not seen. |
+| `nulls` | `call` and `handle` reject `null` before any work starts. |
+| `writer` | Output goes to the caller's writer. It is flushed before the call returns, never closed, and an error state on it keeps the status. |
+| `status` | A status in range passes through. A status out of range becomes 1. `terminate` gets the status of `handle`. |
+| `throwable` | `handle` turns an exception into one failure line. `call` keeps a `DiwanException` as it is and wraps any other exception. An `Error` propagates and the interrupt flag is kept. |
+| `unknown` | An unknown command is a usage error from `call` and one line with status 1 from `handle`. |
+| `privacy` | A failure never copies an argument or a foreign exception message into its text. |
+| `terminate` | `terminate` does nothing for a run with no unit. A `handle` unit ends once. A `call` never ends a unit. An exception from an end step stays inside, and an `Error` propagates. |
+| `bootstrap` | Bootstrap work runs once. A failure is final and releases the callers that wait. A second caller waits for the first. A call from inside bootstrap is a usage error. |
+| `depth` | The nested-call limit allows exactly the limit's number of levels. `handle` counts as one level. The count is per thread, is restored after a failure, and a limit check comes before bootstrap. |
+| `units` | Over many units the bootstrap step runs once. Units at the same time keep their own writers, arguments and status. A failed unit does not shorten the next one. |
+| `global` | A unit leaves the default locales, the time zone, the system properties, `System.out` and `System.err` as it found them. |
+| `names` | `commandNames()` holds exactly the registered names and aliases, in `String.compareTo` order, read-only, and as a snapshot. |
+| `locale` | Names are matched the same way when the default locale is Turkish. This is the check that `verifyAll()` leaves out. |
+
+### What the kit does not pin
+
+The kit does not check these rules, so no check fails when your kernel breaks them. Test them
+yourself:
+
+- A bad depth-limit value. It is a configuration error that needs your own key, so the kit cannot
+  set it.
+- The rule that the kernel keeps no reference to the argument list or to the writer after a call
+  returns.
+- A change of the argument list by another thread during the copy.
+- Leaks held inside the implementation, such as thread-locals and caches.
+- An `Exception` thrown by an end step is reported, and the other end steps still run after it.
+- A kernel whose waiting callers spin (stay `RUNNABLE`) instead of blocking: the bootstrap checks
+  report it as not waiting.
+- The process exit and the platform entry, such as a `main` method.
+
+The kernel has no `output()` method, so the kit reads output only from the writer it passes to
+`call` and `handle`.
+
+The kit moves with the contract version. When a rule grows, the matching checks change in the same
+release, so a new version of the kit can fail a kernel that passed the old one. A check name never
+changes once shipped.
+
 ## See also
 
 - [Errors](errors.md) for `DiwanException`, `ErrorKind` and the error codes.

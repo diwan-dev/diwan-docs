@@ -76,7 +76,7 @@ and [Message bag](message-bag.md).
 
 The same test artifact has a kit for your own bag, `new MessageBagContract(MyBag::new).verifyAll()`,
 and a kit for your own leaked-password verifier,
-`new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. A kit for your own validator is `new ValidatorContract(MyFactory::new).verifyAll()`.
+`new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. A kit for your own validator is `new ValidatorContract(MyFactory::new).verifyAll()`, and a kit for your own kernel is `new KernelContract(factory).verifyAll()`, see [Console](console.md#test-your-own-kernel).
 
 ## Next steps
 

@@ -23,6 +23,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Build every `ValidationErrors` implementation immutable. | Callers share the result and must not see it change. | [Validation](../validation.md) |
 | Run `UncompromisedVerifierContract.verifyAll()` against every `UncompromisedVerifier` you write. Its checks are named `verifier.*`. | The test kit checks the behavior every verifier must share, with no network. | [Validation](../validation.md) |
 | Run `ValidatorContract.verifyAll()` against every `Factory` you write. Its checks are named `validator.*`. | The test kit checks the behavior every factory must share. | [Validation](../validation.md) |
+| Run `KernelContract.verifyAll()` against every `ConsoleKernel` you write. Its checks are named `kernel.*`. | The test kit checks the behavior every kernel must share. | [Console](../console.md#test-your-own-kernel) |
 | Give `ruleName()` the same text every time, matching `[a-z][a-z0-9_]*`. | A message key `<field>.<ruleName>` is split at its last dot, so a dot or a colon in the name breaks the lookup. | [Validation](../validation.md) |
 | Keep the map a `DataAwareRule` gets as given, and build one rule for each validator. | The validator shares one read-only view with every data-aware rule, so a copy is waste and a shared rule holds the wrong view. | [Validation](../validation.md) |
 | Encode field paths and bag keys before you log them. | They are not sanitized and may hold user text. | [Validation](../validation.md) |
