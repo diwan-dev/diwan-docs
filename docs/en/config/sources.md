@@ -245,3 +245,4 @@ Rules:
   `INTERPOLATION_VARIABLE_MISSING`. Both carry the key, the second also the variable name, never a
   value.
 - A `null` source or a `null` variables source fails with a `NullPointerException`.
+- Keep the process environment out of the first argument: every value there is resolved at build, so an unrelated environment value that contains `${` fails the build or is rewritten. Pass the environment as the second argument, or put it in a layer above the interpolated source.
