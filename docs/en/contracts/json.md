@@ -83,7 +83,8 @@ may be called from several threads at once.
 |---|---|
 | `String encode(Object value)` | Writes the value as compact JSON text. |
 | `String encodePretty(Object value)` | Writes the same value with white space for reading. The layout is not fixed, and the text parses to a value equal to the one `encode` gives. |
-| `int MAX_DEPTH` | The deepest nesting an encoder writes: 512 levels. |
+| `int DEFAULT_MAX_DEPTH` | The default nesting limit: 512 levels. |
+| `default int maxDepth()` | The limit in force: the deepest nesting this encoder writes. It returns `DEFAULT_MAX_DEPTH` unless the implementation overrides it. |
 
 There is no registration, no reflection and no discovery. Nothing finds an encoder on its own: the
 caller passes the encoder on each call to the Diwan code that needs one.
@@ -129,7 +130,7 @@ Text rules: strings and keys are text, not bytes. The control characters below U
 and the backslash are always escaped, in a value and in a key. A lone or reversed UTF-16
 surrogate in a value or in a key is never replaced; the encoder throws `JSON_INVALID_TEXT`.
 
-Depth: the limit is 512 levels of `Map`, `List` and `Arrayable` values. An encoder counts depth per
+Depth: the limit in force is `maxDepth()`, which is `DEFAULT_MAX_DEPTH` (512 levels) of `Map`, `List` and `Arrayable` values unless the implementation changes it. An implementation may raise or lower the limit from its own config key, read through `ConfigSource` at construction and documented by that package. The value is at least 1, and a bad value fails construction with kind `CONFIG`. An encoder counts depth per
 instance and per thread, so a nested call made from `toJson()` or `toMap()` back into the same
 encoder continues the same count. The encoder restores the count in a `finally` block, so a failed
 call leaves no depth behind for the next call.
@@ -145,7 +146,7 @@ are in the `diwan.contracts` namespace and have the kind `USAGE`.
 | `JSON_UNSUPPORTED_TYPE` | the value has a type outside the value model | `type`: the class name | `unsupportedType(Class)` |
 | `JSON_NOT_FINITE` | a `Float` or `Double` is NaN or infinite | none | `notFinite()` |
 | `JSON_KEY_NOT_STRING` | a map key is `null` or is not a `String` | `type`: the class name, or `null` for a null key | `keyNotString(Class)`, `keyNotString()` |
-| `JSON_TOO_DEEP` | the value nests deeper than 512 levels | `depth`: the depth where the encoder stopped, at least 513 | `tooDeep(int)` |
+| `JSON_TOO_DEEP` | the value nests deeper than `maxDepth()` | `depth`: the depth where the encoder stopped, at least `limit` + 1; `limit`: the limit in force | `tooDeep(int limit, int depth)` |
 | `JSON_INVALID_TEXT` | a string or key holds a lone or reversed UTF-16 surrogate | none | `invalidText()` |
 
 These five codes are the failures the encoder finds itself. Three more cases follow fixed rules:
@@ -283,11 +284,11 @@ Rules for an adapter:
   `originalMessage()` returns the library's text, for local debugging only, because it may hold
   user data. Use your own subclass of the package root exception.
 - Check the whole value tree before you call the library. Some libraries do not reject a lone
-  surrogate, write NaN as text, or allow more than 512 levels. Your adapter must reject these
+  surrogate, write NaN as text, or allow nesting deeper than `maxDepth()`. Your adapter must reject these
   itself, with `JSON_INVALID_TEXT`, `JSON_NOT_FINITE` and `JSON_TOO_DEEP`.
 - Cover the whole value model, not only what your library does by default. Check that values are
   written in the type order above, that a nested `Jsonable` is written with `toJson(this)`, that a
-  `Float` is not widened, and that the 512-level limit holds.
+  `Float` is not widened, and that the `maxDepth()` limit holds. An adapter that raises the limit overrides `maxDepth()` from its own config key, and its kit run must pass.
 - Keep the instance thread-safe, so one shared instance is safe for every caller.
 - Library options such as date formats or a name strategy belong to your adapter. Two adapters
   with different options may write different text for the same value, and both may be correct.
