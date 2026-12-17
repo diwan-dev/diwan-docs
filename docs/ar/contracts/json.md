@@ -2,7 +2,7 @@
 
 ‏يتيح عقدان صغيران لأي مكتبة Diwan أن تكتب JSON دون أن تعرف أي مكتبة JSON يستعملها تطبيقك. `Jsonable` كائن يكتب نفسه نص JSON واحدًا. `JsonEncoder` كاتب يحوّل قيمة إلى نص JSON. تطبّق المشفِّر (encoder) مرة واحدة بالمكتبة التي عندك أصلًا، ثم تمرّره إلى كود Diwan الذي يحتاج JSON.
 
-‏كلاهما في الحزمة `org.aristonis.diwan.contracts.support`، ومعهما `JsonEncodingException`، وهو الخطأ الذي يرميه المشفِّر. تصف هذه الصفحة العقد فقط. لا يحمل jar العقود كاتب JSON خاصًا به ولا يضيف أي اعتماد.
+‏كلاهما في الحزمة `org.aristonis.diwan.contracts.support`، ومعهما `DiwanContractsJsonEncodingException`، وهو أساس الأخطاء الذي يرميه المشفِّر. تصف هذه الصفحة العقد فقط. لا يحمل jar العقود كاتب JSON خاصًا به ولا يضيف أي اعتماد.
 
 ## Jsonable { #jsonable }
 
@@ -48,7 +48,7 @@
 ‏كل مطبّق يتبع هذه القواعد:
 
 - النص قيمة JSON واحدة كاملة كما يعرّفها RFC 8259، بصيغة مضغوطة: لا نص قبلها ولا بعدها، ولا نهاية سطر، ولا مسافات بيضاء غير لازمة.
-- النتيجة لا تكون `null` أبدًا ولا تكون جزئية. إذا تعذّرت كتابة البيانات ترمي الدالة `JsonEncodingException` ولا تعيد شيئًا.
+- النتيجة لا تكون `null` أبدًا ولا تكون جزئية. إذا تعذّرت كتابة البيانات ترمي الدالة `DiwanContractsJsonEncodingException` ولا تعيد شيئًا.
 - الاستدعاءات المتكررة على مصدر لم يتغيّر ويمكن قراءته مرة أخرى تعطي نصوصًا تُحلَّل إلى قيم متساوية. المطبّق الذي لا يُقرأ مصدره إلا مرة واحدة يقول ذلك في Javadoc الخاص به.
 - منع الدورة (cycle) عبر استدعاءات `toJson()` المتداخلة مسؤولية المطبّق. العقد لا يضيف حارسًا للدورات.
 - النوع الذي هو `Jsonable` و`Arrayable` معًا يُكتب من `toJson()`، لا من `toMap()`.
@@ -73,7 +73,7 @@
 ‏كل مطبّق يتبع هذه القواعد:
 
 - الحالة الوحيدة للنسخة عدّاد عمق لكل خيط، يُزال عند انتهاء الاستدعاء الخارجي. يجوز أن تُستدعى نسخة مشتركة واحدة من عدة خيوط، ولا يخزّن الاستدعاء شيئًا يغيّر ناتج استدعاء لاحق.
-- لا تعيد أي من الدالتين `null`. القيمة التي لا تمكن كتابتها تنتهي بـ `JsonEncodingException`.
+- لا تعيد أي من الدالتين `null`. القيمة التي لا تمكن كتابتها تنتهي بـ `DiwanContractsJsonEncodingException`.
 - النتيجة نص، أي سلسلة أحرف. ليس لها شكل بايتات ولا ترميز أحرف (character set).
 
 ## نموذج القيم { #the-value-model }
@@ -92,7 +92,7 @@
 | `Jsonable` | نص `toJson()` الخاص بها |
 | `Arrayable` | كائن JSON، من `toMap()` الخاصة بها |
 
-‏الـ `Float` يُكتب بالعدد العشري الذي تعطيه `Float.toString(float)` ولا يُوسَّع إلى `Double` قبل ذلك. القيمة من أي نوع آخر تنتهي بـ `JsonEncodingException` برمز `JSON_UNSUPPORTED_TYPE`.
+‏الـ `Float` يُكتب بالعدد العشري الذي تعطيه `Float.toString(float)` ولا يُوسَّع إلى `Double` قبل ذلك. القيمة من أي نوع آخر تنتهي بـ `DiwanContractsJsonUnsupportedTypeException` برمز `JSON_UNSUPPORTED_TYPE`.
 
 ‏ترتيب الأنواع: يفحص المشفِّر القيمة بهذا الترتيب الثابت، وأول تطابق يفوز: `Jsonable`، ثم `Arrayable`، ثم `Map`، ثم `List`، ثم `null` و`String` و`Boolean` والأعداد. القيمة التي هي `Jsonable` تُكتب باستدعاء `value.toJson(this)`. يوضع نصها كما هو ولا يُحلَّل مرة أخرى، فلا يفحصه المشفِّر ولا يعيد تنسيقه. القيمة التي هي `Arrayable` وليست `Jsonable` تُكتب من `toMap()`. الترتيب نفسه يسري على قيمة في المستوى الأعلى وعلى قيمة داخل `Map` أو `List`.
 
@@ -104,15 +104,15 @@
 
 ## رموز الأخطاء { #error-codes }
 
-‏كل فشل هو `JsonEncodingException`، وهو يمتد من `DiwanContractsException`. لكل رمز مصنع ثابت (static factory) واحد، فمفاتيح السياق والرسائل واحدة في كل مشفِّر. الرموز في مساحة الأسماء `diwan.contracts` ونوعها `USAGE`.
+‏كل فشل هو `DiwanContractsJsonEncodingException`، وهو صنف مجرّد يمتد من `DiwanContractsException`. لكل رمز صنف نهائي عام (public final) خاص به في الحزمة `org.aristonis.diwan.contracts.support.exception`، فمفاتيح السياق والرسائل واحدة في كل مشفِّر. التقاط الأساس يغطي الخمسة كلها. الرموز في مساحة الأسماء `diwan.contracts` ونوعها `USAGE`.
 
-| الرمز | يُرمى عندما | مفتاح السياق | المصنع |
+| الرمز | يُرمى عندما | مفتاح السياق | الصنف والمنشئ |
 |---|---|---|---|
-| `JSON_UNSUPPORTED_TYPE` | نوع القيمة خارج نموذج القيم | `type`: اسم الصنف | `unsupportedType(Class)` |
-| `JSON_NOT_FINITE` | `Float` أو `Double` هو NaN أو لانهائي | لا يوجد | `notFinite()` |
-| `JSON_KEY_NOT_STRING` | مفتاح map هو `null` أو ليس `String` | `type`: اسم الصنف، أو `null` للمفتاح الفارغ | `keyNotString(Class)` و`keyNotString()` |
-| `JSON_TOO_DEEP` | تتداخل القيمة أعمق من `maxDepth()` | `depth`: العمق الذي توقف عنده المشفِّر، `limit` + 1 على الأقل؛ `limit`: الحد المعمول به | `tooDeep(int limit, int depth)` |
-| `JSON_INVALID_TEXT` | نص أو مفتاح فيه نصف زوج UTF-16 (surrogate) منفرد أو معكوس | لا يوجد | `invalidText()` |
+| `JSON_UNSUPPORTED_TYPE` | نوع القيمة خارج نموذج القيم | `type`: اسم الصنف | `DiwanContractsJsonUnsupportedTypeException(Class)` |
+| `JSON_NOT_FINITE` | `Float` أو `Double` هو NaN أو لانهائي | لا يوجد | `DiwanContractsJsonNotFiniteException()` |
+| `JSON_KEY_NOT_STRING` | مفتاح map هو `null` أو ليس `String` | `type`: اسم الصنف، أو `null` للمفتاح الفارغ | `DiwanContractsJsonKeyNotStringException(Class)` و`DiwanContractsJsonKeyNotStringException()` |
+| `JSON_TOO_DEEP` | تتداخل القيمة أعمق من `maxDepth()` | `depth`: العمق الذي توقف عنده المشفِّر، `limit` + 1 على الأقل؛ `limit`: الحد المعمول به | `DiwanContractsJsonTooDeepException(int limit, int depth)` |
+| `JSON_INVALID_TEXT` | نص أو مفتاح فيه نصف زوج UTF-16 (surrogate) منفرد أو معكوس | لا يوجد | `DiwanContractsJsonInvalidTextException()` |
 
 ‏هذه الرموز الخمسة هي الإخفاقات التي يكتشفها المشفِّر بنفسه. ثلاث حالات أخرى لها قواعد ثابتة:
 
@@ -126,12 +126,12 @@
 
     ```java
     import org.aristonis.diwan.contracts.support.JsonEncoder;
-    import org.aristonis.diwan.contracts.support.JsonEncodingException;
+    import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 
     static String tryEncode(JsonEncoder encoder, Object value) {
         try {
             return encoder.encode(value);
-        } catch (JsonEncodingException e) {
+        } catch (DiwanContractsJsonEncodingException e) {
             String code = e.errorCode().code();       // "diwan.contracts.JSON_UNSUPPORTED_TYPE"
             Object type = e.context().get("type");    // the class name, never the value
             return "{}";
@@ -143,12 +143,12 @@
 
     ```kotlin
     import org.aristonis.diwan.contracts.support.JsonEncoder
-    import org.aristonis.diwan.contracts.support.JsonEncodingException
+    import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException
 
     fun tryEncode(encoder: JsonEncoder, value: Any?): String =
         try {
             encoder.encode(value)
-        } catch (e: JsonEncodingException) {
+        } catch (e: DiwanContractsJsonEncodingException) {
             val code = e.errorCode().code()           // "diwan.contracts.JSON_UNSUPPORTED_TYPE"
             val type = e.context()["type"]            // the class name, never the value
             "{}"
@@ -159,7 +159,7 @@
 
 ## اكتب مشفِّرك الخاص { #write-your-own-encoder }
 
-‏المحوّل (adapter) يغلّف مكتبة JSON التي يستعملها تطبيقك أصلًا، مثل Jackson أو Gson. يفعل شيئين: يكتب النص، ويحوّل كل فشل في المكتبة إلى مصنع `JsonEncodingException` المناسب.
+‏المحوّل (adapter) يغلّف مكتبة JSON التي يستعملها تطبيقك أصلًا، مثل Jackson أو Gson. يفعل شيئين: يكتب النص، ويحوّل كل فشل في المكتبة إلى صنف `DiwanContractsJsonEncodingException` المناسب.
 
 ‏المثال التالي يستعمل صنف مكتبة مختلقًا هو `LibraryWriter` ليبقى بلا اعتماد. استبدل به كاتب مكتبتك. كتل `catch` هي الجزء المهم:
 
@@ -167,7 +167,9 @@
 
     ```java
     import org.aristonis.diwan.contracts.support.JsonEncoder;
-    import org.aristonis.diwan.contracts.support.JsonEncodingException;
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 
     public final class LibraryEncoder implements JsonEncoder {
 
@@ -184,16 +186,16 @@
             return write(pretty, value);
         }
 
-        private static String write(LibraryWriter writer, Object value) {
+        private String write(LibraryWriter writer, Object value) {
             try {
                 return writer.write(value);
             } catch (LibraryTypeException e) {
                 // Use the type that the library reports, never e.getMessage().
-                throw JsonEncodingException.unsupportedType(e.type());
+                throw new DiwanContractsJsonUnsupportedTypeException(e.type());
             } catch (LibraryNumberException e) {
-                throw JsonEncodingException.notFinite();
+                throw new DiwanContractsJsonNotFiniteException();
             } catch (LibraryDepthException e) {
-                throw JsonEncodingException.tooDeep(e.depth());
+                throw new DiwanContractsJsonTooDeepException(maxDepth(), e.depth());
             }
         }
     }
@@ -203,7 +205,9 @@
 
     ```kotlin
     import org.aristonis.diwan.contracts.support.JsonEncoder
-    import org.aristonis.diwan.contracts.support.JsonEncodingException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException
 
     class LibraryEncoder : JsonEncoder {
 
@@ -219,18 +223,18 @@
                 writer.write(value)
             } catch (e: LibraryTypeException) {
                 // Use the type that the library reports, never e.message.
-                throw JsonEncodingException.unsupportedType(e.type())
+                throw DiwanContractsJsonUnsupportedTypeException(e.type())
             } catch (e: LibraryNumberException) {
-                throw JsonEncodingException.notFinite()
+                throw DiwanContractsJsonNotFiniteException()
             } catch (e: LibraryDepthException) {
-                throw JsonEncodingException.tooDeep(e.depth())
+                throw DiwanContractsJsonTooDeepException(maxDepth(), e.depth())
             }
     }
     ```
 
 ‏قواعد المحوّل:
 
-- للرموز `JSON_*` الخمسة، لا تنسخ رسالة استثناء المكتبة إلى خطأ Diwan، ولا ترفقها سببًا. لا تضفها استثناءً مكبوتًا (suppressed)، ولا تكتب سطر سجل فيه قيمة منها. قد تحوي الرسالة قيمة، مثل كلمة مرور داخل map. المصانع لا تأخذ إلا صنفًا أو عمقًا أو لا شيء، فلا تصل قيمة إلى الخطأ بالصدفة. اسم النوع في الخطأ اسم صنف، لا قيمة.
+- للرموز `JSON_*` الخمسة، لا تنسخ رسالة استثناء المكتبة إلى خطأ Diwan، ولا ترفقها سببًا. لا تضفها استثناءً مكبوتًا (suppressed)، ولا تكتب سطر سجل فيه قيمة منها. قد تحوي الرسالة قيمة، مثل كلمة مرور داخل map. المنشئات لا تأخذ إلا صنفًا أو عمقًا أو لا شيء، فلا تصل قيمة إلى الخطأ بالصدفة. اسم النوع في الخطأ اسم صنف، لا قيمة.
 - لإخفاق في المكتبة لا يطابق أيًّا من الرموز أعلاه، ارمِ الرمز المشترك `UNKNOWN` مع اسم صنف استثناء المكتبة في `causeType`، ومرّر استثناء المكتبة سببًا (cause). تحمل `getMessage()` الرمز ونصك أنت فقط، فهي آمنة للتسجيل. تعيد `originalMessage()` نص المكتبة، للتصحيح المحلي فقط لأنه قد يحوي بيانات مستخدم. استعمل صنفًا فرعيًا خاصًا بك من استثناء الجذر في حزمتك.
 - افحص شجرة القيمة كلها قبل أن تستدعي المكتبة. بعض المكتبات لا ترفض نصف زوج UTF-16 (surrogate) منفردًا، أو تكتب NaN نصًا، أو تسمح بتداخل أعمق من `maxDepth()`. على محوّلك أن يرفض هذه بنفسه، بـ `JSON_INVALID_TEXT` و`JSON_NOT_FINITE` و`JSON_TOO_DEEP`.
 - غطِّ نموذج القيم كله، لا ما تفعله مكتبتك افتراضيًا فقط. تحقق أن القيم تُكتب بترتيب الأنواع أعلاه، وأن `Jsonable` المتداخل يُكتب بـ `toJson(this)`، وأن `Float` لا يُوسَّع، وأن حد `maxDepth()` محترم. المحوّل الذي يرفع الحد يتجاوز `maxDepth()` من مفتاح إعداد خاص به، ويجب أن ينجح تشغيل الحزمة الاختبارية عليه.

@@ -69,7 +69,7 @@ testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
 ## Validation
 
 The `org.aristonis.diwan.contracts.validation` package holds `ValidationRule`, `Failures`,
-`Validator`, `Factory`, `ValidationErrors` and `ValidationException`. Your code uses them when it
+`Validator`, `Factory`, `ValidationErrors` and `DiwanContractsValidationException`. Your code uses them when it
 writes a rule or runs a validator over input data. The `org.aristonis.diwan.contracts.support`
 package holds `MessageBag`, which collects messages under keys. See [Validation](validation.md)
 and [Message bag](message-bag.md).

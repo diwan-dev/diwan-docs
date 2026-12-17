@@ -63,7 +63,7 @@ testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
 
 ## التحقق (Validation) { #validation }
 
-تضم الحزمة `org.aristonis.diwan.contracts.validation` الأنواع `ValidationRule` و`Failures` و`Validator` و`Factory` و`ValidationErrors` و`ValidationException`. يستعملها كودك حين يكتب قاعدة أو يشغّل مدقّقًا على بيانات الإدخال. وتضم الحزمة `org.aristonis.diwan.contracts.support` الواجهة `MessageBag` التي تجمع الرسائل تحت مفاتيح. انظر [التحقق (Validation)](validation.md) و[حقيبة الرسائل (Message bag)](message-bag.md).
+تضم الحزمة `org.aristonis.diwan.contracts.validation` الأنواع `ValidationRule` و`Failures` و`Validator` و`Factory` و`ValidationErrors` و`DiwanContractsValidationException`. يستعملها كودك حين يكتب قاعدة أو يشغّل مدقّقًا على بيانات الإدخال. وتضم الحزمة `org.aristonis.diwan.contracts.support` الواجهة `MessageBag` التي تجمع الرسائل تحت مفاتيح. انظر [التحقق (Validation)](validation.md) و[حقيبة الرسائل (Message bag)](message-bag.md).
 
 في ملف الاختبار نفسه مجموعة لحقيبتك، `new MessageBagContract(MyBag::new).verifyAll()`، ومجموعة لمدقّق كلمات المرور المسرَّبة عندك، `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. ومجموعة لـ `Factory` خاص بك، `new ValidatorContract(MyFactory::new).verifyAll()`، ومجموعة لنواتك، `new KernelContract(factory).verifyAll()`، انظر [Console](console.md#test-your-own-kernel).
 

@@ -23,10 +23,11 @@
 | ابنِ كل تطبيق لـ `ValidationErrors` غير قابل للتعديل. | يتشارك المستدعون النتيجة ويجب ألا يروها تتغير. | [التحقق (Validation)](../validation.md) |
 | شغّل `UncompromisedVerifierContract.verifyAll()` على كل `UncompromisedVerifier` تكتبه. أسماء فحوصها `verifier.*`. | عدة الاختبار تفحص السلوك الذي يجب أن تشترك فيه كل أداة تحقق، دون شبكة. | [التحقق (Validation)](../validation.md) |
 | شغّل `ValidatorContract.verifyAll()` على كل `Factory` تكتبه. أسماء فحوصها `validator.*`. | عدة الاختبار تفحص السلوك الذي يجب أن تشترك فيه كل `Factory`. | [التحقق (Validation)](../validation.md) |
+| شغّل `KernelContract.verifyAll()` على كل `ConsoleKernel` تكتبه. تُسمّى فحوصها `kernel.*`. | تفحص مجموعة الاختبار السلوك الذي يجب أن تشترك فيه كل نواة (kernel). | [Console](../console.md#test-your-own-kernel) |
 | أعطِ `ruleName()` النص نفسه في كل مرة، مطابقًا لـ `[a-z][a-z0-9_]*`. | يُقسَّم مفتاح الرسالة `<field>.<ruleName>` عند آخر نقطة، فنقطة أو نقطتان رأسيتان في الاسم تكسران البحث. | [التحقق (Validation)](../validation.md) |
 | أبقِ الـ map التي تصل `DataAwareRule` كما هي، وابنِ قاعدة واحدة لكل مدقّق (validator). | يشارك المدقّق كل قاعدة واعية بالبيانات عرضًا واحدًا للقراءة فقط، فالنسخ هدر، والقاعدة المشتركة تحمل العرض الخطأ. | [التحقق (Validation)](../validation.md) |
 | رمِّز مسارات الحقول ومفاتيح الحقيبة قبل أن تسجّلها. | لا تُنقّى، وقد تحوي نصًّا من المستخدم. | [التحقق (Validation)](../validation.md) |
-| أغلِق على الفشل في `UncompromisedVerifier`: ارمِ `ValidationException.verifierUnavailable()` حين لا تصلك إجابة. | إعادة `true` تقبل قيمة لم تُفحص قط. | [التحقق (Validation)](../validation.md) |
+| أغلِق على الفشل في `UncompromisedVerifier`: ارمِ `new DiwanContractsValidationVerifierUnavailableException()` حين لا تصلك إجابة. | إعادة `true` تقبل قيمة لم تُفحص قط. | [التحقق (Validation)](../validation.md) |
 
 ## لا تفعل أبدًا { #never }
 
@@ -47,7 +48,7 @@
 | لا تستدعِ `sometimes` أو `after` بعد أول استدعاء لنتيجة. | يرمي `VALIDATION_ALREADY_RUN`. | [التحقق (Validation)](../validation.md) |
 | لا تستدعِ دالة نتيجة من داخل قاعدة. | يرمي `VALIDATION_RUN_IN_PROGRESS`. | [التحقق (Validation)](../validation.md) |
 | لا تنسخ map البيانات في `DataAwareRule`، ولا تشارك نسخة قاعدة واحدة بين مدقّقين. | الـ map عرض واحد للقراءة فقط لكل القواعد، والقاعدة المشتركة تحتفظ بعرض آخر مدقّق. | [التحقق (Validation)](../validation.md) |
-| لا تسجّل `errors()` ولا تسلسلها، ولا تُلغِ تسلسل بيانات غير موثوقة إلى `ValidationException`. | تعيد `input()` القيمة الخام دائمًا، والأخطاء فارغة بعد إلغاء التسلسل. | [التحقق (Validation)](../validation.md) |
-| لا تعتمد على `errors()` في `ValidationException` بعد إلغاء تسلسلها (deserialization). | الأخطاء مؤقتة، فالقائمة فارغة بعد إلغاء التسلسل. | [التحقق (Validation)](../validation.md) |
+| لا تسجّل `errors()` ولا تسلسلها، ولا تُلغِ تسلسل بيانات غير موثوقة إلى `DiwanContractsValidationFailedException`. | تعيد `input()` القيمة الخام دائمًا، والأخطاء فارغة بعد إلغاء التسلسل. | [التحقق (Validation)](../validation.md) |
+| لا تعتمد على `errors()` في `DiwanContractsValidationFailedException` بعد إلغاء تسلسلها (deserialization). | الأخطاء مؤقتة، فالقائمة فارغة بعد إلغاء التسلسل. | [التحقق (Validation)](../validation.md) |
 
 انظر أيضًا [البدء](../getting-started.md) لاسم الوحدة (module) والمتطلبات.

@@ -33,7 +33,7 @@ them.
 1. **Keys are flat text.** A key is a literal string. Dots mean nothing. A `null` key, message,
    collection or map throws `NullPointerException`. An empty key is a key like any other.
 2. **No empty messages, no empty lists.** A key never holds an empty list and a message is never
-   empty. Adding `""` throws `MessageBagException` with code `MESSAGE_EMPTY` and leaves the bag
+   empty. Adding `""` throws `DiwanContractsMessageEmptyException`, code `MESSAGE_EMPTY`, and leaves the bag
    unchanged. Because of this, `has`, `first`, `count` and `keys` always agree.
 3. **Add skips duplicates.** `add` puts the message at the end of the key's list, unless the same
    text is already in that list. The test is `String.equals`, so it is case-sensitive, and it is
@@ -88,7 +88,7 @@ Merging a provider reads its bag once.
     static void rejectEmpty(MessageBag bag) {
         try {
             bag.add("email", "");
-        } catch (org.aristonis.diwan.contracts.support.MessageBagException e) {
+        } catch (org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException e) {
             // e.errorCode() is MESSAGE_EMPTY, the context key "key" holds "email"
         }
     }
@@ -98,7 +98,7 @@ Merging a provider reads its bag once.
 
     ```kotlin
     import org.aristonis.diwan.contracts.support.MessageBag
-    import org.aristonis.diwan.contracts.support.MessageBagException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException
 
     fun fill(bag: MessageBag) {
         bag.add("email", "Required.")
@@ -112,7 +112,7 @@ Merging a provider reads its bag once.
     fun rejectEmpty(bag: MessageBag) {
         try {
             bag.add("email", "")
-        } catch (e: MessageBagException) {
+        } catch (e: DiwanContractsMessageEmptyException) {
             // e.errorCode() is MESSAGE_EMPTY, the context key "key" holds "email"
         }
     }

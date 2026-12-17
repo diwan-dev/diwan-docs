@@ -19,7 +19,7 @@ They live in package `org.aristonis.diwan.contracts.validation`. They were added
 | `ValidationErrors` | All errors of one run, grouped by field in insertion order. |
 | `FieldErrors` | The errors of one field. It finds an error by rule name. |
 | `ValidationError` | One failure: field, raw input, message and the rule object. |
-| `ValidationException` | The error of the validation area. It carries the errors of a failed run. |
+| `DiwanContractsValidationException` | The abstract base of the validation errors. Each error code has its own public final class in `org.aristonis.diwan.contracts.validation.exception`. `DiwanContractsValidationFailedException` carries the errors of a failed run. |
 | `UncompromisedVerifier` | The hook a leaked-password rule uses to ask an outside source. |
 | `ValidatesWhenResolved` | An input object that checks itself when it is created. |
 
@@ -281,7 +281,7 @@ return the same result and run nothing.
 
 `sometimes(...)` adds rules for fields when a condition on the data is true. `after(rule)` adds a
 `ValidationRule` that runs once after all field rules. Both must come before the first result call.
-Called once the run has started, during it or after it, they throw `ValidationException` with code
+Called once the run has started, during it or after it, they throw `DiwanContractsValidationAlreadyRunException`, code
 `VALIDATION_ALREADY_RUN`.
 
 An `after` rule is called with the attribute `""` and the read-only input map as its value. It
@@ -294,7 +294,7 @@ object, and every later result call throws the same object again without running
 it passes through the run unstored, and the validator must not be used after one. To try again,
 build a new validator. To handle one case without ending the run, wrap the rule: see
 [Handle a throwing rule](#handle-a-throwing-rule). A result call made from inside a rule, while the run is in progress, throws
-`ValidationException` with code `VALIDATION_RUN_IN_PROGRESS`. If a `sometimes` condition throws,
+`DiwanContractsValidationRunInProgressException`, code `VALIDATION_RUN_IN_PROGRESS`. If a `sometimes` condition throws,
 the exception leaves `sometimes(...)`, nothing is stored and the validator stays usable.
 
 === "Java"
@@ -356,7 +356,7 @@ A rule that throws ends the run for the whole validator. To keep the run going, 
 a rule of your own. The wrapper catches the `Throwable` and decides what to do with it:
 
 - A `VirtualMachineError` is rethrown. The process is in no state to carry on.
-- A `ValidationException` with code `VALIDATION_RUN_IN_PROGRESS` is rethrown. It reports a
+- A `DiwanContractsValidationRunInProgressException` is rethrown. It reports a
   misuse of the validator, not a fault in the rule.
 - On an `InterruptedException` the wrapper sets the interrupt flag again.
 - Every other throwable is logged through the application's own logger: its class and stack, and
@@ -368,12 +368,11 @@ A throw is never treated as a pass.
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.ValidationException;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 
     final class Guarded implements ValidationRule {
         private static final System.Logger LOG = System.getLogger("app.validation");
-        private static final String RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS";
 
         private final ValidationRule inner;
 
@@ -398,9 +397,8 @@ A throw is never treated as a pass.
             } catch (VirtualMachineError fatal) {
                 throw fatal;
             } catch (Throwable thrown) {
-                if (thrown instanceof ValidationException
-                        && RUN_IN_PROGRESS.equals(((ValidationException) thrown).errorCode().code())) {
-                    throw (ValidationException) thrown;
+                if (thrown instanceof DiwanContractsValidationRunInProgressException) {
+                    throw (DiwanContractsValidationRunInProgressException) thrown;
                 }
                 if (thrown instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
@@ -415,13 +413,12 @@ A throw is never treated as a pass.
 === "Kotlin"
     ```kotlin
     import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.ValidationException
     import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException
 
     class Guarded(private val inner: ValidationRule) : ValidationRule {
         private companion object {
             val LOG: System.Logger = System.getLogger("app.validation")
-            const val RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS"
         }
 
         override fun ruleName(): String = inner.ruleName()
@@ -434,7 +431,7 @@ A throw is never treated as a pass.
             } catch (fatal: VirtualMachineError) {
                 throw fatal
             } catch (thrown: Throwable) {
-                if (thrown is ValidationException && thrown.errorCode().code() == RUN_IN_PROGRESS) {
+                if (thrown is DiwanContractsValidationRunInProgressException) {
                     throw thrown
                 }
                 if (thrown is InterruptedException) {
@@ -619,12 +616,12 @@ The rule name is the key, so a rule keeps one text for every field. Use a rule n
 resource name on Android, such as `max_length`. The fallback is the rule's own sentence, so an
 untranslated rule still shows a readable message.
 
-## ValidationException
+## DiwanContractsValidationFailedException
 
 `validate()` and `validated()` return the validated data when every rule passes. When a rule fails,
-they throw `ValidationException` with code `VALIDATION_FAILED`. This is a normal case, not a bug.
+they throw `DiwanContractsValidationFailedException`, code `VALIDATION_FAILED`. This is a normal case, not a bug.
 
-- `errors()` returns a frozen copy of the errors of the run. Later changes to the source do not
+- `errors()` exists only on this class, not on the base or on the other validation errors. It returns a frozen copy of the errors of the run. Later changes to the source do not
   show in it.
 - The context holds `fieldCount` and `errorCount`.
 - The message is a constant text. It never contains a field name or a value.
@@ -639,13 +636,13 @@ any text. Field paths and bag keys are not sanitized, so do not put secrets in t
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.validation.ValidationException;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 
     static void run(Validator validator) {
         try {
             validator.validate();
-        } catch (ValidationException e) {
+        } catch (DiwanContractsValidationFailedException e) {
             int fields = (Integer) e.context().get("fieldCount");
             System.out.println(e.errorCode().caseName() + ": " + fields + " fields failed");
             e.errors().all().forEach(error -> System.out.println(error.message()));
@@ -654,13 +651,13 @@ any text. Field paths and bag keys are not sanitized, so do not put secrets in t
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.validation.ValidationException
     import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException
 
     fun run(validator: Validator) {
         try {
             validator.validate()
-        } catch (e: ValidationException) {
+        } catch (e: DiwanContractsValidationFailedException) {
             val fields = e.context()["fieldCount"] as Int
             println("${e.errorCode().caseName()}: $fields fields failed")
             e.errors().all().forEach { println(it.message()) }
@@ -677,7 +674,7 @@ values. The contract has one method, `verify(CharSequence value, int threshold)`
 - An empty value returns `false` without asking the source. The text `"0"` is a value like any
   other.
 - When the source cannot be reached, or answers with an error, the verifier throws
-  `ValidationException` with code `VALIDATION_VERIFIER_UNAVAILABLE`. The check fails closed: an
+  `DiwanContractsValidationVerifierUnavailableException`, code `VALIDATION_VERIFIER_UNAVAILABLE`. The check fails closed: an
   unreachable source never means the value is safe. The exception has no cause and no URL.
 - Other `RuntimeException`s propagate unchanged.
 - A negative `threshold` throws `IllegalArgumentException`.
@@ -930,7 +927,7 @@ Give the kit a factory. It receives a `VerifierSource` and returns a new verifie
 source for the count of a value, through `timesSeen(CharSequence)`. The kit decides what the source
 answers: a count, or one of two failure signals, `VerifierSource.Unreachable` and
 `VerifierSource.ErrorAnswer`. Your verifier must turn each signal into
-`ValidationException.verifierUnavailable()` with no cause, no text and no value of the signal. The
+`new DiwanContractsValidationVerifierUnavailableException()` with no cause, no text and no value of the signal. The
 factory must return a new verifier on every call.
 
 `verifyAll()` runs every check and reports all the broken rules together. `checks()` returns one
@@ -1054,7 +1051,7 @@ one.
 ## Input objects
 
 A type that implements `ValidatesWhenResolved` checks itself. `validateResolved()` returns when the
-data passes. When it fails, it throws `ValidationException` with code `VALIDATION_FAILED`, the same
+data passes. When it fails, it throws `DiwanContractsValidationFailedException`, code `VALIDATION_FAILED`, the same
 as `validate()`.
 
 === "Java"
@@ -1095,14 +1092,14 @@ between validators only if they keep no state, so a rule that implements `DataAw
 
 ## Errors and codes
 
-`ValidationException` extends `DiwanContractsException` (a `DiwanException`) and uses the codes of `DiwanContractsErrorCode`.
+`DiwanContractsValidationException` is abstract and extends `DiwanContractsException` (a `DiwanException`). Each code has its own public final class in `org.aristonis.diwan.contracts.validation.exception` (`MESSAGE_EMPTY` has its class in `org.aristonis.diwan.contracts.support.exception`), and a catch of the base covers the four validation classes. The codes belong to `DiwanContractsErrorCode`.
 
-| Code | Kind | When |
-|---|---|---|
-| `VALIDATION_FAILED` | `DATA` | `validate()`, `validated()` or `validateResolved()` found a failed rule. |
-| `VALIDATION_ALREADY_RUN` | `USAGE` | `sometimes` or `after` was called after the first result. |
-| `VALIDATION_VERIFIER_UNAVAILABLE` | `TRANSIENT` | A verifier could not reach its source. |
-| `MESSAGE_EMPTY` | `USAGE` | A rule reported an empty message. |
-| `VALIDATION_RUN_IN_PROGRESS` | `USAGE` | A result method was called from inside a rule while the run was in progress. |
+| Code | Class | Kind | When |
+|---|---|---|---|
+| `VALIDATION_FAILED` | `DiwanContractsValidationFailedException` | `DATA` | `validate()`, `validated()` or `validateResolved()` found a failed rule. |
+| `VALIDATION_ALREADY_RUN` | `DiwanContractsValidationAlreadyRunException` | `USAGE` | `sometimes` or `after` was called after the first result. |
+| `VALIDATION_VERIFIER_UNAVAILABLE` | `DiwanContractsValidationVerifierUnavailableException` | `TRANSIENT` | A verifier could not reach its source. |
+| `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | A rule reported an empty message. |
+| `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | A result method was called from inside a rule while the run was in progress. |
 
 See the [error code reference](reference/error-codes.md) for the context keys and what to do.

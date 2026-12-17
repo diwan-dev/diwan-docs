@@ -15,7 +15,7 @@ They live in package `org.aristonis.diwan.contracts.config`. They were added in 
 | `ConfigKeys` | Static checks for keys, prefixes and list indexes. Implementations call them first. |
 | `ConfigValues` | The value rules every repository calls: check and copy a written value, and give the native text of a scalar. It is for the author of a repository. |
 | `ConfigFile` | The config definition of one package: its key and one nested map of every key with its default. |
-| `ConfigException` | The error of the config area. It carries a `DiwanContractsErrorCode` and is built only through its static factories. |
+| `DiwanContractsConfigException` | The abstract base of the config errors. Each error code has its own public final class in `org.aristonis.diwan.contracts.config.exception`. |
 
 ## Keys
 
@@ -150,22 +150,23 @@ unmodifiable.
 
 ## Errors
 
-`ConfigException` extends `DiwanException`, so it carries the code, the kind and the context
-described in [Errors](errors.md). Its codes belong to `DiwanContractsErrorCode`, namespace
-`diwan.contracts`.
+`DiwanContractsConfigException` is abstract and extends `DiwanException`, so it carries the code,
+the kind and the context described in [Errors](errors.md). Each code has its own public final class
+in `org.aristonis.diwan.contracts.config.exception`, built with `new`, and a catch of the base
+covers all of them. The codes belong to `DiwanContractsErrorCode`, namespace `diwan.contracts`.
 
-| Code | Kind | When |
-|---|---|---|
-| `CONFIG_KEY_MISSING` | `CONFIG` | `require` found no value. |
-| `CONFIG_VALUE_INVALID` | `CONFIG` | The stored text does not fit the asked type. |
-| `CONFIG_NOT_A_LIST` | `CONFIG` | The key does not hold a well-formed list. |
-| `CONFIG_SET_CONFLICT` | `CONFIG` | A write would put a key below a single value, or over a key with children. |
-| `CONFIG_UNSUPPORTED_TYPE` | `USAGE` | The asked class is not supported. |
-| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | A write gave a value outside the accepted forms. |
-| `CONFIG_KEY_MALFORMED` | `USAGE` | The key or prefix is empty or has an empty segment. |
-| `CONFIG_KEYS_CLASH` | `USAGE` | Two keys of one `setAll` map lie on one path, such as `a` and `a.b`. |
-| `CONFIG_ENUM_AMBIGUOUS` | `USAGE` | An enum type has two constants whose names differ only by case. |
-| `CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | The constants of an enum type cannot be listed, because a shrinker removed `values()`. |
+| Code | Class | Kind | When |
+|---|---|---|---|
+| `CONFIG_KEY_MISSING` | `DiwanContractsConfigKeyMissingException` | `CONFIG` | `require` found no value. |
+| `CONFIG_VALUE_INVALID` | `DiwanContractsConfigValueInvalidException` | `CONFIG` | The stored text does not fit the asked type. |
+| `CONFIG_NOT_A_LIST` | `DiwanContractsConfigNotAListException` | `CONFIG` | The key does not hold a well-formed list. |
+| `CONFIG_SET_CONFLICT` | `DiwanContractsConfigSetConflictException` | `CONFIG` | A write would put a key below a single value, or over a key with children. |
+| `CONFIG_UNSUPPORTED_TYPE` | `DiwanContractsConfigUnsupportedTypeException` | `USAGE` | The asked class is not supported. |
+| `CONFIG_UNSUPPORTED_VALUE` | `DiwanContractsConfigUnsupportedValueException` | `USAGE` | A write gave a value outside the accepted forms. |
+| `CONFIG_KEY_MALFORMED` | `DiwanContractsConfigKeyMalformedException` | `USAGE` | The key or prefix is empty or has an empty segment. |
+| `CONFIG_KEYS_CLASH` | `DiwanContractsConfigKeysClashException` | `USAGE` | Two keys of one `setAll` map lie on one path, such as `a` and `a.b`. |
+| `CONFIG_ENUM_AMBIGUOUS` | `DiwanContractsConfigEnumAmbiguousException` | `USAGE` | An enum type has two constants whose names differ only by case. |
+| `CONFIG_ENUM_UNAVAILABLE` | `DiwanContractsConfigEnumUnavailableException` | `CONFIG` | The constants of an enum type cannot be listed, because a shrinker removed `values()`. |
 
 A `CONFIG` error means the settings are wrong, so fix the config. A `USAGE` error means the calling
 code is wrong, so fix the code.
@@ -177,7 +178,7 @@ the text of a parse failure quotes its input.
 === "Java"
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.contracts.config.ConfigException;
+    import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
     import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigValues;
@@ -185,7 +186,7 @@ the text of a parse failure quotes its input.
     static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
         try {
             return ConfigValues.copyTree(file.values(env));
-        } catch (ConfigException e) {
+        } catch (DiwanContractsConfigException e) {
             String code = e.errorCode().caseName();
             Object key = e.context().get("key");
             throw new IllegalStateException("Bad setting " + key + " (" + code + ")");
@@ -194,7 +195,7 @@ the text of a parse failure quotes its input.
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.config.ConfigException
+    import org.aristonis.diwan.contracts.config.DiwanContractsConfigException
     import org.aristonis.diwan.contracts.config.ConfigFile
     import org.aristonis.diwan.contracts.config.ConfigSource
     import org.aristonis.diwan.contracts.config.ConfigValues
@@ -202,7 +203,7 @@ the text of a parse failure quotes its input.
     fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
         try {
             return ConfigValues.copyTree(file.values(env))
-        } catch (e: ConfigException) {
+        } catch (e: DiwanContractsConfigException) {
             val code = e.errorCode().caseName()
             val key = e.context()["key"]
             throw IllegalStateException("Bad setting $key ($code)")
@@ -562,12 +563,12 @@ another limit, and `maxDepth` must be at least 3.
 
 | Error | When |
 |---|---|
-| `ConfigException` with `CONFIG_KEY_MALFORMED` | A key in the tree is empty or has a dot. |
-| `ConfigException` with `CONFIG_UNSUPPORTED_VALUE` | The tree is deeper than the limit, a map holds itself, a key is not a `String`, or a value has an unsupported type. |
+| `DiwanContractsConfigKeyMalformedException` | A key in the tree is empty or has a dot. |
+| `DiwanContractsConfigUnsupportedValueException` | The tree is deeper than the limit, a map holds itself, a key is not a `String`, or a value has an unsupported type. |
 | `NullPointerException` | The tree, or a key in it, is `null`. |
 | `IllegalArgumentException` | `maxDepth` is below 3. |
 
-Both `ConfigException` errors name the full dotted key, such as `database.pool.max`, and never the
+Both errors name the full dotted key, such as `database.pool.max`, and never the
 value, because a value may be a password or a token. A stored `null` leaf is kept.
 
 ### Override a ConfigFile

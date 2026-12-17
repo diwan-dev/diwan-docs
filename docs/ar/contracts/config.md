@@ -13,7 +13,7 @@
 | `ConfigKeys` | فحوص ثابتة (static) للمفاتيح والبادئات وفهارس القوائم. يستدعيها المطبّقون أولًا. |
 | `ConfigValues` | قواعد القيم التي يستدعيها كل مستودع: تفحص القيمة المكتوبة وتنسخها، وتعطي النص الأصلي للقيمة البسيطة. هي لكاتب المستودع. |
 | `ConfigFile` | تعريف الإعدادات لحزمة واحدة: مفتاحها، وmap متداخلة واحدة بكل مفتاح مع قيمته الافتراضية. |
-| `ConfigException` | خطأ منطقة الإعدادات. يحمل `DiwanContractsErrorCode` ولا يُبنى إلا عبر دوال المصنع الثابتة. |
+| `DiwanContractsConfigException` | الأساس المجرّد لأخطاء الإعدادات. لكل رمز خطأ صنف نهائي عام (public final) خاص به في `org.aristonis.diwan.contracts.config.exception`. |
 
 ## المفاتيح { #keys }
 
@@ -130,20 +130,20 @@
 
 ## الأخطاء { #errors }
 
-‏`ConfigException` يمتد من `DiwanException`، فيحمل الرمز والنوع والسياق الموصوفة في [الأخطاء](errors.md). رموزه من `DiwanContractsErrorCode`، ومساحة الاسم `diwan.contracts`.
+‏`DiwanContractsConfigException` صنف مجرّد يمتد من `DiwanException`، فيحمل الرمز والنوع والسياق الموصوفة في [الأخطاء](errors.md). لكل رمز صنف نهائي عام خاص به في `org.aristonis.diwan.contracts.config.exception`، يُبنى بـ `new`، والتقاط الأساس يغطيها كلها. الرموز من `DiwanContractsErrorCode`، ومساحة الاسم `diwan.contracts`.
 
-| الرمز | النوع | متى |
-|---|---|---|
-| `CONFIG_KEY_MISSING` | `CONFIG` | لم تجد `require` قيمة. |
-| `CONFIG_VALUE_INVALID` | `CONFIG` | النص المخزَّن لا يناسب النوع المطلوب. |
-| `CONFIG_NOT_A_LIST` | `CONFIG` | المفتاح لا يحمل قائمة سليمة الشكل. |
-| `CONFIG_SET_CONFLICT` | `CONFIG` | كتابة تضع مفتاحًا تحت قيمة واحدة، أو فوق مفتاح له أبناء. |
-| `CONFIG_UNSUPPORTED_TYPE` | `USAGE` | الصنف المطلوب غير مدعوم. |
-| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | كتابة أعطت قيمة خارج الصيغ المقبولة. |
-| `CONFIG_KEY_MALFORMED` | `USAGE` | المفتاح أو البادئة فارغ أو فيه جزء فارغ. |
-| `CONFIG_KEYS_CLASH` | `USAGE` | مفتاحان في map واحدة لـ `setAll` يقعان على مسار واحد، مثل `a` و`a.b`. |
-| `CONFIG_ENUM_AMBIGUOUS` | `USAGE` | نوع enum فيه ثابتان يختلف اسماهما بحالة الأحرف فقط. |
-| `CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | تعذّر سرد ثوابت نوع enum لأن أداة تقليص أزالت `values()`. |
+| الرمز | الصنف | النوع | متى |
+|---|---|---|---|
+| `CONFIG_KEY_MISSING` | `DiwanContractsConfigKeyMissingException` | `CONFIG` | لم تجد `require` قيمة. |
+| `CONFIG_VALUE_INVALID` | `DiwanContractsConfigValueInvalidException` | `CONFIG` | النص المخزَّن لا يناسب النوع المطلوب. |
+| `CONFIG_NOT_A_LIST` | `DiwanContractsConfigNotAListException` | `CONFIG` | المفتاح لا يحمل قائمة سليمة الشكل. |
+| `CONFIG_SET_CONFLICT` | `DiwanContractsConfigSetConflictException` | `CONFIG` | كتابة تضع مفتاحًا تحت قيمة واحدة، أو فوق مفتاح له أبناء. |
+| `CONFIG_UNSUPPORTED_TYPE` | `DiwanContractsConfigUnsupportedTypeException` | `USAGE` | الصنف المطلوب غير مدعوم. |
+| `CONFIG_UNSUPPORTED_VALUE` | `DiwanContractsConfigUnsupportedValueException` | `USAGE` | كتابة أعطت قيمة خارج الصيغ المقبولة. |
+| `CONFIG_KEY_MALFORMED` | `DiwanContractsConfigKeyMalformedException` | `USAGE` | المفتاح أو البادئة فارغ أو فيه جزء فارغ. |
+| `CONFIG_KEYS_CLASH` | `DiwanContractsConfigKeysClashException` | `USAGE` | مفتاحان في map واحدة لـ `setAll` يقعان على مسار واحد، مثل `a` و`a.b`. |
+| `CONFIG_ENUM_AMBIGUOUS` | `DiwanContractsConfigEnumAmbiguousException` | `USAGE` | نوع enum فيه ثابتان يختلف اسماهما بحالة الأحرف فقط. |
+| `CONFIG_ENUM_UNAVAILABLE` | `DiwanContractsConfigEnumUnavailableException` | `CONFIG` | تعذّر سرد ثوابت نوع enum لأن أداة تقليص أزالت `values()`. |
 
 ‏خطأ `CONFIG` يعني أن الإعدادات خاطئة، فأصلح الإعدادات. خطأ `USAGE` يعني أن الكود المستدعي خاطئ، فأصلح الكود.
 
@@ -152,7 +152,7 @@
 === "Java"
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.contracts.config.ConfigException;
+    import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
     import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigValues;
@@ -160,7 +160,7 @@
     static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
         try {
             return ConfigValues.copyTree(file.values(env));
-        } catch (ConfigException e) {
+        } catch (DiwanContractsConfigException e) {
             String code = e.errorCode().caseName();
             Object key = e.context().get("key");
             throw new IllegalStateException("Bad setting " + key + " (" + code + ")");
@@ -169,7 +169,7 @@
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.config.ConfigException
+    import org.aristonis.diwan.contracts.config.DiwanContractsConfigException
     import org.aristonis.diwan.contracts.config.ConfigFile
     import org.aristonis.diwan.contracts.config.ConfigSource
     import org.aristonis.diwan.contracts.config.ConfigValues
@@ -177,7 +177,7 @@
     fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
         try {
             return ConfigValues.copyTree(file.values(env))
-        } catch (e: ConfigException) {
+        } catch (e: DiwanContractsConfigException) {
             val code = e.errorCode().caseName()
             val key = e.context()["key"]
             throw IllegalStateException("Bad setting $key ($code)")
@@ -498,12 +498,12 @@ public interface ConfigFile {
 
 | الخطأ | متى |
 |---|---|
-| `ConfigException` مع `CONFIG_KEY_MALFORMED` | مفتاح في الشجرة فارغ أو فيه نقطة. |
-| `ConfigException` مع `CONFIG_UNSUPPORTED_VALUE` | الشجرة أعمق من الحد، أو map تحوي نفسها، أو مفتاح ليس `String`، أو قيمة من نوع غير مدعوم. |
+| `DiwanContractsConfigKeyMalformedException` | مفتاح في الشجرة فارغ أو فيه نقطة. |
+| `DiwanContractsConfigUnsupportedValueException` | الشجرة أعمق من الحد، أو map تحوي نفسها، أو مفتاح ليس `String`، أو قيمة من نوع غير مدعوم. |
 | `NullPointerException` | الشجرة، أو مفتاح فيها، `null`. |
 | `IllegalArgumentException` | `maxDepth` أقل من 3. |
 
-‏كلا خطأي `ConfigException` يسمّي المفتاح الكامل بالنقاط، مثل `database.pool.max`، ولا يسمّي القيمة أبدًا، لأن القيمة قد تكون كلمة مرور أو token. ورقة `null` المخزَّنة تبقى.
+‏كلا الخطأين يسمّي المفتاح الكامل بالنقاط، مثل `database.pool.max`، ولا يسمّي القيمة أبدًا، لأن القيمة قد تكون كلمة مرور أو token. ورقة `null` المخزَّنة تبقى.
 
 ### تجاوز ConfigFile { #override-a-configfile }
 

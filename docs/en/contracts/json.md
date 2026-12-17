@@ -6,7 +6,7 @@ writer that turns a value into JSON text. You implement an encoder once with the
 already have, and you pass it to the Diwan code that needs JSON.
 
 Both live in package `org.aristonis.diwan.contracts.support`, together with
-`JsonEncodingException`, the error an encoder raises. This page describes the contract only. The
+`DiwanContractsJsonEncodingException`, the base of the errors an encoder raises. This page describes the contract only. The
 contracts jar has no JSON writer of its own and adds no dependency.
 
 ## Jsonable
@@ -62,7 +62,7 @@ Every implementation follows these rules:
 - The text is exactly one complete JSON value as defined by RFC 8259, in compact form: no text
   before or after it, no line end, and no insignificant white space.
 - The result is never `null` and never partial. When the data cannot be written, the method
-  throws `JsonEncodingException` and returns nothing.
+  throws a `DiwanContractsJsonEncodingException` and returns nothing.
 - Repeated calls on an unchanged source that can be read again give texts that parse to equal
   values. An implementation whose source can be read only once says so in its own Javadoc.
 - Stopping a cycle through nested `toJson()` calls is the implementer's job. The contract adds no
@@ -93,7 +93,7 @@ Every implementation follows these rules:
 
 - The only state of an instance is a per-thread depth count, removed when the outermost call
   ends. One shared instance may be called from many threads, and a call stores nothing that changes the output of a later call.
-- Neither method returns `null`. A value that cannot be written ends in a `JsonEncodingException`.
+- Neither method returns `null`. A value that cannot be written ends in a `DiwanContractsJsonEncodingException`.
 - The result is text, a sequence of characters. It has no byte form and no character set.
 
 ## The value model
@@ -113,8 +113,8 @@ The value model is closed. An encoder writes exactly these values:
 | `Arrayable` | a JSON object, from its `toMap()` |
 
 A `Float` is written as the decimal of `Float.toString(float)` and is never widened to a `Double`
-first. A value of any other type ends in `JsonEncodingException` with the code
-`JSON_UNSUPPORTED_TYPE`.
+first. A value of any other type ends in `DiwanContractsJsonUnsupportedTypeException`, with the
+code `JSON_UNSUPPORTED_TYPE`.
 
 Type order: the encoder checks a value in this fixed order, and the first match wins:
 `Jsonable`, then `Arrayable`, then `Map`, then `List`, then `null`, `String`, `Boolean` and the
@@ -137,17 +137,19 @@ call leaves no depth behind for the next call.
 
 ## Error codes
 
-Every failure is a `JsonEncodingException`, which extends `DiwanContractsException`. Each code has
-one static factory, so the context keys and the messages are the same in every encoder. The codes
-are in the `diwan.contracts` namespace and have the kind `USAGE`.
+Every failure is a `DiwanContractsJsonEncodingException`, an abstract class that extends
+`DiwanContractsException`. Each code has its own public final class in
+`org.aristonis.diwan.contracts.support.exception`, so the context keys and the messages are the
+same in every encoder. A catch of the base covers all five. The codes are in the `diwan.contracts`
+namespace and have the kind `USAGE`.
 
-| Code | Raised when | Context key | Factory |
+| Code | Raised when | Context key | Class and constructor |
 |---|---|---|---|
-| `JSON_UNSUPPORTED_TYPE` | the value has a type outside the value model | `type`: the class name | `unsupportedType(Class)` |
-| `JSON_NOT_FINITE` | a `Float` or `Double` is NaN or infinite | none | `notFinite()` |
-| `JSON_KEY_NOT_STRING` | a map key is `null` or is not a `String` | `type`: the class name, or `null` for a null key | `keyNotString(Class)`, `keyNotString()` |
-| `JSON_TOO_DEEP` | the value nests deeper than `maxDepth()` | `depth`: the depth where the encoder stopped, at least `limit` + 1; `limit`: the limit in force | `tooDeep(int limit, int depth)` |
-| `JSON_INVALID_TEXT` | a string or key holds a lone or reversed UTF-16 surrogate | none | `invalidText()` |
+| `JSON_UNSUPPORTED_TYPE` | the value has a type outside the value model | `type`: the class name | `DiwanContractsJsonUnsupportedTypeException(Class)` |
+| `JSON_NOT_FINITE` | a `Float` or `Double` is NaN or infinite | none | `DiwanContractsJsonNotFiniteException()` |
+| `JSON_KEY_NOT_STRING` | a map key is `null` or is not a `String` | `type`: the class name, or `null` for a null key | `DiwanContractsJsonKeyNotStringException(Class)`, `DiwanContractsJsonKeyNotStringException()` |
+| `JSON_TOO_DEEP` | the value nests deeper than `maxDepth()` | `depth`: the depth where the encoder stopped, at least `limit` + 1; `limit`: the limit in force | `DiwanContractsJsonTooDeepException(int limit, int depth)` |
+| `JSON_INVALID_TEXT` | a string or key holds a lone or reversed UTF-16 surrogate | none | `DiwanContractsJsonInvalidTextException()` |
 
 These five codes are the failures the encoder finds itself. Three more cases follow fixed rules:
 
@@ -166,12 +168,12 @@ A message and a context hold a class name, a depth or a fixed phrase, and never 
 
     ```java
     import org.aristonis.diwan.contracts.support.JsonEncoder;
-    import org.aristonis.diwan.contracts.support.JsonEncodingException;
+    import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 
     static String tryEncode(JsonEncoder encoder, Object value) {
         try {
             return encoder.encode(value);
-        } catch (JsonEncodingException e) {
+        } catch (DiwanContractsJsonEncodingException e) {
             String code = e.errorCode().code();       // "diwan.contracts.JSON_UNSUPPORTED_TYPE"
             Object type = e.context().get("type");    // the class name, never the value
             return "{}";
@@ -183,12 +185,12 @@ A message and a context hold a class name, a depth or a fixed phrase, and never 
 
     ```kotlin
     import org.aristonis.diwan.contracts.support.JsonEncoder
-    import org.aristonis.diwan.contracts.support.JsonEncodingException
+    import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException
 
     fun tryEncode(encoder: JsonEncoder, value: Any?): String =
         try {
             encoder.encode(value)
-        } catch (e: JsonEncodingException) {
+        } catch (e: DiwanContractsJsonEncodingException) {
             val code = e.errorCode().code()           // "diwan.contracts.JSON_UNSUPPORTED_TYPE"
             val type = e.context()["type"]            // the class name, never the value
             "{}"
@@ -201,7 +203,7 @@ See the [error code reference](reference/error-codes.md) for what to do for each
 
 An adapter wraps the JSON library your application already uses, such as Jackson or Gson. It
 does two things: it writes the text, and it turns each library failure into the matching
-`JsonEncodingException` factory.
+Diwan error class.
 
 The example below uses a made-up library class, `LibraryWriter`, so that it needs no dependency.
 Replace it with your library's writer. The `catch` blocks are the part that matters:
@@ -210,7 +212,9 @@ Replace it with your library's writer. The `catch` blocks are the part that matt
 
     ```java
     import org.aristonis.diwan.contracts.support.JsonEncoder;
-    import org.aristonis.diwan.contracts.support.JsonEncodingException;
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 
     public final class LibraryEncoder implements JsonEncoder {
 
@@ -227,16 +231,16 @@ Replace it with your library's writer. The `catch` blocks are the part that matt
             return write(pretty, value);
         }
 
-        private static String write(LibraryWriter writer, Object value) {
+        private String write(LibraryWriter writer, Object value) {
             try {
                 return writer.write(value);
             } catch (LibraryTypeException e) {
                 // Use the type that the library reports, never e.getMessage().
-                throw JsonEncodingException.unsupportedType(e.type());
+                throw new DiwanContractsJsonUnsupportedTypeException(e.type());
             } catch (LibraryNumberException e) {
-                throw JsonEncodingException.notFinite();
+                throw new DiwanContractsJsonNotFiniteException();
             } catch (LibraryDepthException e) {
-                throw JsonEncodingException.tooDeep(e.depth());
+                throw new DiwanContractsJsonTooDeepException(maxDepth(), e.depth());
             }
         }
     }
@@ -246,7 +250,9 @@ Replace it with your library's writer. The `catch` blocks are the part that matt
 
     ```kotlin
     import org.aristonis.diwan.contracts.support.JsonEncoder
-    import org.aristonis.diwan.contracts.support.JsonEncodingException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException
 
     class LibraryEncoder : JsonEncoder {
 
@@ -262,11 +268,11 @@ Replace it with your library's writer. The `catch` blocks are the part that matt
                 writer.write(value)
             } catch (e: LibraryTypeException) {
                 // Use the type that the library reports, never e.message.
-                throw JsonEncodingException.unsupportedType(e.type())
+                throw DiwanContractsJsonUnsupportedTypeException(e.type())
             } catch (e: LibraryNumberException) {
-                throw JsonEncodingException.notFinite()
+                throw DiwanContractsJsonNotFiniteException()
             } catch (e: LibraryDepthException) {
-                throw JsonEncodingException.tooDeep(e.depth())
+                throw DiwanContractsJsonTooDeepException(maxDepth(), e.depth())
             }
     }
     ```
@@ -275,7 +281,7 @@ Rules for an adapter:
 
 - For the five `JSON_*` codes, do not copy the message of the library's exception into the Diwan
   error, and do not attach it as a cause. Do not add it as a suppressed exception, and do not write a log line that holds a
-  value from it. The message may hold a value, such as a password inside a map. The factories take
+  value from it. The message may hold a value, such as a password inside a map. The constructors take
   only a class, a depth or nothing, so a value cannot reach the error by accident. A type name in
   an error is a class name, never a value.
 - For a library failure that matches none of the codes above, throw the shared `UNKNOWN` code with

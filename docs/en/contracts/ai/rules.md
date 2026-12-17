@@ -27,7 +27,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Give `ruleName()` the same text every time, matching `[a-z][a-z0-9_]*`. | A message key `<field>.<ruleName>` is split at its last dot, so a dot or a colon in the name breaks the lookup. | [Validation](../validation.md) |
 | Keep the map a `DataAwareRule` gets as given, and build one rule for each validator. | The validator shares one read-only view with every data-aware rule, so a copy is waste and a shared rule holds the wrong view. | [Validation](../validation.md) |
 | Encode field paths and bag keys before you log them. | They are not sanitized and may hold user text. | [Validation](../validation.md) |
-| Fail closed in an `UncompromisedVerifier`: throw `ValidationException.verifierUnavailable()` when you get no answer. | Returning `true` would accept a value that was never checked. | [Validation](../validation.md) |
+| Fail closed in an `UncompromisedVerifier`: throw `new DiwanContractsValidationVerifierUnavailableException()` when you get no answer. | Returning `true` would accept a value that was never checked. | [Validation](../validation.md) |
 
 ## Never
 
@@ -48,7 +48,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Call `sometimes` or `after` after the first result call. | It throws `VALIDATION_ALREADY_RUN`. | [Validation](../validation.md) |
 | Call a result method from inside a rule. | It throws `VALIDATION_RUN_IN_PROGRESS`. | [Validation](../validation.md) |
 | Copy the data map in a `DataAwareRule`, or share one rule instance between validators. | The map is one read-only view for every rule, and a shared rule keeps the view of the last validator. | [Validation](../validation.md) |
-| Log or serialize `errors()`, or deserialize untrusted data into a `ValidationException`. | `input()` always returns the raw value, and the errors are empty after deserialization. | [Validation](../validation.md) |
-| Rely on `errors()` of a deserialized `ValidationException`. | The errors are transient, so the list is empty after deserialization. | [Validation](../validation.md) |
+| Log or serialize `errors()`, or deserialize untrusted data into a `DiwanContractsValidationFailedException`. | `input()` always returns the raw value, and the errors are empty after deserialization. | [Validation](../validation.md) |
+| Rely on `errors()` of a deserialized `DiwanContractsValidationFailedException`. | The errors are transient, so the list is empty after deserialization. | [Validation](../validation.md) |
 
 See also [Getting started](../getting-started.md) for the module name and the requirements.

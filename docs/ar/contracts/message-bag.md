@@ -19,7 +19,7 @@
 ‏كل مطبّق يتبع هذه القواعد. تفحصها مجموعة اختبار العقد في آخر هذه الصفحة.
 
 1. **المفاتيح نص مسطّح.** المفتاح نص حرفي. النقاط لا معنى لها. المفتاح أو الرسالة أو المجموعة أو الـ map التي قيمتها `null` ترمي `NullPointerException`. المفتاح الفارغ مفتاح كغيره.
-2. **لا رسائل فارغة ولا قوائم فارغة.** المفتاح لا يحمل قائمة فارغة أبدًا والرسالة لا تكون فارغة. إضافة `""` ترمي `MessageBagException` برمز `MESSAGE_EMPTY` وتترك الحقيبة دون تغيير. لهذا تتفق `has` و`first` و`count` و`keys` دائمًا.
+2. **لا رسائل فارغة ولا قوائم فارغة.** المفتاح لا يحمل قائمة فارغة أبدًا والرسالة لا تكون فارغة. إضافة `""` ترمي `DiwanContractsMessageEmptyException` برمز `MESSAGE_EMPTY` وتترك الحقيبة دون تغيير. لهذا تتفق `has` و`first` و`count` و`keys` دائمًا.
 3. **`add` تتخطى المكرَّر.** `add` تضع الرسالة في آخر قائمة المفتاح، إلا إذا كان النص نفسه موجودًا في تلك القائمة. الاختبار هو `String.equals`، فهو حساس لحالة الأحرف، وهو لكل مفتاح: النص نفسه تحت مفتاح آخر يُخزَّن. `add` تعيد الحقيبة نفسها.
 4. **`merge` تضيف مثل `add`.** `merge` تضيف كل رسالة بترتيب الـ map وترتيب القائمة، كما تفعل `add`، فيُتخطى المكرَّر والدمج مرتين لا يغيّر شيئًا. رسالة فارغة في أي موضع ترمي `MESSAGE_EMPTY` قبل إضافة أي شيء. القائمة الفارغة تحت مفتاح لا تنشئ مفتاحًا. التغييرات اللاحقة على المعامل لا تصل الحقيبة أبدًا.
 5. **`has` و`first`.** `has(key)` تعيد true إذا حمل المفتاح رسالة. `has(keys)` تعيد true إذا حمل كل مفتاح رسالة، والمجموعة الفارغة تعطي true. `first()` أول رسالة من أول مفتاح، و`first(key)` أول رسالة من ذلك المفتاح. كلتاهما فارغة إذا لم توجد رسالة، ولا تعيدان `""` أبدًا.
@@ -57,7 +57,7 @@
     static void rejectEmpty(MessageBag bag) {
         try {
             bag.add("email", "");
-        } catch (org.aristonis.diwan.contracts.support.MessageBagException e) {
+        } catch (org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException e) {
             // e.errorCode() is MESSAGE_EMPTY, the context key "key" holds "email"
         }
     }
@@ -67,7 +67,7 @@
 
     ```kotlin
     import org.aristonis.diwan.contracts.support.MessageBag
-    import org.aristonis.diwan.contracts.support.MessageBagException
+    import org.aristonis.diwan.contracts.support.exception.DiwanContractsMessageEmptyException
 
     fun fill(bag: MessageBag) {
         bag.add("email", "Required.")
@@ -81,7 +81,7 @@
     fun rejectEmpty(bag: MessageBag) {
         try {
             bag.add("email", "")
-        } catch (e: MessageBagException) {
+        } catch (e: DiwanContractsMessageEmptyException) {
             // e.errorCode() is MESSAGE_EMPTY, the context key "key" holds "email"
         }
     }

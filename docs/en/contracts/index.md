@@ -13,9 +13,9 @@ The package holds the shared interfaces and the shared error-code base:
 | [`Arrayable<K, V>`](arrayable.md) | `org.aristonis.diwan.contracts.support` | An object that turns itself into a `Map` of plain key and value data. |
 | [Error base](errors.md): `DiwanException`, `ErrorCode`, `ErrorKind`, `DiwanCoreErrorCode` | `org.aristonis.diwan.contracts.error` | The base of every Diwan package error: a stable code, a kind and a context map. |
 | [Config](config.md): `ConfigSource`, `ConfigRepository`, `ConfigValues` | `org.aristonis.diwan.contracts.config` | A read-only source of configuration values by dot-separated key, and a writable repository over it. |
-| [Validation](validation.md): `ValidationRule`, `Failures`, `Validator`, `Factory`, `ValidationErrors`, `ValidationException` | `org.aristonis.diwan.contracts.validation` | Rules that check input data, a validator that runs them once, and the errors it reports by field. |
+| [Validation](validation.md): `ValidationRule`, `Failures`, `Validator`, `Factory`, `ValidationErrors`, `DiwanContractsValidationException` | `org.aristonis.diwan.contracts.validation` | Rules that check input data, a validator that runs them once, and the errors it reports by field. |
 | [Message bag](message-bag.md): `MessageBag`, `MessageProvider` | `org.aristonis.diwan.contracts.support` | An ordered bag of text messages grouped under keys, with a test kit for your own bag. |
-| [JSON](json.md): `Jsonable`, `JsonEncoder`, `JsonEncodingException` | `org.aristonis.diwan.contracts.support` | An object that writes itself as JSON text, an encoder that writes a value as JSON text, and the error an encoder raises. Test kits check your own encoder and your own `Jsonable` classes. |
+| [JSON](json.md): `Jsonable`, `JsonEncoder`, `DiwanContractsJsonEncodingException` | `org.aristonis.diwan.contracts.support` | An object that writes itself as JSON text, an encoder that writes a value as JSON text, and the error an encoder raises. Test kits check your own encoder and your own `Jsonable` classes. |
 | [Console](console.md): `ConsoleKernel` | `org.aristonis.diwan.contracts.console` | The entry that runs named commands for one application, from code or from the command line. |
 
 A contract is added when a Diwan library needs it, so the package stays small.

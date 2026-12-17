@@ -17,7 +17,7 @@
 | `ValidationErrors` | كل أخطاء تشغيل واحد، مجمّعة حسب الحقل بترتيب الإدراج. |
 | `FieldErrors` | أخطاء حقل واحد. يجد الخطأ باسم القاعدة. |
 | `ValidationError` | فشل واحد: الحقل والمدخل الخام والرسالة وكائن القاعدة. |
-| `ValidationException` | خطأ منطقة التحقق. يحمل أخطاء التشغيل الفاشل. |
+| `DiwanContractsValidationException` | الأساس المجرّد لأخطاء التحقق. لكل رمز خطأ صنف نهائي عام (public final) خاص به في `org.aristonis.diwan.contracts.validation.exception`. يحمل `DiwanContractsValidationFailedException` أخطاء التشغيل الفاشل. |
 | `UncompromisedVerifier` | الخطاف الذي تستعمله قاعدة كلمات المرور المسرَّبة لتسأل مصدرًا خارجيًا. |
 | `ValidatesWhenResolved` | كائن إدخال يفحص نفسه عند إنشائه. |
 
@@ -248,11 +248,11 @@
 
 ‏أول استدعاء لـ `fails()` أو `errors()` أو `failed()` أو `validated()` أو `validate()` أو `getMessageBag()` يشغّل القواعد مرة واحدة. تعمل كل قواعد الحقل افتراضيًا، فالقاعدة التي تفشل لا تتخطى القواعد التي بعدها. القاعدة التي تتوقف مبكرًا هي قاعدة تلفّ غيرها. الاستدعاءات اللاحقة تعيد النتيجة نفسها ولا تشغّل شيئًا.
 
-‏`sometimes(...)` تضيف قواعد لحقول حين يتحقق شرط على البيانات. `after(rule)` تضيف `ValidationRule` يعمل مرة واحدة بعد كل قواعد الحقول. كلتاهما يجب أن تسبق أول استدعاء للنتيجة. إذا استُدعيتا بعد التشغيل ترميان `ValidationException` برمز `VALIDATION_ALREADY_RUN`.
+‏`sometimes(...)` تضيف قواعد لحقول حين يتحقق شرط على البيانات. `after(rule)` تضيف `ValidationRule` يعمل مرة واحدة بعد كل قواعد الحقول. كلتاهما يجب أن تسبق أول استدعاء للنتيجة. إذا استُدعيتا بعد بدء التشغيل، أثناءه أو بعده، ترميان `DiwanContractsValidationAlreadyRunException` برمز `VALIDATION_ALREADY_RUN`.
 
 ‏تُستدعى قاعدة `after` بالخاصية `""` وبـ map الإدخال للقراءة فقط قيمةً لها. تبلّغ بـ `fail(attribute, message)`، أما `fail(message)` فتسجّل تحت `""`. تحمل أخطاؤها `ruleName()` الخاص بها. ويجوز أن تطبّق أيضًا `DataAwareRule`.
 
-‏القاعدة التي ترمي استثناءً أو `Error` تنهي التشغيل. يعيد أول استدعاء للنتيجة رمي ذلك الكائن نفسه، ويرمي كل استدعاء لاحق للنتيجة الكائن نفسه مرة أخرى دون تشغيل شيء. أما `VirtualMachineError` (`StackOverflowError` و`OutOfMemoryError` و`InternalError`) فهو الاستثناء: يمرّ عبر التشغيل دون أن يُخزَّن، ويجب ألا يُستعمل المدقِّق بعده. للمحاولة من جديد ابنِ مدقِّقًا جديدًا. ولمعالجة حالة واحدة دون إنهاء التشغيل، لفّ القاعدة: انظر [تعامل مع قاعدة ترمي](#handle-a-throwing-rule). واستدعاء نتيجة من داخل قاعدة والتشغيل جارٍ يرمي `ValidationException` برمز `VALIDATION_RUN_IN_PROGRESS`. وإذا رمى شرط `sometimes` استثناءً، يخرج الاستثناء من `sometimes(...)` ولا يُخزَّن شيء ويبقى المدقِّق صالحًا للاستعمال.
+‏القاعدة التي ترمي استثناءً أو `Error` تنهي التشغيل. يعيد أول استدعاء للنتيجة رمي ذلك الكائن نفسه، ويرمي كل استدعاء لاحق للنتيجة الكائن نفسه مرة أخرى دون تشغيل شيء. أما `VirtualMachineError` (`StackOverflowError` و`OutOfMemoryError` و`InternalError`) فهو الاستثناء: يمرّ عبر التشغيل دون أن يُخزَّن، ويجب ألا يُستعمل المدقِّق بعده. للمحاولة من جديد ابنِ مدقِّقًا جديدًا. ولمعالجة حالة واحدة دون إنهاء التشغيل، لفّ القاعدة: انظر [تعامل مع قاعدة ترمي](#handle-a-throwing-rule). واستدعاء نتيجة من داخل قاعدة والتشغيل جارٍ يرمي `DiwanContractsValidationRunInProgressException` برمز `VALIDATION_RUN_IN_PROGRESS`. وإذا رمى شرط `sometimes` استثناءً، يخرج الاستثناء من `sometimes(...)` ولا يُخزَّن شيء ويبقى المدقِّق صالحًا للاستعمال.
 
 === "Java"
     ```java
@@ -312,7 +312,7 @@
 ‏القاعدة التي ترمي تنهي التشغيل للمدقِّق كله. لإبقاء التشغيل جاريًا، لفّ القاعدة بقاعدة من عندك. يلتقط الغلاف الـ`Throwable` ويقرّر ماذا يفعل به:
 
 - يُعاد رمي `VirtualMachineError`. العملية ليست في حال تسمح لها بالمتابعة.
-- يُعاد رمي `ValidationException` برمز `VALIDATION_RUN_IN_PROGRESS`. فهو يبلّغ عن سوء استعمال للمدقِّق، لا عن عطل في القاعدة.
+- يُعاد رمي `DiwanContractsValidationRunInProgressException`. فهو يبلّغ عن سوء استعمال للمدقِّق، لا عن عطل في القاعدة.
 - عند `InterruptedException` يعيد الغلاف رفع علم المقاطعة.
 - كل `Throwable` آخر يُسجَّل عبر مسجِّل (logger) التطبيق نفسه: صنفه ومكدّسه، ولا يُسجَّل أبدًا قيمة الإدخال. ثم يسجّل الغلاف فشلًا للحقل عبر `Failures.fail`، فيُبلَّغ عن الحقل بأنه غير صالح وتعمل بقية الحقول.
 
@@ -321,12 +321,11 @@
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.ValidationException;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException;
 
     final class Guarded implements ValidationRule {
         private static final System.Logger LOG = System.getLogger("app.validation");
-        private static final String RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS";
 
         private final ValidationRule inner;
 
@@ -351,9 +350,8 @@
             } catch (VirtualMachineError fatal) {
                 throw fatal;
             } catch (Throwable thrown) {
-                if (thrown instanceof ValidationException
-                        && RUN_IN_PROGRESS.equals(((ValidationException) thrown).errorCode().code())) {
-                    throw (ValidationException) thrown;
+                if (thrown instanceof DiwanContractsValidationRunInProgressException) {
+                    throw (DiwanContractsValidationRunInProgressException) thrown;
                 }
                 if (thrown instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
@@ -368,13 +366,12 @@
 === "Kotlin"
     ```kotlin
     import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.ValidationException
     import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationRunInProgressException
 
     class Guarded(private val inner: ValidationRule) : ValidationRule {
         private companion object {
             val LOG: System.Logger = System.getLogger("app.validation")
-            const val RUN_IN_PROGRESS = "VALIDATION_RUN_IN_PROGRESS"
         }
 
         override fun ruleName(): String = inner.ruleName()
@@ -387,7 +384,7 @@
             } catch (fatal: VirtualMachineError) {
                 throw fatal
             } catch (thrown: Throwable) {
-                if (thrown is ValidationException && thrown.errorCode().code() == RUN_IN_PROGRESS) {
+                if (thrown is DiwanContractsValidationRunInProgressException) {
                     throw thrown
                 }
                 if (thrown is InterruptedException) {
@@ -548,11 +545,11 @@
 
 اسم القاعدة هو المفتاح، فتحتفظ القاعدة بنص واحد لكل الحقول. استعمل اسم قاعدة يصلح اسم مورد في أندرويد، مثل `max_length`. والبديل هو جملة القاعدة نفسها، فالقاعدة التي لم تُترجم تبقى رسالتها مقروءة.
 
-## ValidationException { #validationexception }
+## DiwanContractsValidationFailedException { #diwancontractsvalidationfailedexception }
 
-‏`validate()` و`validated()` تعيدان البيانات المتحقَّق منها حين تنجح كل القواعد. وحين تفشل قاعدة ترميان `ValidationException` برمز `VALIDATION_FAILED`. هذه حالة عادية، لا علة.
+‏`validate()` و`validated()` تعيدان البيانات المتحقَّق منها حين تنجح كل القواعد. وحين تفشل قاعدة ترميان `DiwanContractsValidationFailedException` برمز `VALIDATION_FAILED`. هذه حالة عادية، لا علة.
 
-- `errors()` تعيد نسخة مجمّدة من أخطاء التشغيل. التغييرات اللاحقة على المصدر لا تظهر فيها.
+- `errors()` موجودة في هذا الصنف فقط، لا في الأساس ولا في أخطاء التحقق الأخرى. تعيد نسخة مجمّدة من أخطاء التشغيل. التغييرات اللاحقة على المصدر لا تظهر فيها.
 - يحوي السياق `fieldCount` و`errorCount`.
 - الرسالة نص ثابت. لا تحوي اسم حقل ولا قيمة أبدًا.
 
@@ -562,13 +559,13 @@
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.validation.ValidationException;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
 
     static void run(Validator validator) {
         try {
             validator.validate();
-        } catch (ValidationException e) {
+        } catch (DiwanContractsValidationFailedException e) {
             int fields = (Integer) e.context().get("fieldCount");
             System.out.println(e.errorCode().caseName() + ": " + fields + " fields failed");
             e.errors().all().forEach(error -> System.out.println(error.message()));
@@ -577,13 +574,13 @@
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.validation.ValidationException
     import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException
 
     fun run(validator: Validator) {
         try {
             validator.validate()
-        } catch (e: ValidationException) {
+        } catch (e: DiwanContractsValidationFailedException) {
             val fields = e.context()["fieldCount"] as Int
             println("${e.errorCode().caseName()}: $fields fields failed")
             e.errors().all().forEach { println(it.message()) }
@@ -596,7 +593,7 @@
 ‏`UncompromisedVerifier` هو الخطاف الذي تستدعيه قاعدة لتسأل هل ظهرت قيمة في قائمة قيم مسرَّبة. للعقد دالة واحدة، `verify(CharSequence value, int threshold)`. تعيد `true` إذا رُئيت القيمة `threshold` مرة أو أقل.
 
 - القيمة الفارغة تعيد `false` دون سؤال المصدر. النص `"0"` قيمة كغيره.
-- إذا تعذّر الوصول إلى المصدر، أو أجاب بخطأ، يرمي الفاحص `ValidationException` برمز `VALIDATION_VERIFIER_UNAVAILABLE`. الفحص يفشل إلى جهة الأمان: المصدر الذي لا يمكن الوصول إليه لا يعني أن القيمة آمنة. لا سبب (cause) في الاستثناء ولا URL.
+- إذا تعذّر الوصول إلى المصدر، أو أجاب بخطأ، يرمي الفاحص `DiwanContractsValidationVerifierUnavailableException` برمز `VALIDATION_VERIFIER_UNAVAILABLE`. الفحص يفشل إلى جهة الأمان: المصدر الذي لا يمكن الوصول إليه لا يعني أن القيمة آمنة. لا سبب (cause) في الاستثناء ولا URL.
 - أي `RuntimeException` أخرى تمر دون تغيير.
 - `threshold` سالب يرمي `IllegalArgumentException`.
 
@@ -827,7 +824,7 @@ Kotest، اختبار واحد لكل فحص:
     </dependency>
     ```
 
-‏أعطِ المجموعة مصنعًا. يستلم `VerifierSource` ويعيد مدقّقًا جديدًا يسأل ذلك المصدر عن عدد مرات رؤية قيمة، عبر `timesSeen(CharSequence)`. تقرر المجموعة ما يجيب به المصدر: عددًا، أو إحدى إشارتي فشل، `VerifierSource.Unreachable` و`VerifierSource.ErrorAnswer`. يجب أن يحوّل مدقّقك كل إشارة إلى `ValidationException.verifierUnavailable()` دون سبب ودون نص ودون قيمة من الإشارة. ويجب أن يعيد المصنع مدقّقًا جديدًا في كل استدعاء.
+‏أعطِ المجموعة مصنعًا. يستلم `VerifierSource` ويعيد مدقّقًا جديدًا يسأل ذلك المصدر عن عدد مرات رؤية قيمة، عبر `timesSeen(CharSequence)`. تقرر المجموعة ما يجيب به المصدر: عددًا، أو إحدى إشارتي فشل، `VerifierSource.Unreachable` و`VerifierSource.ErrorAnswer`. يجب أن يحوّل مدقّقك كل إشارة إلى `new DiwanContractsValidationVerifierUnavailableException()` دون سبب ودون نص ودون قيمة من الإشارة. ويجب أن يعيد المصنع مدقّقًا جديدًا في كل استدعاء.
 
 ‏`verifyAll()` تشغّل كل فحص وتبلّغ بكل القواعد المكسورة معًا. `checks()` تعيد `ContractCheck` واحدًا لكل قاعدة، فيه `name()` و`run()`، فيستطيع إطار الاختبار أن يبلّغ عن كل قاعدة على حدة.
 
@@ -945,7 +942,7 @@ Kotest، اختبار واحد لكل فحص:
 
 ## كائنات الإدخال { #input-objects }
 
-‏النوع الذي يطبّق `ValidatesWhenResolved` يفحص نفسه. `validateResolved()` تعود إذا نجحت البيانات. وإذا فشلت ترمي `ValidationException` برمز `VALIDATION_FAILED`، مثل `validate()`.
+‏النوع الذي يطبّق `ValidatesWhenResolved` يفحص نفسه. `validateResolved()` تعود إذا نجحت البيانات. وإذا فشلت ترمي `DiwanContractsValidationFailedException` برمز `VALIDATION_FAILED`، مثل `validate()`.
 
 === "Java"
     ```java
@@ -983,14 +980,14 @@ Kotest، اختبار واحد لكل فحص:
 
 ## الأخطاء والرموز { #errors-and-codes }
 
-‏`ValidationException` يمتد من `DiwanContractsException` (وهو `DiwanException`) ويستعمل رموز `DiwanContractsErrorCode`.
+‏`DiwanContractsValidationException` صنف مجرّد يمتد من `DiwanContractsException` (وهو `DiwanException`). لكل رمز صنف نهائي عام خاص به في `org.aristonis.diwan.contracts.validation.exception` (صنف `MESSAGE_EMPTY` في `org.aristonis.diwan.contracts.support.exception`)، والتقاط الأساس يغطي أصناف التحقق الأربعة. الرموز من `DiwanContractsErrorCode`.
 
-| الرمز | النوع | متى |
-|---|---|---|
-| `VALIDATION_FAILED` | `DATA` | وجدت `validate()` أو `validated()` أو `validateResolved()` قاعدة فاشلة. |
-| `VALIDATION_ALREADY_RUN` | `USAGE` | استُدعيت `sometimes` أو `after` بعد أول نتيجة. |
-| `VALIDATION_VERIFIER_UNAVAILABLE` | `TRANSIENT` | تعذّر على الفاحص الوصول إلى مصدره. |
-| `MESSAGE_EMPTY` | `USAGE` | أبلغت قاعدة برسالة فارغة. |
-| `VALIDATION_RUN_IN_PROGRESS` | `USAGE` | استُدعيت دالة نتيجة من داخل قاعدة والتشغيل جارٍ. |
+| الرمز | الصنف | النوع | متى |
+|---|---|---|---|
+| `VALIDATION_FAILED` | `DiwanContractsValidationFailedException` | `DATA` | وجدت `validate()` أو `validated()` أو `validateResolved()` قاعدة فاشلة. |
+| `VALIDATION_ALREADY_RUN` | `DiwanContractsValidationAlreadyRunException` | `USAGE` | استُدعيت `sometimes` أو `after` بعد أول نتيجة. |
+| `VALIDATION_VERIFIER_UNAVAILABLE` | `DiwanContractsValidationVerifierUnavailableException` | `TRANSIENT` | تعذّر على الفاحص الوصول إلى مصدره. |
+| `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | أبلغت قاعدة برسالة فارغة. |
+| `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | استُدعيت دالة نتيجة من داخل قاعدة والتشغيل جارٍ. |
 
 ‏انظر [مرجع رموز الأخطاء](reference/error-codes.md) لمفاتيح السياق وما يجب فعله.
