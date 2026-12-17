@@ -36,6 +36,45 @@ gives `x` and `y`.
 
 A source built from flat keys keeps both a key's value and the keys below it: with `a` = `x` and `a.b` = `y`, `get("a")` returns `x` and `keys("a")` lists `b`. A repository refuses that shape, and `setAll` reports `CONFIG_KEYS_CLASH`. `require` on a key that has only children and no value, or that holds a list, fails with `CONFIG_KEY_MISSING`, although `has` on a repository is `true` for the same key, so the two answers differ on purpose.
 
+### Key depth
+
+A key or prefix holds at most `maxKeyDepth()` segments. `ConfigSource.DEFAULT_MAX_KEY_DEPTH` is 32,
+and an implementation can set another value from 3 to 1024 in its own configuration. Every read and
+write refuses a longer key or prefix with `CONFIG_KEY_TOO_DEEP` before it reads anything. A key of
+exactly the limit works. A list index counts as a segment: a list's elements are read as `key.0`,
+`key.1` and so on, so `set(key, List)` is refused when `key` already has the limit's segments. A
+malformed key is still reported first, as `CONFIG_KEY_MALFORMED`.
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
+
+    static void readDeep(ConfigSource source) {
+        String deep = String.join(".", Collections.nCopies(source.maxKeyDepth() + 1, "a"));
+        try {
+            source.get(deep);
+        } catch (DiwanContractsConfigKeyTooDeepException e) {
+            System.out.println("limit " + source.maxKeyDepth());
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException
+
+    fun readDeep(source: ConfigSource) {
+        val deep: String = List(source.maxKeyDepth() + 1) { "a" }.joinToString(".")
+        try {
+            source.get(deep)
+        } catch (e: DiwanContractsConfigKeyTooDeepException) {
+            println("limit " + source.maxKeyDepth())
+        }
+    }
+    ```
+
 ## Read typed values
 
 `get(key)` returns the stored text as an `Optional<String>`. A missing key gives an empty result.
@@ -163,6 +202,7 @@ covers all of them. The codes belong to `DiwanContractsErrorCode`, namespace `di
 | `CONFIG_SET_CONFLICT` | `DiwanContractsConfigSetConflictException` | `CONFIG` | A write would put a key below a single value, or over a key with children. |
 | `CONFIG_UNSUPPORTED_TYPE` | `DiwanContractsConfigUnsupportedTypeException` | `USAGE` | The asked class is not supported. |
 | `CONFIG_UNSUPPORTED_VALUE` | `DiwanContractsConfigUnsupportedValueException` | `USAGE` | A write gave a value outside the accepted forms. |
+| `CONFIG_KEY_TOO_DEEP` | `DiwanContractsConfigKeyTooDeepException` | `USAGE` | A key, prefix or written tree has more segments than `maxKeyDepth()`. |
 | `CONFIG_KEY_MALFORMED` | `DiwanContractsConfigKeyMalformedException` | `USAGE` | The key or prefix is empty or has an empty segment. |
 | `CONFIG_KEYS_CLASH` | `DiwanContractsConfigKeysClashException` | `USAGE` | Two keys of one `setAll` map lie on one path, such as `a` and `a.b`. |
 | `CONFIG_ENUM_AMBIGUOUS` | `DiwanContractsConfigEnumAmbiguousException` | `USAGE` | An enum type has two constants whose names differ only by case. |
@@ -558,17 +598,19 @@ and it copies the tree once and reads only the copy:
 
 `copyTree` copies the tree and then checks the copy. The result is unmodifiable, and its keys are
 sorted at every level. A later change to the map the class returned does not reach the copy. The
-depth limit is `ConfigValues.DEFAULT_MAX_TREE_DEPTH`, which is 32. `copyTree(tree, maxDepth)` sets
-another limit, and `maxDepth` must be at least 3.
+depth limit is `ConfigSource.DEFAULT_MAX_KEY_DEPTH`, which is 32, and a list counts one level. A
+tree nested deeper fails with `CONFIG_KEY_TOO_DEEP`. `copyTree(tree, maxDepth)` sets
+another limit, from 3 to 1024.
 
 | Error | When |
 |---|---|
 | `DiwanContractsConfigKeyMalformedException` | A key in the tree is empty or has a dot. |
-| `DiwanContractsConfigUnsupportedValueException` | The tree is deeper than the limit, a map holds itself, a key is not a `String`, or a value has an unsupported type. |
+| `DiwanContractsConfigUnsupportedValueException` | A key is not a `String`, or a value has an unsupported type. |
+| `DiwanContractsConfigKeyTooDeepException` | The tree is deeper than the limit, which includes a map that holds itself. |
 | `NullPointerException` | The tree, or a key in it, is `null`. |
-| `IllegalArgumentException` | `maxDepth` is below 3. |
+| `IllegalArgumentException` | `maxDepth` is below 3 or above 1024. |
 
-Both errors name the full dotted key, such as `database.pool.max`, and never the
+The first two errors name the full dotted key, such as `database.pool.max`, and never the
 value, because a value may be a password or a token. A stored `null` leaf is kept.
 
 ### Override a ConfigFile

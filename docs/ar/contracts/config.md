@@ -29,6 +29,40 @@
 
 ‏المصدر المبني من مفاتيح مسطّحة يُبقي قيمة المفتاح والمفاتيح التي تحته معًا: مع `a` = `x` و`a.b` = `y` تعيد `get("a")` القيمة `x` وتعيد `keys("a")` الاسم `b`. يرفض المستودع هذا الشكل، وتبلّغ `setAll` عنه بـ `CONFIG_KEYS_CLASH`. `require` على مفتاح له أبناء فقط ولا قيمة له، أو يحمل قائمة، تفشل بـ `CONFIG_KEY_MISSING`، مع أن `has` على المستودع تعيد `true` للمفتاح نفسه، فالجوابان يختلفان عمدًا.
 
+### عمق المفتاح { #key-depth }
+
+‏لا يحمل المفتاح أو البادئة أكثر من `maxKeyDepth()` جزءًا. قيمة `ConfigSource.DEFAULT_MAX_KEY_DEPTH` هي 32، ويستطيع التطبيق أن يضع قيمة أخرى من 3 إلى 1024 في إعداده. كل قراءة وكتابة ترفض مفتاحًا أو بادئة أطول بـ `CONFIG_KEY_TOO_DEEP` قبل أن تقرأ شيئًا. المفتاح الذي يبلغ الحد بالضبط يعمل. فهرس القائمة يُحسب جزءًا: عناصر القائمة تُقرأ كـ `key.0` و`key.1` وهكذا، فيُرفض `set(key, List)` إذا كان `key` يحمل أصلًا عدد الأجزاء نفسه للحد. ويبقى المفتاح المعيب يُبلَّغ عنه أولًا بـ `CONFIG_KEY_MALFORMED`.
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
+
+    static void readDeep(ConfigSource source) {
+        String deep = String.join(".", Collections.nCopies(source.maxKeyDepth() + 1, "a"));
+        try {
+            source.get(deep);
+        } catch (DiwanContractsConfigKeyTooDeepException e) {
+            System.out.println("limit " + source.maxKeyDepth());
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException
+
+    fun readDeep(source: ConfigSource) {
+        val deep: String = List(source.maxKeyDepth() + 1) { "a" }.joinToString(".")
+        try {
+            source.get(deep)
+        } catch (e: DiwanContractsConfigKeyTooDeepException) {
+            println("limit " + source.maxKeyDepth())
+        }
+    }
+    ```
+
 ## اقرأ قيمًا محددة النوع { #read-typed-values }
 
 ‏`get(key)` تعيد النص المخزَّن على شكل `Optional<String>`. المفتاح المفقود يعطي نتيجة فارغة. النص الفارغ قيمة، فيُعاد `Optional.of("")`. المفتاح الذي له أبناء فقط ولا قيمة له فارغ، و`keys` تبقى تعرض أبناءه.
@@ -140,6 +174,7 @@
 | `CONFIG_SET_CONFLICT` | `DiwanContractsConfigSetConflictException` | `CONFIG` | كتابة تضع مفتاحًا تحت قيمة واحدة، أو فوق مفتاح له أبناء. |
 | `CONFIG_UNSUPPORTED_TYPE` | `DiwanContractsConfigUnsupportedTypeException` | `USAGE` | الصنف المطلوب غير مدعوم. |
 | `CONFIG_UNSUPPORTED_VALUE` | `DiwanContractsConfigUnsupportedValueException` | `USAGE` | كتابة أعطت قيمة خارج الصيغ المقبولة. |
+| `CONFIG_KEY_TOO_DEEP` | `DiwanContractsConfigKeyTooDeepException` | `USAGE` | مفتاح أو بادئة أو شجرة مكتوبة فيها أجزاء أكثر من `maxKeyDepth()`. |
 | `CONFIG_KEY_MALFORMED` | `DiwanContractsConfigKeyMalformedException` | `USAGE` | المفتاح أو البادئة فارغ أو فيه جزء فارغ. |
 | `CONFIG_KEYS_CLASH` | `DiwanContractsConfigKeysClashException` | `USAGE` | مفتاحان في map واحدة لـ `setAll` يقعان على مسار واحد، مثل `a` و`a.b`. |
 | `CONFIG_ENUM_AMBIGUOUS` | `DiwanContractsConfigEnumAmbiguousException` | `USAGE` | نوع enum فيه ثابتان يختلف اسماهما بحالة الأحرف فقط. |
@@ -494,16 +529,17 @@ public interface ConfigFile {
     }
     ```
 
-‏`copyTree` تنسخ الشجرة ثم تفحص النسخة. النتيجة غير قابلة للتعديل، ومفاتيحها مرتبة في كل مستوى. أي تغيير لاحق في الـ map التي أعادها الصنف لا يصل إلى النسخة. حد العمق هو `ConfigValues.DEFAULT_MAX_TREE_DEPTH`، وقيمته 32. `copyTree(tree, maxDepth)` تضع حدًّا آخر، ويجب ألا يقل `maxDepth` عن 3.
+‏`copyTree` تنسخ الشجرة ثم تفحص النسخة. النتيجة غير قابلة للتعديل، ومفاتيحها مرتبة في كل مستوى. أي تغيير لاحق في الـ map التي أعادها الصنف لا يصل إلى النسخة. حد العمق هو `ConfigSource.DEFAULT_MAX_KEY_DEPTH`، وقيمته 32، والقائمة تُحسب مستوى واحدًا. الشجرة الأعمق من الحد تفشل بـ `CONFIG_KEY_TOO_DEEP`. `copyTree(tree, maxDepth)` تضع حدًّا آخر، قيمته من 3 إلى 1024.
 
 | الخطأ | متى |
 |---|---|
 | `DiwanContractsConfigKeyMalformedException` | مفتاح في الشجرة فارغ أو فيه نقطة. |
-| `DiwanContractsConfigUnsupportedValueException` | الشجرة أعمق من الحد، أو map تحوي نفسها، أو مفتاح ليس `String`، أو قيمة من نوع غير مدعوم. |
+| `DiwanContractsConfigUnsupportedValueException` | مفتاح ليس `String`، أو قيمة من نوع غير مدعوم. |
+| `DiwanContractsConfigKeyTooDeepException` | الشجرة أعمق من الحد، ومنها map تحوي نفسها. |
 | `NullPointerException` | الشجرة، أو مفتاح فيها، `null`. |
-| `IllegalArgumentException` | `maxDepth` أقل من 3. |
+| `IllegalArgumentException` | `maxDepth` أقل من 3 أو أكبر من 1024. |
 
-‏كلا الخطأين يسمّي المفتاح الكامل بالنقاط، مثل `database.pool.max`، ولا يسمّي القيمة أبدًا، لأن القيمة قد تكون كلمة مرور أو token. ورقة `null` المخزَّنة تبقى.
+‏الخطآن الأولان يسمّيان المفتاح الكامل بالنقاط، مثل `database.pool.max`، ولا يسمّيان القيمة أبدًا، لأن القيمة قد تكون كلمة مرور أو token. ورقة `null` المخزَّنة تبقى.
 
 ### تجاوز ConfigFile { #override-a-configfile }
 
