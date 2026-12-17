@@ -78,6 +78,7 @@ A path lookup with `Arr`:
 - [Getting started](getting-started.md): install the package and add the module.
 - [Lists](lists.md): create a read-only list, convert it and find items in it.
 - [Custom lists](custom-lists.md): make your own `Enumerable` or `EnumerableList`.
+- [JSON](json.md): write a list or map as JSON with `toJson()` and `toPrettyJson()`.
 - [AI agents](ai/index.md): give your coding agent the Diwan Collections rules and skills.
 
 ## Source

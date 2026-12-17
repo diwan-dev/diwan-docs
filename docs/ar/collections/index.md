@@ -77,6 +77,7 @@
 - [البدء](getting-started.md): ثبّت الحزمة وأضف الوحدة (module).
 - [القوائم](lists.md): أنشئ قائمة للقراءة فقط، وحوّلها، وابحث عن عناصر فيها.
 - [قوائم مخصّصة](custom-lists.md): اصنع `Enumerable` أو `EnumerableList` خاصًّا بك.
+- [JSON](json.md): اكتب قائمة أو خريطة بصيغة JSON باستخدام `toJson()` و`toPrettyJson()`.
 - [وكلاء الذكاء الاصطناعي](ai/index.md): أعطِ الـ agent عندك قواعد Diwan Collections ومهاراتها.
 
 ## المصدر { #source }

@@ -76,6 +76,7 @@ nav:
       - Keyed maps: collections/keyed.md
       - Path helpers: collections/paths.md
       - Custom lists: collections/custom-lists.md
+      - JSON: collections/json.md
       - Reference:
           - Error codes: collections/error-codes.md
       - AI agents:

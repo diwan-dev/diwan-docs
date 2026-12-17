@@ -133,3 +133,19 @@ Catch `DiwanCollectionsException` and read the code and the context:
         val count = e.context()["count"]  // 3
     }
     ```
+
+## JSON writer errors { #json-writer-errors }
+
+`toJson`, `toPrettyJson` and `StrictJsonEncoder` do not throw a collections exception. They throw
+the `JsonEncodingException` of `diwan-contracts`, and its codes are the contracts `JSON_*` codes.
+No collections code is added for them. Catch `JsonEncodingException` to handle them, and read the
+context keys the code declares. The codes are described in the [Errors](json.md#errors)
+section of the JSON page.
+
+| Code | When | What to do |
+|---|---|---|
+| [`JSON_UNSUPPORTED_TYPE`](json.md#errors) | A value, or a `Jsonable` text or `Arrayable` map, is `null` or outside the value model. The context key `type` holds the class name. | Convert the value to one of the types the writer accepts before you encode it. |
+| [`JSON_NOT_FINITE`](json.md#errors) | A `Float` or `Double` is `NaN` or infinite. | Replace it with a finite number, or with `null`, before you encode it. |
+| [`JSON_KEY_NOT_STRING`](json.md#errors) | A map key is `null` or not a `String`. The context key `type` holds the class name. | Use `String` keys only. |
+| [`JSON_INVALID_TEXT`](json.md#errors) | A string or key holds a lone or reversed surrogate. | Fix the text so every surrogate is part of a valid pair before you encode it. |
+| [`JSON_TOO_DEEP`](json.md#errors) | The nesting passes the depth limit. The context keys `depth` and `limit` hold the numbers. | Flatten the structure or split it into smaller values. |
