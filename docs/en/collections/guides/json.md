@@ -244,8 +244,9 @@ text. That text is never parsed, re-indented or checked, whichever encoder wrote
 
 ## Errors
 
-The writer throws a `JsonEncodingException` from `diwan-contracts`. Its codes are the contracts
-`JSON_*` codes; see [Error codes](../reference/error-codes.md#json-writer-errors).
+The writer throws the JSON exception classes of `diwan-contracts`, one class per code, all
+extending `DiwanContractsJsonEncodingException`. Their codes are the contracts `JSON_*` codes; see
+[Error codes](../reference/error-codes.md#json-writer-errors) for the class of each code.
 
 | Code | When |
 |---|---|

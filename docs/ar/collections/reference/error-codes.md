@@ -85,15 +85,15 @@ diwan.collections.PATH_MALFORMED: dataGet path has an empty segment at position 
 
 ## أخطاء كاتب JSON { #json-writer-errors }
 
-ترمي `toJson` و`toPrettyJson` و`StrictJsonEncoder` استثناء `JsonEncodingException` من حزمة
-`diwan-contracts`، وليس استثناءً من collections. ورموزه هي رموز `JSON_*` في العقود. لم تُضَف
-لهذه الحالات أي رموز في collections. التقط `JsonEncodingException` لمعالجتها، واقرأ مفاتيح السياق
-التي يعلنها كل رمز. وصفحة كل رمز هي قسم [Errors](../guides/json.md#errors) في صفحة كاتب JSON.
+ترمي `toJson` و`toPrettyJson` و`StrictJsonEncoder` أصناف استثناءات من حزمة `diwan-contracts`،
+وليس استثناءً من collections. ورموزها هي رموز `JSON_*` في العقود. لم تُضَف لهذه الحالات أي رموز في
+collections. لكل رمز صنفه الخاص المذكور في سطره، وكلها ترث `DiwanContractsJsonEncodingException`،
+فالتقط هذا الصنف الأساسي لمعالجة كل أخطاء JSON معًا، واقرأ مفاتيح السياق التي يعلنها كل رمز. وصفحة كل رمز هي قسم [Errors](../guides/json.md#errors) في صفحة كاتب JSON.
 
 | الرمز | متى يحدث | ما يُفعل |
 |---|---|---|
-| [`JSON_UNSUPPORTED_TYPE`](../guides/json.md#errors) | قيمة، أو نص `Jsonable` أو خريطة `Arrayable`، تساوي `null` أو خارج نموذج القيم. ويحمل مفتاح السياق `type` اسم الصنف. | حوّل القيمة إلى أحد الأنواع التي يقبلها الكاتب قبل الترميز. |
-| [`JSON_NOT_FINITE`](../guides/json.md#errors) | قيمة `Float` أو `Double` تساوي `NaN` أو لانهائية. | استبدلها بعدد منتهٍ، أو بـ `null`، قبل الترميز. |
-| [`JSON_KEY_NOT_STRING`](../guides/json.md#errors) | مفتاح خريطة يساوي `null` أو ليس `String`. ويحمل مفتاح السياق `type` اسم الصنف. | استخدم مفاتيح `String` فقط. |
-| [`JSON_INVALID_TEXT`](../guides/json.md#errors) | نص أو مفتاح يحوي بديلًا منفردًا أو معكوسًا. | أصلح النص بحيث يكون كل بديل جزءًا من زوج صالح قبل الترميز. |
-| [`JSON_TOO_DEEP`](../guides/json.md#errors) | يتجاوز التداخل حد العمق. ويحمل مفتاحا السياق `depth` و`limit` الأعداد. | سطّح البنية أو قسّمها إلى قيم أصغر. |
+| [`JSON_UNSUPPORTED_TYPE`](../guides/json.md#errors) | قيمة، أو نص `Jsonable` أو خريطة `Arrayable`، تساوي `null` أو خارج نموذج القيم. ويحمل مفتاح السياق `type` اسم الصنف. يُرمى كـ `DiwanContractsJsonUnsupportedTypeException`. | حوّل القيمة إلى أحد الأنواع التي يقبلها الكاتب قبل الترميز. |
+| [`JSON_NOT_FINITE`](../guides/json.md#errors) | قيمة `Float` أو `Double` تساوي `NaN` أو لانهائية. يُرمى كـ `DiwanContractsJsonNotFiniteException`. | استبدلها بعدد منتهٍ، أو بـ `null`، قبل الترميز. |
+| [`JSON_KEY_NOT_STRING`](../guides/json.md#errors) | مفتاح خريطة يساوي `null` أو ليس `String`. ويحمل مفتاح السياق `type` اسم الصنف. يُرمى كـ `DiwanContractsJsonKeyNotStringException`. | استخدم مفاتيح `String` فقط. |
+| [`JSON_INVALID_TEXT`](../guides/json.md#errors) | نص أو مفتاح يحوي بديلًا منفردًا أو معكوسًا. يُرمى كـ `DiwanContractsJsonInvalidTextException`. | أصلح النص بحيث يكون كل بديل جزءًا من زوج صالح قبل الترميز. |
+| [`JSON_TOO_DEEP`](../guides/json.md#errors) | يتجاوز التداخل حد العمق. ويحمل مفتاحا السياق `depth` و`limit` الأعداد. يُرمى كـ `DiwanContractsJsonTooDeepException`. | سطّح البنية أو قسّمها إلى قيم أصغر. |

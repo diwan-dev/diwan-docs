@@ -92,15 +92,16 @@ next release.
 ## JSON writer errors { #json-writer-errors }
 
 `toJson`, `toPrettyJson` and `StrictJsonEncoder` do not throw a collections exception. They throw
-the `JsonEncodingException` of `diwan-contracts`, and its codes are the contracts `JSON_*` codes.
-No collections code is added for them. Catch `JsonEncodingException` to handle them, and read the
-context keys the code declares. The codes are described in the [Errors](../guides/json.md#errors)
-section of the JSON page.
+the exception classes of `diwan-contracts`, and their codes are the contracts `JSON_*` codes. No
+collections code is added for them. Each code has its own class, named in its row; all of them
+extend `DiwanContractsJsonEncodingException`, so catch that base to handle every JSON error at once,
+and read the context keys the code declares. The codes are described in the
+[Errors](../guides/json.md#errors) section of the JSON page.
 
 | Code | When | What to do |
 |---|---|---|
-| [`JSON_UNSUPPORTED_TYPE`](../guides/json.md#errors) | A value, or a `Jsonable` text or `Arrayable` map, is `null` or outside the value model. The context key `type` holds the class name. | Convert the value to one of the types the writer accepts before you encode it. |
-| [`JSON_NOT_FINITE`](../guides/json.md#errors) | A `Float` or `Double` is `NaN` or infinite. | Replace it with a finite number, or with `null`, before you encode it. |
-| [`JSON_KEY_NOT_STRING`](../guides/json.md#errors) | A map key is `null` or not a `String`. The context key `type` holds the class name. | Use `String` keys only. |
-| [`JSON_INVALID_TEXT`](../guides/json.md#errors) | A string or key holds a lone or reversed surrogate. | Fix the text so every surrogate is part of a valid pair before you encode it. |
-| [`JSON_TOO_DEEP`](../guides/json.md#errors) | The nesting passes the depth limit. The context keys `depth` and `limit` hold the numbers. | Flatten the structure or split it into smaller values. |
+| [`JSON_UNSUPPORTED_TYPE`](../guides/json.md#errors) | A value, or a `Jsonable` text or `Arrayable` map, is `null` or outside the value model. The context key `type` holds the class name. Thrown as `DiwanContractsJsonUnsupportedTypeException`. | Convert the value to one of the types the writer accepts before you encode it. |
+| [`JSON_NOT_FINITE`](../guides/json.md#errors) | A `Float` or `Double` is `NaN` or infinite. Thrown as `DiwanContractsJsonNotFiniteException`. | Replace it with a finite number, or with `null`, before you encode it. |
+| [`JSON_KEY_NOT_STRING`](../guides/json.md#errors) | A map key is `null` or not a `String`. The context key `type` holds the class name. Thrown as `DiwanContractsJsonKeyNotStringException`. | Use `String` keys only. |
+| [`JSON_INVALID_TEXT`](../guides/json.md#errors) | A string or key holds a lone or reversed surrogate. Thrown as `DiwanContractsJsonInvalidTextException`. | Fix the text so every surrogate is part of a valid pair before you encode it. |
+| [`JSON_TOO_DEEP`](../guides/json.md#errors) | The nesting passes the depth limit. The context keys `depth` and `limit` hold the numbers. Thrown as `DiwanContractsJsonTooDeepException`. | Flatten the structure or split it into smaller values. |
