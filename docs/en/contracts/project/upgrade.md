@@ -1,0 +1,183 @@
+# Upgrade guide
+
+This page lists the changes between releases of Diwan Contracts, with the steps to take.
+Start from [Getting started](../getting-started.md).
+
+## 0.3 to 0.4
+
+Five rules of `ConfigRepository` changed. All five are breaking. The setting rules are on the
+[Config](../config.md) page.
+
+### Set on a key with children replaces the branch
+
+`set` on a key that has children used to fail with `CONFIG_SET_CONFLICT`. It now replaces the whole
+branch, a list included. A conflict stays only below a single value or a stored `null`.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.set("a.b", 1);
+    repository.set("a", "x"); // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("a.b", 1);
+    repository.set("a", "x"); // replaces the branch; a.b is gone
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.set("a.b", 1)
+    repository.set("a", "x") // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("a.b", 1)
+    repository.set("a", "x") // replaces the branch; a.b is gone
+    ```
+
+If you relied on the failure to protect a branch, check `has(key)` before you write.
+
+### Set below a stored list writes by index
+
+A key below a stored list used to fail. It now writes by index: `0` to `size-1` replaces an element,
+the index equal to the size appends. A larger index, a negative index, a segment that is not an
+index and a bad form such as `01` still fail with `CONFIG_SET_CONFLICT`.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.set("servers", List.of("a", "b"));
+    repository.set("servers.1", "c"); // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("servers", List.of("a", "b"));
+    repository.set("servers.1", "c"); // replaces element 1
+    repository.set("servers.2", "d"); // appends
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.set("servers", listOf("a", "b"))
+    repository.set("servers.1", "c") // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("servers", listOf("a", "b"))
+    repository.set("servers.1", "c") // replaces element 1
+    repository.set("servers.2", "d") // appends
+    ```
+
+### Indexed keys make a List
+
+A node written through keys `0` to `n-1`, in that order, is stored as a `List`. Any other order
+gives a map in write order.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.set("servers.0", "a");
+    repository.set("servers.1", "b");
+    // toMap().get("servers") is a Map with the keys "0" and "1"
+
+    // 0.4
+    repository.set("servers.0", "a");
+    repository.set("servers.1", "b");
+    // toMap().get("servers") is a List: ["a", "b"]
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.set("servers.0", "a")
+    repository.set("servers.1", "b")
+    // toMap()["servers"] is a Map with the keys "0" and "1"
+
+    // 0.4
+    repository.set("servers.0", "a")
+    repository.set("servers.1", "b")
+    // toMap()["servers"] is a List: ["a", "b"]
+    ```
+
+### toMap keeps write order
+
+`toMap` used to sort the keys of every map. It now keeps the order in which the keys were written,
+and `setAll` writes in the iteration order of the map you give, with no numeric sort. Pass an
+ordered map such as `LinkedHashMap`; a `HashMap` or `Map.of` gives no defined order. `keys(prefix)`
+stays in natural `String` order.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.setAll(Map.of("b", 1, "a", 2));
+    repository.toMap(); // keys: a, b
+
+    // 0.4
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("b", 1);
+    values.put("a", 2);
+    repository.setAll(values);
+    repository.toMap(); // keys: b, a
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.setAll(mapOf("b" to 1, "a" to 2))
+    repository.toMap() // keys: a, b
+
+    // 0.4
+    repository.setAll(linkedMapOf("b" to 1, "a" to 2))
+    repository.toMap() // keys: b, a
+    ```
+
+### A key below a list index is refused
+
+A list never holds a map. A key below a list index, such as `redis.0.host`, is refused with
+`CONFIG_UNSUPPORTED_VALUE` by `set`, `setAll`, `prepend` and `push`. Before, `setAll` stored a map
+with the key `0`. A key below a list index is now refused; use a name like `redis.primary.host`.
+`setAll` is the same as calling `set` for each entry in the map's order, all or nothing, so index
+keys must come in order. To store a whole list, use `set(key, List)`.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.setAll(Map.of("redis.0.host", "a"));
+    // stored a map with the key "0" under "redis"
+
+    // 0.4
+    repository.setAll(Map.of("redis.primary.host", "a"));
+    // redis.0.host is refused with CONFIG_UNSUPPORTED_VALUE
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.setAll(mapOf("redis.0.host" to "a"))
+    // stored a map with the key "0" under "redis"
+
+    // 0.4
+    repository.setAll(mapOf("redis.primary.host" to "a"))
+    // redis.0.host is refused with CONFIG_UNSUPPORTED_VALUE
+    ```
+
+### Kit checks renamed
+
+If you run the checks of `diwan-contracts-testing` against your own repository, three checks changed
+with these rules: `setBelowStoredListConflicts` is now `setBelowStoredListWritesByIndex`,
+`setOnKeyWithChildrenConflicts` is now `setOnKeyWithChildrenReplacesBranch`, and `toMapIsSorted` is
+now `toMapKeepsWriteOrder`. A repository that follows the new rules passes them. The kit also has
+new checks for these rules: `keyBelowListIndexRefused`, `setAllWritesInOrder`,
+`createdNodeShapeFollowsWriteOrder`, `keysStaySorted`, `outOfOrderIndexMapBecomesList` and
+`nonIndexMapNotAList`.
+
+=== "Java"
+    ```java
+    // 0.3
+    checks.stream().filter(c -> c.name().endsWith("toMapIsSorted"));
+
+    // 0.4
+    checks.stream().filter(c -> c.name().endsWith("toMapKeepsWriteOrder"));
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    checks.filter { it.name().endsWith("toMapIsSorted") }
+
+    // 0.4
+    checks.filter { it.name().endsWith("toMapKeepsWriteOrder") }
+    ```

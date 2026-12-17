@@ -91,6 +91,8 @@ nav:
       - Message bag: contracts/message-bag.md
       - JSON: contracts/json.md
       - Console: contracts/console.md
+      - Project:
+          - Upgrade guide: contracts/project/upgrade.md
       - Reference:
           - Error codes: contracts/reference/error-codes.md
       - AI agents:
@@ -165,6 +167,7 @@ plugins:
             Releases: "الإصدارات"
             Roadmap: "خارطة الطريق"
             Reference: "المرجع"
+            Project: "المشروع"
             Error codes: "رموز الأخطاء"
 
 exclude_docs: |

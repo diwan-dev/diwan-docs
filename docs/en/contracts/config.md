@@ -176,10 +176,10 @@ Diwan does not read decimals as a typed value.
 
 ### Lists
 
-A list is stored as indexed children: `servers.0`, `servers.1`, up to `servers.n-1`, with no gap
-and each index in canonical form. `getStringList("servers")` returns the element texts in numeric
-index order, so `servers.10` comes after `servers.2`. The result is never `null` and is
-unmodifiable.
+A list reads as indexed children: `servers.0`, `servers.1`, up to `servers.n-1`, with no gap and
+each index in canonical form. `getStringList("servers")` returns the element texts in numeric index
+order, so `servers.10` comes after `servers.2`. The result is never `null` and is unmodifiable. A
+repository stores a list as a `List`.
 
 - The text of each child is one element. It is never split on commas, so `a,b` is one element.
 - A key with neither a value nor children gives an empty list.
@@ -199,7 +199,7 @@ covers all of them. The codes belong to `DiwanContractsErrorCode`, namespace `di
 | `CONFIG_KEY_MISSING` | `DiwanContractsConfigKeyMissingException` | `CONFIG` | `require` found no value. |
 | `CONFIG_VALUE_INVALID` | `DiwanContractsConfigValueInvalidException` | `CONFIG` | The stored text does not fit the asked type. |
 | `CONFIG_NOT_A_LIST` | `DiwanContractsConfigNotAListException` | `CONFIG` | The key does not hold a well-formed list. |
-| `CONFIG_SET_CONFLICT` | `DiwanContractsConfigSetConflictException` | `CONFIG` | A write would put a key below a single value, or over a key with children. |
+| `CONFIG_SET_CONFLICT` | `DiwanContractsConfigSetConflictException` | `CONFIG` | A write would put a key below a single value or a stored `null`, or write a list index that is negative, not canonical or past the end of the list. |
 | `CONFIG_UNSUPPORTED_TYPE` | `DiwanContractsConfigUnsupportedTypeException` | `USAGE` | The asked class is not supported. |
 | `CONFIG_UNSUPPORTED_VALUE` | `DiwanContractsConfigUnsupportedValueException` | `USAGE` | A write gave a value outside the accepted forms. |
 | `CONFIG_KEY_TOO_DEEP` | `DiwanContractsConfigKeyTooDeepException` | `USAGE` | A key, prefix or written tree has more segments than `maxKeyDepth()`. |
@@ -259,12 +259,12 @@ A `ConfigRepository` is every read of a `ConfigSource` plus these methods:
 |---|---|
 | `has(key)` | Tells whether anything is stored under the key: a value, a stored `null`, a list or children. After `set("a.b", 1)`, `has("a")` is `true`. |
 | `set(key, value)` | Stores one value and replaces what was there. The path is created when missing. |
-| `setAll(map)` | Stores many values in one call, all or nothing. The keys are dot keys, so `servers.0` and `servers.1` write a list. |
+| `setAll(map)` | Stores many values in one call, all or nothing. The keys are dot keys, so `servers.0` and `servers.1`, given in that order, write a list. It is the same as calling `set` for each entry in the map's order. |
 | `prepend(key, value)` | Puts a scalar first in the list under the key. A missing key gets a new list. |
 | `push(key, value)` | Puts a scalar last in the list under the key. |
-| `toMap()` | Returns the content as a nested, unmodifiable snapshot with keys in sorted order. |
+| `toMap()` | Returns the content as a nested, unmodifiable snapshot with keys in write order. |
 
-`prepend` and `push` copy the list, so each costs time in proportion to the list length. Building a long list by repeated `push` takes quadratic time. To load many elements, build the list and call `set`, or call `setAll` with the keys `key.0` to `key.n-1`: one call, linear time. A repository sets no limit on the length of a list or the number of keys, so the caller bounds its own input.
+`prepend` and `push` copy the list, so each costs time in proportion to the list length. Building a long list by repeated `push` takes quadratic time. An index write such as `servers.1` copies the list too, so its cost grows with the list length, and `setAll` with index keys is no cheaper. To load many elements, build the list and call `set(key, List)`. A repository sets no limit on the length of a list or the number of keys, so the caller bounds its own input.
 
 A repository accepts these values:
 
@@ -285,8 +285,28 @@ A stored `null` reads as empty in `get` and in every typed read, never as the te
 `has` is `true` for it. A `null` is a value, so setting a key below it is a conflict.
 
 `set` copies a list, so changing the caller's list afterwards changes nothing in the repository.
-A conflict (a key below a single value, a stored `null` or a stored list, or a key that already has
-children) fails with `CONFIG_SET_CONFLICT` and changes nothing. A write that fails changes nothing.
+`set` on a key that has children replaces the whole branch, a list included. A conflict stays only
+below a single value or a stored `null`: `set("a.b", 1)` fails with `CONFIG_SET_CONFLICT` when `a`
+holds a single value or a stored `null`. A write that fails changes nothing.
+
+A key below a stored list is a write by index. An index from `0` to `size-1` replaces that element
+and an index equal to the size appends. A larger index, a negative index, a segment that is not an
+index and a bad form such as `01` or `+1` fail with `CONFIG_SET_CONFLICT`. The value goes
+through the list item check first, so `null`, a `List` or a `Map` fails with
+`CONFIG_UNSUPPORTED_VALUE`.
+
+A node written through indexed keys becomes a `List` only when its keys arrive as `0` to `n-1` in
+that order. Otherwise it is a map in write order. `setAll` is the same as calling `set` for each
+entry in the iteration order of the map you give, all or nothing, with no numeric sort, so pass an
+ordered map such as `LinkedHashMap`. A `HashMap` or `Map.of` gives no defined order. So
+`setAll(w.0, w.2)` fails with `CONFIG_SET_CONFLICT`, and `setAll(w.1, w.0)` makes a map.
+
+A list never holds a map. A key below a list index, such as `redis.0.host` or `s.0.a`, is refused
+with `CONFIG_UNSUPPORTED_VALUE` by `set`, `setAll`, `prepend` and `push`. Use a name such as
+`redis.primary.host`. `prepend` and `push` accept a stored list or a map whose keys are exactly
+`0` to `n-1`, and store the result as a `List`; any other map fails with `CONFIG_NOT_A_LIST`. They
+never write by index: `push("servers.2", x)` on a stored list fails with `CONFIG_UNSUPPORTED_VALUE`,
+because a list holds no list.
 
 === "Java"
     ```java
@@ -597,8 +617,8 @@ and it copies the tree once and reads only the copy:
     ```
 
 `copyTree` copies the tree and then checks the copy. The result is unmodifiable, and its keys are
-sorted at every level. A later change to the map the class returned does not reach the copy. The
-depth limit is `ConfigSource.DEFAULT_MAX_KEY_DEPTH`, which is 32, and a list counts one level. A
+in the order of the source map at every level. A later change to the map the class returned does
+not reach the copy. The depth limit is `ConfigSource.DEFAULT_MAX_KEY_DEPTH`, which is 32, and a list counts one level. A
 tree nested deeper fails with `CONFIG_KEY_TOO_DEEP`. `copyTree(tree, maxDepth)` sets
 another limit, from 3 to 1024.
 

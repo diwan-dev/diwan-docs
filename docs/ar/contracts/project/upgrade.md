@@ -1,0 +1,164 @@
+# دليل الترقية
+
+تسرد هذه الصفحة التغييرات بين إصدارات Diwan Contracts مع الخطوات المطلوبة. ابدأ من [البدء](../getting-started.md).
+
+## من 0.3 إلى 0.4
+
+تغيّرت خمس قواعد في `ConfigRepository`، وكلها تغييرات `BREAKING`. قواعد الإعدادات في صفحة [الإعدادات](../config.md).
+
+### `set` على مفتاح له أبناء تستبدل الفرع
+
+كانت `set` على مفتاح له أبناء تفشل بـ `CONFIG_SET_CONFLICT`. الآن تستبدل الفرع كله، بما فيه القائمة. يبقى التعارض فقط تحت قيمة واحدة أو `null` مخزَّنة.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.set("a.b", 1);
+    repository.set("a", "x"); // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("a.b", 1);
+    repository.set("a", "x"); // replaces the branch; a.b is gone
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.set("a.b", 1)
+    repository.set("a", "x") // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("a.b", 1)
+    repository.set("a", "x") // replaces the branch; a.b is gone
+    ```
+
+إذا كنت تعتمد على الفشل لحماية فرع، فافحص `has(key)` قبل الكتابة.
+
+### الكتابة تحت قائمة مخزَّنة تكتب بالفهرس
+
+كان المفتاح تحت قائمة مخزَّنة يفشل. الآن يكتب بالفهرس: من `0` إلى `size-1` يستبدل عنصرًا، والفهرس المساوي للحجم يضيف عنصرًا. الفهرس الأكبر أو السالب أو الجزء الذي ليس فهرسًا أو الصيغة الخاطئة مثل `01` تفشل بـ `CONFIG_SET_CONFLICT` كما كانت.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.set("servers", List.of("a", "b"));
+    repository.set("servers.1", "c"); // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("servers", List.of("a", "b"));
+    repository.set("servers.1", "c"); // replaces element 1
+    repository.set("servers.2", "d"); // appends
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.set("servers", listOf("a", "b"))
+    repository.set("servers.1", "c") // fails with CONFIG_SET_CONFLICT
+
+    // 0.4
+    repository.set("servers", listOf("a", "b"))
+    repository.set("servers.1", "c") // replaces element 1
+    repository.set("servers.2", "d") // appends
+    ```
+
+### المفاتيح بفهارس تصنع List
+
+العقدة المكتوبة بالمفاتيح من `0` إلى `n-1` بهذا الترتيب تُخزَّن `List`. أي ترتيب آخر يعطي map بترتيب الكتابة.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.set("servers.0", "a");
+    repository.set("servers.1", "b");
+    // toMap().get("servers") is a Map with the keys "0" and "1"
+
+    // 0.4
+    repository.set("servers.0", "a");
+    repository.set("servers.1", "b");
+    // toMap().get("servers") is a List: ["a", "b"]
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.set("servers.0", "a")
+    repository.set("servers.1", "b")
+    // toMap()["servers"] is a Map with the keys "0" and "1"
+
+    // 0.4
+    repository.set("servers.0", "a")
+    repository.set("servers.1", "b")
+    // toMap()["servers"] is a List: ["a", "b"]
+    ```
+
+### `toMap` تحفظ ترتيب الكتابة
+
+كانت `toMap` ترتّب مفاتيح كل map. الآن تحفظ الترتيب الذي كُتبت به المفاتيح، و`setAll` تكتب بترتيب تكرار الـ map التي تعطيها دون فرز عددي. مرّر map مرتبة مثل `LinkedHashMap`؛ أما `HashMap` و`Map.of` فلا تعطيان ترتيبًا محددًا. تبقى `keys(prefix)` بترتيب `String` الطبيعي.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.setAll(Map.of("b", 1, "a", 2));
+    repository.toMap(); // keys: a, b
+
+    // 0.4
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("b", 1);
+    values.put("a", 2);
+    repository.setAll(values);
+    repository.toMap(); // keys: b, a
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.setAll(mapOf("b" to 1, "a" to 2))
+    repository.toMap() // keys: a, b
+
+    // 0.4
+    repository.setAll(linkedMapOf("b" to 1, "a" to 2))
+    repository.toMap() // keys: b, a
+    ```
+
+### المفتاح تحت فهرس قائمة مرفوض
+
+‏القائمة لا تحمل map أبدًا. المفتاح تحت فهرس قائمة، مثل `redis.0.host`، ترفضه `set` و`setAll` و`prepend` و`push` بـ `CONFIG_UNSUPPORTED_VALUE`. كانت `setAll` من قبل تخزّن map بالمفتاح `0`. الآن المفتاح تحت فهرس قائمة مرفوض؛ استعمل اسمًا مثل `redis.primary.host`. `setAll` مثل استدعاء `set` لكل إدخال بترتيب الـ map، كلها أو لا شيء، فيجب أن تأتي مفاتيح الفهارس بالترتيب. لتخزين قائمة كاملة استعمل `set(key, List)`.
+
+=== "Java"
+    ```java
+    // 0.3
+    repository.setAll(Map.of("redis.0.host", "a"));
+    // stored a map with the key "0" under "redis"
+
+    // 0.4
+    repository.setAll(Map.of("redis.primary.host", "a"));
+    // redis.0.host is refused with CONFIG_UNSUPPORTED_VALUE
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    repository.setAll(mapOf("redis.0.host" to "a"))
+    // stored a map with the key "0" under "redis"
+
+    // 0.4
+    repository.setAll(mapOf("redis.primary.host" to "a"))
+    // redis.0.host is refused with CONFIG_UNSUPPORTED_VALUE
+    ```
+
+### إعادة تسمية فحوص الحزمة
+
+إذا شغّلت فحوص `diwan-contracts-testing` على مستودعك، فقد تغيّرت ثلاثة فحوص مع هذه القواعد: صار `setBelowStoredListConflicts` هو `setBelowStoredListWritesByIndex`، وصار `setOnKeyWithChildrenConflicts` هو `setOnKeyWithChildrenReplacesBranch`، وصار `toMapIsSorted` هو `toMapKeepsWriteOrder`. المستودع الذي يتبع القواعد الجديدة يجتازها. وفي الحزمة أيضًا فحوص جديدة لهذه القواعد: `keyBelowListIndexRefused` و`setAllWritesInOrder` و`createdNodeShapeFollowsWriteOrder` و`keysStaySorted` و`outOfOrderIndexMapBecomesList` و`nonIndexMapNotAList`.
+
+=== "Java"
+    ```java
+    // 0.3
+    checks.stream().filter(c -> c.name().endsWith("toMapIsSorted"));
+
+    // 0.4
+    checks.stream().filter(c -> c.name().endsWith("toMapKeepsWriteOrder"));
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    checks.filter { it.name().endsWith("toMapIsSorted") }
+
+    // 0.4
+    checks.filter { it.name().endsWith("toMapKeepsWriteOrder") }
+    ```
