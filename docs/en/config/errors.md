@@ -1,9 +1,9 @@
 # Errors
 
-The sources raise two kinds of error: three codes of their own in the `diwan.config` namespace, and
-one code of Diwan Contracts that they reuse. All of them extend `DiwanException`, so you read the
-code, the kind and the context as described in [Errors](../contracts/errors.md). The
-package root exception is `DiwanConfigException`.
+The package raises two kinds of error: four codes of its own in the `diwan.config` namespace, and
+codes of Diwan Contracts that the sources and the [repository](repository.md) reuse. All of them
+extend `DiwanException`, so you read the code, the kind and the context as described in
+[Errors](../contracts/errors.md). The package root exception is `DiwanConfigException`.
 
 Errors are value-free. A message and a context name keys, variables and files, never a configuration
 value, because a value may be a password or a token.
@@ -15,6 +15,7 @@ value, because a value may be a password or a token.
 | `READ_FAILED` | `ENVIRONMENT` | `PropertiesConfigSource` could not read a file, a stream or a class path resource, or the text holds a malformed `\u` escape. The context key `source` holds the file or resource name, never a full path. The original failure is the cause. |
 | `INTERPOLATION_SYNTAX` | `CONFIG` | A `${...}` reference in a value is unclosed, nested, empty or has a malformed name. The context key `key` holds the key whose value has the reference. |
 | `INTERPOLATION_VARIABLE_MISSING` | `CONFIG` | A `${NAME}` reference without a fallback names a variable the variables source does not have. The context keys are `key` and `variable`. |
+| `NULL_CONFIG_FILE_RESULT` | `USAGE` | A `ConfigFile` returned null from `key()` or from `values(env)`. The context keys are `file`, the class name of the config file, and `member`, which is `key` or `values`. Fix the file so it returns a non-null key and map. |
 
 `READ_FAILED` is an `ENVIRONMENT` error: a retry will not fix it, so fix the file or its location.
 The two interpolation codes are `CONFIG` errors: fix the value or add the variable.
@@ -53,8 +54,11 @@ The full table is in [Error codes](reference/error-codes.md).
 
 ## Codes from Diwan Contracts
 
-The sources check keys when they are built, and they raise one code of the `diwan.contracts`
-namespace as a `ConfigException`. It is a `USAGE` error:
+The sources check keys when they are built, and the repository checks keys and values when it is
+built and when you write to it. They raise codes of the `diwan.contracts` namespace as a
+`ConfigException`.
+
+The sources raise one code. It is a `USAGE` error:
 
 | Code | When a source raises it |
 |---|---|
@@ -63,10 +67,26 @@ namespace as a `ConfigException`. It is a `USAGE` error:
 No source refuses a name because of the names around it: `FOO` and `FOO.BAR` are two names, and each
 keeps its own value.
 
+`MapConfigRepository` raises these:
+
+| Code | Kind | When the repository raises it |
+|---|---|---|
+| `CONFIG_KEY_MALFORMED` | `USAGE` | A key or a prefix is empty or has an empty segment, in a build, a read or a write. |
+| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | A value is outside the accepted set: a map, a custom object, a nested list, a null list element or a non-finite double. A Kotlin `Float` such as `1.5f` is one of these; use `1.5`. |
+| `CONFIG_SET_CONFLICT` | `CONFIG` | A write collides with the stored state: the key lies below a single value, or the key itself has children. |
+| `CONFIG_KEYS_CLASH` | `USAGE` | Two keys sit on one path, where one is a prefix of the other. Only `setAll` and `of(env, files...)` raise it, never a source. |
+| `CONFIG_NOT_A_LIST` | `CONFIG` | A list is read or extended where the key does not hold a list: a single value, a stored null or a map key, or indexed children with a gap, a non-canonical index or a non-numeric sibling. |
+
+The typed reads it inherits from `ConfigSource` raise `CONFIG_VALUE_INVALID`,
+`CONFIG_UNSUPPORTED_TYPE` and `CONFIG_ENUM_AMBIGUOUS`; see the contracts docs.
+
 Their meaning and context keys are in the contracts docs:
 [Config errors](../contracts/config.md#errors) and
-[Error codes](../contracts/reference/error-codes.md).
+[Error codes](../contracts/reference/error-codes.md). The repository page shows how each one
+happens: [Repository](repository.md).
 
 ## Native Java exceptions
 
-A `null` argument to a factory or a read fails with a `NullPointerException`, which carries no code.
+A `null` argument to a factory, a read or a write fails with a `NullPointerException`, which carries
+no code. A `null` returned by a `ConfigFile` is different: it fails with the coded
+`NULL_CONFIG_FILE_RESULT`.

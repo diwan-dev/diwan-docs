@@ -1,0 +1,398 @@
+# Repository { #repository }
+
+`MapConfigRepository` is the config tree of your application. It holds the values of every package
+in one tree of dot keys, and it is itself a `ConfigSource`, so all the typed getters of
+[Config](../contracts/config.md#read-typed-values) work on it. It implements the `ConfigRepository`
+contract, which adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap`. The rules of those
+methods are in the contracts docs, [The repository](../contracts/config.md#the-repository), and are
+not repeated here.
+
+The [sources](sources.md) are the input side: they hold names such as `DB_HOST`. The repository is
+the output side: each package's `ConfigFile` reads the names it needs from the sources and the
+repository keeps the result under the package's own key, such as `database.host`.
+
+## Build it { #build-it }
+
+### From config files { #of-env-files }
+
+`MapConfigRepository.of(env, files...)` takes a `ConfigSource` with the environment and any number
+of `ConfigFile` objects. A `ConfigFile` names its top key with `key()` and returns its nested map
+of values with `values(env)`. The repository calls `key()` and `values(env)` once for each file and
+stores the map under that key. Files are never merged: every file has its own key, and two files
+with the same key fail with `CONFIG_KEYS_CLASH`.
+
+A config file reads from the environment with literal defaults:
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public final class DatabaseConfig implements ConfigFile {
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                    "host", env.get("DB_HOST").orElse("localhost"),
+                    "port", env.getInt("DB_PORT").orElse(5432),
+                    "pool", Map.of("size", env.getInt("DB_POOL_SIZE").orElse(10)));
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class DatabaseConfig : ConfigFile {
+        override fun key(): String = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to env.get("DB_HOST").orElse("localhost"),
+            "port" to env.getInt("DB_PORT").orElse(5432),
+            "pool" to mapOf("size" to env.getInt("DB_POOL_SIZE").orElse(10)),
+        )
+    }
+    ```
+
+Build the repository from the environment of the [previous page](getting-started.md) and the files:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.EnvConfigSource;
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config =
+            MapConfigRepository.of(EnvConfigSource.system(), new DatabaseConfig());
+
+    int port = config.getInt("database.port").orElse(5432);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.EnvConfigSource
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.of(EnvConfigSource.system(), DatabaseConfig())
+
+    val port: Int = config.getInt("database.port").orElse(5432)
+    ```
+
+The `env` argument is required, even when you pass no file. A `null` file, or a `null` result of
+`key()` or `values(env)`, is a mistake of the file: a `null` result fails with
+`NULL_CONFIG_FILE_RESULT`. An exception thrown inside `values(env)` reaches you unchanged.
+
+### From a map { #of-map }
+
+`MapConfigRepository.of(map)` builds the tree from a nested map. Keys are single segments, never
+dotted, and a nested map is a level of the tree:
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config = MapConfigRepository.of(Map.of(
+            "app", Map.of("name", "Billing", "debug", false),
+            "hosts", List.of("a.example.org", "b.example.org")));
+
+    String name = config.get("app.name").orElse("");
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.of(
+        mapOf(
+            "app" to mapOf("name" to "Billing", "debug" to false),
+            "hosts" to listOf("a.example.org", "b.example.org"),
+        )
+    )
+
+    val name: String = config.get("app.name").orElse("")
+    ```
+
+The map is copied once when the repository is built. Later changes to your map do not reach the
+repository. The accepted values are the ones listed in the contracts docs: `String`, `Int`, `Long`,
+`Double`, `Boolean`, an enum constant, a non-negative `Duration`, and a list of those. A key that
+is empty or has a dot fails with `CONFIG_KEY_MALFORMED`, and a value outside the accepted forms
+fails with `CONFIG_UNSUPPORTED_VALUE`.
+
+### Empty { #empty }
+
+`MapConfigRepository.empty()` returns a new repository with no keys, to be filled with `set` and
+`setAll`, usually in a test:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config = MapConfigRepository.empty();
+    config.set("app.name", "Billing");
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.empty()
+    config.set("app.name", "Billing")
+    ```
+
+## Several env sources { #several-env-sources }
+
+`of(env, files...)` takes one environment. To read from several, build one source with
+`LayeredConfigSource` and pass that. The first source that has a name answers:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.EnvConfigSource;
+    import org.aristonis.diwan.config.LayeredConfigSource;
+    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
+    ConfigSource env = LayeredConfigSource.of(EnvConfigSource.system(), file);
+
+    MapConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.EnvConfigSource
+    import org.aristonis.diwan.config.LayeredConfigSource
+    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
+    val env: ConfigSource = LayeredConfigSource.of(EnvConfigSource.system(), file)
+
+    val config = MapConfigRepository.of(env, DatabaseConfig())
+    ```
+
+## Values are read at startup { #read-at-startup }
+
+The repository reads its values once, when you build it. A change to the environment or to a file
+after that is not seen: restart the application to apply it. A repository is a handle on one
+tree, so build it once at startup and pass it around.
+
+`set`, `setAll`, `prepend` and `push` are for tests and for rare changes at run time. Their rules
+are in [The repository](../contracts/config.md#the-repository) of the contracts docs.
+
+## Read it { #read-it }
+
+The reads are the ones of `ConfigSource`. A missing key gives an empty `Optional`, and `orElse`
+gives the default:
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import java.util.Set;
+
+    String host = config.get("database.host").orElse("localhost");
+    int port = config.getInt("database.port").orElse(5432);
+    List<String> hosts = config.getStringList("hosts");
+    Set<String> names = config.keys("database");
+    Map<String, Object> all = config.toMap();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val host: String = config.get("database.host").orElse("localhost")
+    val port: Int = config.getInt("database.port").orElse(5432)
+    val hosts: List<String> = config.getStringList("hosts")
+    val names: Set<String> = config.keys("database")
+    val all: Map<String, Any> = config.toMap()
+    ```
+
+- `keys(prefix)` lists the names one level below the prefix. The empty prefix lists the top level.
+- `getStringList(key)` returns an empty list for a key with nothing stored, and fails with
+  `CONFIG_NOT_A_LIST` for a key that holds a single value.
+- `toMap()` returns the tree as nested maps and lists. It is a snapshot: a later write does not
+  change a map you already hold, and you cannot change the maps and lists it returns.
+
+## Pass it as ConfigSource { #pass-as-config-source }
+
+Code that only reads should ask for a `ConfigSource`, not for the repository. Then it cannot write,
+and a test can hand it any source:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    static String describe(ConfigSource config) {
+        return config.get("app.name").orElse("unnamed");
+    }
+
+    String text = describe(config);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    fun describe(config: ConfigSource): String = config.get("app.name").orElse("unnamed")
+
+    val text = describe(config)
+    ```
+
+## Read several keys { #read-several-keys }
+
+There is no method that reads many keys at once. Read them in a loop and keep the result in a map.
+Use `orElse(null)` for a key that may be missing, and a map that accepts `null` values:
+
+=== "Java"
+
+    ```java
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+
+    List<String> keys = List.of("database.host", "database.port", "app.name");
+    Map<String, String> values = new LinkedHashMap<>();
+    for (String key : keys) {
+        values.put(key, config.get(key).orElse(null));
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val keys = listOf("database.host", "database.port", "app.name")
+    val values = LinkedHashMap<String, String?>()
+    for (key in keys) {
+        values[key] = config.get(key).orElse(null)
+    }
+    ```
+
+## Null leaves and empty maps { #null-leaves }
+
+When you build from a map, a `null` leaf and an empty nested map are left out: the key is not set,
+as if you had not written it. An empty list stays, and `getStringList` returns an empty list for
+it. A `null` is stored only when you call `set(key, null)`, as the next section shows.
+
+=== "Java"
+
+    ```java
+    import java.util.HashMap;
+    import java.util.List;
+    import java.util.Map;
+
+    Map<String, Object> tree = new HashMap<>();
+    tree.put("a", null);
+    tree.put("b", Map.of());
+    tree.put("c", List.of());
+
+    MapConfigRepository config = MapConfigRepository.of(tree);
+    boolean hasA = config.has("a"); // false
+    boolean hasB = config.has("b"); // false
+    boolean hasC = config.has("c"); // true
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val tree = hashMapOf<String, Any?>(
+        "a" to null,
+        "b" to mapOf<String, Any>(),
+        "c" to listOf<String>(),
+    )
+
+    val config = MapConfigRepository.of(tree)
+    val hasA = config.has("a") // false
+    val hasB = config.has("b") // false
+    val hasC = config.has("c") // true
+    ```
+
+## Stored null, missing, empty string and branch { #stored-null }
+
+`get` and `has` answer differently for four cases. Take a repository where `set("n", null)` was
+called, `x` was never written, `e` holds the empty string, and `b.c` holds a value:
+
+| Case | Key | `has` | `get` |
+|---|---|---|---|
+| Stored null | `n` | `true` | empty |
+| Missing | `x` | `false` | empty |
+| Empty string | `e` | `true` | `Optional.of("")` |
+| Branch (has keys below) | `b` | `true` | empty |
+
+`get` gives an empty result for a stored null, so `orElse` gives your default, and `has` stays
+`true` so you can tell the key was written. In Laravel, `get` gives `null` for a stored null; here
+the result is empty and never the text `null`.
+
+## Kotlin and the Float trap { #float-trap }
+
+In Kotlin, `1.5f` is a `Float`, and a `Float` is not an accepted value. The repository refuses it
+with `CONFIG_UNSUPPORTED_VALUE`. Write `1.5`, which is a `Double`:
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository ok = MapConfigRepository.of(Map.of("ratio", 1.5));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val ok = MapConfigRepository.of(mapOf("ratio" to 1.5))
+    // mapOf("ratio" to 1.5f) fails with CONFIG_UNSUPPORTED_VALUE
+    ```
+
+## Thread safety { #thread-safety }
+
+Any number of threads can read and write the same repository at the same time without a lock of
+yours. A read sees the state before a write or the state after it, never a mix. Each write takes
+effect as a whole: a write that fails changes nothing. The map from `toMap()` is a snapshot of the
+state at the moment of the call.
+
+## Errors { #errors }
+
+Every error is a `ConfigException` of Diwan Contracts unless noted, and a `USAGE` error: fix the
+call. The context names keys, never a value. The full tables are in [Errors](errors.md).
+
+| Code | When the repository raises it |
+|---|---|
+| `CONFIG_KEY_MALFORMED` | A key is empty or has an empty segment, in a map, in a read or in a write. A `key()` with a dot, a space or a control character. |
+| `CONFIG_UNSUPPORTED_VALUE` | A value outside the accepted forms (such as a Kotlin `Float`), a map nested too deep or holding itself, a key that is not text. |
+| `CONFIG_KEYS_CLASH` | Two config files with the same `key()`, or two keys on one path in `setAll`. |
+| `CONFIG_SET_CONFLICT` | A write below a single value, a stored null or a list, or on a key that has keys below it. |
+| `CONFIG_NOT_A_LIST` | `getStringList`, `prepend` or `push` on a key that is not a list. |
+| `NULL_CONFIG_FILE_RESULT` | `key()` or `values(env)` of a config file returned `null`. This code is in the `diwan.config` namespace and is raised as a `DiwanConfigException`. |
+
+The typed reads add the conversion codes of [Config](../contracts/config.md#errors), such as
+`CONFIG_VALUE_INVALID`.
+
+## Next steps
+
+- [Sources](sources.md): the rules of each source.
+- [Errors](errors.md): all the codes of this package.

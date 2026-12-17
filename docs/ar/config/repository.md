@@ -1,0 +1,359 @@
+# المستودع { #repository }
+
+‏`MapConfigRepository` هو شجرة إعدادات تطبيقك. يحمل قيم كل الحزم في شجرة واحدة من المفاتيح ذات النقاط، وهو نفسه `ConfigSource`، فكل دوال القراءة محددة النوع في [Config](../contracts/config.md#read-typed-values) تعمل عليه. وينفّذ عقد `ConfigRepository` الذي يضيف `has` و`set` و`setAll` و`prepend` و`push` و`toMap`. قواعد هذه الدوال في توثيق العقود، [المستودع](../contracts/config.md#the-repository)، ولا تتكرر هنا.
+
+‏[المصادر](sources.md) هي جانب المدخلات: تحمل أسماء مثل `DB_HOST`. والمستودع هو جانب المخرجات: يقرأ `ConfigFile` الخاص بكل حزمة الأسماء التي يحتاجها من المصادر، ويحتفظ المستودع بالنتيجة تحت مفتاح الحزمة نفسها، مثل `database.host`.
+
+## ابنه { #build-it }
+
+### من ملفات الإعدادات { #of-env-files }
+
+‏`MapConfigRepository.of(env, files...)` تأخذ `ConfigSource` فيه البيئة وأي عدد من كائنات `ConfigFile`. يسمّي `ConfigFile` مفتاحه الأعلى بـ `key()` ويعيد map متداخلة بقيمه من `values(env)`. يستدعي المستودع `key()` و`values(env)` مرة واحدة لكل ملف، ويخزّن الـ map تحت ذلك المفتاح. لا تُدمج الملفات أبدًا: لكل ملف مفتاحه، وملفان بالمفتاح نفسه يفشلان بـ `CONFIG_KEYS_CLASH`.
+
+ملف إعدادات يقرأ من البيئة بقيم افتراضية مكتوبة في الكود:
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public final class DatabaseConfig implements ConfigFile {
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                    "host", env.get("DB_HOST").orElse("localhost"),
+                    "port", env.getInt("DB_PORT").orElse(5432),
+                    "pool", Map.of("size", env.getInt("DB_POOL_SIZE").orElse(10)));
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class DatabaseConfig : ConfigFile {
+        override fun key(): String = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to env.get("DB_HOST").orElse("localhost"),
+            "port" to env.getInt("DB_PORT").orElse(5432),
+            "pool" to mapOf("size" to env.getInt("DB_POOL_SIZE").orElse(10)),
+        )
+    }
+    ```
+
+ابنِ المستودع من بيئة [الصفحة السابقة](getting-started.md) ومن الملفات:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.EnvConfigSource;
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config =
+            MapConfigRepository.of(EnvConfigSource.system(), new DatabaseConfig());
+
+    int port = config.getInt("database.port").orElse(5432);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.EnvConfigSource
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.of(EnvConfigSource.system(), DatabaseConfig())
+
+    val port: Int = config.getInt("database.port").orElse(5432)
+    ```
+
+‏وسيط `env` مطلوب حتى لو لم تمرر أي ملف. الملف `null`، أو النتيجة `null` من `key()` أو `values(env)`، خطأ في الملف: النتيجة `null` تفشل بـ `NULL_CONFIG_FILE_RESULT`. والاستثناء المطلق داخل `values(env)` يصلك كما هو.
+
+### من map { #of-map }
+
+‏`MapConfigRepository.of(map)` تبني الشجرة من map متداخلة. المفاتيح مقاطع مفردة، وليست منقّطة أبدًا، والـ map المتداخلة مستوى من الشجرة:
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config = MapConfigRepository.of(Map.of(
+            "app", Map.of("name", "Billing", "debug", false),
+            "hosts", List.of("a.example.org", "b.example.org")));
+
+    String name = config.get("app.name").orElse("");
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.of(
+        mapOf(
+            "app" to mapOf("name" to "Billing", "debug" to false),
+            "hosts" to listOf("a.example.org", "b.example.org"),
+        )
+    )
+
+    val name: String = config.get("app.name").orElse("")
+    ```
+
+تُنسخ الـ map مرة واحدة عند بناء المستودع. التغييرات اللاحقة في الـ map لا تصل إلى المستودع. القيم المقبولة هي المذكورة في توثيق العقود: `String` و`Int` و`Long` و`Double` و`Boolean` وثابت enum و`Duration` غير سالبة وقائمة منها. المفتاح الفارغ أو الذي فيه نقطة يفشل بـ `CONFIG_KEY_MALFORMED`، والقيمة خارج الصور المقبولة تفشل بـ `CONFIG_UNSUPPORTED_VALUE`.
+
+### فارغ { #empty }
+
+‏`MapConfigRepository.empty()` تعيد مستودعًا جديدًا بلا مفاتيح، يُملأ بـ `set` و`setAll`، وغالبًا في اختبار:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config = MapConfigRepository.empty();
+    config.set("app.name", "Billing");
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.empty()
+    config.set("app.name", "Billing")
+    ```
+
+## عدة مصادر للبيئة { #several-env-sources }
+
+‏`of(env, files...)` تأخذ بيئة واحدة. للقراءة من عدة مصادر ابنِ مصدرًا واحدًا بـ `LayeredConfigSource` ومرّره. يجيب أول مصدر فيه الاسم:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.EnvConfigSource;
+    import org.aristonis.diwan.config.LayeredConfigSource;
+    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
+    ConfigSource env = LayeredConfigSource.of(EnvConfigSource.system(), file);
+
+    MapConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.EnvConfigSource
+    import org.aristonis.diwan.config.LayeredConfigSource
+    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
+    val env: ConfigSource = LayeredConfigSource.of(EnvConfigSource.system(), file)
+
+    val config = MapConfigRepository.of(env, DatabaseConfig())
+    ```
+
+## القيم تُقرأ عند البدء { #read-at-startup }
+
+يقرأ المستودع قيمه مرة واحدة، عند بنائه. أي تغيير في البيئة أو في ملف بعد ذلك لا يُرى: أعد تشغيل التطبيق ليُطبَّق. المستودع مقبض على شجرة واحدة، فابنِه مرة واحدة عند البدء ومرّره إلى من يحتاجه.
+
+‏`set` و`setAll` و`prepend` و`push` للاختبارات وللتغييرات النادرة أثناء التشغيل. قواعدها في [المستودع](../contracts/config.md#the-repository) من توثيق العقود.
+
+## اقرأ منه { #read-it }
+
+‏القراءات هي قراءات `ConfigSource`. المفتاح الناقص يعطي `Optional` فارغًا، و`orElse` تعطي القيمة الافتراضية:
+
+=== "Java"
+
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import java.util.Set;
+
+    String host = config.get("database.host").orElse("localhost");
+    int port = config.getInt("database.port").orElse(5432);
+    List<String> hosts = config.getStringList("hosts");
+    Set<String> names = config.keys("database");
+    Map<String, Object> all = config.toMap();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val host: String = config.get("database.host").orElse("localhost")
+    val port: Int = config.getInt("database.port").orElse(5432)
+    val hosts: List<String> = config.getStringList("hosts")
+    val names: Set<String> = config.keys("database")
+    val all: Map<String, Any> = config.toMap()
+    ```
+
+- `keys(prefix)` تسرد الأسماء في مستوى واحد تحت البادئة. والبادئة الفارغة تسرد المستوى الأعلى.
+- `getStringList(key)` تعيد قائمة فارغة لمفتاح لا شيء مخزّن فيه، وتفشل بـ `CONFIG_NOT_A_LIST` لمفتاح يحمل قيمة مفردة.
+- `toMap()` تعيد الشجرة في صورة maps وقوائم متداخلة. وهي لقطة: الكتابة اللاحقة لا تغيّر map أخذتها من قبل، ولا تستطيع تغيير الـ maps والقوائم التي تعيدها.
+
+## مرّره في صورة ConfigSource { #pass-as-config-source }
+
+الكود الذي يقرأ فقط يجب أن يطلب `ConfigSource` لا المستودع. عندها لا يستطيع الكتابة، ويستطيع الاختبار أن يعطيه أي مصدر:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    static String describe(ConfigSource config) {
+        return config.get("app.name").orElse("unnamed");
+    }
+
+    String text = describe(config);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    fun describe(config: ConfigSource): String = config.get("app.name").orElse("unnamed")
+
+    val text = describe(config)
+    ```
+
+## اقرأ عدة مفاتيح { #read-several-keys }
+
+ليست هناك دالة تقرأ عدة مفاتيح دفعة واحدة. اقرأها في حلقة واحتفظ بالنتيجة في map. استعمل `orElse(null)` لمفتاح قد يكون ناقصًا، وmap تقبل القيم `null`:
+
+=== "Java"
+
+    ```java
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+
+    List<String> keys = List.of("database.host", "database.port", "app.name");
+    Map<String, String> values = new LinkedHashMap<>();
+    for (String key : keys) {
+        values.put(key, config.get(key).orElse(null));
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val keys = listOf("database.host", "database.port", "app.name")
+    val values = LinkedHashMap<String, String?>()
+    for (key in keys) {
+        values[key] = config.get(key).orElse(null)
+    }
+    ```
+
+## الأوراق null والـ maps الفارغة { #null-leaves }
+
+عندما تبني من map، تُحذف الورقة `null` والـ map المتداخلة الفارغة: المفتاح غير مضبوط، كأنك لم تكتبه. القائمة الفارغة تبقى، و`getStringList` تعيد لها قائمة فارغة. ولا يُخزَّن `null` إلا عند استدعاء `set(key, null)`، كما يبيّن القسم التالي.
+
+=== "Java"
+
+    ```java
+    import java.util.HashMap;
+    import java.util.List;
+    import java.util.Map;
+
+    Map<String, Object> tree = new HashMap<>();
+    tree.put("a", null);
+    tree.put("b", Map.of());
+    tree.put("c", List.of());
+
+    MapConfigRepository config = MapConfigRepository.of(tree);
+    boolean hasA = config.has("a"); // false
+    boolean hasB = config.has("b"); // false
+    boolean hasC = config.has("c"); // true
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val tree = hashMapOf<String, Any?>(
+        "a" to null,
+        "b" to mapOf<String, Any>(),
+        "c" to listOf<String>(),
+    )
+
+    val config = MapConfigRepository.of(tree)
+    val hasA = config.has("a") // false
+    val hasB = config.has("b") // false
+    val hasC = config.has("c") // true
+    ```
+
+## null مخزّن ومفتاح ناقص ونص فارغ وفرع { #stored-null }
+
+‏`get` و`has` تجيبان بشكل مختلف في أربع حالات. خذ مستودعًا استُدعيت فيه `set("n", null)`، ولم يُكتب `x` أبدًا، و`e` يحمل النص الفارغ، و`b.c` يحمل قيمة:
+
+| الحالة | المفتاح | `has` | `get` |
+|---|---|---|---|
+| null مخزّن | `n` | `true` | فارغة |
+| ناقص | `x` | `false` | فارغة |
+| نص فارغ | `e` | `true` | `Optional.of("")` |
+| فرع (تحته مفاتيح) | `b` | `true` | فارغة |
+
+‏`get` تعيد نتيجة فارغة لـ null المخزّن، فتعطيك `orElse` قيمتك الافتراضية، وتبقى `has` بـ `true` لتعرف أن المفتاح كُتب. في Laravel تعيد `get` القيمة `null` لـ null المخزّن؛ أما هنا فالنتيجة فارغة، وليست أبدًا النص `null`.
+
+## Kotlin وفخ Float { #float-trap }
+
+‏في Kotlin، `1.5f` هو `Float`، والـ `Float` ليس قيمة مقبولة. يرفضه المستودع بـ `CONFIG_UNSUPPORTED_VALUE`. اكتب `1.5`، وهو `Double`:
+
+=== "Java"
+
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository ok = MapConfigRepository.of(Map.of("ratio", 1.5));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val ok = MapConfigRepository.of(mapOf("ratio" to 1.5))
+    // mapOf("ratio" to 1.5f) fails with CONFIG_UNSUPPORTED_VALUE
+    ```
+
+## سلامة الخيوط { #thread-safety }
+
+يستطيع أي عدد من الخيوط القراءة والكتابة في المستودع نفسه في وقت واحد دون قفل من عندك. القراءة ترى الحالة قبل الكتابة أو بعدها، ولا ترى خليطًا منهما أبدًا. وكل كتابة تسري كاملة: الكتابة الفاشلة لا تغيّر شيئًا. والـ map من `toMap()` لقطة من الحالة لحظة الاستدعاء.
+
+## الأخطاء { #errors }
+
+‏كل خطأ هو `ConfigException` من Diwan Contracts ما لم يُذكر غير ذلك، ومن نوع `USAGE`: أصلح الاستدعاء. السياق يذكر المفاتيح، ولا يذكر أبدًا قيمة. الجداول الكاملة في [الأخطاء](errors.md).
+
+| الرمز | متى يطلقه المستودع |
+|---|---|
+| `CONFIG_KEY_MALFORMED` | مفتاح فارغ أو فيه مقطع فارغ، في map أو في قراءة أو في كتابة. أو `key()` فيه نقطة أو مسافة أو محرف تحكم. |
+| `CONFIG_UNSUPPORTED_VALUE` | قيمة خارج الصور المقبولة (مثل `Float` في Kotlin)، أو map متداخلة أعمق من الحد أو تحوي نفسها، أو مفتاح ليس نصًا. |
+| `CONFIG_KEYS_CLASH` | ملفا إعدادات بالـ `key()` نفسه، أو مفتاحان على مسار واحد في `setAll`. |
+| `CONFIG_SET_CONFLICT` | كتابة تحت قيمة مفردة أو null مخزّن أو قائمة، أو على مفتاح تحته مفاتيح. |
+| `CONFIG_NOT_A_LIST` | `getStringList` أو `prepend` أو `push` على مفتاح ليس قائمة. |
+| `NULL_CONFIG_FILE_RESULT` | أرجعت `key()` أو `values(env)` في ملف إعدادات القيمة `null`. هذا الرمز في مساحة الأسماء `diwan.config` ويُطلق في صورة `DiwanConfigException`. |
+
+‏القراءات محددة النوع تضيف رموز التحويل في [Config](../contracts/config.md#errors)، مثل `CONFIG_VALUE_INVALID`.
+
+## الخطوات التالية { #next-steps }
+
+- [المصادر](sources.md): قواعد كل مصدر.
+- [الأخطاء](errors.md): كل رموز هذه الحزمة.

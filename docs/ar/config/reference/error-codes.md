@@ -7,6 +7,7 @@
 | `diwan.config.READ_FAILED` | `ENVIRONMENT` | `source` | تعذّرت قراءة ملف properties أو stream أو مورد في class path، أو يحوي تسلسل `\u` معيبًا. يحمل `source` اسم الملف أو المورد، أو `stream`، وليس المسار الكامل أبدًا. الفشل الأصلي هو السبب (cause). | تأكد أن الملف موجود وقابل للقراءة بترميز UTF-8، أو أن المورد في class path. |
 | `diwan.config.INTERPOLATION_SYNTAX` | `CONFIG` | `key` | مرجع `${...}` في قيمة غير مغلق أو فارغ أو متداخل أو باسم معيب. يحمل `key` مفتاح الإعداد الذي في قيمته المرجع. | أصلح المرجع في تلك القيمة. اكتب `$${` للنص الحرفي `${`. |
 | `diwan.config.INTERPOLATION_VARIABLE_MISSING` | `CONFIG` | `key`, `variable` | مرجع `${NAME}` بلا قيمة افتراضية يسمّي متغيرًا لا يوجد في مصدر المتغيرات. يحمل `key` مفتاح الإعداد الذي في قيمته المرجع، ويحمل `variable` اسم المتغير. | اضبط المتغير، أو اكتب قيمة افتراضية بالشكل `${NAME:-fallback}`. |
+| `diwan.config.NULL_CONFIG_FILE_RESULT` | `USAGE` | `file`, `member` | أرجع `ConfigFile` القيمة null من `key()` أو من `values(env)`. يحمل `file` اسم صنف ملف الإعداد، ويحمل `member` القيمة `key` أو `values`. | أرجع مفتاحًا غير null و map غير null، فارغة إن لم يكن للملف قيم. |
 
 ## رموز من Diwan Contracts { #codes-from-diwan-contracts }
 

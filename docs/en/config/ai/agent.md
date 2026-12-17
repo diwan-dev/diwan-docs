@@ -3,8 +3,9 @@
 Diwan Config (`org.aristonis:diwan-config`) gives Java ready-made sources of configuration values
 for the `ConfigSource` contract of `org.aristonis:diwan-contracts`: `MapConfigSource`,
 `EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource` and
-`InterpolatingConfigSource`, with the error type `DiwanConfigException` and its code enum
-`DiwanConfigErrorCode`. It runs on Java 17 or later and on Android 9 (API 28) or later, and its
+`InterpolatingConfigSource`, and the application's config tree `MapConfigRepository`, a
+`ConfigRepository`. Errors are `DiwanConfigException` with its code enum `DiwanConfigErrorCode`.
+It runs on Java 17 or later and on Android 9 (API 28) or later, and its
 only runtime dependency is `org.aristonis:diwan-contracts`. All public types are in the package
 `org.aristonis.diwan.config`.
 
@@ -15,7 +16,7 @@ properties file or a layered source as the application's config.
 
 Diwan Config is optional. Every Diwan package reads its settings through its own config class and
 a `ConfigSource`; a package never needs Diwan Config to work. Use this library when you want one of
-the five sources below instead of writing your own `ConfigSource`.
+the five sources below, or the config tree, instead of writing your own `ConfigSource`.
 
 ## Entry points
 
@@ -35,7 +36,15 @@ ConfigSource resolved = InterpolatingConfigSource.of(file, env);       // ${NAME
 
 Optional<Integer> port = env.getInt("DB_PORT");                        // a name, read by exact spelling
 String host = env.require("DB_HOST");                                  // throws when missing
+
+ConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig()); // config tree, built once
+ConfigRepository fromMap = MapConfigRepository.of(Map.of("database", Map.of("host", "localhost")));
+ConfigRepository none = MapConfigRepository.empty();
 ```
+
+`MapConfigRepository` is built once at startup, from `ConfigFile` objects (`of(env, files...)`) or
+from a nested map (`of(Map)`). `set`, `setAll`, `prepend` and `push` are for tests and rare changes
+at run time. Code that only reads takes the repository as a `ConfigSource`.
 
 `${...}` grammar in `InterpolatingConfigSource`: `${NAME}` takes the value of `NAME` from the
 variables source, `${NAME:-fallback}` uses the fallback when `NAME` is missing or empty, and `$${`
@@ -48,15 +57,19 @@ Always:
 
 - Build a source once and keep it. Every source is immutable and safe to read from many threads.
   A change to the map, the file or the environment after the build is not seen; build a new source.
+- Build the config tree once at startup and pass it to read-only code as a `ConfigSource`. A change
+  to a source file needs a restart to apply. `set`, `setAll`, `prepend` and `push` are for tests and
+  rare run-time changes.
 - Read through the `ConfigSource` getters: `get`, `require`, `getString`, `getInt`, `getLong`,
   `getDouble`, `getBoolean`, `getEnum`, `getDuration` and `getStringList`. The typed getters return
   an `Optional`, empty for a missing key. `require` throws instead.
-- Expect a stored `null` to read as empty, the same as a missing key.
+- Expect a stored `null` to read as empty, the same as a missing key: use `orElse` for a default.
+  `has` still returns `true` for it. Only `set(key, null)` stores a `null`; `of(Map)` leaves it out.
 - Use dot names such as `db.host`. A key is walked segment by segment. An empty key, an empty
   segment (`a..b`, a leading or trailing dot) is malformed and throws.
 - Expect every source to keep a value and the names below it: `FOO` and `FOO.BAR` are two names.
-  No source throws `CONFIG_KEYS_CLASH`; that code belongs to a repository bulk write, not to these
-  sources.
+  No source throws `CONFIG_KEYS_CLASH`. The repository throws it, from `setAll` when one key lies
+  below another and from `of(env, files...)` when two `ConfigFile` objects share a key.
 - Expect `LayeredConfigSource` to be a plain overwrite: the first layer that has a name wins, names
   from all layers merge, and `getStringList` asks one layer. There are no list or map rules and no
   check at build.
@@ -78,6 +91,10 @@ Always:
   - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (context `key`, `variable`): `${NAME}` has no
     fallback and the variables source has no `NAME`.
   - `CONFIG_KEY_MALFORMED` comes from diwan-contracts as `ConfigException`.
+  - `diwan.config.NULL_CONFIG_FILE_RESULT` (context `file`, `member`): a `ConfigFile` returns `null`
+    from `key()` or `values(env)`.
+  - The repository also throws the contracts codes `CONFIG_KEYS_CLASH`, `CONFIG_UNSUPPORTED_VALUE`,
+    `CONFIG_SET_CONFLICT` and `CONFIG_NOT_A_LIST`.
 - Expect messages, context and `toString` to name keys, variable names and file names, and never a
   configuration value.
 
@@ -90,6 +107,10 @@ Never:
 - Never change a map after passing it to a source and expect the source to follow. It was copied.
 - Never rely on `EnvConfigSource` being case-insensitive, even on Windows.
 - Never use reflection or annotations to load configuration through this library; there is none.
+- Never store a `float` or a `short`: the repository refuses them with `CONFIG_UNSUPPORTED_VALUE`.
+  Write `1.5`, not `1.5f`. Accepted scalars are `String`, `Integer`, `Long`, a finite `Double`,
+  `Boolean`, an enum constant and a non-negative `Duration`.
+- Never look for `getMany` on the repository; there is none. Read each key with `get`.
 - Never write a second `ConfigSource` for a job one of the five sources already does.
 
 ## Docs

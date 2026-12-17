@@ -2,7 +2,7 @@
 
 ‏تبني هذه الصفحة مصدرًا، وتقرأ منه قيمًا محددة النوع، وتضع بيئة العملية فوق ملف properties. لسطور التثبيت راجع [Diwan Config](index.md#install).
 
-‏مصادر هذه الحزمة هي جانب المدخلات في الإعدادات: بيئة العملية ونص `.env` وملفات properties. تقرأ الحزمة الأسماء التي تحتاجها منها بالاسم المطابق تمامًا، مثل `env.get("DB_HOST")`، وتخزّن القيمة تحت مفتاح الإعدادات الخاص بها. وليست شجرة إعدادات تطبيقك.
+‏مصادر هذه الحزمة هي جانب المدخلات في الإعدادات: بيئة العملية ونص `.env` وملفات properties. تقرأ الحزمة الأسماء التي تحتاجها منها بالاسم المطابق تمامًا، مثل `env.get("DB_HOST")`، وتخزّن القيمة تحت مفتاح الإعدادات الخاص بها. وتُبنى منها شجرة إعدادات تطبيقك: راجع [ابنِ إعدادات التطبيق](#build-the-application-config).
 
 ## ابنِ مصدرًا من map { #build-a-source-from-a-map }
 
@@ -103,7 +103,33 @@ DB_PORT = 5432
 
 يجيب أول مصدر فيه الاسم، ولا تُسأل المصادر التالية. المصدر الطبقي يجيب عن قراءات بالاسم فقط. أما ما تفعله الحزمة بها، وتحت أي مفتاح إعدادات تخزّن النتيجة، فشأن صنف الإعدادات في الحزمة نفسها وليس هذا المصدر. القواعد في [المصادر](sources.md).
 
+## ابنِ إعدادات التطبيق { #build-the-application-config }
+
+شجرة إعدادات تطبيقك هي `MapConfigRepository`. ابنها مرة واحدة عند بدء التطبيق، من المصدر الطبقي في القسم السابق ومن `ConfigFile` واحد لكل حزمة يستعملها التطبيق. `ConfigFile` هو قائمة مفاتيح الحزمة بقيمها الافتراضية، وكل حزمة تأتي بواحد. تستعمل الأمثلة أدناه اثنين منها، `DatabaseConfigFile` و`CacheConfigFile`.
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config = MapConfigRepository.of(env,
+            new DatabaseConfigFile(), new CacheConfigFile());
+    int port = config.getInt("database.port").orElse(5432);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.of(env, DatabaseConfigFile(), CacheConfigFile())
+    val port: Int = config.getInt("database.port").orElse(5432)
+    ```
+
+‏تُقرأ القيم عند بدء التشغيل. وأي تغيير في البيئة أو في ملف يسري بعد إعادة التشغيل. الدوال `set` و`setAll` و`prepend` و`push` موجودة للاختبارات وللتغييرات النادرة أثناء عمل التطبيق. ويعمل المستودع أيضًا كـ `ConfigSource`، فيستطيع الكود الذي يقرأ فقط أن يأخذه على هذا النحو. قواعد المستودع ودوال المصنع ومعالجة null في [المستودع](repository.md).
+
 ## الخطوات التالية { #next-steps }
 
 - [المصادر](sources.md): قواعد كل مصدر.
+- [المستودع](repository.md): شجرة إعدادات التطبيق.
 - [الأخطاء](errors.md): ما يطلقه ملف أو مرجع معيب.

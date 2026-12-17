@@ -8,6 +8,9 @@ files. A package's config class reads the names it needs from them by exact name
 `env.get("DB_HOST")`, and stores each value under its own config key. A source is not the config
 tree of your application.
 
+The application's config tree is the [repository](repository.md), which is built from these sources
+and is itself a `ConfigSource`.
+
 These rules hold for all five:
 
 - A source is built once through a static factory and never changes afterwards. Any number of

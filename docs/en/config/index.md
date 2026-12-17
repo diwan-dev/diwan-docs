@@ -5,8 +5,9 @@ a map, from environment variables, from a `.properties` file, from several sourc
 and with `${NAME}` references resolved. It is optional. These sources are the input side of
 configuration: the process environment, `.env` text and properties files. A package's config class
 reads the names it needs from them by exact name, such as `env.get("DB_HOST")`, and stores each value
-under its own config key. They are not the config tree of your application. You can also write your
-own source; see [Config](../contracts/config.md) in the contracts docs.
+under its own config key. The application's config tree is a `MapConfigRepository`, built from these
+sources and one `ConfigFile` per package. It is itself a `ConfigSource`. You can also write your own
+source; see [Config](../contracts/config.md) in the contracts docs.
 
 ## Sources
 
@@ -19,6 +20,9 @@ Version 0.1.0 has five sources, all in package `org.aristonis.diwan.config`:
 | [`PropertiesConfigSource`](sources.md#propertiesconfigsource) | A `.properties` file, stream or classpath resource, read as UTF-8. |
 | [`LayeredConfigSource`](sources.md#layeredconfigsource) | Several sources in priority order: the first that has a name wins. |
 | [`InterpolatingConfigSource`](sources.md#interpolatingconfigsource) | Another source, with `${NAME}` references replaced by values from a third source. |
+
+The application's config tree is not one of the five. It is [`MapConfigRepository`](repository.md),
+the one type of this package that changes after it is built.
 
 All five are final classes built with static factories. Each one is immutable once built and safe to
 read from many threads. A short example:
@@ -88,6 +92,7 @@ The only dependency is Diwan Contracts. On the module path, the module is
 ## Next steps
 
 - [Getting started](getting-started.md): build a source and read typed values.
+- [Repository](repository.md): build the application config tree and read it.
 - [Sources](sources.md): the rules of each source.
 - [Errors](errors.md): the codes the sources raise.
 - [Error codes](reference/error-codes.md): the table of shipped codes.

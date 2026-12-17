@@ -5,8 +5,8 @@ properties file. For the install lines, see [Diwan Config](index.md#install).
 
 The sources of this package are the input side of configuration: process environment, `.env` text
 and properties files. A package reads the names it needs from them by exact name, for example
-`env.get("DB_HOST")`, and stores the value under its own config key. They are not the config tree
-of your application.
+`env.get("DB_HOST")`, and stores the value under its own config key. The config tree of your
+application is built from them: see [Build the application config](#build-the-application-config).
 
 ## Build a source from a map
 
@@ -114,7 +114,40 @@ answers lookups by name. What a package does with them, and under which config k
 result, is the package's own config class, not this source. The rules of each source are in
 [Sources](sources.md).
 
+## Build the application config
+
+The config tree of your application is a `MapConfigRepository`. Build it once, when the application
+starts, from the layered source of the previous section and one `ConfigFile` for each package the
+application uses. A `ConfigFile` is the package's list of keys with their defaults; each package
+ships one. The examples below use two of them, `DatabaseConfigFile` and `CacheConfigFile`.
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.MapConfigRepository;
+
+    MapConfigRepository config = MapConfigRepository.of(env,
+            new DatabaseConfigFile(), new CacheConfigFile());
+    int port = config.getInt("database.port").orElse(5432);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.MapConfigRepository
+
+    val config = MapConfigRepository.of(env, DatabaseConfigFile(), CacheConfigFile())
+    val port: Int = config.getInt("database.port").orElse(5432)
+    ```
+
+The values are read at startup. A change to the environment or to a file takes effect after a
+restart. The `set`, `setAll`, `prepend` and `push` methods exist for tests and rare changes while
+the application runs. The repository also works as a `ConfigSource`, so code that only reads can
+take it as one. The rules of the repository, its factories and its null handling are in
+[Repository](repository.md).
+
 ## Next steps
 
 - [Sources](sources.md): the rules of each source.
+- [Repository](repository.md): the application config tree.
 - [Errors](errors.md): what a bad file or reference raises.
