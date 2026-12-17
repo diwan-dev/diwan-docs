@@ -63,7 +63,7 @@ The default `count()` walks the whole sequence. Override it when your type knows
 
     ```java
     import java.util.RandomAccess;
-    import org.aristonis.diwan.collection.AbstractEnumerableList;
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 
     public final class Squares extends AbstractEnumerableList<Integer> implements RandomAccess {
         private final int count;
@@ -92,7 +92,7 @@ The default `count()` walks the whole sequence. Override it when your type knows
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.AbstractEnumerableList
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList
 
     class Squares(private val count: Int) : AbstractEnumerableList<Int>(), RandomAccess {
 
@@ -132,8 +132,8 @@ interface, and a subclass that overrides neither behaves as before.
 
     ```java
     import java.util.List;
-    import org.aristonis.diwan.collection.AbstractEnumerableList;
     import org.aristonis.diwan.collection.EnumerableList;
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 
     public final class Names extends AbstractEnumerableList<String> {
         private final List<String> values;
@@ -176,8 +176,8 @@ interface, and a subclass that overrides neither behaves as before.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.AbstractEnumerableList
     import org.aristonis.diwan.collection.EnumerableList
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList
 
     class Names(values: List<String>) : AbstractEnumerableList<String>() {
         private val values = values.toList()

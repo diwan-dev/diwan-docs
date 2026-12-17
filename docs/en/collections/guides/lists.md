@@ -4,7 +4,7 @@
 like any list, convert it to a list, set or map, and find items in it with lookups that say what
 happens when nothing matches.
 
-It lives in package `org.aristonis.diwan.collection`.
+It is part of the root package `org.aristonis.diwan.collection`.
 
 ## Create a list
 
@@ -226,10 +226,10 @@ The lookups take a test, a `Predicate` of the item:
 | `findFirst(test)` | The first matching item, as an `Optional`. | An empty `Optional`. |
 | `findLast()` | The last item, as an `Optional`. | An empty `Optional` for an empty list. |
 | `lastWhere(test)` | The last matching item, as an `Optional`. | An empty `Optional`. |
-| `firstOrFail()` | The first item. | Throws `ItemNotFoundException` for an empty list. |
-| `firstOrFail(test)` | The first matching item. | Throws `ItemNotFoundException`. |
-| `sole()` | The only item. | Throws `ItemNotFoundException` for an empty list, `MultipleItemsFoundException` for more than one item. |
-| `sole(test)` | The only matching item. | Throws `ItemNotFoundException` when none matches, `MultipleItemsFoundException` when more than one does. |
+| `firstOrFail()` | The first item. | Throws `DiwanCollectionsItemNotFoundException` for an empty list. |
+| `firstOrFail(test)` | The first matching item. | Throws `DiwanCollectionsItemNotFoundException`. |
+| `sole()` | The only item. | Throws `DiwanCollectionsItemNotFoundException` for an empty list, `DiwanCollectionsMultipleItemsFoundException` for more than one item. |
+| `sole(test)` | The only matching item. | Throws `DiwanCollectionsItemNotFoundException` when none matches, `DiwanCollectionsMultipleItemsFoundException` when more than one does. |
 | `containsWhere(test)` | `true` when an item matches. | `false`. |
 | `doesntContainWhere(test)` | `true` when no item matches. | `true`. |
 | `isNotEmpty()` | `true` when the list has an item. | `false` for an empty list. |
@@ -374,7 +374,7 @@ keep the original order and both always exist, even when one is empty:
 === "Java"
 
     ```java
-    import org.aristonis.diwan.collection.Partition;
+    import org.aristonis.diwan.collection.list.Partition;
 
     Partition<Integer> parts = EnumerableList.range(1, 6).partition(i -> i % 2 == 0);
 
@@ -385,7 +385,7 @@ keep the original order and both always exist, even when one is empty:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.Partition
+    import org.aristonis.diwan.collection.list.Partition
 
     val parts: Partition<Int> = EnumerableList.range(1, 6).partition { it % 2 == 0 }
 
@@ -1141,10 +1141,11 @@ An aggregate callback sees `null` elements. A `null` `Integer` unboxed in the ca
 
 Every error the list raises is a `DiwanCollectionsException`, which extends `DiwanException`. It
 carries a code from `DiwanCollectionsErrorCode`, a message, and context values. The codes and their
-context keys are listed on the [error codes](error-codes.md) page.
+context keys are listed on the [error codes](../reference/error-codes.md) page.
+To catch and read these errors, see [Errors](../errors.md).
 
-- `ItemNotFoundException` (`ITEM_NOT_FOUND`): no item was found. Its message is `No item was found.`
-- `MultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): `sole` found more than one item.
+- `DiwanCollectionsItemNotFoundException` (`ITEM_NOT_FOUND`): no item was found. Its message is `No item was found.`
+- `DiwanCollectionsMultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): `sole` found more than one item.
   `getCount()` returns how many, and the message is `<count> items were found.`
 - `DiwanCollectionsException` with `RANGE_TOO_LARGE`: `range` has too many values.
 - `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`: `pad` size is too large.
@@ -1168,11 +1169,11 @@ context keys are listed on the [error codes](error-codes.md) page.
 === "Java"
 
     ```java
-    import org.aristonis.diwan.collection.MultipleItemsFoundException;
+    import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 
     try {
         names.sole(n -> n.startsWith("A"));
-    } catch (MultipleItemsFoundException e) {
+    } catch (DiwanCollectionsMultipleItemsFoundException e) {
         int found = e.getCount(); // 2
     }
     ```
@@ -1180,11 +1181,11 @@ context keys are listed on the [error codes](error-codes.md) page.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.MultipleItemsFoundException
+    import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException
 
     try {
         names.sole { it.startsWith("A") }
-    } catch (e: MultipleItemsFoundException) {
+    } catch (e: DiwanCollectionsMultipleItemsFoundException) {
         val found = e.count // 2
     }
     ```
@@ -1198,7 +1199,7 @@ results.
 The Kotlin standard library functions with other names stay available and do not call the library:
 `first()`, `last()`, `single()`, `firstOrNull()` and `find { }`, and the lambda forms `count { }` and
 `findLast { }`. `first()` on an empty list throws `NoSuchElementException`, not
-`ItemNotFoundException`. Use `firstOrFail`, `sole`, `findFirst` and `lastWhere` for the library
+`DiwanCollectionsItemNotFoundException`. Use `firstOrFail`, `sole`, `findFirst` and `lastWhere` for the library
 behavior. The library lookups return `Optional`, not a nullable value.
 
 `sortBy` and `partition` share a name with a Kotlin function, and the library member answers. `sortBy`

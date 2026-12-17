@@ -2,7 +2,7 @@
 
 `EnumerableList<T>` قائمة `java.util.List` للقراءة فقط، وهي `Enumerable<T>` أيضًا. تقرؤها كأي قائمة، وتحوّلها إلى قائمة أو مجموعة (set) أو خريطة (map)، وتبحث عن عناصر فيها بدوال بحث تحدّد ما يحدث حين لا يطابق شيء.
 
-توجد في الحزمة `org.aristonis.diwan.collection`.
+هي جزء من الحزمة الجذر `org.aristonis.diwan.collection`.
 
 ## أنشئ قائمة { #create-a-list }
 
@@ -211,10 +211,10 @@
 | `findFirst(test)` | أول عنصر مطابق داخل `Optional`. | `Optional` فارغ. |
 | `findLast()` | آخر عنصر داخل `Optional`. | `Optional` فارغ لقائمة فارغة. |
 | `lastWhere(test)` | آخر عنصر مطابق داخل `Optional`. | `Optional` فارغ. |
-| `firstOrFail()` | العنصر الأول. | ترمي `ItemNotFoundException` لقائمة فارغة. |
-| `firstOrFail(test)` | أول عنصر مطابق. | ترمي `ItemNotFoundException`. |
-| `sole()` | العنصر الوحيد. | ترمي `ItemNotFoundException` لقائمة فارغة، و`MultipleItemsFoundException` لأكثر من عنصر. |
-| `sole(test)` | العنصر المطابق الوحيد. | ترمي `ItemNotFoundException` حين لا يطابق شيء، و`MultipleItemsFoundException` حين يطابق أكثر من عنصر. |
+| `firstOrFail()` | العنصر الأول. | ترمي `DiwanCollectionsItemNotFoundException` لقائمة فارغة. |
+| `firstOrFail(test)` | أول عنصر مطابق. | ترمي `DiwanCollectionsItemNotFoundException`. |
+| `sole()` | العنصر الوحيد. | ترمي `DiwanCollectionsItemNotFoundException` لقائمة فارغة، و`DiwanCollectionsMultipleItemsFoundException` لأكثر من عنصر. |
+| `sole(test)` | العنصر المطابق الوحيد. | ترمي `DiwanCollectionsItemNotFoundException` حين لا يطابق شيء، و`DiwanCollectionsMultipleItemsFoundException` حين يطابق أكثر من عنصر. |
 | `containsWhere(test)` | `true` حين يطابق عنصر. | `false`. |
 | `doesntContainWhere(test)` | `true` حين لا يطابق أي عنصر. | `true`. |
 | `isNotEmpty()` | `true` حين تحوي القائمة عنصرًا. | `false` لقائمة فارغة. |
@@ -343,7 +343,7 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.collection.Partition;
+    import org.aristonis.diwan.collection.list.Partition;
 
     Partition<Integer> parts = EnumerableList.range(1, 6).partition(i -> i % 2 == 0);
 
@@ -354,7 +354,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.Partition
+    import org.aristonis.diwan.collection.list.Partition
 
     val parts: Partition<Int> = EnumerableList.range(1, 6).partition { it % 2 == 0 }
 
@@ -1031,10 +1031,11 @@
 
 ## الأخطاء { #errors }
 
-كل خطأ تثيره القائمة هو `DiwanCollectionsException`، وهو يرث `DiwanException`. وهو يحمل رمزًا من `DiwanCollectionsErrorCode` ورسالة وقيم سياق. وتجد الرموز ومفاتيح سياقها في صفحة [رموز الأخطاء](error-codes.md).
+كل خطأ تثيره القائمة هو `DiwanCollectionsException`، وهو يرث `DiwanException`. وهو يحمل رمزًا من `DiwanCollectionsErrorCode` ورسالة وقيم سياق. وتجد الرموز ومفاتيح سياقها في صفحة [رموز الأخطاء](../reference/error-codes.md).
+ولقراءة هذه الأخطاء والتعامل معها، انظر [الأخطاء](../errors.md).
 
-- `ItemNotFoundException` (`ITEM_NOT_FOUND`): لم يوجد أي عنصر. ورسالته `No item was found.`
-- `MultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): وجدت `sole` أكثر من عنصر. تعيد `getCount()` عددها، والرسالة `<count> items were found.`
+- `DiwanCollectionsItemNotFoundException` (`ITEM_NOT_FOUND`): لم يوجد أي عنصر. ورسالته `No item was found.`
+- `DiwanCollectionsMultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): وجدت `sole` أكثر من عنصر. تعيد `getCount()` عددها، والرسالة `<count> items were found.`
 - `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE`: في `range` قيم أكثر من اللازم.
 - `DiwanCollectionsException` بالرمز `PAD_SIZE_TOO_LARGE`: حجم `pad` كبير جدًا.
 - `DiwanCollectionsException` بالرمز `SIZE_TOO_SMALL`: أخذت `chunk` أو `sliding` أو `forPage` حجمًا أقل من 1. والرسالة `<method> <argument> must be at least 1: <value>`، ومفتاح السياق `size`.
@@ -1049,11 +1050,11 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.collection.MultipleItemsFoundException;
+    import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 
     try {
         names.sole(n -> n.startsWith("A"));
-    } catch (MultipleItemsFoundException e) {
+    } catch (DiwanCollectionsMultipleItemsFoundException e) {
         int found = e.getCount(); // 2
     }
     ```
@@ -1061,11 +1062,11 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.MultipleItemsFoundException
+    import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException
 
     try {
         names.sole { it.startsWith("A") }
-    } catch (e: MultipleItemsFoundException) {
+    } catch (e: DiwanCollectionsMultipleItemsFoundException) {
         val found = e.count // 2
     }
     ```
@@ -1074,7 +1075,7 @@
 
 يستدعي Kotlin كل دالة أعلاه باسمها، مع lambda لكل اختبار. والدالة العضو (member) تغلب امتدادات Kotlin، فتصل `toList()` و`groupBy { }` و`count()` إلى المكتبة وتعيد نتائج غير قابلة للتعديل.
 
-وتبقى دوال مكتبة Kotlin القياسية ذات الأسماء الأخرى متاحة ولا تستدعي المكتبة: `first()` و`last()` و`single()` و`firstOrNull()` و`find { }`، وصيغ الـ lambda `count { }` و`findLast { }`. وترمي `first()` على قائمة فارغة `NoSuchElementException` لا `ItemNotFoundException`. استعمل `firstOrFail` و`sole` و`findFirst` و`lastWhere` لسلوك المكتبة. وتعيد دوال البحث في المكتبة `Optional` لا قيمة nullable.
+وتبقى دوال مكتبة Kotlin القياسية ذات الأسماء الأخرى متاحة ولا تستدعي المكتبة: `first()` و`last()` و`single()` و`firstOrNull()` و`find { }`، وصيغ الـ lambda `count { }` و`findLast { }`. وترمي `first()` على قائمة فارغة `NoSuchElementException` لا `DiwanCollectionsItemNotFoundException`. استعمل `firstOrFail` و`sole` و`findFirst` و`lastWhere` لسلوك المكتبة. وتعيد دوال البحث في المكتبة `Optional` لا قيمة nullable.
 
 ولـ `sortBy` و`partition` اسم يشاركهما فيه دالة في Kotlin، وتجيب دالة المكتبة العضو. وتعيد `sortBy` قائمة `EnumerableList` مرتّبة ولا ترتّب في مكانها. وتعيد `partition` كائن `Partition`، ويُفكَّك بـ `component1()` و`component2()`:
 

@@ -59,7 +59,7 @@
 
     ```java
     import java.util.RandomAccess;
-    import org.aristonis.diwan.collection.AbstractEnumerableList;
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 
     public final class Squares extends AbstractEnumerableList<Integer> implements RandomAccess {
         private final int count;
@@ -88,7 +88,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.AbstractEnumerableList
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList
 
     class Squares(private val count: Int) : AbstractEnumerableList<Int>(), RandomAccess {
 
@@ -124,8 +124,8 @@
 
     ```java
     import java.util.List;
-    import org.aristonis.diwan.collection.AbstractEnumerableList;
     import org.aristonis.diwan.collection.EnumerableList;
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 
     public final class Names extends AbstractEnumerableList<String> {
         private final List<String> values;
@@ -168,8 +168,8 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.AbstractEnumerableList
     import org.aristonis.diwan.collection.EnumerableList
+    import org.aristonis.diwan.collection.list.AbstractEnumerableList
 
     class Names(values: List<String>) : AbstractEnumerableList<String>() {
         private val values = values.toList()

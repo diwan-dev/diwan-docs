@@ -2,7 +2,7 @@
 
 `Arr` صنف نهائي (final) من الدوال الساكنة تقرأ البيانات المتداخلة وتكتبها وتحذفها وتسطّحها وتفرد تسطيحها بمسار منقّط مثل `app.db.host`. البيانات هي `java.util.Map` و`java.util.List` العاديتان: لا يوجد نوع جديد تُلفّ فيه. القراءة تعيد القيم المخزّنة، والكتابة تعيد نسخًا جديدة للقراءة فقط.
 
-توجد في الحزمة `org.aristonis.diwan.collection`.
+توجد في الحزمة `org.aristonis.diwan.collection.path`.
 
 كل الأمثلة أدناه تقرأ هذه الشجرة:
 
@@ -13,7 +13,7 @@
     import java.util.LinkedHashMap;
     import java.util.List;
     import java.util.Map;
-    import org.aristonis.diwan.collection.Arr;
+    import org.aristonis.diwan.collection.path.Arr;
 
     Map<String, Object> app = new LinkedHashMap<>();
     app.put("name", "Diwan");
@@ -27,7 +27,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.Arr
+    import org.aristonis.diwan.collection.path.Arr
 
     val config = mapOf(
         "app" to mapOf("name" to "Diwan", "port" to 8080, "debug" to null),
@@ -118,7 +118,7 @@
     ```
 
 تقرأ الرسالة `diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value is java.lang.String,
-expected java.lang.Integer`. وفيها اسم العضو وأسماء الأصناف فقط، ولا تحوي المسار ولا القيمة أبدًا. انظر [رموز الأخطاء](error-codes.md).
+expected java.lang.Integer`. وفيها اسم العضو وأسماء الأصناف فقط، ولا تحوي المسار ولا القيمة أبدًا. انظر [رموز الأخطاء](../reference/error-codes.md).
 
 ## تحقق من وجود مسار { #check-that-a-path-exists }
 
@@ -259,7 +259,7 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
     // {a={b=1, c=2}, l=[x, y]}
     ```
 
-تسطّح `dot` الخريطة أو القائمة المتداخلة التي فيها مدخلات، ويأخذ عنصر القائمة فهرسه مقطعًا في المفتاح. والخريطة أو القائمة المتداخلة الفارغة وكل قيمة أخرى ورقة (leaf) وتُخزَّن بوصفها الكائن نفسه. ويُسطَّح التداخل العميق دون حد للعمق. وترمي `dot` الرمز `PATH_KEY_NOT_SEGMENT` للمفتاح الفارغ أو الذي فيه نقطة، لأن المفتاح المسطّح لا يمكن قراءته ثانية، والرمز `PATH_CYCLE` للخريطة أو القائمة التي تحوي نفسها.
+تسطّح `dot` الخريطة أو القائمة المتداخلة التي فيها مدخلات، ويأخذ عنصر القائمة فهرسه مقطعًا في المفتاح. والخريطة أو القائمة المتداخلة الفارغة وكل قيمة أخرى ورقة (leaf) وتُخزَّن بوصفها الكائن نفسه. ويُسطَّح التداخل العميق دون حد للعمق. وترمي `dot` الرمز `PATH_KEY_NOT_SEGMENT` للمفتاح `null` أو غير `String` أو الفارغ أو الذي فيه نقطة، لأن المفتاح المسطّح لا يمكن قراءته ثانية، والرمز `PATH_CYCLE` للخريطة أو القائمة التي تحوي نفسها.
 
 تقسّم `undot` كل مفتاح عند كل نقطة. وتُطبَّق المدخلات بالترتيب. والعقدة التي تبنيها قائمة فقط حين تكون مفاتيحها `0` إلى `n-1` بالترتيب، فالمفتاحان `a.0` و`a.1` يعطيان قائمة، والمفتاحان `a.0` و`a.2` يعطيان خريطة. والجذر خريطة دائمًا، حتى حين يكون مفتاحاه `0` و`1`. والمفتاح الذي يكتب عبر قيمة مفردة يرمي `PATH_SET_CONFLICT`. ونتيجتا الدالتين قيمتا `EnumerableMap` جديدتان للقراءة فقط.
 
@@ -362,10 +362,10 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 | `EMPTY_PATH` | تأخذ `dataGet` أو `dataSet` قائمة مقاطع فارغة. |
 | `PATH_MALFORMED` | مسار `String` فارغ أو فيه مقطع فارغ. |
 | `PATH_SET_CONFLICT` | كتابة تصادف قيمة لا تستطيع الكتابة فيها، أو فهرس قائمة بعد النهاية. |
-| `PATH_KEY_NOT_SEGMENT` | تصادف `dot` مفتاحًا فارغًا أو فيه نقطة. |
+| `PATH_KEY_NOT_SEGMENT` | تصادف `dot` أو `undot` مفتاحًا `null` أو غير `String` أو فارغًا أو فيه نقطة. |
 | `PATH_CYCLE` | تصادف `dot` خريطة أو قائمة تحوي نفسها. |
 
-لا يحمل أي خطأ إلا اسم العضو وموضعًا أو عمقًا وأسماء أصناف، ولا مفتاحًا ولا نص المسار ولا قيمة أبدًا. والوسيط `null` يرمي `NullPointerException` باسم المعامل. كل الرموز موصوفة في [رموز الأخطاء](error-codes.md).
+لا يحمل أي خطأ إلا اسم العضو وموضعًا أو عمقًا وأسماء أصناف، ولا مفتاحًا ولا نص المسار ولا قيمة أبدًا. والوسيط `null` يرمي `NullPointerException` باسم المعامل. كل الرموز موصوفة في [رموز الأخطاء](../reference/error-codes.md).
 
 ## أمان الخيوط { #thread-safety }
 

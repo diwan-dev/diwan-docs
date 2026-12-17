@@ -45,7 +45,11 @@ module com.example.app {
 }
 ```
 
-The module exports one package, `org.aristonis.diwan.collection`. On the class path nothing else is
+The module exports five packages: `org.aristonis.diwan.collection` (the core types and the root
+exception), `org.aristonis.diwan.collection.exception` (the specific errors),
+`org.aristonis.diwan.collection.list` (the list base class and `Partition`),
+`org.aristonis.diwan.collection.path` (the `Arr` path helper) and
+`org.aristonis.diwan.collection.json` (the strict JSON encoder). On the class path nothing else is
 needed.
 
 ## Requirements
@@ -57,4 +61,4 @@ needed.
 
 ## Next steps
 
-- [Lists](lists.md): create a read-only list, convert it and find items in it.
+- [Lists](guides/lists.md): create a read-only list, convert it and find items in it.

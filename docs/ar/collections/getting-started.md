@@ -42,7 +42,7 @@ module com.example.app {
 }
 ```
 
-تصدّر الوحدة حزمة واحدة هي `org.aristonis.diwan.collection`. وعلى مسار الأصناف (class path) لا يلزم شيء آخر.
+تصدّر الوحدة خمس حزم: `org.aristonis.diwan.collection` (الأنواع الأساسية والاستثناء الجذر)، و`org.aristonis.diwan.collection.exception` (الأخطاء المحدّدة)، و`org.aristonis.diwan.collection.list` (الصنف الأساس للقوائم و`Partition`)، و`org.aristonis.diwan.collection.path` (أداة `Arr`)، و`org.aristonis.diwan.collection.json` (مُرمِّز JSON الصارم). وعلى مسار الأصناف (class path) لا يلزم شيء آخر.
 
 ## المتطلبات { #requirements }
 
@@ -53,4 +53,4 @@ module com.example.app {
 
 ## الخطوات التالية { #next-steps }
 
-- [القوائم](lists.md): أنشئ قائمة للقراءة فقط، وحوّلها، وابحث عن عناصر فيها.
+- [القوائم](guides/lists.md): أنشئ قائمة للقراءة فقط، وحوّلها، وابحث عن عناصر فيها.

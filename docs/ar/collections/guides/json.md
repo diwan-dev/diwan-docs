@@ -215,7 +215,7 @@
 
 ## الأخطاء { #errors }
 
-يرمي الكاتب `JsonEncodingException` من `diwan-contracts`. ورموزه هي رموز `JSON_*` في العقود؛ انظر [رموز الأخطاء](error-codes.md#json-writer-errors).
+يرمي الكاتب `JsonEncodingException` من `diwan-contracts`. ورموزه هي رموز `JSON_*` في العقود؛ انظر [رموز الأخطاء](../reference/error-codes.md#json-writer-errors).
 
 | الرمز | متى |
 |---|---|

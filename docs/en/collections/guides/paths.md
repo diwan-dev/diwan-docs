@@ -5,7 +5,7 @@ by a dot path such as `app.db.host`. The data is plain `java.util.Map` and `java
 values: there is no new type to wrap them in. Reads return the stored values, and writes return
 new read-only copies.
 
-It lives in package `org.aristonis.diwan.collection`.
+It lives in package `org.aristonis.diwan.collection.path`.
 
 All the examples below read this tree:
 
@@ -16,7 +16,7 @@ All the examples below read this tree:
     import java.util.LinkedHashMap;
     import java.util.List;
     import java.util.Map;
-    import org.aristonis.diwan.collection.Arr;
+    import org.aristonis.diwan.collection.path.Arr;
 
     Map<String, Object> app = new LinkedHashMap<>();
     app.put("name", "Diwan");
@@ -30,7 +30,7 @@ All the examples below read this tree:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.collection.Arr
+    import org.aristonis.diwan.collection.path.Arr
 
     val config = mapOf(
         "app" to mapOf("name" to "Diwan", "port" to 8080, "debug" to null),
@@ -132,7 +132,7 @@ Any other value throws a `DiwanCollectionsException` with the code `PATH_VALUE_T
 
 The message reads `diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value is java.lang.String,
 expected java.lang.Integer`. It holds the member name and class names only, never the path or the
-value. See [Error codes](error-codes.md).
+value. See [Error codes](../reference/error-codes.md).
 
 ## Check that a path exists
 
@@ -290,8 +290,9 @@ nested maps and lists:
 `dot` flattens a nested map or list that has entries, and a list item takes its index as the key
 segment. An empty nested map or list and every other value is a leaf and is stored as the same
 object. Deep nesting is flattened without a limit on the depth. `dot` throws
-`PATH_KEY_NOT_SEGMENT` for a key that is empty or holds a dot, because the flat key could not be
-read back, and `PATH_CYCLE` for a map or list that contains itself.
+`PATH_KEY_NOT_SEGMENT` for a key that is `null`, not a `String`, empty or holds a dot, because the
+flat key could not be read back, and `PATH_CYCLE` for a map or list that contains itself. `undot`
+throws `PATH_KEY_NOT_SEGMENT` for a `null` key.
 
 `undot` splits every key on every dot. Entries apply in order. A node it builds is a list only when
 its keys are `0` to `n-1` in order, so `a.0` and `a.1` give a list and `a.0` and `a.2` give a map.
@@ -409,12 +410,12 @@ A segment equal to `*` is always the wildcard. There is no way to name a literal
 | `EMPTY_PATH` | `dataGet` or `dataSet` gets an empty list of segments. |
 | `PATH_MALFORMED` | A `String` path is empty or has an empty segment. |
 | `PATH_SET_CONFLICT` | A write meets a value it cannot write into, or a list index past the end. |
-| `PATH_KEY_NOT_SEGMENT` | `dot` meets a key that is empty or holds a dot. |
+| `PATH_KEY_NOT_SEGMENT` | `dot` or `undot` meets a key that is `null`, not a `String`, empty or holds a dot. |
 | `PATH_CYCLE` | `dot` meets a map or list that contains itself. |
 
 Every error carries only the member name, a position or depth and class names, never a key, the
 path text or a value. A `null` argument throws `NullPointerException` named by the parameter. All
-codes are described in [Error codes](error-codes.md).
+codes are described in [Error codes](../reference/error-codes.md).
 
 ## Thread safety
 

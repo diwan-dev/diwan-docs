@@ -4,7 +4,7 @@
 nothing else. Keys and values may be `null`, and keys are never coerced: the `Integer` 1, the
 `Long` 1 and the `String` "1" are three different keys.
 
-It lives in package `org.aristonis.diwan.collection`. The keyed operations of
+It is part of the root package `org.aristonis.diwan.collection`. The keyed operations of
 [Lists](lists.md) return it. The path helpers of `Arr` return an `EnumerableMap` too, see
 [Path helpers](paths.md).
 
