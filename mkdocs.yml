@@ -99,8 +99,9 @@ nav:
   - Config:
       - Home: config/index.md
       - Getting started: config/getting-started.md
-      - Repository: config/repository.md
-      - Sources: config/sources.md
+      - Guides:
+          - Repository: config/guides/store.md
+          - Sources: config/guides/source.md
       - Errors: config/errors.md
       - Reference:
           - Error codes: config/reference/error-codes.md

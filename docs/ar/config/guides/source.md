@@ -1,15 +1,15 @@
 # المصادر
 
-‏كل مصدر ينفّذ `ConfigSource`، فله `get` و`keys` وكل دوال القراءة محددة النوع الموصوفة في [Config](../contracts/config.md). تعطي هذه الصفحة القواعد الخاصة بكل مصدر.
+‏كل مصدر ينفّذ `ConfigSource`، فله `get` و`keys` وكل دوال القراءة محددة النوع الموصوفة في [Config](../../contracts/config.md). تعطي هذه الصفحة القواعد الخاصة بكل مصدر.
 
 ‏المصادر هي جانب المدخلات في الإعدادات: بيئة العملية ونص `.env` وملفات properties. يقرأ صنف الإعدادات في الحزمة الأسماء التي يحتاجها منها بالاسم المطابق تمامًا، مثل `env.get("DB_HOST")`، ويخزّن كل قيمة تحت مفتاح الإعدادات الخاص بالحزمة. المصدر ليس شجرة إعدادات تطبيقك.
 
-شجرة إعدادات التطبيق هي [المستودع](repository.md)، وهو يُبنى من هذه المصادر وهو نفسه `ConfigSource`.
+شجرة إعدادات التطبيق هي [المستودع](store.md)، وهو يُبنى من هذه المصادر وهو نفسه `ConfigSource`.
 
 هذه القواعد تسري على المصادر الخمسة كلها:
 
 - يُبنى المصدر مرة واحدة عبر دالة مصنع ثابتة ولا يتغير بعدها. يستطيع أي عدد من الخيوط قراءته في وقت واحد.
-- المفتاح الذي فيه نقاط يُمشى جزءًا جزءًا، كما في [قواعد المفاتيح](../contracts/config.md#keys).
+- المفتاح الذي فيه نقاط يُمشى جزءًا جزءًا، كما في [قواعد المفاتيح](../../contracts/config.md#keys).
 - `toString()` ورسائل الأخطاء تذكر المفاتيح والمتغيرات والملفات، ولا تذكر أبدًا قيمة.
 - يجوز أن يحمل الاسم قيمة وتحته أسماء أيضًا، مثل `FOO` و`FOO.BAR`. يحتفظ كل اسم بقيمته، ولا يرفض أي مصدر هذا الزوج. والمفتاح المعيب يُرفض بـ `CONFIG_KEY_MALFORMED`.
 
@@ -21,7 +21,7 @@
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
     MapConfigSource source = MapConfigSource.of(Map.of(
             "DB_HOST", "localhost",
@@ -31,7 +31,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
     val source = MapConfigSource.of(
         mapOf("DB_HOST" to "localhost", "DB_PORT" to "5432")
@@ -53,7 +53,7 @@
 
     ```java
     import java.util.Set;
-    import org.aristonis.diwan.config.EnvConfigSource;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
 
     EnvConfigSource env = EnvConfigSource.system();
     String home = env.get("HOME").orElse("");
@@ -63,7 +63,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
+    import org.aristonis.diwan.config.source.EnvConfigSource
 
     val env = EnvConfigSource.system()
     val home: String = env.get("HOME").orElse("")
@@ -88,7 +88,7 @@
     ```java
     import java.io.InputStream;
     import java.nio.file.Path;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
 
     PropertiesConfigSource fromFile = PropertiesConfigSource.of(Path.of("database.properties"));
     PropertiesConfigSource fromResource = PropertiesConfigSource.fromClasspath("diwan.properties");
@@ -103,7 +103,7 @@
     ```kotlin
     import java.io.InputStream
     import java.nio.file.Path
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
 
     val fromFile = PropertiesConfigSource.of(Path.of("database.properties"))
     val fromResource = PropertiesConfigSource.fromClasspath("diwan.properties")
@@ -118,7 +118,7 @@
 - `of(Path)` تقرأ ملفًا. و`of(InputStream)` تقرأ stream. و`fromClasspath(name)` تقرأ موردًا من class path: يُجرَّب محمّل صنف السياق أولًا، ثم محمّل هذه المكتبة، وتُهمل الشرطة المائلة في أول الاسم.
 - لا يُغلق الـ stream. أنت من فتحه، فأنت من يغلقه.
 - لا يستطيع ملف properties حمل null مخزّن: المفتاح بلا قيمة يُقرأ نصًا فارغًا.
-- الملف المفقود أو غير القابل للقراءة، والمورد غير الموجود، وتسلسل `\u` المعيب تفشل بـ `READ_FAILED`. يُحفظ الفشل الأصلي سببًا (cause). لا يذكر الخطأ إلا اسم الملف أو اسم المورد أو `stream`، ولا مسار مجلد ولا قيمة أبدًا.
+- الملف المفقود أو غير القابل للقراءة، والمورد غير الموجود، وتسلسل `\u` المعيب تفشل بـ `READ_FAILED`، ويُطلق في صورة `DiwanConfigReadFailedException`. يُحفظ الفشل الأصلي سببًا (cause). لا يذكر الخطأ إلا اسم الملف أو اسم المورد أو `stream`، ولا مسار مجلد ولا قيمة أبدًا.
 - تُفحص المفاتيح كما في كل مصدر: `CONFIG_KEY_MALFORMED` عند البناء.
 - Android: الـ asset ليس في class path. افتحه بمدير الـ assets ومرر الـ stream إلى `of(InputStream)`. و`fromClasspath` تعمل فقط لمورد مضمّن في التطبيق.
 
@@ -129,7 +129,7 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.LayeredConfigSource;
+    import org.aristonis.diwan.config.source.LayeredConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource env = LayeredConfigSource.of(processEnv, dotEnv, defaults);
@@ -138,7 +138,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.LayeredConfigSource
+    import org.aristonis.diwan.config.source.LayeredConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val env: ConfigSource = LayeredConfigSource.of(processEnv, dotEnv, defaults)
@@ -160,8 +160,8 @@
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.InterpolatingConfigSource;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.InterpolatingConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
     MapConfigSource values = MapConfigSource.of(Map.of(
             "DB_URL", "jdbc:postgresql://${DB_HOST:-127.0.0.1}/app"));
@@ -174,8 +174,8 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.InterpolatingConfigSource
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.InterpolatingConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
     val values = MapConfigSource.of(
         mapOf("DB_URL" to "jdbc:postgresql://\${DB_HOST:-127.0.0.1}/app")
@@ -201,6 +201,6 @@
 - اسم المتغير يجب أن يكون مفتاح إعداد صالحًا بلا مسافات بيضاء ولا محارف تحكم. المحرفان `$` والشرطة المائلة الخلفية في القيم والمتغيرات والقيم الافتراضية يُنسخان كما هما.
 - كل قيمة تُحلّ مرة واحدة، عند بناء المصدر. مصدر المتغيرات الذي يتغير لاحقًا لا يُقرأ ثانية، والمصدر نفسه لا يتغير بعد البناء.
 - لذلك يفشل المتغير المفقود بلا قيمة افتراضية عند البناء، لا عند أول قراءة.
-- المرجع غير المغلق أو المتداخل أو ذو الاسم الفارغ أو المعيب يفشل بـ `INTERPOLATION_SYNTAX`. والمتغير المفقود بلا قيمة افتراضية يفشل بـ `INTERPOLATION_VARIABLE_MISSING`. كلاهما يحمل المفتاح، والثاني يحمل أيضًا اسم المتغير، ولا يحمل أي منهما قيمة.
+- المرجع غير المغلق أو المتداخل أو ذو الاسم الفارغ أو المعيب يفشل بـ `INTERPOLATION_SYNTAX` (`DiwanConfigInterpolationSyntaxException`). والمتغير المفقود بلا قيمة افتراضية يفشل بـ `INTERPOLATION_VARIABLE_MISSING` (`DiwanConfigInterpolationVariableMissingException`). كلاهما يحمل المفتاح، والثاني يحمل أيضًا اسم المتغير، ولا يحمل أي منهما قيمة.
 - المصدر `null` أو مصدر المتغيرات `null` يفشل بـ `NullPointerException`.
 - أبقِ بيئة العملية خارج الوسيط الأول: كل قيمة فيه تُحلّ عند البناء، فأي قيمة بيئة لا علاقة لها بالأمر وتحتوي `${` تُفشل البناء أو تُعاد كتابتها. مرّر البيئة وسيطًا ثانيًا، أو ضعها في طبقة فوق المصدر المُحلَّل.

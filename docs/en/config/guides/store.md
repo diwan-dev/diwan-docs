@@ -2,12 +2,12 @@
 
 `MapConfigRepository` is the config tree of your application. It holds the values of every package
 in one tree of dot keys, and it is itself a `ConfigSource`, so all the typed getters of
-[Config](../contracts/config.md#read-typed-values) work on it. It implements the `ConfigRepository`
+[Config](../../contracts/config.md#read-typed-values) work on it. It implements the `ConfigRepository`
 contract, which adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap`. The rules of those
-methods are in the contracts docs, [The repository](../contracts/config.md#the-repository), and are
+methods are in the contracts docs, [The repository](../../contracts/config.md#the-repository), and are
 not repeated here.
 
-The [sources](sources.md) are the input side: they hold names such as `DB_HOST`. The repository is
+The [sources](source.md) are the input side: they hold names such as `DB_HOST`. The repository is
 the output side: each package's `ConfigFile` reads the names it needs from the sources and the
 repository keeps the result under the package's own key, such as `database.host`.
 
@@ -63,13 +63,13 @@ A config file reads from the environment with literal defaults:
     }
     ```
 
-Build the repository from the environment of the [previous page](getting-started.md) and the files:
+Build the repository from the environment of the [previous page](../getting-started.md) and the files:
 
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.EnvConfigSource;
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
             MapConfigRepository.of(EnvConfigSource.system(), new DatabaseConfig());
@@ -80,8 +80,8 @@ Build the repository from the environment of the [previous page](getting-started
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.of(EnvConfigSource.system(), DatabaseConfig())
 
@@ -90,7 +90,7 @@ Build the repository from the environment of the [previous page](getting-started
 
 The `env` argument is required, even when you pass no file. A `null` file, or a `null` result of
 `key()` or `values(env)`, is a mistake of the file: a `null` result fails with
-`NULL_CONFIG_FILE_RESULT`. An exception thrown inside `values(env)` reaches you unchanged.
+`NULL_CONFIG_FILE_RESULT`, thrown as `DiwanConfigFileNullResultException`. An exception thrown inside `values(env)` reaches you unchanged.
 
 ### From a map { #of-map }
 
@@ -102,7 +102,7 @@ dotted, and a nested map is a level of the tree:
     ```java
     import java.util.List;
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config = MapConfigRepository.of(Map.of(
             "app", Map.of("name", "Billing", "debug", false),
@@ -114,7 +114,7 @@ dotted, and a nested map is a level of the tree:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.of(
         mapOf(
@@ -140,7 +140,7 @@ fails with `CONFIG_UNSUPPORTED_VALUE`.
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config = MapConfigRepository.empty();
     config.set("app.name", "Billing");
@@ -149,7 +149,7 @@ fails with `CONFIG_UNSUPPORTED_VALUE`.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.empty()
     config.set("app.name", "Billing")
@@ -163,10 +163,10 @@ fails with `CONFIG_UNSUPPORTED_VALUE`.
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.EnvConfigSource;
-    import org.aristonis.diwan.config.LayeredConfigSource;
-    import org.aristonis.diwan.config.MapConfigRepository;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.LayeredConfigSource;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
@@ -178,10 +178,10 @@ fails with `CONFIG_UNSUPPORTED_VALUE`.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
-    import org.aristonis.diwan.config.LayeredConfigSource
-    import org.aristonis.diwan.config.MapConfigRepository
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.LayeredConfigSource
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.store.MapConfigRepository
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
@@ -197,7 +197,7 @@ after that is not seen: restart the application to apply it. A repository is a h
 tree, so build it once at startup and pass it around.
 
 `set`, `setAll`, `prepend` and `push` are for tests and for rare changes at run time. Their rules
-are in [The repository](../contracts/config.md#the-repository) of the contracts docs.
+are in [The repository](../../contracts/config.md#the-repository) of the contracts docs.
 
 ## Read it { #read-it }
 
@@ -354,7 +354,7 @@ with `CONFIG_UNSUPPORTED_VALUE`. Write `1.5`, which is a `Double`:
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository ok = MapConfigRepository.of(Map.of("ratio", 1.5));
     ```
@@ -362,7 +362,7 @@ with `CONFIG_UNSUPPORTED_VALUE`. Write `1.5`, which is a `Double`:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val ok = MapConfigRepository.of(mapOf("ratio" to 1.5))
     // mapOf("ratio" to 1.5f) fails with CONFIG_UNSUPPORTED_VALUE
@@ -378,7 +378,7 @@ state at the moment of the call.
 ## Errors { #errors }
 
 Every error is a `ConfigException` of Diwan Contracts unless noted, and a `USAGE` error: fix the
-call. The context names keys, never a value. The full tables are in [Errors](errors.md).
+call. The context names keys, never a value. The full tables are in [Errors](../errors.md).
 
 | Code | When the repository raises it |
 |---|---|
@@ -387,12 +387,12 @@ call. The context names keys, never a value. The full tables are in [Errors](err
 | `CONFIG_KEYS_CLASH` | Two config files with the same `key()`, or two keys on one path in `setAll`. |
 | `CONFIG_SET_CONFLICT` | A write below a single value, a stored null or a list, or on a key that has keys below it. |
 | `CONFIG_NOT_A_LIST` | `getStringList`, `prepend` or `push` on a key that is not a list. |
-| `NULL_CONFIG_FILE_RESULT` | `key()` or `values(env)` of a config file returned `null`. This code is in the `diwan.config` namespace and is raised as a `DiwanConfigException`. |
+| `NULL_CONFIG_FILE_RESULT` | `key()` or `values(env)` of a config file returned `null`. This code is in the `diwan.config` namespace and is raised as a `DiwanConfigFileNullResultException`. |
 
-The typed reads add the conversion codes of [Config](../contracts/config.md#errors), such as
+The typed reads add the conversion codes of [Config](../../contracts/config.md#errors), such as
 `CONFIG_VALUE_INVALID`.
 
 ## Next steps
 
-- [Sources](sources.md): the rules of each source.
-- [Errors](errors.md): all the codes of this package.
+- [Sources](source.md): the rules of each source.
+- [Errors](../errors.md): all the codes of this package.

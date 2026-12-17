@@ -1,8 +1,8 @@
 # المستودع { #repository }
 
-‏`MapConfigRepository` هو شجرة إعدادات تطبيقك. يحمل قيم كل الحزم في شجرة واحدة من المفاتيح ذات النقاط، وهو نفسه `ConfigSource`، فكل دوال القراءة محددة النوع في [Config](../contracts/config.md#read-typed-values) تعمل عليه. وينفّذ عقد `ConfigRepository` الذي يضيف `has` و`set` و`setAll` و`prepend` و`push` و`toMap`. قواعد هذه الدوال في توثيق العقود، [المستودع](../contracts/config.md#the-repository)، ولا تتكرر هنا.
+‏`MapConfigRepository` هو شجرة إعدادات تطبيقك. يحمل قيم كل الحزم في شجرة واحدة من المفاتيح ذات النقاط، وهو نفسه `ConfigSource`، فكل دوال القراءة محددة النوع في [Config](../../contracts/config.md#read-typed-values) تعمل عليه. وينفّذ عقد `ConfigRepository` الذي يضيف `has` و`set` و`setAll` و`prepend` و`push` و`toMap`. قواعد هذه الدوال في توثيق العقود، [المستودع](../../contracts/config.md#the-repository)، ولا تتكرر هنا.
 
-‏[المصادر](sources.md) هي جانب المدخلات: تحمل أسماء مثل `DB_HOST`. والمستودع هو جانب المخرجات: يقرأ `ConfigFile` الخاص بكل حزمة الأسماء التي يحتاجها من المصادر، ويحتفظ المستودع بالنتيجة تحت مفتاح الحزمة نفسها، مثل `database.host`.
+‏[المصادر](source.md) هي جانب المدخلات: تحمل أسماء مثل `DB_HOST`. والمستودع هو جانب المخرجات: يقرأ `ConfigFile` الخاص بكل حزمة الأسماء التي يحتاجها من المصادر، ويحتفظ المستودع بالنتيجة تحت مفتاح الحزمة نفسها، مثل `database.host`.
 
 ## ابنه { #build-it }
 
@@ -52,13 +52,13 @@
     }
     ```
 
-ابنِ المستودع من بيئة [الصفحة السابقة](getting-started.md) ومن الملفات:
+ابنِ المستودع من بيئة [الصفحة السابقة](../getting-started.md) ومن الملفات:
 
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.EnvConfigSource;
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
             MapConfigRepository.of(EnvConfigSource.system(), new DatabaseConfig());
@@ -69,15 +69,15 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.of(EnvConfigSource.system(), DatabaseConfig())
 
     val port: Int = config.getInt("database.port").orElse(5432)
     ```
 
-‏وسيط `env` مطلوب حتى لو لم تمرر أي ملف. الملف `null`، أو النتيجة `null` من `key()` أو `values(env)`، خطأ في الملف: النتيجة `null` تفشل بـ `NULL_CONFIG_FILE_RESULT`. والاستثناء المطلق داخل `values(env)` يصلك كما هو.
+‏وسيط `env` مطلوب حتى لو لم تمرر أي ملف. الملف `null`، أو النتيجة `null` من `key()` أو `values(env)`، خطأ في الملف: النتيجة `null` تفشل بـ `NULL_CONFIG_FILE_RESULT`، ويُطلق في صورة `DiwanConfigFileNullResultException`. والاستثناء المطلق داخل `values(env)` يصلك كما هو.
 
 ### من map { #of-map }
 
@@ -88,7 +88,7 @@
     ```java
     import java.util.List;
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config = MapConfigRepository.of(Map.of(
             "app", Map.of("name", "Billing", "debug", false),
@@ -100,7 +100,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.of(
         mapOf(
@@ -121,7 +121,7 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config = MapConfigRepository.empty();
     config.set("app.name", "Billing");
@@ -130,7 +130,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.empty()
     config.set("app.name", "Billing")
@@ -143,10 +143,10 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.EnvConfigSource;
-    import org.aristonis.diwan.config.LayeredConfigSource;
-    import org.aristonis.diwan.config.MapConfigRepository;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.LayeredConfigSource;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
@@ -158,10 +158,10 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
-    import org.aristonis.diwan.config.LayeredConfigSource
-    import org.aristonis.diwan.config.MapConfigRepository
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.LayeredConfigSource
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.store.MapConfigRepository
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
@@ -174,7 +174,7 @@
 
 يقرأ المستودع قيمه مرة واحدة، عند بنائه. أي تغيير في البيئة أو في ملف بعد ذلك لا يُرى: أعد تشغيل التطبيق ليُطبَّق. المستودع مقبض على شجرة واحدة، فابنِه مرة واحدة عند البدء ومرّره إلى من يحتاجه.
 
-‏`set` و`setAll` و`prepend` و`push` للاختبارات وللتغييرات النادرة أثناء التشغيل. قواعدها في [المستودع](../contracts/config.md#the-repository) من توثيق العقود.
+‏`set` و`setAll` و`prepend` و`push` للاختبارات وللتغييرات النادرة أثناء التشغيل. قواعدها في [المستودع](../../contracts/config.md#the-repository) من توثيق العقود.
 
 ## اقرأ منه { #read-it }
 
@@ -320,7 +320,7 @@
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository ok = MapConfigRepository.of(Map.of("ratio", 1.5));
     ```
@@ -328,7 +328,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val ok = MapConfigRepository.of(mapOf("ratio" to 1.5))
     // mapOf("ratio" to 1.5f) fails with CONFIG_UNSUPPORTED_VALUE
@@ -340,7 +340,7 @@
 
 ## الأخطاء { #errors }
 
-‏كل خطأ هو `ConfigException` من Diwan Contracts ما لم يُذكر غير ذلك، ومن نوع `USAGE`: أصلح الاستدعاء. السياق يذكر المفاتيح، ولا يذكر أبدًا قيمة. الجداول الكاملة في [الأخطاء](errors.md).
+‏كل خطأ هو `ConfigException` من Diwan Contracts ما لم يُذكر غير ذلك، ومن نوع `USAGE`: أصلح الاستدعاء. السياق يذكر المفاتيح، ولا يذكر أبدًا قيمة. الجداول الكاملة في [الأخطاء](../errors.md).
 
 | الرمز | متى يطلقه المستودع |
 |---|---|
@@ -349,11 +349,11 @@
 | `CONFIG_KEYS_CLASH` | ملفا إعدادات بالـ `key()` نفسه، أو مفتاحان على مسار واحد في `setAll`. |
 | `CONFIG_SET_CONFLICT` | كتابة تحت قيمة مفردة أو null مخزّن أو قائمة، أو على مفتاح تحته مفاتيح. |
 | `CONFIG_NOT_A_LIST` | `getStringList` أو `prepend` أو `push` على مفتاح ليس قائمة. |
-| `NULL_CONFIG_FILE_RESULT` | أرجعت `key()` أو `values(env)` في ملف إعدادات القيمة `null`. هذا الرمز في مساحة الأسماء `diwan.config` ويُطلق في صورة `DiwanConfigException`. |
+| `NULL_CONFIG_FILE_RESULT` | أرجعت `key()` أو `values(env)` في ملف إعدادات القيمة `null`. هذا الرمز في مساحة الأسماء `diwan.config` ويُطلق في صورة `DiwanConfigFileNullResultException`. |
 
-‏القراءات محددة النوع تضيف رموز التحويل في [Config](../contracts/config.md#errors)، مثل `CONFIG_VALUE_INVALID`.
+‏القراءات محددة النوع تضيف رموز التحويل في [Config](../../contracts/config.md#errors)، مثل `CONFIG_VALUE_INVALID`.
 
 ## الخطوات التالية { #next-steps }
 
-- [المصادر](sources.md): قواعد كل مصدر.
-- [الأخطاء](errors.md): كل رموز هذه الحزمة.
+- [المصادر](source.md): قواعد كل مصدر.
+- [الأخطاء](../errors.md): كل رموز هذه الحزمة.

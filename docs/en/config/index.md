@@ -11,18 +11,18 @@ source; see [Config](../contracts/config.md) in the contracts docs.
 
 ## Sources
 
-Version 0.1.0 has five sources, all in package `org.aristonis.diwan.config`:
+Version 0.1.0 has five sources, all in package `org.aristonis.diwan.config.source`:
 
 | Source | What it reads |
 |---|---|
-| [`MapConfigSource`](sources.md#mapconfigsource) | Values written in code, from a map of dot keys to text. |
-| [`EnvConfigSource`](sources.md#envconfigsource) | A snapshot of the process environment, with exact names. |
-| [`PropertiesConfigSource`](sources.md#propertiesconfigsource) | A `.properties` file, stream or classpath resource, read as UTF-8. |
-| [`LayeredConfigSource`](sources.md#layeredconfigsource) | Several sources in priority order: the first that has a name wins. |
-| [`InterpolatingConfigSource`](sources.md#interpolatingconfigsource) | Another source, with `${NAME}` references replaced by values from a third source. |
+| [`MapConfigSource`](guides/source.md#mapconfigsource) | Values written in code, from a map of dot keys to text. |
+| [`EnvConfigSource`](guides/source.md#envconfigsource) | A snapshot of the process environment, with exact names. |
+| [`PropertiesConfigSource`](guides/source.md#propertiesconfigsource) | A `.properties` file, stream or classpath resource, read as UTF-8. |
+| [`LayeredConfigSource`](guides/source.md#layeredconfigsource) | Several sources in priority order: the first that has a name wins. |
+| [`InterpolatingConfigSource`](guides/source.md#interpolatingconfigsource) | Another source, with `${NAME}` references replaced by values from a third source. |
 
-The application's config tree is not one of the five. It is [`MapConfigRepository`](repository.md),
-the one type of this package that changes after it is built.
+The application's config tree is not one of the five. It is [`MapConfigRepository`](guides/store.md), in package `org.aristonis.diwan.config.store`,
+the one type of this module that changes after it is built.
 
 All five are final classes built with static factories. Each one is immutable once built and safe to
 read from many threads. A short example:
@@ -31,7 +31,7 @@ read from many threads. A short example:
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource env = MapConfigSource.of(Map.of(
@@ -43,7 +43,7 @@ read from many threads. A short example:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val env: ConfigSource = MapConfigSource.of(
@@ -81,7 +81,7 @@ read from many threads. A short example:
     ```
 
 The only dependency is Diwan Contracts. On the module path, the module is
-`org.aristonis.diwan.config`; it exports one package, `org.aristonis.diwan.config`.
+`org.aristonis.diwan.config`; it exports three packages: `org.aristonis.diwan.config`, `org.aristonis.diwan.config.source` and `org.aristonis.diwan.config.store`.
 
 ## Requirements
 
@@ -92,7 +92,7 @@ The only dependency is Diwan Contracts. On the module path, the module is
 ## Next steps
 
 - [Getting started](getting-started.md): build a source and read typed values.
-- [Repository](repository.md): build the application config tree and read it.
-- [Sources](sources.md): the rules of each source.
+- [Repository](guides/store.md): build the application config tree and read it.
+- [Sources](guides/source.md): the rules of each source.
 - [Errors](errors.md): the codes the sources raise.
 - [Error codes](reference/error-codes.md): the table of shipped codes.

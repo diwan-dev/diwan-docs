@@ -1,31 +1,35 @@
 # الأخطاء
 
-‏تطلق الحزمة نوعين من الأخطاء: أربعة رموز خاصة بها في مساحة الأسماء `diwan.config`، ورموزًا من Diwan Contracts تعيد المصادر و[المستودع](repository.md) استعمالها. كلها تمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق كما هو موصوف في [الأخطاء](../contracts/errors.md). الاستثناء الجذر للحزمة هو `DiwanConfigException`.
+‏تطلق الحزمة نوعين من الأخطاء: أربعة رموز خاصة بها في مساحة الأسماء `diwan.config`، ورموزًا من Diwan Contracts تعيد المصادر و[المستودع](guides/store.md) استعمالها. كلها تمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق كما هو موصوف في [الأخطاء](../contracts/errors.md). الاستثناء الجذر للحزمة هو `DiwanConfigException` المجرد، في الحزمة `org.aristonis.diwan.config`؛ و`PropertiesConfigSource` في `org.aristonis.diwan.config.source`. لكل رمز في هذه الحزمة صنف استثناء خاص به في `org.aristonis.diwan.config.exception`، وكل صنف يمتد من `DiwanConfigException`. التقط الصنف؛ والرمز للسجلات وللدعم.
 
 ‏الأخطاء خالية من القيم. الرسالة والسياق يذكران المفاتيح والمتغيرات والملفات، ولا يذكران أبدًا قيمة إعداد، لأن القيمة قد تكون كلمة مرور أو token.
 
 ## رموز هذه الحزمة { #codes-of-this-package }
 
-| الرمز | النوع | متى |
-|---|---|---|
-| `READ_FAILED` | `ENVIRONMENT` | لم تستطع `PropertiesConfigSource` قراءة ملف أو stream أو مورد في class path، أو يحوي النص تسلسل `\u` معيبًا. مفتاح السياق `source` يحمل اسم الملف أو المورد، وليس المسار الكامل أبدًا. الفشل الأصلي هو السبب (cause). |
-| `INTERPOLATION_SYNTAX` | `CONFIG` | مرجع `${...}` في قيمة غير مغلق أو متداخل أو فارغ أو باسم معيب. مفتاح السياق `key` يحمل المفتاح الذي في قيمته المرجع. |
-| `INTERPOLATION_VARIABLE_MISSING` | `CONFIG` | مرجع `${NAME}` بلا قيمة افتراضية يسمّي متغيرًا لا يوجد في مصدر المتغيرات. مفتاحا السياق `key` و`variable`. |
-| `NULL_CONFIG_FILE_RESULT` | `USAGE` | أرجع `ConfigFile` القيمة null من `key()` أو من `values(env)`. مفتاحا السياق `file` وهو اسم صنف ملف الإعداد، و`member` وهو `key` أو `values`. أصلح الملف ليرجع مفتاحًا و map غير null. |
+| الرمز | الصنف | النوع | متى |
+|---|---|---|---|
+| `READ_FAILED` | `DiwanConfigReadFailedException` | `ENVIRONMENT` | لم تستطع `PropertiesConfigSource` قراءة ملف أو stream أو مورد في class path، أو يحوي النص تسلسل `\u` معيبًا. مفتاح السياق `source` يحمل اسم الملف أو المورد، وليس المسار الكامل أبدًا. الفشل الأصلي هو السبب (cause). |
+| `INTERPOLATION_SYNTAX` | `DiwanConfigInterpolationSyntaxException` | `CONFIG` | مرجع `${...}` في قيمة غير مغلق أو متداخل أو فارغ أو باسم معيب. مفتاح السياق `key` يحمل المفتاح الذي في قيمته المرجع. |
+| `INTERPOLATION_VARIABLE_MISSING` | `DiwanConfigInterpolationVariableMissingException` | `CONFIG` | مرجع `${NAME}` بلا قيمة افتراضية يسمّي متغيرًا لا يوجد في مصدر المتغيرات. مفتاحا السياق `key` و`variable`. |
+| `NULL_CONFIG_FILE_RESULT` | `DiwanConfigFileNullResultException` | `USAGE` | أرجع `ConfigFile` القيمة null من `key()` أو من `values(env)`. مفتاحا السياق `file` وهو اسم صنف ملف الإعداد، و`member` وهو `key` أو `values`. أصلح الملف ليرجع مفتاحًا و map غير null. |
 
 ‏`READ_FAILED` خطأ من نوع `ENVIRONMENT`: إعادة المحاولة لن تصلحه، فأصلح الملف أو مكانه. رمزا الاستبدال خطآن من نوع `CONFIG`: أصلح القيمة أو أضف المتغير.
 
 الجدول الكامل في [رموز الأخطاء](reference/error-codes.md).
 
+لالتقاط فشل واحد، سمِّ صنفه. والتقط `DiwanConfigException` لالتقاط الأربعة كلها. أما أخطاء Diwan Contracts فتبقى بصنفها `ConfigException` وبرموزها.
+
+التقط صنف الفشل الذي تستطيع معالجته:
+
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.DiwanConfigException;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
 
     try {
         PropertiesConfigSource.fromClasspath("app.properties");
-    } catch (DiwanConfigException e) {
+    } catch (DiwanConfigReadFailedException e) {
         String code = e.errorCode().caseName();
         Object source = e.context().get("source");
         throw new IllegalStateException("Cannot read " + source + " (" + code + ")", e);
@@ -35,12 +39,12 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.DiwanConfigException
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
 
     try {
         PropertiesConfigSource.fromClasspath("app.properties")
-    } catch (e: DiwanConfigException) {
+    } catch (e: DiwanConfigReadFailedException) {
         val code = e.errorCode().caseName()
         val source = e.context()["source"]
         throw IllegalStateException("Cannot read $source ($code)", e)
@@ -71,8 +75,8 @@
 
 ‏وتطلق القراءات المنوّعة التي ترثها من `ConfigSource` الرموز `CONFIG_VALUE_INVALID` و`CONFIG_UNSUPPORTED_TYPE` و`CONFIG_ENUM_AMBIGUOUS`؛ انظر توثيق العقود.
 
-معناها ومفاتيح سياقها في توثيق العقود: [أخطاء Config](../contracts/config.md#errors) و[رموز الأخطاء](../contracts/reference/error-codes.md). وتبيّن صفحة المستودع كيف يحدث كل منها: [المستودع](repository.md).
+معناها ومفاتيح سياقها في توثيق العقود: [أخطاء Config](../contracts/config.md#errors) و[رموز الأخطاء](../contracts/reference/error-codes.md). وتبيّن صفحة المستودع كيف يحدث كل منها: [المستودع](guides/store.md).
 
 ## استثناءات Java الأصلية { #native-java-exceptions }
 
-‏وسيط `null` إلى دالة مصنع أو قراءة أو كتابة يفشل بـ `NullPointerException`، وهو لا يحمل رمزًا. أما `null` يرجعه `ConfigFile` فيفشل بالرمز `NULL_CONFIG_FILE_RESULT`.
+‏وسيط `null` إلى دالة مصنع أو قراءة أو كتابة يفشل بـ `NullPointerException`، وهو لا يحمل رمزًا. أما `null` يرجعه `ConfigFile` فيفشل بالرمز `NULL_CONFIG_FILE_RESULT`، ويُطلق في صورة `DiwanConfigFileNullResultException`.

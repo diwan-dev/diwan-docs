@@ -6,8 +6,9 @@ for the `ConfigSource` contract of `org.aristonis:diwan-contracts`: `MapConfigSo
 `InterpolatingConfigSource`, and the application's config tree `MapConfigRepository`, a
 `ConfigRepository`. Errors are `DiwanConfigException` with its code enum `DiwanConfigErrorCode`.
 It runs on Java 17 or later and on Android 9 (API 28) or later, and its
-only runtime dependency is `org.aristonis:diwan-contracts`. All public types are in the package
-`org.aristonis.diwan.config`.
+only runtime dependency is `org.aristonis:diwan-contracts`. The sources are in the package
+`org.aristonis.diwan.config.source`, `MapConfigRepository` is in `org.aristonis.diwan.config.store`,
+and `DiwanConfigException` and `DiwanConfigErrorCode` are in `org.aristonis.diwan.config`.
 
 These sources are the input side: the process environment, `.env` text and properties files. A
 package's config class reads them by exact name, for example `env.getString("DB_HOST")`, and puts
@@ -82,16 +83,17 @@ Always:
 - Expect `InterpolatingConfigSource.of(source, variables)` to resolve every value at build, so a
   bad reference fails there and not at the first read.
 - Catch `ConfigException` (from diwan-contracts) for key and value problems, `DiwanConfigException`
-  for the errors of this library, or `DiwanException` for the errors of every Diwan package. All are
-  unchecked. Match on the code, not the message text. The codes:
-  - `diwan.config.READ_FAILED` (context `source`): a properties file or resource is missing or
+  (abstract root) for all errors of this library, or its specific class, or `DiwanException` for the errors of every Diwan package. All are
+  unchecked. Prefer the specific class; the code is for logs and support. Classes are in
+  `org.aristonis.diwan.config.exception`. The codes:
+  - `diwan.config.READ_FAILED` (`DiwanConfigReadFailedException`, context `source`): a properties file or resource is missing or
     cannot be read or decoded. The context holds the file or resource name without a directory.
-  - `diwan.config.INTERPOLATION_SYNTAX` (context `key`): a `${...}` reference is unclosed, nested,
+  - `diwan.config.INTERPOLATION_SYNTAX` (`DiwanConfigInterpolationSyntaxException`, context `key`): a `${...}` reference is unclosed, nested,
     empty or has a malformed name.
-  - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (context `key`, `variable`): `${NAME}` has no
+  - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (`DiwanConfigInterpolationVariableMissingException`, context `key`, `variable`): `${NAME}` has no
     fallback and the variables source has no `NAME`.
   - `CONFIG_KEY_MALFORMED` comes from diwan-contracts as `ConfigException`.
-  - `diwan.config.NULL_CONFIG_FILE_RESULT` (context `file`, `member`): a `ConfigFile` returns `null`
+  - `diwan.config.NULL_CONFIG_FILE_RESULT` (`DiwanConfigFileNullResultException`, context `file`, `member`): a `ConfigFile` returns `null`
     from `key()` or `values(env)`.
   - The repository also throws the contracts codes `CONFIG_KEYS_CLASH`, `CONFIG_UNSUPPORTED_VALUE`,
     `CONFIG_SET_CONFLICT` and `CONFIG_NOT_A_LIST`.

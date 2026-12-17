@@ -16,7 +16,7 @@ application is built from them: see [Build the application config](#build-the-ap
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource env = MapConfigSource.of(Map.of(
@@ -28,7 +28,7 @@ application is built from them: see [Build the application config](#build-the-ap
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val env: ConfigSource = MapConfigSource.of(
@@ -82,9 +82,9 @@ Build the file source and the environment source, and list the environment first
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.EnvConfigSource;
-    import org.aristonis.diwan.config.LayeredConfigSource;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.LayeredConfigSource;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
@@ -97,9 +97,9 @@ Build the file source and the environment source, and list the environment first
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
-    import org.aristonis.diwan.config.LayeredConfigSource
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.LayeredConfigSource
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
@@ -112,7 +112,7 @@ Build the file source and the environment source, and list the environment first
 The first source that has a name answers; the later ones are not asked. The layered source only
 answers lookups by name. What a package does with them, and under which config key it stores the
 result, is the package's own config class, not this source. The rules of each source are in
-[Sources](sources.md).
+[Sources](guides/source.md).
 
 ## Build the application config
 
@@ -124,7 +124,7 @@ ships one. The examples below use two of them, `DatabaseConfigFile` and `CacheCo
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config = MapConfigRepository.of(env,
             new DatabaseConfigFile(), new CacheConfigFile());
@@ -134,7 +134,7 @@ ships one. The examples below use two of them, `DatabaseConfigFile` and `CacheCo
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.of(env, DatabaseConfigFile(), CacheConfigFile())
     val port: Int = config.getInt("database.port").orElse(5432)
@@ -144,10 +144,10 @@ The values are read at startup. A change to the environment or to a file takes e
 restart. The `set`, `setAll`, `prepend` and `push` methods exist for tests and rare changes while
 the application runs. The repository also works as a `ConfigSource`, so code that only reads can
 take it as one. The rules of the repository, its factories and its null handling are in
-[Repository](repository.md).
+[Repository](guides/store.md).
 
 ## Next steps
 
-- [Sources](sources.md): the rules of each source.
-- [Repository](repository.md): the application config tree.
+- [Sources](guides/source.md): the rules of each source.
+- [Repository](guides/store.md): the application config tree.
 - [Errors](errors.md): what a bad file or reference raises.

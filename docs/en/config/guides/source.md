@@ -1,21 +1,21 @@
 # Sources
 
 Every source implements `ConfigSource`, so it has `get`, `keys` and all the typed getters described
-in [Config](../contracts/config.md). This page gives the rules that are specific to each source.
+in [Config](../../contracts/config.md). This page gives the rules that are specific to each source.
 
 The sources are the input side of configuration: the process environment, `.env` text and properties
 files. A package's config class reads the names it needs from them by exact name, such as
 `env.get("DB_HOST")`, and stores each value under its own config key. A source is not the config
 tree of your application.
 
-The application's config tree is the [repository](repository.md), which is built from these sources
+The application's config tree is the [repository](store.md), which is built from these sources
 and is itself a `ConfigSource`.
 
 These rules hold for all five:
 
 - A source is built once through a static factory and never changes afterwards. Any number of
   threads can read it at the same time.
-- A key with dots is walked one segment at a time, as in the [key rules](../contracts/config.md#keys).
+- A key with dots is walked one segment at a time, as in the [key rules](../../contracts/config.md#keys).
 - `toString()` and error messages name keys, variables and files, never a value.
 - A name may hold a value and also have names below it, such as `FOO` and `FOO.BAR`. Each name keeps
   its own value, and no source refuses the pair. A malformed key is refused with
@@ -29,7 +29,7 @@ Values written in code.
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
     MapConfigSource source = MapConfigSource.of(Map.of(
             "DB_HOST", "localhost",
@@ -39,7 +39,7 @@ Values written in code.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
     val source = MapConfigSource.of(
         mapOf("DB_HOST" to "localhost", "DB_PORT" to "5432")
@@ -64,7 +64,7 @@ you call it; later changes to the environment are not seen.
 
     ```java
     import java.util.Set;
-    import org.aristonis.diwan.config.EnvConfigSource;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
 
     EnvConfigSource env = EnvConfigSource.system();
     String home = env.get("HOME").orElse("");
@@ -74,7 +74,7 @@ you call it; later changes to the environment are not seen.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
+    import org.aristonis.diwan.config.source.EnvConfigSource
 
     val env = EnvConfigSource.system()
     val home: String = env.get("HOME").orElse("")
@@ -111,7 +111,7 @@ A `.properties` file, an open stream or a class path resource, read once as UTF-
     ```java
     import java.io.InputStream;
     import java.nio.file.Path;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
 
     PropertiesConfigSource fromFile = PropertiesConfigSource.of(Path.of("database.properties"));
     PropertiesConfigSource fromResource = PropertiesConfigSource.fromClasspath("diwan.properties");
@@ -126,7 +126,7 @@ A `.properties` file, an open stream or a class path resource, read once as UTF-
     ```kotlin
     import java.io.InputStream
     import java.nio.file.Path
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
 
     val fromFile = PropertiesConfigSource.of(Path.of("database.properties"))
     val fromResource = PropertiesConfigSource.fromClasspath("diwan.properties")
@@ -147,7 +147,7 @@ Rules:
 - The stream is not closed. You opened it, so you close it.
 - A properties file cannot hold a stored null: a key without a value reads as the empty text.
 - A file that is missing or unreadable, a resource that is not found, or a malformed `\u` escape
-  fails with `READ_FAILED`. The original failure is kept as the cause. The error names only the
+  fails with `READ_FAILED`, thrown as `DiwanConfigReadFailedException`. The original failure is kept as the cause. The error names only the
   file name, the resource name or `stream`, never a directory path and never a value.
 - Keys are checked like in every source: `CONFIG_KEY_MALFORMED` at build.
 - Android: an asset is not on the class path. Open it with the asset manager and pass the stream to
@@ -162,7 +162,7 @@ the config tree of your application.
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.LayeredConfigSource;
+    import org.aristonis.diwan.config.source.LayeredConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource env = LayeredConfigSource.of(processEnv, dotEnv, defaults);
@@ -171,7 +171,7 @@ the config tree of your application.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.LayeredConfigSource
+    import org.aristonis.diwan.config.source.LayeredConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val env: ConfigSource = LayeredConfigSource.of(processEnv, dotEnv, defaults)
@@ -199,8 +199,8 @@ the references; the second supplies the variables.
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.InterpolatingConfigSource;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.InterpolatingConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
     MapConfigSource values = MapConfigSource.of(Map.of(
             "DB_URL", "jdbc:postgresql://${DB_HOST:-127.0.0.1}/app"));
@@ -213,8 +213,8 @@ the references; the second supplies the variables.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.InterpolatingConfigSource
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.InterpolatingConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
     val values = MapConfigSource.of(
         mapOf("DB_URL" to "jdbc:postgresql://\${DB_HOST:-127.0.0.1}/app")
@@ -244,8 +244,8 @@ Rules:
   not read again, and the source never changes after the build.
 - A missing variable without a fallback therefore fails at build, not at the first read.
 - A reference that is unclosed, nested, has an empty name or a malformed name fails with
-  `INTERPOLATION_SYNTAX`. A missing variable without a fallback fails with
-  `INTERPOLATION_VARIABLE_MISSING`. Both carry the key, the second also the variable name, never a
+  `INTERPOLATION_SYNTAX` (`DiwanConfigInterpolationSyntaxException`). A missing variable without a fallback fails with
+  `INTERPOLATION_VARIABLE_MISSING` (`DiwanConfigInterpolationVariableMissingException`). Both carry the key, the second also the variable name, never a
   value.
 - A `null` source or a `null` variables source fails with a `NullPointerException`.
 - Keep the process environment out of the first argument: every value there is resolved at build, so an unrelated environment value that contains `${` fails the build or is rewritten. Pass the environment as the second argument, or put it in a layer above the interpolated source.

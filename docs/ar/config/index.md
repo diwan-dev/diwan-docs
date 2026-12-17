@@ -4,17 +4,17 @@
 
 ## المصادر { #sources }
 
-‏في الإصدار 0.1.0 خمسة مصادر، كلها في الحزمة `org.aristonis.diwan.config`:
+‏في الإصدار 0.1.0 خمسة مصادر، كلها في الحزمة `org.aristonis.diwan.config.source`:
 
 | المصدر | ما يقرأه |
 |---|---|
-| [`MapConfigSource`](sources.md#mapconfigsource) | قيم مكتوبة في الكود، من map مفاتيحها نقطية ونصوصها قيم. |
-| [`EnvConfigSource`](sources.md#envconfigsource) | لقطة من بيئة العملية، بأسماء مطابقة تمامًا. |
-| [`PropertiesConfigSource`](sources.md#propertiesconfigsource) | ملف `.properties` أو stream أو مورد في class path، يُقرأ بترميز UTF-8. |
-| [`LayeredConfigSource`](sources.md#layeredconfigsource) | عدة مصادر بترتيب أولوية: يفوز أول مصدر فيه الاسم. |
-| [`InterpolatingConfigSource`](sources.md#interpolatingconfigsource) | مصدر آخر، تُستبدل فيه المراجع `${NAME}` بقيم من مصدر ثالث. |
+| [`MapConfigSource`](guides/source.md#mapconfigsource) | قيم مكتوبة في الكود، من map مفاتيحها نقطية ونصوصها قيم. |
+| [`EnvConfigSource`](guides/source.md#envconfigsource) | لقطة من بيئة العملية، بأسماء مطابقة تمامًا. |
+| [`PropertiesConfigSource`](guides/source.md#propertiesconfigsource) | ملف `.properties` أو stream أو مورد في class path، يُقرأ بترميز UTF-8. |
+| [`LayeredConfigSource`](guides/source.md#layeredconfigsource) | عدة مصادر بترتيب أولوية: يفوز أول مصدر فيه الاسم. |
+| [`InterpolatingConfigSource`](guides/source.md#interpolatingconfigsource) | مصدر آخر، تُستبدل فيه المراجع `${NAME}` بقيم من مصدر ثالث. |
 
-شجرة إعدادات التطبيق ليست واحدًا من الخمسة. هي [`MapConfigRepository`](repository.md)، النوع الوحيد في هذه الحزمة الذي يتغير بعد بنائه.
+شجرة إعدادات التطبيق ليست واحدًا من الخمسة. هي [`MapConfigRepository`](guides/store.md)، وهي في الحزمة `org.aristonis.diwan.config.store`، النوع الوحيد في هذه الوحدة الذي يتغير بعد بنائه.
 
 كلها أصناف نهائية (final) تُبنى بدوال مصنع ثابتة. كل واحد منها غير قابل للتغيير بعد بنائه، وآمن للقراءة من عدة خيوط. مثال قصير:
 
@@ -22,7 +22,7 @@
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource env = MapConfigSource.of(Map.of(
@@ -34,7 +34,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val env: ConfigSource = MapConfigSource.of(
@@ -71,7 +71,7 @@
     </dependency>
     ```
 
-‏الاعتماد الوحيد هو Diwan Contracts. على module path اسم الوحدة `org.aristonis.diwan.config`، وهي تصدّر حزمة واحدة هي `org.aristonis.diwan.config`.
+‏الاعتماد الوحيد هو Diwan Contracts. على module path اسم الوحدة `org.aristonis.diwan.config`، وهي تصدّر ثلاث حزم: `org.aristonis.diwan.config` و`org.aristonis.diwan.config.source` و`org.aristonis.diwan.config.store`.
 
 ## المتطلبات { #requirements }
 
@@ -82,7 +82,7 @@
 ## الخطوات التالية { #next-steps }
 
 - [البدء](getting-started.md): ابنِ مصدرًا واقرأ قيمًا محددة النوع.
-- [المستودع](repository.md): ابنِ شجرة إعدادات التطبيق واقرأها.
-- [المصادر](sources.md): قواعد كل مصدر.
+- [المستودع](guides/store.md): ابنِ شجرة إعدادات التطبيق واقرأها.
+- [المصادر](guides/source.md): قواعد كل مصدر.
 - [الأخطاء](errors.md): الرموز التي تطلقها المصادر.
 - [رموز الأخطاء](reference/error-codes.md): جدول الرموز المنشورة.

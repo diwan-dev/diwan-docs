@@ -12,7 +12,7 @@
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.MapConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource env = MapConfigSource.of(Map.of(
@@ -24,7 +24,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val env: ConfigSource = MapConfigSource.of(
@@ -74,9 +74,9 @@ DB_PORT = 5432
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.EnvConfigSource;
-    import org.aristonis.diwan.config.LayeredConfigSource;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.LayeredConfigSource;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
@@ -89,9 +89,9 @@ DB_PORT = 5432
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.EnvConfigSource
-    import org.aristonis.diwan.config.LayeredConfigSource
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.LayeredConfigSource
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
@@ -101,7 +101,7 @@ DB_PORT = 5432
     val host: String = env.get("DB_HOST").orElse("")   // the process value, or localhost
     ```
 
-يجيب أول مصدر فيه الاسم، ولا تُسأل المصادر التالية. المصدر الطبقي يجيب عن قراءات بالاسم فقط. أما ما تفعله الحزمة بها، وتحت أي مفتاح إعدادات تخزّن النتيجة، فشأن صنف الإعدادات في الحزمة نفسها وليس هذا المصدر. القواعد في [المصادر](sources.md).
+يجيب أول مصدر فيه الاسم، ولا تُسأل المصادر التالية. المصدر الطبقي يجيب عن قراءات بالاسم فقط. أما ما تفعله الحزمة بها، وتحت أي مفتاح إعدادات تخزّن النتيجة، فشأن صنف الإعدادات في الحزمة نفسها وليس هذا المصدر. القواعد في [المصادر](guides/source.md).
 
 ## ابنِ إعدادات التطبيق { #build-the-application-config }
 
@@ -110,7 +110,7 @@ DB_PORT = 5432
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.MapConfigRepository;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config = MapConfigRepository.of(env,
             new DatabaseConfigFile(), new CacheConfigFile());
@@ -120,16 +120,16 @@ DB_PORT = 5432
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.MapConfigRepository
+    import org.aristonis.diwan.config.store.MapConfigRepository
 
     val config = MapConfigRepository.of(env, DatabaseConfigFile(), CacheConfigFile())
     val port: Int = config.getInt("database.port").orElse(5432)
     ```
 
-‏تُقرأ القيم عند بدء التشغيل. وأي تغيير في البيئة أو في ملف يسري بعد إعادة التشغيل. الدوال `set` و`setAll` و`prepend` و`push` موجودة للاختبارات وللتغييرات النادرة أثناء عمل التطبيق. ويعمل المستودع أيضًا كـ `ConfigSource`، فيستطيع الكود الذي يقرأ فقط أن يأخذه على هذا النحو. قواعد المستودع ودوال المصنع ومعالجة null في [المستودع](repository.md).
+‏تُقرأ القيم عند بدء التشغيل. وأي تغيير في البيئة أو في ملف يسري بعد إعادة التشغيل. الدوال `set` و`setAll` و`prepend` و`push` موجودة للاختبارات وللتغييرات النادرة أثناء عمل التطبيق. ويعمل المستودع أيضًا كـ `ConfigSource`، فيستطيع الكود الذي يقرأ فقط أن يأخذه على هذا النحو. قواعد المستودع ودوال المصنع ومعالجة null في [المستودع](guides/store.md).
 
 ## الخطوات التالية { #next-steps }
 
-- [المصادر](sources.md): قواعد كل مصدر.
-- [المستودع](repository.md): شجرة إعدادات التطبيق.
+- [المصادر](guides/source.md): قواعد كل مصدر.
+- [المستودع](guides/store.md): شجرة إعدادات التطبيق.
 - [الأخطاء](errors.md): ما يطلقه ملف أو مرجع معيب.

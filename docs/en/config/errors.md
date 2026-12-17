@@ -1,36 +1,44 @@
 # Errors
 
 The package raises two kinds of error: four codes of its own in the `diwan.config` namespace, and
-codes of Diwan Contracts that the sources and the [repository](repository.md) reuse. All of them
+codes of Diwan Contracts that the sources and the [repository](guides/store.md) reuse. All of them
 extend `DiwanException`, so you read the code, the kind and the context as described in
-[Errors](../contracts/errors.md). The package root exception is `DiwanConfigException`.
+[Errors](../contracts/errors.md). The package root exception is the abstract `DiwanConfigException`, in package
+`org.aristonis.diwan.config`; `PropertiesConfigSource` is in `org.aristonis.diwan.config.source`.
+Every code of this package has its own exception class in `org.aristonis.diwan.config.exception`, and
+each class extends `DiwanConfigException`. Catch the class; the code is for logs and support.
 
 Errors are value-free. A message and a context name keys, variables and files, never a configuration
 value, because a value may be a password or a token.
 
 ## Codes of this package
 
-| Code | Kind | When |
-|---|---|---|
-| `READ_FAILED` | `ENVIRONMENT` | `PropertiesConfigSource` could not read a file, a stream or a class path resource, or the text holds a malformed `\u` escape. The context key `source` holds the file or resource name, never a full path. The original failure is the cause. |
-| `INTERPOLATION_SYNTAX` | `CONFIG` | A `${...}` reference in a value is unclosed, nested, empty or has a malformed name. The context key `key` holds the key whose value has the reference. |
-| `INTERPOLATION_VARIABLE_MISSING` | `CONFIG` | A `${NAME}` reference without a fallback names a variable the variables source does not have. The context keys are `key` and `variable`. |
-| `NULL_CONFIG_FILE_RESULT` | `USAGE` | A `ConfigFile` returned null from `key()` or from `values(env)`. The context keys are `file`, the class name of the config file, and `member`, which is `key` or `values`. Fix the file so it returns a non-null key and map. |
+| Code | Class | Kind | When |
+|---|---|---|---|
+| `READ_FAILED` | `DiwanConfigReadFailedException` | `ENVIRONMENT` | `PropertiesConfigSource` could not read a file, a stream or a class path resource, or the text holds a malformed `\u` escape. The context key `source` holds the file or resource name, never a full path. The original failure is the cause. |
+| `INTERPOLATION_SYNTAX` | `DiwanConfigInterpolationSyntaxException` | `CONFIG` | A `${...}` reference in a value is unclosed, nested, empty or has a malformed name. The context key `key` holds the key whose value has the reference. |
+| `INTERPOLATION_VARIABLE_MISSING` | `DiwanConfigInterpolationVariableMissingException` | `CONFIG` | A `${NAME}` reference without a fallback names a variable the variables source does not have. The context keys are `key` and `variable`. |
+| `NULL_CONFIG_FILE_RESULT` | `DiwanConfigFileNullResultException` | `USAGE` | A `ConfigFile` returned null from `key()` or from `values(env)`. The context keys are `file`, the class name of the config file, and `member`, which is `key` or `values`. Fix the file so it returns a non-null key and map. |
+
+To catch one failure, name its class. Catch `DiwanConfigException` to catch all four. The errors of
+Diwan Contracts keep their own class, `ConfigException`, and their codes.
 
 `READ_FAILED` is an `ENVIRONMENT` error: a retry will not fix it, so fix the file or its location.
 The two interpolation codes are `CONFIG` errors: fix the value or add the variable.
 
 The full table is in [Error codes](reference/error-codes.md).
 
+Catch the class of the failure you can handle:
+
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.DiwanConfigException;
-    import org.aristonis.diwan.config.PropertiesConfigSource;
+    import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException;
+    import org.aristonis.diwan.config.source.PropertiesConfigSource;
 
     try {
         PropertiesConfigSource.fromClasspath("app.properties");
-    } catch (DiwanConfigException e) {
+    } catch (DiwanConfigReadFailedException e) {
         String code = e.errorCode().caseName();
         Object source = e.context().get("source");
         throw new IllegalStateException("Cannot read " + source + " (" + code + ")", e);
@@ -40,12 +48,12 @@ The full table is in [Error codes](reference/error-codes.md).
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.DiwanConfigException
-    import org.aristonis.diwan.config.PropertiesConfigSource
+    import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException
+    import org.aristonis.diwan.config.source.PropertiesConfigSource
 
     try {
         PropertiesConfigSource.fromClasspath("app.properties")
-    } catch (e: DiwanConfigException) {
+    } catch (e: DiwanConfigReadFailedException) {
         val code = e.errorCode().caseName()
         val source = e.context()["source"]
         throw IllegalStateException("Cannot read $source ($code)", e)
@@ -83,10 +91,10 @@ The typed reads it inherits from `ConfigSource` raise `CONFIG_VALUE_INVALID`,
 Their meaning and context keys are in the contracts docs:
 [Config errors](../contracts/config.md#errors) and
 [Error codes](../contracts/reference/error-codes.md). The repository page shows how each one
-happens: [Repository](repository.md).
+happens: [Repository](guides/store.md).
 
 ## Native Java exceptions
 
 A `null` argument to a factory, a read or a write fails with a `NullPointerException`, which carries
 no code. A `null` returned by a `ConfigFile` is different: it fails with the coded
-`NULL_CONFIG_FILE_RESULT`.
+`NULL_CONFIG_FILE_RESULT`, thrown as `DiwanConfigFileNullResultException`.
