@@ -82,7 +82,7 @@ Always:
   are not valid keys; read `skippedNames()` to see what was skipped. `EnvConfigSource.of(Map)` is strict and throws.
 - Expect `InterpolatingConfigSource.of(source, variables)` to resolve every value at build, so a
   bad reference fails there and not at the first read.
-- Catch `ConfigException` (from diwan-contracts) for key and value problems, `DiwanConfigException`
+- Catch `DiwanContractsConfigException` (from diwan-contracts) for key and value problems, `DiwanConfigException`
   (abstract root) for all errors of this library, or its specific class, or `DiwanException` for the errors of every Diwan package. All are
   unchecked. Prefer the specific class; the code is for logs and support. Classes are in
   `org.aristonis.diwan.config.exception`. The codes:
@@ -92,10 +92,11 @@ Always:
     empty or has a malformed name.
   - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (`DiwanConfigInterpolationVariableMissingException`, context `key`, `variable`): `${NAME}` has no
     fallback and the variables source has no `NAME`.
-  - `CONFIG_KEY_MALFORMED` comes from diwan-contracts as `ConfigException`.
+  - `CONFIG_KEY_MALFORMED` and `CONFIG_KEY_TOO_DEEP` come from diwan-contracts as
+    `DiwanContractsConfigKeyMalformedException` and `DiwanContractsConfigKeyTooDeepException`.
   - `diwan.config.NULL_CONFIG_FILE_RESULT` (`DiwanConfigFileNullResultException`, context `file`, `member`): a `ConfigFile` returns `null`
     from `key()` or `values(env)`.
-  - The repository also throws the contracts codes `CONFIG_KEYS_CLASH`, `CONFIG_UNSUPPORTED_VALUE`,
+  - The repository also throws the contracts codes `CONFIG_KEYS_CLASH`, `CONFIG_KEY_TOO_DEEP`, `CONFIG_UNSUPPORTED_VALUE`,
     `CONFIG_SET_CONFLICT` and `CONFIG_NOT_A_LIST`.
 - Expect messages, context and `toString` to name keys, variable names and file names, and never a
   configuration value.

@@ -375,19 +375,113 @@ yours. A read sees the state before a write or the state after it, never a mix. 
 effect as a whole: a write that fails changes nothing. The map from `toMap()` is a snapshot of the
 state at the moment of the call.
 
+## Key depth limit { #key-depth-limit }
+
+A key has a fixed number of segments: `database.pool.size` has three. The repository refuses a key or
+a prefix with more segments than its limit, in a build, a read or a write. A list index counts as one
+segment, so `hosts.0.name` has three.
+
+Without a config file or a `config.max_key_depth` entry in the map, the limit is 32. The key is
+`config.max_key_depth`, which `ConfigConfigFile` reads from the environment name
+`CONFIG_MAX_KEY_DEPTH`. The repository reads the limit once, when it is built: from the config file
+passed to `of(env, files...)`, or from the map passed to `of(Map)`. The value must be a whole number
+from 3 to 1024.
+
+The limit is fixed for the life of the repository. A later `set("config.max_key_depth", 100)` stores
+the value, but the limit stays the one read at build; `maxKeyDepth()` returns the limit in force.
+
+To change the default in code, copy `ConfigConfigFile` into your own config folder and change the
+literal. Pass your copy in place of the package's file, never next to it: two files with the key
+`config` fail with `CONFIG_KEYS_CLASH`. The Java and Kotlin copies below use 64 as the default:
+
+=== "Java"
+
+    ```java
+    package com.example.app.config;
+
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public final class ConfigConfigFile implements ConfigFile {
+        @Override
+        public String key() {
+            return "config";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("max_key_depth", env.getInt("CONFIG_MAX_KEY_DEPTH").orElse(64));
+            return values;
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    package com.example.app.config
+
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class ConfigConfigFile : ConfigFile {
+        override fun key(): String = "config"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "max_key_depth" to env.getInt("CONFIG_MAX_KEY_DEPTH").orElse(64),
+        )
+    }
+    ```
+
+Pass the copy to the repository like any other config file:
+
+=== "Java"
+
+    ```java
+    import com.example.app.config.ConfigConfigFile;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
+
+    MapConfigRepository config =
+            MapConfigRepository.of(EnvConfigSource.system(), new ConfigConfigFile());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import com.example.app.config.ConfigConfigFile
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.store.MapConfigRepository
+
+    val config = MapConfigRepository.of(EnvConfigSource.system(), ConfigConfigFile())
+    ```
+
+The limit can fail in three ways:
+
+- A key or a prefix with more segments than the limit fails with `CONFIG_KEY_TOO_DEEP` (`USAGE`), in a
+  build, a read or a write. A refused write changes nothing.
+- A limit outside 3 to 1024 fails the build with `LIMIT_OUT_OF_RANGE` (`CONFIG`). The context keys are
+  `key`, `min` and `max`; the value that was read is never in the message.
+- An environment value that is not a whole number fails the build with `CONFIG_VALUE_INVALID`.
+
 ## Errors { #errors }
 
-Every error is a `ConfigException` of Diwan Contracts unless noted, and a `USAGE` error: fix the
+Every error is a Diwan Contracts config exception (a subclass of `DiwanContractsConfigException`) unless noted, and a `USAGE` error: fix the
 call. The context names keys, never a value. The full tables are in [Errors](../errors.md).
 
 | Code | When the repository raises it |
 |---|---|
 | `CONFIG_KEY_MALFORMED` | A key is empty or has an empty segment, in a map, in a read or in a write. A `key()` with a dot, a space or a control character. |
-| `CONFIG_UNSUPPORTED_VALUE` | A value outside the accepted forms (such as a Kotlin `Float`), a map nested too deep or holding itself, a key that is not text. |
+| `CONFIG_KEY_TOO_DEEP` | A key or a prefix has more segments than the limit, or a map is nested deeper than the limit or holds itself, in a build, a read or a write. See [Key depth limit](#key-depth-limit). |
+| `CONFIG_UNSUPPORTED_VALUE` | A value outside the accepted forms (such as a Kotlin `Float`), a key that is not text. |
 | `CONFIG_KEYS_CLASH` | Two config files with the same `key()`, or two keys on one path in `setAll`. |
 | `CONFIG_SET_CONFLICT` | A write below a single value, a stored null or a list, or on a key that has keys below it. |
 | `CONFIG_NOT_A_LIST` | `getStringList`, `prepend` or `push` on a key that is not a list. |
 | `NULL_CONFIG_FILE_RESULT` | `key()` or `values(env)` of a config file returned `null`. This code is in the `diwan.config` namespace and is raised as a `DiwanConfigFileNullResultException`. |
+| `LIMIT_OUT_OF_RANGE` | The key depth limit read at build is outside 3 to 1024. This code is in the `diwan.config` namespace and is raised as a `DiwanConfigLimitOutOfRangeException`. |
 
 The typed reads add the conversion codes of [Config](../../contracts/config.md#errors), such as
 `CONFIG_VALUE_INVALID`.

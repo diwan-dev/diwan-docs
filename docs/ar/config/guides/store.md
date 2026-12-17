@@ -338,18 +338,108 @@
 
 يستطيع أي عدد من الخيوط القراءة والكتابة في المستودع نفسه في وقت واحد دون قفل من عندك. القراءة ترى الحالة قبل الكتابة أو بعدها، ولا ترى خليطًا منهما أبدًا. وكل كتابة تسري كاملة: الكتابة الفاشلة لا تغيّر شيئًا. والـ map من `toMap()` لقطة من الحالة لحظة الاستدعاء.
 
+## حد عمق المفاتيح { #key-depth-limit }
+
+للمفتاح عدد ثابت من المقاطع: `database.pool.size` له ثلاثة. يرفض المستودع مفتاحًا أو بادئة لها مقاطع أكثر
+من حدّها، في البناء وفي القراءة وفي الكتابة. وفهرس القائمة يُحسب مقطعًا واحدًا، فـ `hosts.0.name` له ثلاثة.
+
+بدون ملف إعدادات ولا مدخل `config.max_key_depth` في الـ map، الحد 32. والمفتاح هو `config.max_key_depth`، وتقرؤه `ConfigConfigFile` من اسم البيئة
+`CONFIG_MAX_KEY_DEPTH`. يقرأ المستودع الحد مرة واحدة، عند بنائه: من ملف الإعدادات الممرَّر إلى
+`of(env, files...)`، أو من الـ map الممرَّرة إلى `of(Map)`. يجب أن تكون القيمة عددًا صحيحًا من 3 إلى 1024.
+
+الحد ثابت طوال عمر المستودع. استدعاء لاحق مثل `set("config.max_key_depth", 100)` يخزّن القيمة، لكن الحد يبقى الذي قُرئ عند البناء؛ و`maxKeyDepth()` تعيد الحد المعمول به.
+
+لتغيير الافتراضي في الكود، انسخ `ConfigConfigFile` إلى مجلد الإعدادات الخاص بتطبيقك وغيّر الثابت. مرّر
+نسختك بدل ملف الحزمة، لا بجانبه: ملفان بالمفتاح `config` يفشلان بـ `CONFIG_KEYS_CLASH`. تستعمل نسختا Java
+وKotlin أدناه القيمة 64 افتراضيًا:
+
+=== "Java"
+
+    ```java
+    package com.example.app.config;
+
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public final class ConfigConfigFile implements ConfigFile {
+        @Override
+        public String key() {
+            return "config";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("max_key_depth", env.getInt("CONFIG_MAX_KEY_DEPTH").orElse(64));
+            return values;
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    package com.example.app.config
+
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class ConfigConfigFile : ConfigFile {
+        override fun key(): String = "config"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "max_key_depth" to env.getInt("CONFIG_MAX_KEY_DEPTH").orElse(64),
+        )
+    }
+    ```
+
+مرّر النسخة إلى المستودع كأي ملف إعدادات آخر:
+
+=== "Java"
+
+    ```java
+    import com.example.app.config.ConfigConfigFile;
+    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
+
+    MapConfigRepository config =
+            MapConfigRepository.of(EnvConfigSource.system(), new ConfigConfigFile());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import com.example.app.config.ConfigConfigFile
+    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.store.MapConfigRepository
+
+    val config = MapConfigRepository.of(EnvConfigSource.system(), ConfigConfigFile())
+    ```
+
+يمكن للحد أن يفشل بثلاث طرق:
+
+- مفتاح أو بادئة لها مقاطع أكثر من الحد يفشل بـ `CONFIG_KEY_TOO_DEEP` (`USAGE`)، في البناء أو القراءة أو
+  الكتابة. والكتابة المرفوضة لا تغيّر شيئًا.
+- حد خارج النطاق من 3 إلى 1024 يفشل البناء بـ `LIMIT_OUT_OF_RANGE` (`CONFIG`). مفاتيح السياق هي `key`
+  و`min` و`max`، والقيمة التي قُرئت لا تظهر في الرسالة أبدًا.
+- قيمة البيئة التي ليست عددًا صحيحًا تفشل البناء بـ `CONFIG_VALUE_INVALID`.
+
 ## الأخطاء { #errors }
 
-‏كل خطأ هو `ConfigException` من Diwan Contracts ما لم يُذكر غير ذلك، ومن نوع `USAGE`: أصلح الاستدعاء. السياق يذكر المفاتيح، ولا يذكر أبدًا قيمة. الجداول الكاملة في [الأخطاء](../errors.md).
+‏كل خطأ هو من أصناف `DiwanContractsConfigException` في Diwan Contracts ما لم يُذكر غير ذلك، ومن نوع `USAGE`: أصلح الاستدعاء. السياق يذكر المفاتيح، ولا يذكر أبدًا قيمة. الجداول الكاملة في [الأخطاء](../errors.md).
 
 | الرمز | متى يطلقه المستودع |
 |---|---|
 | `CONFIG_KEY_MALFORMED` | مفتاح فارغ أو فيه مقطع فارغ، في map أو في قراءة أو في كتابة. أو `key()` فيه نقطة أو مسافة أو محرف تحكم. |
-| `CONFIG_UNSUPPORTED_VALUE` | قيمة خارج الصور المقبولة (مثل `Float` في Kotlin)، أو map متداخلة أعمق من الحد أو تحوي نفسها، أو مفتاح ليس نصًا. |
+| `CONFIG_KEY_TOO_DEEP` | مفتاح أو بادئة لها مقاطع أكثر من الحد، أو map متداخلة أعمق من الحد أو تحوي نفسها، في البناء أو القراءة أو الكتابة. انظر [حد عمق المفاتيح](#key-depth-limit). |
+| `CONFIG_UNSUPPORTED_VALUE` | قيمة خارج الصور المقبولة (مثل `Float` في Kotlin)، أو مفتاح ليس نصًا. |
 | `CONFIG_KEYS_CLASH` | ملفا إعدادات بالـ `key()` نفسه، أو مفتاحان على مسار واحد في `setAll`. |
 | `CONFIG_SET_CONFLICT` | كتابة تحت قيمة مفردة أو null مخزّن أو قائمة، أو على مفتاح تحته مفاتيح. |
 | `CONFIG_NOT_A_LIST` | `getStringList` أو `prepend` أو `push` على مفتاح ليس قائمة. |
 | `NULL_CONFIG_FILE_RESULT` | أرجعت `key()` أو `values(env)` في ملف إعدادات القيمة `null`. هذا الرمز في مساحة الأسماء `diwan.config` ويُطلق في صورة `DiwanConfigFileNullResultException`. |
+| `LIMIT_OUT_OF_RANGE` | حد عمق المفاتيح المقروء عند البناء خارج النطاق من 3 إلى 1024. هذا الرمز في مساحة الأسماء `diwan.config` ويُطلق في صورة `DiwanConfigLimitOutOfRangeException`. |
 
 ‏القراءات محددة النوع تضيف رموز التحويل في [Config](../../contracts/config.md#errors)، مثل `CONFIG_VALUE_INVALID`.
 

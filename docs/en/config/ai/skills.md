@@ -6,7 +6,7 @@ A skill is a folder with one `SKILL.md`. Its frontmatter has a `name` and a `des
 
 | Skill | Triggers when |
 |---|---|
-| `diwan-config-usage` | You add Diwan Config, build a `MapConfigSource`, `EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource`, `InterpolatingConfigSource` or `MapConfigRepository`, read typed values, use `${NAME}` references, or handle `DiwanConfigException`, its exception classes and its error codes. |
+| `diwan-config-usage` | You add Diwan Config, build a `MapConfigSource`, `EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource`, `InterpolatingConfigSource` or `MapConfigRepository`, read typed values, use `${NAME}` references, set the key depth limit with `ConfigConfigFile`, or handle `DiwanConfigException`, its exception classes and its error codes, such as `CONFIG_KEY_TOO_DEEP` and `diwan.config.LIMIT_OUT_OF_RANGE`. |
 | `diwan-config-report-issue` | A Diwan Config call fails or behaves differently from the docs, or you ask to report a bug. |
 
 Every skill has the same parts: task steps, the real API, a minimal example and a list of pitfalls.

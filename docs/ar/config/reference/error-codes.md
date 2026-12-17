@@ -8,10 +8,13 @@
 | `diwan.config.INTERPOLATION_SYNTAX` | `CONFIG` | `key` | يُطلق في صورة `DiwanConfigInterpolationSyntaxException`. مرجع `${...}` في قيمة غير مغلق أو فارغ أو متداخل أو باسم معيب. يحمل `key` مفتاح الإعداد الذي في قيمته المرجع. | أصلح المرجع في تلك القيمة. اكتب `$${` للنص الحرفي `${`. |
 | `diwan.config.INTERPOLATION_VARIABLE_MISSING` | `CONFIG` | `key`, `variable` | يُطلق في صورة `DiwanConfigInterpolationVariableMissingException`. مرجع `${NAME}` بلا قيمة افتراضية يسمّي متغيرًا لا يوجد في مصدر المتغيرات. يحمل `key` مفتاح الإعداد الذي في قيمته المرجع، ويحمل `variable` اسم المتغير. | اضبط المتغير، أو اكتب قيمة افتراضية بالشكل `${NAME:-fallback}`. |
 | `diwan.config.NULL_CONFIG_FILE_RESULT` | `USAGE` | `file`, `member` | يُطلق في صورة `DiwanConfigFileNullResultException`. أرجع `ConfigFile` القيمة null من `key()` أو من `values(env)`. يحمل `file` اسم صنف ملف الإعداد، ويحمل `member` القيمة `key` أو `values`. | أرجع مفتاحًا غير null و map غير null، فارغة إن لم يكن للملف قيم. |
+| `diwan.config.LIMIT_OUT_OF_RANGE` | `CONFIG` | `key`, `min`, `max` | يُطلق في صورة `DiwanConfigLimitOutOfRangeException`. حد عمق المفاتيح `config.max_key_depth` المقروء عند بناء المستودع خارج النطاق من 3 إلى 1024. لا تظهر القيمة التي قُرئت في الرسالة ولا في السياق أبدًا. | اضبط `CONFIG_MAX_KEY_DEPTH` على عدد صحيح من 3 إلى 1024. |
 
 ## رموز من Diwan Contracts { #codes-from-diwan-contracts }
 
 ‏تطلق المصادر أيضًا `diwan.contracts.CONFIG_KEY_MALFORMED`. وهو مسرود في [رموز أخطاء العقود](../../contracts/reference/error-codes.md).
+
+‏يطلق المستودع أيضًا `diwan.contracts.CONFIG_KEY_TOO_DEEP` (`USAGE`) حين يكون للمفتاح أو للبادئة مقاطع أكثر من الحد. يُطلق في صورة `DiwanContractsConfigKeyTooDeepException`، ومفتاحا السياق `depth`، وهو عدد مقاطع المفتاح المرفوض، و`limit`، وهو الحد المعمول به. قصّر المفتاح، أو ارفع `config.max_key_depth` حتى 1024. انظر [المستودع](../guides/store.md#key-depth-limit).
 
 ## استثناءات Java الأصلية { #native-java-exceptions }
 

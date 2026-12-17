@@ -1,6 +1,6 @@
 # Errors
 
-The package raises two kinds of error: four codes of its own in the `diwan.config` namespace, and
+The package raises two kinds of error: five codes of its own in the `diwan.config` namespace, and
 codes of Diwan Contracts that the sources and the [repository](guides/store.md) reuse. All of them
 extend `DiwanException`, so you read the code, the kind and the context as described in
 [Errors](../contracts/errors.md). The package root exception is the abstract `DiwanConfigException`, in package
@@ -19,12 +19,13 @@ value, because a value may be a password or a token.
 | `INTERPOLATION_SYNTAX` | `DiwanConfigInterpolationSyntaxException` | `CONFIG` | A `${...}` reference in a value is unclosed, nested, empty or has a malformed name. The context key `key` holds the key whose value has the reference. |
 | `INTERPOLATION_VARIABLE_MISSING` | `DiwanConfigInterpolationVariableMissingException` | `CONFIG` | A `${NAME}` reference without a fallback names a variable the variables source does not have. The context keys are `key` and `variable`. |
 | `NULL_CONFIG_FILE_RESULT` | `DiwanConfigFileNullResultException` | `USAGE` | A `ConfigFile` returned null from `key()` or from `values(env)`. The context keys are `file`, the class name of the config file, and `member`, which is `key` or `values`. Fix the file so it returns a non-null key and map. |
+| `LIMIT_OUT_OF_RANGE` | `DiwanConfigLimitOutOfRangeException` | `CONFIG` | The key depth limit read when the repository is built is outside 3 to 1024. The context keys are `key`, `min` and `max`; the value that was read is never in the message. |
 
-To catch one failure, name its class. Catch `DiwanConfigException` to catch all four. The errors of
-Diwan Contracts keep their own class, `ConfigException`, and their codes.
+To catch one failure, name its class. Catch `DiwanConfigException` to catch all five. The errors of
+Diwan Contracts keep their own classes, the case classes of `DiwanContractsConfigException`, and their codes.
 
 `READ_FAILED` is an `ENVIRONMENT` error: a retry will not fix it, so fix the file or its location.
-The two interpolation codes are `CONFIG` errors: fix the value or add the variable.
+The two interpolation codes are `CONFIG` errors: fix the value or add the variable. `LIMIT_OUT_OF_RANGE` is a `CONFIG` error too: set the limit to a value from 3 to 1024.
 
 The full table is in [Error codes](reference/error-codes.md).
 
@@ -63,14 +64,15 @@ Catch the class of the failure you can handle:
 ## Codes from Diwan Contracts
 
 The sources check keys when they are built, and the repository checks keys and values when it is
-built and when you write to it. They raise codes of the `diwan.contracts` namespace as a
-`ConfigException`.
+built and when you write to it. They raise codes of the `diwan.contracts` namespace as
+case classes of `DiwanContractsConfigException`.
 
-The sources raise one code. It is a `USAGE` error:
+The sources raise two codes. They are `USAGE` errors:
 
 | Code | When a source raises it |
 |---|---|
 | `CONFIG_KEY_MALFORMED` | A key or a name is empty or has an empty segment: a key in a map, a name in a properties file or the environment map, or a key or prefix passed to a read. |
+| `CONFIG_KEY_TOO_DEEP` | A key or a prefix has more segments than the limit of the source: 32 for `MapConfigSource`, `EnvConfigSource` and `PropertiesConfigSource`. A `LayeredConfigSource` uses the smallest limit of its layers, and an `InterpolatingConfigSource` the limit of the source it wraps. |
 
 No source refuses a name because of the names around it: `FOO` and `FOO.BAR` are two names, and each
 keeps its own value.
@@ -80,10 +82,13 @@ keeps its own value.
 | Code | Kind | When the repository raises it |
 |---|---|---|
 | `CONFIG_KEY_MALFORMED` | `USAGE` | A key or a prefix is empty or has an empty segment, in a build, a read or a write. |
+| `CONFIG_KEY_TOO_DEEP` | `USAGE` | A key or a prefix has more segments than the limit in force, in a build, a read or a write. The limit is `config.max_key_depth`; see [Repository](guides/store.md#key-depth-limit). |
 | `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | A value is outside the accepted set: a map, a custom object, a nested list, a null list element or a non-finite double. A Kotlin `Float` such as `1.5f` is one of these; use `1.5`. |
 | `CONFIG_SET_CONFLICT` | `CONFIG` | A write collides with the stored state: the key lies below a single value, or the key itself has children. |
 | `CONFIG_KEYS_CLASH` | `USAGE` | Two keys sit on one path, where one is a prefix of the other. Only `setAll` and `of(env, files...)` raise it, never a source. |
 | `CONFIG_NOT_A_LIST` | `CONFIG` | A list is read or extended where the key does not hold a list: a single value, a stored null or a map key, or indexed children with a gap, a non-canonical index or a non-numeric sibling. |
+
+`CONFIG_KEY_TOO_DEEP` is raised as `DiwanContractsConfigKeyTooDeepException`.
 
 The typed reads it inherits from `ConfigSource` raise `CONFIG_VALUE_INVALID`,
 `CONFIG_UNSUPPORTED_TYPE` and `CONFIG_ENUM_AMBIGUOUS`; see the contracts docs.

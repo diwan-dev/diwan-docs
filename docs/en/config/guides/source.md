@@ -19,7 +19,9 @@ These rules hold for all five:
 - `toString()` and error messages name keys, variables and files, never a value.
 - A name may hold a value and also have names below it, such as `FOO` and `FOO.BAR`. Each name keeps
   its own value, and no source refuses the pair. A malformed key is refused with
-  `CONFIG_KEY_MALFORMED`.
+  `CONFIG_KEY_MALFORMED`, and a key with more segments than the source's limit with
+  `CONFIG_KEY_TOO_DEEP`. The limit is 32 for the Map, Env and Properties sources; a Layered source
+  uses the smallest limit of its layers, and an Interpolating source the limit of the source it wraps.
 
 ## MapConfigSource
 
@@ -53,6 +55,7 @@ Rules:
   result for it.
 - A malformed key (empty, or with an empty segment such as `a..b`) fails at build with
   `CONFIG_KEY_MALFORMED`.
+- A key with more segments than the limit (32) fails at build with `CONFIG_KEY_TOO_DEEP`.
 - A `null` map or a `null` key fails with a `NullPointerException`.
 
 ## EnvConfigSource
@@ -90,13 +93,13 @@ Rules:
   [`InterpolatingConfigSource`](#interpolatingconfigsource).
 - The environment can hold names that are not valid keys (an empty name, `a..b`, a leading or
   trailing dot, Windows names that start with `=`). `system()` does not fail your application start
-  for them. It skips only those names. Every other name is kept with its value, so `FOO` and
+  for them. It skips only those names, and a name with more than 32 segments the same way as a malformed one. Every other name is kept with its value, so `FOO` and
   `FOO.BAR` are both kept. The result does not depend on the order of the environment.
 - Nothing is skipped silently. `skippedNames()` lists the skipped names in natural string order,
   never their values.
 - `EnvConfigSource.of(map)` builds a strict source from a map of names to text. It behaves like
-  `MapConfigSource.of`: nothing is skipped, `skippedNames()` is empty, and a malformed name
-  fails at build. It is meant for tests.
+  `MapConfigSource.of`: nothing is skipped, `skippedNames()` is empty, and a malformed name or a name
+  with more than 32 segments fails at build. It is meant for tests.
 - Windows: `System.getenv` finds a name without regard to case, but the snapshot is case-sensitive,
   so `Path` and `PATH` are different names here. Use the spelling the system shows you.
 - Android: an app cannot set its process environment. Use `MapConfigSource` or
@@ -149,7 +152,7 @@ Rules:
 - A file that is missing or unreadable, a resource that is not found, or a malformed `\u` escape
   fails with `READ_FAILED`, thrown as `DiwanConfigReadFailedException`. The original failure is kept as the cause. The error names only the
   file name, the resource name or `stream`, never a directory path and never a value.
-- Keys are checked like in every source: `CONFIG_KEY_MALFORMED` at build.
+- Keys are checked like in every source: `CONFIG_KEY_MALFORMED` and `CONFIG_KEY_TOO_DEEP` (more than 32 segments) at build.
 - Android: an asset is not on the class path. Open it with the asset manager and pass the stream to
   `of(InputStream)`. `fromClasspath` works only for a resource packaged in the application.
 
