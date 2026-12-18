@@ -265,7 +265,7 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 
 ## مسارات النجمة { #wildcard-paths }
 
-تقبل `dataGet` و`dataSet` أي عقدة جذرًا، خريطة أو قائمة، أو `null`. وتضيفان مقطع النجمة `*`. والجذر `null` يجعل `dataSet` تبدأ خريطة، والجذر المفرد يرمي خطأ.
+تقبل `dataGet` و`dataSet` و`dataFill` و`dataForget` أي عقدة جذرًا، خريطة أو قائمة، أو `null`. وتضيف مقطع النجمة `*`. والجذر `null` يجعل `dataSet` تبدأ خريطة، والجذر المفرد يرمي خطأ.
 
 ### اقرأ بـ`*` { #read-with }
 
@@ -317,9 +317,105 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 
 الجذر الخريطة يعطي `EnumerableMap` والجذر القائمة يعطي `EnumerableList`، بقاعدة القائمة أو الخريطة أعلاه. والنتيجة للقراءة فقط، والمدخل لا يتغير، وكل فرع لم يُلمس هو الكائن نفسه الموجود في المدخل. والجذر `null` يبدأ خريطة. والجذر المفرد، أو نجمة تصادف قيمة مفردة، يرمي `PATH_SET_CONFLICT`.
 
+### املأ حيث يغيب فقط { #fill-only-where-missing }
+
+تكتب `dataFill` قيمة فقط حيث يغيب المقطع الأخير، وتُبقي كل قيمة موجودة. و`null` المخزّنة و`0` والنص الفارغ و`false` والقائمة الفارغة والخريطة الفارغة كلها تُعدّ موجودة، فلا يُستبدل شيء منها. ومع `*` تذهب القيمة إلى العناصر التي ينقصها المفتاح فقط:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> first = new LinkedHashMap<>();
+    first.put("name", "Ada");
+    first.put("status", "active");
+    first.put("secret", "x");
+    Map<String, Object> second = new LinkedHashMap<>();
+    second.put("name", "Grace");
+    second.put("secret", "y");
+    List<Object> rows = Arrays.asList(first, second);
+
+    Object filled = Arr.dataFill(rows, "*.status", "new");
+    // [{name=Ada, status=active, secret=x}, {name=Grace, secret=y, status=new}]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val rows = listOf(
+        mapOf("name" to "Ada", "status" to "active", "secret" to "x"),
+        mapOf("name" to "Grace", "secret" to "y"),
+    )
+    val filled = Arr.dataFill(rows, "*.status", "new")
+    // [{name=Ada, status=active, secret=x}, {name=Grace, secret=y, status=new}]
+    ```
+
+قواعد `dataFill`:
+
+- النجمة `*` مقطعًا أخيرًا لا تكتب شيئًا.
+- الأب المفقود يُنشأ خريطة فارغة. وهذا يُعدّ كتابة، حتى حين لا يُكتب المقطع الأخير بعدها.
+- القيمة المفردة أو `null` المخزّنة في طريق المسار ترمي `PATH_SET_CONFLICT`، ولا يتغير شيء. هنا `app.name` تحمل النص `Diwan`، فالملء تحتها يفشل:
+
+=== "Java"
+
+    ```java
+    Arr.dataFill(config, "app.name.first", "D"); // throws PATH_SET_CONFLICT
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    Arr.dataFill(config, "app.name.first", "D") // throws PATH_SET_CONFLICT
+    ```
+
+- نسخة القيمة الواحدة نفسها تقع في كل عنصر ينقصه المفتاح، فمرّر قيمة غير قابلة للتغيير حين يجب ألا تتشاركها العناصر.
+- حين لا ينقص شيء لا يُكتب شيء: النتيجة هي الجذر نفسه للعقدة التي نسختها المكتبة، ونسخة للقراءة فقط لـ`Map` أو `List` عاديتين، و`null` للجذر `null`.
+
+النتيجة للقراءة فقط والمدخل لا يتغير، كما في `dataSet`.
+
+### احذف بـ`*` { #remove-with }
+
+تحذف `dataForget` القيمة عند المقطع الأخير. و`null` المخزّنة تُحذف كأي قيمة أخرى. ومع `*` وبعدها مقاطع أخرى، يُطبَّق باقي المسار على كل عنصر:
+
+=== "Java"
+
+    ```java
+    Object cleaned = Arr.dataForget(rows, "*.secret");
+    // [{name=Ada, status=active}, {name=Grace}]
+    // rows is unchanged: [{name=Ada, status=active, secret=x}, {name=Grace, secret=y}]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val cleaned = Arr.dataForget(rows, "*.secret")
+    // [{name=Ada, status=active}, {name=Grace}]
+    // rows is unchanged: [{name=Ada, status=active, secret=x}, {name=Grace, secret=y}]
+    ```
+
+حذف عنصر من قائمة يُنزل العناصر التالية موضعًا واحدًا، فتبقى القائمة قائمة بلا ثقب:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> lists = new LinkedHashMap<>();
+    lists.put("tags", Arrays.asList("a", "b", "c"));
+
+    Object removed = Arr.dataForget(lists, "tags.0"); // {tags=[b, c]}
+    Arr.dataGet(removed, "tags.1", null);             // c, it was at index 2
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val lists = mapOf("tags" to listOf("a", "b", "c"))
+    val removed = Arr.dataForget(lists, "tags.0") // {tags=[b, c]}
+    Arr.dataGet(removed, "tags.1", null)          // c, it was at index 2
+    ```
+
+لا ترمي `dataForget` أبدًا بسبب البنية. لا يُحذف شيء ولا يُرفع خطأ في هذه الحالات: جذر `null` أو مفرد، وقيمة مفردة أو `null` مخزّنة في وسط المسار، ومفتاح مفقود، وفهرس قائمة بعد النهاية أو ليس فهرسًا قانونيًا، ونجمة `*` مقطعًا أخيرًا. والعنصر الذي ليس خريطة ولا قائمة، أو الذي لا يجد فيه باقي المسار شيئًا، يبقى كما هو. وفي هذه الحالة تكون النتيجة هي الجذر نفسه للعقدة التي نسختها المكتبة، ونسخة للقراءة فقط لـ`Map` أو `List` عاديتين، و`null` للجذر `null`، والقيمة المفردة نفسها للجذر المفرد.
+
 ### مفاتيح فيها نقاط { #keys-that-contain-dots }
 
-نص المسار يُقسَّم دائمًا عند كل نقطة. ولتسمية مفتاح فيه نقطة، مرّر المقاطع في `List<String>`. يُستعمل كل مقطع كما هو، في `dataGet` وفي `dataSet`:
+نص المسار يُقسَّم دائمًا عند كل نقطة. ولتسمية مفتاح فيه نقطة، مرّر المقاطع في `List<String>`. يُستعمل كل مقطع كما هو، في `dataGet` و`dataSet` و`dataFill` و`dataForget`:
 
 === "Java"
 
@@ -340,6 +436,29 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
     // {a.b=new}
     ```
 
+تأخذ `dataFill` و`dataForget` قائمة المقاطع بالطريقة نفسها. هنا المفتاح المسطّح `a.b` والمفتاح المتداخل `a` ثم `b` يعيشان جنبًا إلى جنب، وقائمة المقاطع تسمّي المفتاح المسطّح فقط:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> flat = new LinkedHashMap<>();
+    flat.put("a.b", "dotted");
+    flat.put("a", Map.of("b", "nested"));
+
+    Object gone = Arr.dataForget(flat, List.of("a.b"));    // {a={b=nested}}
+    Object kept = Arr.dataFill(flat, List.of("a.b"), "new"); // {a.b=dotted, a={b=nested}}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val flat = mapOf("a.b" to "dotted", "a" to mapOf("b" to "nested"))
+    val gone = Arr.dataForget(flat, listOf("a.b"))      // {a={b=nested}}
+    val kept = Arr.dataFill(flat, listOf("a.b"), "new") // {a.b=dotted, a={b=nested}}
+    ```
+
+الملء لا يغيّر شيئًا لأن `a.b` موجود أصلًا، فـ`kept` نسخة للقراءة فقط مساوية لـ`flat`.
+
 قائمة المقاطع الفارغة ترمي `DiwanCollectionsException` بالرمز `EMPTY_PATH`. وتقرأ الرسالة `diwan.collections.EMPTY_PATH: dataGet segments must not be empty`. والمقطع `null` يرمي `NullPointerException`.
 
 في Kotlin مرّر مسارًا محدَّد النوع. فالاستدعاء `Arr.dataGet(root, null, null)` لا يُترجَم، لأن `null` يناسب الصيغتين `String` و`List<String>` معًا.
@@ -359,9 +478,9 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 | الرمز | متى |
 |---|---|
 | `PATH_VALUE_TYPE_MISMATCH` | تجد `getAs` قيمة ليست نسخة من الصنف المطلوب. |
-| `EMPTY_PATH` | تأخذ `dataGet` أو `dataSet` قائمة مقاطع فارغة. |
+| `EMPTY_PATH` | تأخذ `dataGet` أو `dataSet` أو `dataFill` أو `dataForget` قائمة مقاطع فارغة. |
 | `PATH_MALFORMED` | مسار `String` فارغ أو فيه مقطع فارغ. |
-| `PATH_SET_CONFLICT` | كتابة تصادف قيمة لا تستطيع الكتابة فيها، أو فهرس قائمة بعد النهاية. |
+| `PATH_SET_CONFLICT` | كتابة أو ملء يصادف قيمة لا تستطيع الكتابة فيها، أو فهرس قائمة بعد النهاية. |
 | `PATH_KEY_NOT_SEGMENT` | تصادف `dot` أو `undot` مفتاحًا `null` أو غير `String` أو فارغًا أو فيه نقطة. |
 | `PATH_CYCLE` | تصادف `dot` خريطة أو قائمة تحوي نفسها. |
 
@@ -387,3 +506,7 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 | `dataGet(root, segments, fallback)` | الشيء نفسه، بالمقاطع كما هي. `Object` |
 | `dataSet(root, path, value)` | نسخة فيها القيمة المكتوبة، مع `*`. `Object` |
 | `dataSet(root, segments, value)` | الشيء نفسه، بالمقاطع كما هي. `Object` |
+| `dataFill(root, path, value)` | نسخة فيها القيمة مكتوبة حيث يغيب المقطع الأخير فقط، مع `*`. `Object` |
+| `dataFill(root, segments, value)` | الشيء نفسه، بالمقاطع كما هي. `Object` |
+| `dataForget(root, path)` | نسخة بلا المدخل، مع `*`. `Object` |
+| `dataForget(root, segments)` | الشيء نفسه، بالمقاطع كما هي. `Object` |

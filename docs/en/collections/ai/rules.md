@@ -16,7 +16,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant time. | Code that sees `RandomAccess` reads the list by index in loops. | [Custom lists](../guides/custom-lists.md#abstractenumerablelist) |
 | Import each type from its package in the table at the top; never from `internal`. | `internal` and `ListBridge` are library internals. | [Getting started](../getting-started.md#modules) |
 | Expect `Arr.get` and `Arr.has` to tell a missing path from a stored `null`. | Only a missing path gets the fallback; a stored `null` is returned as `null`. | [Paths](../guides/paths.md#read-a-value) |
-| Expect `Arr.set`, `forget`, `dot` and `undot` to leave the input unchanged. | Untouched branches are the same objects as in the input, so do not change the input afterwards. | [Paths](../guides/paths.md#write-and-remove) |
+| Expect `Arr.set`, `forget`, `dataFill`, `dataForget`, `dot` and `undot` to leave the input unchanged. | Untouched branches are the same objects as in the input, so do not change the input afterwards. | [Paths](../guides/paths.md#write-and-remove) |
 | Expect a `String` path to split on every dot. Reach a key that holds a dot with the segment-list form. | `Arr.dataGet(root, List.of("a.b"), null)` and `Arr.dataSet(root, List.of("a.b"), value)` use each segment as given. | [Paths](../guides/paths.md#keys-that-contain-dots) |
 | Expect an empty path or an empty segment to throw `PATH_MALFORMED`. | `""`, `"."`, `"a."`, `".a"` and `"a..b"` are rejected, never read as a key. | [Paths](../guides/paths.md#how-a-path-is-read) |
 | Expect a write through a scalar or a stored `null` to throw `PATH_SET_CONFLICT`. | The input is unchanged; a write at the last segment replaces the value. | [Paths](../guides/paths.md#a-write-that-cannot-continue) |
@@ -24,7 +24,11 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Expect `Arr.undot` to build a list only when the keys are `0` to `n-1` in order. | Any other nested node is a map. | [Paths](../guides/paths.md#list-or-map) |
 | Expect `Arr.dot` to throw `PATH_KEY_NOT_SEGMENT` for a bad key and `PATH_CYCLE` for a cycle. | It flattens deep nesting without a depth limit. | [Paths](../guides/paths.md#flatten-and-expand) |
 | Expect an `Arr` error to carry no key, path text or value. | It holds only the member name, a position or depth and class names. | [Error codes](../reference/error-codes.md#the-codes) |
-| Expect `*` in `Arr.dataGet` and `Arr.dataSet` to read or write every element. | There is no way to name a literal key `*`. | [Paths](../guides/paths.md#wildcard-paths) |
+| Expect `*` in `Arr.dataGet`, `Arr.dataSet`, `Arr.dataFill` and `Arr.dataForget` to match every element. | There is no way to name a literal key `*`. | [Paths](../guides/paths.md#wildcard-paths) |
+| Expect `Arr.dataFill` to keep a stored `null` and every falsy value. | It writes only where the last segment is missing; `null`, `0`, `""` and `false` count as present. | [Paths](../guides/paths.md#fill-only-where-missing) |
+| Expect `Arr.dataForget` and `Arr.dataFill` with a trailing `*` to change nothing. | A `*` at the end has no element below it to remove or fill. | [Paths](../guides/paths.md#wildcard-paths) |
+| Expect `Arr.dataFill` through a scalar or a stored `null` to throw `PATH_SET_CONFLICT`. | A fill never replaces a value that is in the way. | [Paths](../guides/paths.md#fill-only-where-missing) |
+| Expect `Arr.dataForget` on a list to shift the later elements. | The removed element is gone and every later element moves down by one. | [Paths](../guides/paths.md#remove-with) |
 
 ## Never
 

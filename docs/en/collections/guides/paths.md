@@ -301,8 +301,8 @@ scalar throws `PATH_SET_CONFLICT`. Both results are new read-only `EnumerableMap
 
 ## Wildcard paths
 
-`dataGet` and `dataSet` take any node as the root, a map or a list, or `null`. They add the
-wildcard segment `*`. A `null` root makes `dataSet` start a map, and a scalar root throws.
+`dataGet`, `dataSet`, `dataFill` and `dataForget` take any node as the root, a map or a list, or
+`null`. They add the wildcard segment `*`. A `null` root makes `dataSet` start a map, and a scalar root throws.
 
 ### Read with `*`
 
@@ -361,10 +361,120 @@ rule above. The result is read-only, the input is left unchanged, and every unto
 the same object as in the input. A `null` root starts a map. A scalar root, or a `*` that meets a scalar, throws
 `PATH_SET_CONFLICT`.
 
+### Fill only where missing
+
+`dataFill` writes a value only where the last segment is missing, and keeps every value that is
+already there. A stored `null`, `0`, an empty string, `false`, an empty list and an empty map all
+count as present, so none of them is replaced. With `*`, the value goes only into the elements
+that lack the key:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> first = new LinkedHashMap<>();
+    first.put("name", "Ada");
+    first.put("status", "active");
+    first.put("secret", "x");
+    Map<String, Object> second = new LinkedHashMap<>();
+    second.put("name", "Grace");
+    second.put("secret", "y");
+    List<Object> rows = Arrays.asList(first, second);
+
+    Object filled = Arr.dataFill(rows, "*.status", "new");
+    // [{name=Ada, status=active, secret=x}, {name=Grace, secret=y, status=new}]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val rows = listOf(
+        mapOf("name" to "Ada", "status" to "active", "secret" to "x"),
+        mapOf("name" to "Grace", "secret" to "y"),
+    )
+    val filled = Arr.dataFill(rows, "*.status", "new")
+    // [{name=Ada, status=active, secret=x}, {name=Grace, secret=y, status=new}]
+    ```
+
+Rules of `dataFill`:
+
+- A `*` as the last segment writes nothing.
+- A missing parent is created as an empty map. This counts as a write, also when the last segment
+  is then not written.
+- A scalar or a stored `null` in the way of the path throws `PATH_SET_CONFLICT`, and nothing
+  changes. Here `app.name` holds the string `Diwan`, so a fill below it fails:
+
+=== "Java"
+
+    ```java
+    Arr.dataFill(config, "app.name.first", "D"); // throws PATH_SET_CONFLICT
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    Arr.dataFill(config, "app.name.first", "D") // throws PATH_SET_CONFLICT
+    ```
+
+- The one value instance lands in every element that lacks the key, so pass an immutable value
+  when the elements must not share it.
+- When nothing is missing, nothing is written: the result is the root itself for a node the
+  library copied, a read-only copy for a plain `Map` or `List`, and `null` for a `null` root.
+
+The result is read-only and the input is left unchanged, as with `dataSet`.
+
+### Remove with `*`
+
+`dataForget` removes the value at the last segment. A stored `null` is removed like any other
+value. With `*` and more segments after it, the rest of the path is applied to every element:
+
+=== "Java"
+
+    ```java
+    Object cleaned = Arr.dataForget(rows, "*.secret");
+    // [{name=Ada, status=active}, {name=Grace}]
+    // rows is unchanged: [{name=Ada, status=active, secret=x}, {name=Grace, secret=y}]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val cleaned = Arr.dataForget(rows, "*.secret")
+    // [{name=Ada, status=active}, {name=Grace}]
+    // rows is unchanged: [{name=Ada, status=active, secret=x}, {name=Grace, secret=y}]
+    ```
+
+Removing a list element shifts the later elements down by one, so the list stays a list with no
+hole:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> lists = new LinkedHashMap<>();
+    lists.put("tags", Arrays.asList("a", "b", "c"));
+
+    Object removed = Arr.dataForget(lists, "tags.0"); // {tags=[b, c]}
+    Arr.dataGet(removed, "tags.1", null);             // c, it was at index 2
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val lists = mapOf("tags" to listOf("a", "b", "c"))
+    val removed = Arr.dataForget(lists, "tags.0") // {tags=[b, c]}
+    Arr.dataGet(removed, "tags.1", null)          // c, it was at index 2
+    ```
+
+`dataForget` never throws on structure. Nothing is removed, and no error is raised, for a `null`
+or scalar root, a scalar or a stored `null` in the middle of the path, a missing key, a list index
+that is past the end or not a canonical index, and a `*` as the last segment. An element that is
+not a map or list, or where the rest of the path finds nothing, stays as it is. In that case the
+result is the root itself for a node the library copied, a read-only copy for a plain `Map` or
+`List`, `null` for a `null` root and the scalar itself for a scalar root.
+
 ### Keys that contain dots
 
 A path string is always split on every dot. To name a key that holds a dot, pass the segments as a
-`List<String>`. Each segment is used as given, in `dataGet` and in `dataSet`:
+`List<String>`. Each segment is used as given, in `dataGet`, `dataSet`, `dataFill` and `dataForget`:
 
 === "Java"
 
@@ -384,6 +494,31 @@ A path string is always split on every dot. To name a key that holds a dot, pass
     val written = Arr.dataSet(root, listOf("a.b"), "new")
     // {a.b=new}
     ```
+
+`dataFill` and `dataForget` take the segment list the same way. Here the flat key `a.b` and the
+nested `a` then `b` live side by side, and the segment list names only the flat key:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> flat = new LinkedHashMap<>();
+    flat.put("a.b", "dotted");
+    flat.put("a", Map.of("b", "nested"));
+
+    Object gone = Arr.dataForget(flat, List.of("a.b"));    // {a={b=nested}}
+    Object kept = Arr.dataFill(flat, List.of("a.b"), "new"); // {a.b=dotted, a={b=nested}}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val flat = mapOf("a.b" to "dotted", "a" to mapOf("b" to "nested"))
+    val gone = Arr.dataForget(flat, listOf("a.b"))      // {a={b=nested}}
+    val kept = Arr.dataFill(flat, listOf("a.b"), "new") // {a.b=dotted, a={b=nested}}
+    ```
+
+The fill changes nothing because `a.b` is already present, so `kept` is a read-only copy equal to
+`flat`.
 
 An empty list of segments throws a `DiwanCollectionsException` with the code `EMPTY_PATH`. The
 message reads `diwan.collections.EMPTY_PATH: dataGet segments must not be empty`. A `null` segment
@@ -407,9 +542,9 @@ A segment equal to `*` is always the wildcard. There is no way to name a literal
 | Code | When |
 |---|---|
 | `PATH_VALUE_TYPE_MISMATCH` | `getAs` finds a value that is not an instance of the requested class. |
-| `EMPTY_PATH` | `dataGet` or `dataSet` gets an empty list of segments. |
+| `EMPTY_PATH` | `dataGet`, `dataSet`, `dataFill` or `dataForget` gets an empty list of segments. |
 | `PATH_MALFORMED` | A `String` path is empty or has an empty segment. |
-| `PATH_SET_CONFLICT` | A write meets a value it cannot write into, or a list index past the end. |
+| `PATH_SET_CONFLICT` | A write or fill meets a value it cannot write into, or a list index past the end. |
 | `PATH_KEY_NOT_SEGMENT` | `dot` or `undot` meets a key that is `null`, not a `String`, empty or holds a dot. |
 | `PATH_CYCLE` | `dot` meets a map or list that contains itself. |
 
@@ -439,3 +574,7 @@ the input is as thread-safe as the input.
 | `dataGet(root, segments, fallback)` | The same, with the segments as given. `Object` |
 | `dataSet(root, path, value)` | A copy with the value written, with `*`. `Object` |
 | `dataSet(root, segments, value)` | The same, with the segments as given. `Object` |
+| `dataFill(root, path, value)` | A copy with the value written only where the last segment is missing, with `*`. `Object` |
+| `dataFill(root, segments, value)` | The same, with the segments as given. `Object` |
+| `dataForget(root, path)` | A copy without the entry, with `*`. `Object` |
+| `dataForget(root, segments)` | The same, with the segments as given. `Object` |
