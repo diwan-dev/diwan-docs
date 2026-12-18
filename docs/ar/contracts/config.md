@@ -8,9 +8,9 @@
 
 | النوع | ما هو |
 |---|---|
-| `ConfigSource` | مصدر قيم للقراءة فقط. يكتب المطبّق دالتين، `get` و`keys`، وتُبنى عليهما كل القراءات المحددة النوع. |
+| `ConfigSource` | مصدر قيم للقراءة فقط. يكتب المطبّق ثلاث دوال، `get` و`keys` و`snapshot`. وتُبنى كل القراءات المحددة النوع على `get` و`keys`. |
 | `ConfigRepository` | `ConfigSource` يمكن تغييره أثناء التشغيل بينما تقرأ منه خيوط أخرى. يضيف `has` و`set` و`setAll` و`prepend` و`push` و`toMap`. |
-| `ConfigKeys` | فحوص ثابتة (static) للمفاتيح والبادئات وفهارس القوائم. يستدعيها المطبّقون أولًا. |
+| `ConfigKeys` | فحوص ثابتة (static) للمفاتيح والبادئات وفهارس القوائم، و`join` و`joinPrefix` للقطة. يستدعيها المطبّقون أولًا. |
 | `ConfigValues` | قواعد القيم التي يستدعيها كل مستودع: تفحص القيمة المكتوبة وتنسخها، وتعطي النص الأصلي للقيمة البسيطة. هي لكاتب المستودع. |
 | `ConfigFile` | تعريف الإعدادات لحزمة واحدة: مفتاحها، وmap متداخلة واحدة بكل مفتاح مع قيمته الافتراضية. |
 | `DiwanContractsConfigException` | الأساس المجرّد لأخطاء الإعدادات. لكل رمز خطأ صنف نهائي عام (public final) خاص به في `org.aristonis.diwan.contracts.config.exception`. |
@@ -28,6 +28,36 @@
 ‏للمفاتيح `a.b.x` و`a.b.y.z` و`a.c`: البادئة `a` تعطي `b` و`c`، والبادئة `a.b` تعطي `x` و`y`.
 
 ‏المصدر المبني من مفاتيح مسطّحة يُبقي قيمة المفتاح والمفاتيح التي تحته معًا: مع `a` = `x` و`a.b` = `y` تعيد `get("a")` القيمة `x` وتعيد `keys("a")` الاسم `b`. يرفض المستودع هذا الشكل، وتبلّغ `setAll` عنه بـ `CONFIG_KEYS_CLASH`. `require` على مفتاح له أبناء فقط ولا قيمة له، أو يحمل قائمة، تفشل بـ `CONFIG_KEY_MISSING`، مع أن `has` على المستودع تعيد `true` للمفتاح نفسه، فالجوابان يختلفان عمدًا.
+
+### لقطة من فرع { #snapshot-of-a-branch }
+
+‏تعيد `snapshot(prefix)` `ConfigSource` للقراءة فقط على فرع واحد، فتأخذ الحزمة جزأها من الإعدادات وتقرؤه دون البادئة:
+
+- مفاتيح النتيجة نسبية إلى البادئة. `snapshot(p).get(k)` تعمل مثل `get(p + "." + k)` على المصدر، وكذلك كل قراءة أخرى، بما فيها القراءات المحددة النوع وأخطاؤها.
+- الخطأ يسمّي المفتاح الكامل، مثل `database.connections.main.host`، لا المفتاح النسبي أبدًا.
+- `prefix()` تعطي المسار الكامل للفرع مفصولًا بنقاط. المصدر الجذر بادئته فارغة، ولقطة من لقطة تضم البادئتين.
+- للنتيجة `maxKeyDepth()` نفسها التي للمصدر. المفتاح يُحسب بالبادئة مع المفتاح، فالبادئة التي تبلغ الحد صالحة وكل مفتاح تحتها عميق جدًا.
+- البادئة الفارغة تعطي المصدر كله. البادئة `null` تفشل بـ `NullPointerException`، والبادئة المعيبة أو العميقة جدًا تفشل كما تفشل بادئة `keys`.
+- البادئة المفقودة، أو التي تحمل قيمة فقط، أو التي تحمل `null` مخزَّنة، تعطي مصدرًا فارغًا. لا يُضاف رمز خطأ لذلك.
+- قيمة البادئة نفسها تبقى عند الأب: مع `a` = `x` و`a.b` = `y`، لقطة `a` فيها `b`، والقيمة `x` تُقرأ بـ `get("a")` على المصدر.
+- القيم ثابتة عند الاستدعاء. تغيير لاحق في المصدر لا يظهر أبدًا في النتيجة. لتراه خذ لقطة جديدة. خذ اللقطة حيث تُستعمل قيمها، لا مرة واحدة عند البدء.
+
+=== "Java"
+    ```java
+    ConfigSource main = source.snapshot("database.connections.main");
+
+    String prefix = main.prefix();            // database.connections.main
+    String host = main.require("host");       // reads database.connections.main.host
+    // main.require("port") fails with a message that names database.connections.main.port
+    ```
+=== "Kotlin"
+    ```kotlin
+    val main: ConfigSource = source.snapshot("database.connections.main")
+
+    val prefix: String = main.prefix()        // database.connections.main
+    val host: String = main.require("host")   // reads database.connections.main.host
+    // main.require("port") fails with a message that names database.connections.main.port
+    ```
 
 ### عمق المفتاح { #key-depth }
 
@@ -232,7 +262,8 @@
 | `setAll(map)` | تخزّن قيمًا كثيرة في استدعاء واحد، كلها أو لا شيء. المفاتيح مفاتيح نقطية، فـ `servers.0` و`servers.1` بهذا الترتيب تكتبان قائمة. هي مثل استدعاء `set` لكل إدخال بترتيب الـ map. |
 | `prepend(key, value)` | تضع قيمة بسيطة (scalar) أولًا في القائمة تحت المفتاح. المفتاح المفقود تُنشأ له قائمة جديدة. |
 | `push(key, value)` | تضع قيمة بسيطة أخيرًا في القائمة تحت المفتاح. |
-| `toMap()` | تعيد المحتوى على شكل لقطة (snapshot) متداخلة غير قابلة للتعديل، بمفاتيح بترتيب الكتابة. |
+| `toMap()` | تعيد المحتوى على شكل نسخة متداخلة غير قابلة للتعديل، بمفاتيح بترتيب الكتابة. |
+| `snapshot(prefix)` | تعيد مصدرًا للقراءة فقط على فرع واحد، ثابتًا عند الاستدعاء. يقرأ المستودع جذرًا واحدًا لها، فلا تكون النتيجة خليطًا من كتابتين. |
 
 ‏`prepend` و`push` تنسخان القائمة، فتكلّف كل واحدة وقتًا يتناسب مع طول القائمة. بناء قائمة طويلة بـ `push` متكرر يستغرق وقتًا تربيعيًا. كتابة بالفهرس مثل `servers.1` تنسخ القائمة أيضًا، فتكلفتها تزداد مع طول القائمة، و`setAll` بمفاتيح الفهارس ليست أرخص. لتحميل عناصر كثيرة ابنِ القائمة واستدعِ `set(key, List)`. لا يضع المستودع حدًا لطول القائمة ولا لعدد المفاتيح، فالمستدعي يحدّ مدخله بنفسه.
 
@@ -296,11 +327,11 @@
 
 ### أمان الخيوط { #thread-safety }
 
-‏المستودع آمن للقراءة والكتابة من عدة خيوط دون أي قفل من المستدعي. القراءة التي تجري أثناء كتابة ترى الحالة قبل الكتابة أو بعدها، لا خليطًا منهما ولا خطأ أبدًا. تُطبَّق الكتابات واحدة بعد أخرى ولا تضيع واحدة: `push` من أربعة خيوط تحفظ كل العناصر. `getStringList` و`toMap` تقرأ كل منهما لقطة واحدة، وكتابة لاحقة لا تغيّر map أو قائمة أُعيدت من قبل.
+‏المستودع آمن للقراءة والكتابة من عدة خيوط دون أي قفل من المستدعي. القراءة التي تجري أثناء كتابة ترى الحالة قبل الكتابة أو بعدها، لا خليطًا منهما ولا خطأ أبدًا. تُطبَّق الكتابات واحدة بعد أخرى ولا تضيع واحدة: `push` من أربعة خيوط تحفظ كل العناصر. `getStringList` و`toMap` و`snapshot` تقرأ كل منها جذرًا واحدًا، وكتابة لاحقة لا تغيّر map أو قائمة أو لقطة أُعيدت من قبل. لقطة المصدر ثابتة عند الاستدعاء، فهي آمنة للقراءة من عدة خيوط.
 
 ### طبّق مستودعًا { #implement-a-repository }
 
-‏يضيف `ConfigRepository` الدوال `has` و`set` و`setAll` و`prepend` و`push` و`toMap` إلى دالتي المصدر، ولا قيمة افتراضية لكتاباته. يحمل `ConfigValues` قواعد القيم، فيطبّق كل مستودع القواعد نفسها. فيه ثلاثة استدعاءات ثابتة:
+‏يضيف `ConfigRepository` الدوال `has` و`set` و`setAll` و`prepend` و`push` و`toMap` إلى دوال المصدر الثلاث، ولا قيمة افتراضية لكتاباته. يحمل `ConfigValues` قواعد القيم، فيطبّق كل مستودع القواعد نفسها. فيه ثلاثة استدعاءات ثابتة:
 
 - `copyForSet(key, value)` تفحص قيمة `set` و`setAll` وتعيد الشكل الذي يُخزَّن. تُنسخ القائمة مرة واحدة، فلا يظهر تغيير لاحق في قائمة المستدعي.
 - `checkElement(key, value)` تفعل الشيء نفسه للقيمة البسيطة الواحدة في `push` و`prepend`.
@@ -339,7 +370,9 @@
 
 ## طبّق مصدرًا { #implement-a-source }
 
-‏يحتاج `ConfigSource` إلى دالتين، `get` و`keys`. استدعِ `ConfigKeys.requireKey` أو `ConfigKeys.requirePrefix` أولًا في كل منهما، ليكون المفتاح المشوَّه خطأً واحدًا في كل مكان. أعِد نتائج فارغة، لا `null` أبدًا. أعِد الأبناء في مجموعة (set) مرتبة غير قابلة للتعديل.
+‏يحتاج `ConfigSource` إلى ثلاث دوال، `get` و`keys` و`snapshot`. استدعِ `ConfigKeys.requireKey` أو `ConfigKeys.requirePrefix` أولًا في كل منهما، ليكون المفتاح المشوَّه خطأً واحدًا في كل مكان. أعِد نتائج فارغة، لا `null` أبدًا. أعِد الأبناء في مجموعة (set) مرتبة غير قابلة للتعديل.
+
+‏في `snapshot` افحص البادئة، وشارك الخريطة نفسها مع إبقاء البادئة، وأعِد مصدرًا عليها. ابنِ المفتاح الكامل بـ `ConfigKeys.join(prefix(), key)` والبادئة الكاملة بـ `ConfigKeys.joinPrefix(prefix(), child)`، وسمِّ المفتاح الكامل في كل خطأ. بادئة النتيجة هي المسار الكامل للفرع.
 
 ‏هذا المصدر يقرأ مفاتيح نقطية مسطّحة من map. القيمة `null` في الـ map هي `null` مخزَّنة وتُقرأ فارغة:
 
@@ -356,21 +389,29 @@
 
     public final class MapSource implements ConfigSource {
         private final Map<String, String> values;
+        private final String prefix;
 
         public MapSource(Map<String, String> values) {
-            this.values = new LinkedHashMap<>(values);
+            this(Collections.unmodifiableMap(new LinkedHashMap<>(values)), "");
+        }
+
+        private MapSource(Map<String, String> values, String prefix) {
+            this.values = values;
+            this.prefix = prefix;
         }
 
         @Override
         public Optional<String> get(String key) {
-            ConfigKeys.requireKey(key);
-            return Optional.ofNullable(values.get(key));
+            String full = ConfigKeys.join(prefix, key);
+            ConfigKeys.requireKey(full, maxKeyDepth());
+            return Optional.ofNullable(values.get(full));
         }
 
         @Override
-        public Set<String> keys(String prefix) {
-            ConfigKeys.requirePrefix(prefix);
-            String start = prefix.isEmpty() ? "" : prefix + ".";
+        public Set<String> keys(String child) {
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            String start = full.isEmpty() ? "" : full + ".";
             Set<String> names = new TreeSet<>();
             for (String stored : values.keySet()) {
                 if (stored.startsWith(start)) {
@@ -380,6 +421,18 @@
                 }
             }
             return Collections.unmodifiableSet(names);
+        }
+
+        @Override
+        public ConfigSource snapshot(String child) {
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            return new MapSource(values, full);
+        }
+
+        @Override
+        public String prefix() {
+            return prefix;
         }
 
         @Override
@@ -396,17 +449,26 @@
     import org.aristonis.diwan.contracts.config.ConfigKeys
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    class MapSource(values: Map<String, String?>) : ConfigSource {
-        private val values: Map<String, String?> = LinkedHashMap(values)
+    class MapSource private constructor(
+        private val values: Map<String, String?>,
+        private val prefix: String,
+    ) : ConfigSource {
+
+        constructor(values: Map<String, String?>) : this(
+            Collections.unmodifiableMap(LinkedHashMap(values)),
+            "",
+        )
 
         override fun get(key: String): Optional<String> {
-            ConfigKeys.requireKey(key)
-            return Optional.ofNullable(values[key])
+            val full = ConfigKeys.join(prefix, key)
+            ConfigKeys.requireKey(full, maxKeyDepth())
+            return Optional.ofNullable(values[full])
         }
 
         override fun keys(prefix: String): Set<String> {
-            ConfigKeys.requirePrefix(prefix)
-            val start = if (prefix.isEmpty()) "" else "$prefix."
+            val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+            ConfigKeys.requirePrefix(full, maxKeyDepth())
+            val start = if (full.isEmpty()) "" else "$full."
             val names = TreeSet<String>()
             for (stored in values.keys) {
                 if (stored.startsWith(start)) {
@@ -418,6 +480,14 @@
             return Collections.unmodifiableSet(names)
         }
 
+        override fun snapshot(prefix: String): ConfigSource {
+            val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+            ConfigKeys.requirePrefix(full, maxKeyDepth())
+            return MapSource(values, full)
+        }
+
+        override fun prefix(): String = prefix
+
         override fun toString(): String = "MapSource"
     }
     ```
@@ -428,11 +498,12 @@
 - `toString` لا تحوي قيمة إعدادات أبدًا.
 - النسخة آمنة للقراءات المتزامنة دون قفل من المستدعي.
 - الـ `null` المخزَّنة تُقرأ فارغة في كل مكان.
-- كل قراءة محددة النوع تُشتق من `get`، فالمصدر الذي يخزّن نصوصًا لا يحتاج دالة أخرى.
+- كل قراءة محددة النوع تُشتق من `get`، فالمصدر الذي يخزّن نصوصًا لا يحتاج دالة قراءة أخرى.
+- اللقطة ثابتة عند الاستدعاء وتعطي المسار الكامل لفرعها من `prefix()`. هذا المصدر يشارك نسخته الخاصة من القيم، فكل لقطة منه ثابتة أصلًا.
 
 ### تجاوز `getStringList` في مصدر يتغيّر { #override-getstringlist-in-a-changing-source }
 
-‏الدالة الافتراضية `getStringList` تستدعي `get` مرة للمفتاح، و`keys` مرة، و`get` مرة لكل عنصر، أي `n + 1` قراءة لـ `n` عنصرًا. هذا صحيح فقط إذا لم يتغيّر المصدر بين الاستدعاءات. المصدر الذي قد يتغيّر، ومنه المصدر الذي يغلّف مستودعًا، يجب أن يتجاوز `getStringList` ويبني القائمة من لقطة واحدة، فلا تكون القائمة خليطًا من كتابتين. المصدر الذي يغلّف مستودعًا مصدر يتغيّر. ولهذا يعيد `ConfigRepository` تعريف الدالة دون قيمة افتراضية.
+‏الدالة الافتراضية `getStringList` تستدعي `get` مرة للمفتاح، و`keys` مرة، و`get` مرة لكل عنصر، أي `n + 1` قراءة لـ `n` عنصرًا. هذا صحيح فقط إذا لم يتغيّر المصدر بين الاستدعاءات. المصدر الذي قد يتغيّر، ومنه المصدر الذي يغلّف مستودعًا، يجب أن يتجاوز `getStringList` ويبني القائمة من حالة متسقة واحدة، فلا تكون القائمة خليطًا من كتابتين. المصدر الذي يغلّف مستودعًا مصدر يتغيّر. ولهذا يعيد `ConfigRepository` تعريف الدالة دون قيمة افتراضية.
 
 ## ملف الإعدادات { #config-file }
 
@@ -672,7 +743,7 @@ public interface ConfigFile {
 
 ‏حين يرمي تطبيقك استثناءً غير متوقع، يعرض الفشل اسم صنف ذلك الاستثناء وتتبّع مكدّسه (stack trace) ولا يعرض رسالته أبدًا، لأن الرسالة قد تقتبس قيمة مخزَّنة.
 
-‏أسماء الفحوص على الشكل `source.<group>.<rule>`. فحوص المجموعة `source.grammar.` تحمل الرفض الذي قد يقبله إصدار لاحق، فقد تُفشل مجموعة بإصدار أحدث تطبيقًا نجح مع إصدار أقدم. لإبقاء القواعد الثابتة فقط، صفِّ هذه البادئة من `checks()`. أسماء الفحوص خارج `source.grammar.` لا تتغير أبدًا بعد صدورها، أما أسماء `source.grammar.` فقد تتغير في إصدار فرعي. هذا يشغّل فحص اللغة أيضًا، فأبعده عن التشغيل المتوازي:
+‏أسماء الفحوص على الشكل `source.<group>.<rule>`. قواعد اللقطة في المجموعة `source.snapshot.` (13 فحصًا: القراءات تساوي قراءات الأب عند المفتاح الكامل، والأخطاء تسمّي المفتاح الكامل، و`prefix()` والتداخل، والعمق، والبادئة الفارغة، والبادئات المعيبة، والفروع الفارغة، وترتيب القوائم، والأبناء الذين قيمهم تُعدّ خاطئة (falsy)، والبادئات الشقيقة، والأسماء الخاصة، ومجموعات المفاتيح للقراءة فقط، و`toString` التي تخفي القيم)، و`source.shape.snapshotKeepsParentValue` تثبت أن قيمة البادئة تبقى عند الأب. فحوص المجموعة `source.grammar.` تحمل الرفض الذي قد يقبله إصدار لاحق، فقد تُفشل مجموعة بإصدار أحدث تطبيقًا نجح مع إصدار أقدم. لإبقاء القواعد الثابتة فقط، صفِّ هذه البادئة من `checks()`. أسماء الفحوص خارج `source.grammar.` لا تتغير أبدًا بعد صدورها، أما أسماء `source.grammar.` فقد تتغير في إصدار فرعي. هذا يشغّل فحص اللغة أيضًا، فأبعده عن التشغيل المتوازي:
 
 === "Java"
     ```java
@@ -740,6 +811,8 @@ public interface ConfigFile {
 ## اختبر مستودعًا { #test-a-repository }
 
 ‏يفحص `ConfigRepositoryContract` كل قاعدة في عقد `ConfigRepository`، ومنها التغييرات (`set` و`setAll` و`prepend` و`push`)، والعرض للقراءة فقط في `toMap()`، والقراءة بينما تكتب خيوط أخرى. يأتي من الملف نفسه ومن الحزمة نفسها. أعطِه مصنعًا يعيد مستودعًا جديدًا فارغًا في كل استدعاء. تعمل `verifyAll()` و`checks()` كما في مجموعة المصدر.
+
+‏فحصان آخران في المجموعة `repository.snapshot.` يثبتان قواعد المستودع في `snapshot`: `fixedAtTheCall` (كتابة لاحقة لا تظهر أبدًا في لقطة أُخذت قبلها) و`neverHalfVisible` (لقطة تؤخذ بينما يكتب خيط آخر ترى الحالة قبل الكتابة أو بعدها، لا خليطًا منهما).
 
 ‏تحمل `checks()` في مجموعة المستودع فحوص المصدر أيضًا، ومنها فحص اللغة `source.typed.enumTurkishLocale` الذي تتركه `verifyAll()`. شغّل ذلك الفحص وحده كما وُصف في مجموعة المصدر. تملأ فحوص المصدر مستودعك بـ `setAll` بمفاتيح نقطية مسطّحة ونصوص قيمها، فيجب أن يقبل المستودع هذا الشكل:
 

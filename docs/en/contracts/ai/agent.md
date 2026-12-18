@@ -46,17 +46,26 @@ class and must return a new stream on every call.
 
 `org.aristonis.diwan.contracts.config.ConfigSource` is a read-only source of values addressed by
 dot-separated keys such as `database.connections.main.host`. An implementer writes `get(String)`
-(the stored text, or empty) and `keys(String)` (the child names one level below a prefix, in
-natural string order); every other method is a default built on those two. A source built from flat keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
+(the stored text, or empty), `keys(String)` (the child names one level below a prefix, in
+natural string order) and `snapshot(String)`; every other method is a default built on `get`, `keys` and `prefix()`. A source built from flat
+keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
 `getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`, `getDuration` and
 `getStringList`, plus `require` for a text that must exist. `ConfigRepository` is a source that
 can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
+`snapshot(prefix)` returns a read-only source over one branch: its keys are relative to the prefix, every
+read acts like the read of the full key on the parent, an error names the full key, `prefix()` is the full
+path of the branch, `maxKeyDepth()` is the parent's and a key counts prefix plus key. The empty prefix gives
+the whole source; a missing, value-only or stored-null prefix gives an empty source; the value of the prefix
+stays on the parent; the values are fixed at the call, so take the snapshot where the values are used. A
+repository snapshot reads one root. Build full keys with `ConfigKeys.join(prefix(), key)` and
+`ConfigKeys.joinPrefix(prefix(), child)`.
 `ConfigKeys` holds the key and prefix checks. A list is stored as indexed children
 (`key.0`, `key.1`, ...). To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
 `org.aristonis.diwan.contracts.testing.config`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
 `new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a
-supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or
+supplier of an empty repository). The snapshot checks are named `source.snapshot.*`,
+`source.shape.snapshotKeepsParentValue` and `repository.snapshot.*`. A repository calls `ConfigValues.copyForSet` or
 `ConfigValues.checkElement` before its lock, and `ConfigValues.nativeText` for the text view.
 
 ## Validation entry point
@@ -167,12 +176,14 @@ Always:
 - Build the map with a `LinkedHashMap` (wrapped read-only if needed) when a value can be `null`.
   `Map.of` and `Map.copyOf` reject `null` values.
 - Catch `DiwanException` for a Diwan error, not `RuntimeException`.
-- Call `ConfigKeys.requireKey` or `ConfigKeys.requirePrefix` first inside `get` and `keys` of a
-  `ConfigSource`, so a bad key is one error everywhere.
+- Call `ConfigKeys.requireKey` or `ConfigKeys.requirePrefix` first inside `get`, `keys` and `snapshot` of a
+  `ConfigSource`, on the full key or prefix from `ConfigKeys.join` or `joinPrefix`, so a bad key is one
+  error everywhere and the error names the full key.
+- Take `snapshot(prefix)` where its values are used; it never shows a later change.
 - Read config through the named getters. From Kotlin call `getInt`, never
   `get(key, Int::class.java)`.
 - Override `getStringList` in a source that can change, also one that wraps a repository, so one
-  call reads one snapshot.
+  call reads one consistent state.
 - Keep the `values()` method of every enum you read with `getEnum` when R8 shrinks the app. Without
   it `getEnum` fails with `CONFIG_ENUM_UNAVAILABLE`.
 - Classify a config failure by `errorCode()` and `kind()`, never by its message.

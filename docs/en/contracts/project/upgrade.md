@@ -5,8 +5,55 @@ Start from [Getting started](../getting-started.md).
 
 ## 0.3 to 0.4
 
-Five rules of `ConfigRepository` changed. All five are breaking. The setting rules are on the
-[Config](../config.md) page.
+`ConfigSource` gains a third method, and five rules of `ConfigRepository` changed. All of them are
+breaking. The rules are on the [Config](../config.md) page.
+
+### ConfigSource gains snapshot
+
+`ConfigSource` has a new abstract method, `snapshot(String prefix)`, and the default method `prefix()`.
+Every class that implements `ConfigSource` or `ConfigRepository` must add `snapshot`, or it no longer
+compiles. The method returns a read-only source over one branch, with its keys relative to the prefix and
+its values fixed at the call. Check the prefix first, build full keys with `ConfigKeys.join(prefix(), key)`
+and full prefixes with `ConfigKeys.joinPrefix(prefix(), child)`, name the full key in errors, and return
+the full path of the branch from `prefix()`. A repository snapshot reads one root.
+
+=== "Java"
+    ```java
+    // 0.3
+    // get and keys only
+
+    // 0.4
+    @Override
+    public ConfigSource snapshot(String child) {
+        String full = ConfigKeys.joinPrefix(prefix, child);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        return new MapSource(values, full);
+    }
+
+    @Override
+    public String prefix() {
+        return prefix;
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    // get and keys only
+
+    // 0.4
+    override fun snapshot(prefix: String): ConfigSource {
+        val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+        ConfigKeys.requirePrefix(full, maxKeyDepth())
+        return MapSource(values, full)
+    }
+
+    override fun prefix(): String = prefix
+    ```
+
+The kit has new checks for it. `ConfigSourceContract` runs the 13 checks `source.snapshot.*` and
+`source.shape.snapshotKeepsParentValue`, and `ConfigRepositoryContract` adds `repository.snapshot.fixedAtTheCall`
+and `repository.snapshot.neverHalfVisible`. A source that returns an always empty snapshot fails them all.
+The full example source is on the [Config](../config.md#implement-a-source) page.
 
 ### Set on a key with children replaces the branch
 

@@ -10,9 +10,9 @@ They live in package `org.aristonis.diwan.contracts.config`. They were added in 
 
 | Type | What it is |
 |---|---|
-| `ConfigSource` | A read-only source of values. An implementation writes two methods, `get` and `keys`. Every typed read is built on them. |
+| `ConfigSource` | A read-only source of values. An implementation writes three methods, `get`, `keys` and `snapshot`. Every typed read is built on `get` and `keys`. |
 | `ConfigRepository` | A `ConfigSource` that can also be changed at run time while other threads read it. It adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap`. |
-| `ConfigKeys` | Static checks for keys, prefixes and list indexes. Implementations call them first. |
+| `ConfigKeys` | Static checks for keys, prefixes and list indexes, and `join` and `joinPrefix` for a snapshot. Implementations call them first. |
 | `ConfigValues` | The value rules every repository calls: check and copy a written value, and give the native text of a scalar. It is for the author of a repository. |
 | `ConfigFile` | The config definition of one package: its key and one nested map of every key with its default. |
 | `DiwanContractsConfigException` | The abstract base of the config errors. Each error code has its own public final class in `org.aristonis.diwan.contracts.config.exception`. |
@@ -35,6 +35,44 @@ For the keys `a.b.x`, `a.b.y.z` and `a.c`, the prefix `a` gives `b` and `c`, and
 gives `x` and `y`.
 
 A source built from flat keys keeps both a key's value and the keys below it: with `a` = `x` and `a.b` = `y`, `get("a")` returns `x` and `keys("a")` lists `b`. A repository refuses that shape, and `setAll` reports `CONFIG_KEYS_CLASH`. `require` on a key that has only children and no value, or that holds a list, fails with `CONFIG_KEY_MISSING`, although `has` on a repository is `true` for the same key, so the two answers differ on purpose.
+
+### Snapshot of a branch
+
+`snapshot(prefix)` returns a read-only `ConfigSource` over one branch, so a package can take its own
+part of the settings and read it without the prefix:
+
+- The keys of the result are relative to the prefix. `snapshot(p).get(k)` acts like `get(p + "." + k)`
+  on the source, and so does every other read, the typed reads and their errors included.
+- An error names the full key, such as `database.connections.main.host`, never the relative key.
+- `prefix()` gives the full dot-separated path of the branch. A root source has the empty prefix, and
+  a snapshot of a snapshot joins the two prefixes.
+- The result has the same `maxKeyDepth()` as the source. A key counts the prefix plus the key, so a
+  prefix at the limit is valid and every key below it is too deep.
+- The empty prefix gives the whole source. A `null` prefix fails with a `NullPointerException`, and a
+  malformed or too deep prefix fails like the prefix of `keys`.
+- A prefix that is missing, holds only a value or holds a stored `null` gives an empty source. No
+  error code is added for it.
+- The value of the prefix itself stays on the parent: with `a` = `x` and `a.b` = `y`, the snapshot of
+  `a` has `b` and the value `x` is read with `get("a")` on the source.
+- The values are fixed at the call. A later change of the source never shows in the result. To see
+  it, take a new snapshot. Take the snapshot where its values are used, not once at startup.
+
+=== "Java"
+    ```java
+    ConfigSource main = source.snapshot("database.connections.main");
+
+    String prefix = main.prefix();            // database.connections.main
+    String host = main.require("host");       // reads database.connections.main.host
+    // main.require("port") fails with a message that names database.connections.main.port
+    ```
+=== "Kotlin"
+    ```kotlin
+    val main: ConfigSource = source.snapshot("database.connections.main")
+
+    val prefix: String = main.prefix()        // database.connections.main
+    val host: String = main.require("host")   // reads database.connections.main.host
+    // main.require("port") fails with a message that names database.connections.main.port
+    ```
 
 ### Key depth
 
@@ -262,7 +300,8 @@ A `ConfigRepository` is every read of a `ConfigSource` plus these methods:
 | `setAll(map)` | Stores many values in one call, all or nothing. The keys are dot keys, so `servers.0` and `servers.1`, given in that order, write a list. It is the same as calling `set` for each entry in the map's order. |
 | `prepend(key, value)` | Puts a scalar first in the list under the key. A missing key gets a new list. |
 | `push(key, value)` | Puts a scalar last in the list under the key. |
-| `toMap()` | Returns the content as a nested, unmodifiable snapshot with keys in write order. |
+| `toMap()` | Returns the content as a nested, unmodifiable copy with keys in write order. |
+| `snapshot(prefix)` | Returns a read-only source over one branch, fixed at the call. A repository reads one root for it, so the result is never a mix of two writes. |
 
 `prepend` and `push` copy the list, so each costs time in proportion to the list length. Building a long list by repeated `push` takes quadratic time. An index write such as `servers.1` copies the list too, so its cost grows with the list length, and `setAll` with index keys is no cheaper. To load many elements, build the list and call `set(key, List)`. A repository sets no limit on the length of a list or the number of keys, so the caller bounds its own input.
 
@@ -350,12 +389,13 @@ because a list holds no list.
 A repository is safe to read and write from several threads with no locking by the caller. A read
 that runs during a write sees the state before the write or the state after it, never a mix and
 never an error. Writes are applied one after the other and none is lost: `push` from four threads
-keeps every element. `getStringList` and `toMap` each read one snapshot, and a later write never
-changes a map or list already returned.
+keeps every element. `getStringList`, `toMap` and `snapshot` each read one root, and a later write
+never changes a map, list or snapshot already returned. A snapshot of a source is fixed at the call,
+so it is safe to read from several threads.
 
 ### Implement a repository
 
-A `ConfigRepository` adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap` to the two methods of a
+A `ConfigRepository` adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap` to the three methods of a
 source, and its writes have no default. `ConfigValues` holds the value rules, so every repository
 applies the same ones. It has three static calls:
 
@@ -402,9 +442,14 @@ and after JDK 19. The number reads back the same.
 
 ## Implement a source
 
-A `ConfigSource` needs two methods, `get` and `keys`. Call `ConfigKeys.requireKey` or
+A `ConfigSource` needs three methods, `get`, `keys` and `snapshot`. Call `ConfigKeys.requireKey` or
 `ConfigKeys.requirePrefix` first in each, so a malformed key is one error everywhere. Return empty
 results, never `null`. Return the children in an unmodifiable sorted set.
+
+For `snapshot`, check the prefix, share the map, keep the prefix, and return a source
+over it. Build the full key with `ConfigKeys.join(prefix(), key)` and the full prefix with
+`ConfigKeys.joinPrefix(prefix(), child)`, and name the full key in every error. The prefix of the
+result is the full path of the branch.
 
 This source reads flat dot keys from a map. A `null` value in the map is a stored `null` and reads
 as empty:
@@ -422,21 +467,29 @@ as empty:
 
     public final class MapSource implements ConfigSource {
         private final Map<String, String> values;
+        private final String prefix;
 
         public MapSource(Map<String, String> values) {
-            this.values = new LinkedHashMap<>(values);
+            this(Collections.unmodifiableMap(new LinkedHashMap<>(values)), "");
+        }
+
+        private MapSource(Map<String, String> values, String prefix) {
+            this.values = values;
+            this.prefix = prefix;
         }
 
         @Override
         public Optional<String> get(String key) {
-            ConfigKeys.requireKey(key);
-            return Optional.ofNullable(values.get(key));
+            String full = ConfigKeys.join(prefix, key);
+            ConfigKeys.requireKey(full, maxKeyDepth());
+            return Optional.ofNullable(values.get(full));
         }
 
         @Override
-        public Set<String> keys(String prefix) {
-            ConfigKeys.requirePrefix(prefix);
-            String start = prefix.isEmpty() ? "" : prefix + ".";
+        public Set<String> keys(String child) {
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            String start = full.isEmpty() ? "" : full + ".";
             Set<String> names = new TreeSet<>();
             for (String stored : values.keySet()) {
                 if (stored.startsWith(start)) {
@@ -446,6 +499,18 @@ as empty:
                 }
             }
             return Collections.unmodifiableSet(names);
+        }
+
+        @Override
+        public ConfigSource snapshot(String child) {
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            return new MapSource(values, full);
+        }
+
+        @Override
+        public String prefix() {
+            return prefix;
         }
 
         @Override
@@ -462,17 +527,26 @@ as empty:
     import org.aristonis.diwan.contracts.config.ConfigKeys
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    class MapSource(values: Map<String, String?>) : ConfigSource {
-        private val values: Map<String, String?> = LinkedHashMap(values)
+    class MapSource private constructor(
+        private val values: Map<String, String?>,
+        private val prefix: String,
+    ) : ConfigSource {
+
+        constructor(values: Map<String, String?>) : this(
+            Collections.unmodifiableMap(LinkedHashMap(values)),
+            "",
+        )
 
         override fun get(key: String): Optional<String> {
-            ConfigKeys.requireKey(key)
-            return Optional.ofNullable(values[key])
+            val full = ConfigKeys.join(prefix, key)
+            ConfigKeys.requireKey(full, maxKeyDepth())
+            return Optional.ofNullable(values[full])
         }
 
         override fun keys(prefix: String): Set<String> {
-            ConfigKeys.requirePrefix(prefix)
-            val start = if (prefix.isEmpty()) "" else "$prefix."
+            val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+            ConfigKeys.requirePrefix(full, maxKeyDepth())
+            val start = if (full.isEmpty()) "" else "$full."
             val names = TreeSet<String>()
             for (stored in values.keys) {
                 if (stored.startsWith(start)) {
@@ -484,6 +558,14 @@ as empty:
             return Collections.unmodifiableSet(names)
         }
 
+        override fun snapshot(prefix: String): ConfigSource {
+            val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+            ConfigKeys.requirePrefix(full, maxKeyDepth())
+            return MapSource(values, full)
+        }
+
+        override fun prefix(): String = prefix
+
         override fun toString(): String = "MapSource"
     }
     ```
@@ -493,15 +575,18 @@ Rules for every implementation:
 - `toString` never contains a configuration value.
 - The instance is safe for concurrent reads with no locking by the caller.
 - A stored `null` reads as empty everywhere.
-- Every typed read derives from `get`, so a source that stores text needs no other method.
+- Every typed read derives from `get`, so a source that stores text needs no other read method.
+- A snapshot is fixed at the call and reports the full path of its branch from `prefix()`. This source shares its
+  private copy of the values, so every snapshot is already fixed.
 
 ### Override `getStringList` in a changing source
 
 The default `getStringList` makes one call to `get` for the key, one to `keys` and one to `get` per
 element, so `n + 1` reads for `n` elements. That is correct only when the source does not change
-between those calls. A source that can change, including one that wraps a repository, must override `getStringList` and build the list from
-one snapshot, so the list is never a mix of two writes. A source that wraps a repository is a changing source. `ConfigRepository` declares the method again
-without a default for this reason.
+between those calls. A source that can change, including one that wraps a repository, must override
+`getStringList` and build the list from one consistent state, so the list is never a mix of two writes. A source
+that wraps a repository is a changing source. `ConfigRepository` declares the method again without a default for
+this reason.
 
 ## Config file
 
@@ -767,7 +852,11 @@ framework can report each rule on its own. With JUnit, use one test method, or o
 When your implementation throws an unexpected exception, the failure shows the class name and the
 stack trace of that exception and never its message, because the message may quote a stored value.
 
-The names of the checks have the shape `source.<group>.<rule>`. The checks of the group
+The names of the checks have the shape `source.<group>.<rule>`. The snapshot rules are in the group
+`source.snapshot.` (13 checks: reads equal the parent at the full key, errors name the full key, `prefix()`
+and nesting, depth, the empty prefix, bad prefixes, empty branches, list order, children that are falsy
+values, sibling prefixes, special names, read-only key sets, and a `toString` that hides values), and
+`source.shape.snapshotKeepsParentValue` proves that the value of a prefix stays on the parent. The checks of the group
 `source.grammar.` hold the rejections that a later release may accept, so a kit of a newer version can
 fail an implementation that passed an older one. To keep only the stable rules, filter that prefix out
 of `checks()`. Check names outside `source.grammar.` never change once shipped; names under `source.grammar.` may change in a minor release. This runs the locale check too, so keep it out of parallel runs:
@@ -848,6 +937,10 @@ The names never change once shipped.
 changes (`set`, `setAll`, `prepend`, `push`), the read-only `toMap()` view and reads while other
 threads write. It comes from the same artifact and the same package. Give it a factory that returns a
 new, empty repository on every call. `verifyAll()` and `checks()` work as they do for the source kit.
+
+Two more checks, in the group `repository.snapshot.`, prove the repository rules of `snapshot`:
+`fixedAtTheCall` (a later write never shows in a snapshot taken before it) and `neverHalfVisible` (a
+snapshot taken while another thread writes shows the state before a write or after it, never a mix).
 
 The `checks()` of the repository kit also hold the source checks, including the locale check
 `source.typed.enumTurkishLocale`, which `verifyAll()` skips. Run that check on its own, as described

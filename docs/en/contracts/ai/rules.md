@@ -12,9 +12,11 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Return a nested `Arrayable` value as it is. | Converting it is the caller's job, so the caller decides how deep to go. | [Arrayable](../arrayable.md) |
 | Use a `LinkedHashMap` when a value can be `null`. | `Map.of` and `Map.copyOf` reject `null` values. | [Arrayable](../arrayable.md) |
 | Catch `DiwanException` for a Diwan error, not `RuntimeException`. | `DiwanException` is the base of every Diwan error, so one catch handles them all without hiding other failures. | [Errors](../errors.md) |
-| Call `ConfigKeys.requireKey` or `ConfigKeys.requirePrefix` first inside `get` and `keys` of a `ConfigSource`. | A bad key is then one error everywhere. | [Config](../config.md) |
+| Call `ConfigKeys.requireKey` or `ConfigKeys.requirePrefix` first inside `get`, `keys` and `snapshot` of a `ConfigSource`, on the full key or prefix from `ConfigKeys.join` or `joinPrefix`. | A bad key is then one error everywhere, and the error names the full key. | [Config](../config.md) |
+| Take `snapshot(prefix)` where its values are used. | The values are fixed at the call, so a later change never shows in it. | [Config](../config.md) |
+| Give a snapshot the full path of its branch as `prefix()`, and an empty source for a missing, value-only or stored-null prefix. | Every source then reports one prefix and one empty shape. | [Config](../config.md) |
 | Read config through the named getters. From Kotlin call `getInt`, never `get(key, Int::class.java)`. | The named getters give one typed read with one error shape. | [Config](../config.md) |
-| Override `getStringList` in a source that can change. | One call then reads one snapshot. | [Config](../config.md) |
+| Override `getStringList` in a source that can change. | One call then reads one consistent state. | [Config](../config.md) |
 | Classify a config failure by `errorCode()` and `kind()`, never by its message. | The code and kind are stable; the message text can change. | [Config](../config.md) |
 | Read an exact decimal (money, rates) with `getString` and convert it yourself. | `getDouble` is approximate. | [Config](../config.md) |
 | Treat a stored `null` as empty, the same as a missing key. | A source has one way to say a value is absent. | [Config](../config.md) |

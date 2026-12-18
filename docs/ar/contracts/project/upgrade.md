@@ -4,7 +4,46 @@
 
 ## من 0.3 إلى 0.4
 
-تغيّرت خمس قواعد في `ConfigRepository`، وكلها تغييرات `BREAKING`. قواعد الإعدادات في صفحة [الإعدادات](../config.md).
+تحصل `ConfigSource` على دالة ثالثة، وتغيّرت خمس قواعد في `ConfigRepository`. كلها تغييرات `BREAKING`. القواعد في صفحة [الإعدادات](../config.md).
+
+### `ConfigSource` تحصل على snapshot
+
+‏لـ `ConfigSource` دالة مجرّدة جديدة، `snapshot(String prefix)`، ودالة افتراضية `prefix()`. كل صنف يطبّق `ConfigSource` أو `ConfigRepository` يجب أن يضيف `snapshot`، وإلا لم يعد يُترجَم. تعيد الدالة مصدرًا للقراءة فقط على فرع واحد، مفاتيحه نسبية إلى البادئة وقيمه ثابتة عند الاستدعاء. افحص البادئة أولًا، وابنِ المفاتيح الكاملة بـ `ConfigKeys.join(prefix(), key)` والبادئات الكاملة بـ `ConfigKeys.joinPrefix(prefix(), child)`، وسمِّ المفتاح الكامل في الأخطاء، وأعِد المسار الكامل للفرع من `prefix()`. لقطة المستودع تقرأ جذرًا واحدًا.
+
+=== "Java"
+    ```java
+    // 0.3
+    // get and keys only
+
+    // 0.4
+    @Override
+    public ConfigSource snapshot(String child) {
+        String full = ConfigKeys.joinPrefix(prefix, child);
+        ConfigKeys.requirePrefix(full, maxKeyDepth());
+        return new MapSource(values, full);
+    }
+
+    @Override
+    public String prefix() {
+        return prefix;
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    // get and keys only
+
+    // 0.4
+    override fun snapshot(prefix: String): ConfigSource {
+        val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+        ConfigKeys.requirePrefix(full, maxKeyDepth())
+        return MapSource(values, full)
+    }
+
+    override fun prefix(): String = prefix
+    ```
+
+‏في المجموعة فحوص جديدة لها. تشغّل `ConfigSourceContract` الفحوص الثلاثة عشر `source.snapshot.*` والفحص `source.shape.snapshotKeepsParentValue`، وتضيف `ConfigRepositoryContract` الفحصين `repository.snapshot.fixedAtTheCall` و`repository.snapshot.neverHalfVisible`. المصدر الذي يعيد لقطة فارغة دائمًا يفشل فيها كلها. المثال الكامل للمصدر في صفحة [الإعدادات](../config.md#implement-a-source).
 
 ### `set` على مفتاح له أبناء تستبدل الفرع
 
