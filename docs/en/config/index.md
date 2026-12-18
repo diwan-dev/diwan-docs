@@ -11,20 +11,20 @@ source; see [Config](../contracts/config.md) in the contracts docs.
 
 ## Sources
 
-Version 0.1.0 has five sources, all in package `org.aristonis.diwan.config.source`:
+Version 0.1.0 has two source classes, both in package `org.aristonis.diwan.config.source`:
 
 | Source | What it reads |
 |---|---|
-| [`MapConfigSource`](guides/source.md#mapconfigsource) | Values written in code, from a map of dot keys to text. |
-| [`EnvConfigSource`](guides/source.md#envconfigsource) | A snapshot of the process environment, with exact names. |
-| [`PropertiesConfigSource`](guides/source.md#propertiesconfigsource) | A `.properties` file, stream or classpath resource, read as UTF-8. |
+| [`MapConfigSource.of`](guides/source.md#mapconfigsource-of) | Values written in code, from a map of dot keys to text. |
+| [`MapConfigSource.system`](guides/source.md#system) | A snapshot of the process environment, with exact names. |
+| [`MapConfigSource.properties`](guides/source.md#properties) and [`propertiesFromClasspath`](guides/source.md#propertiesfromclasspath) | A `.properties` file, stream or classpath resource, read as UTF-8. |
 | [`LayeredConfigSource`](guides/source.md#layeredconfigsource) | Several sources in priority order: the first that has a name wins. |
-| [`InterpolatingConfigSource`](guides/source.md#interpolatingconfigsource) | Another source, with `${NAME}` references replaced by values from a third source. |
+| [`MapConfigSource.interpolated`](guides/source.md#interpolated) | Another source, with `${NAME}` references replaced by values from a third source. |
 
-The application's config tree is not one of the five. It is [`MapConfigRepository`](guides/store.md), in package `org.aristonis.diwan.config.store`,
+The application's config tree is not one of these sources. It is [`MapConfigRepository`](guides/store.md), in package `org.aristonis.diwan.config.store`,
 the one type of this module that changes after it is built.
 
-All five are final classes built with static factories. Each one is immutable once built and safe to
+Both are final classes built with static factories. Each one is immutable once built and safe to
 read from many threads. A short example:
 
 === "Java"
@@ -80,7 +80,7 @@ read from many threads. A short example:
     </dependency>
     ```
 
-The only dependency is Diwan Contracts. On the module path, the module is
+The dependencies are Diwan Contracts (`org.aristonis:diwan-contracts`) and Diwan Collections (`org.aristonis:diwan-collections`). On the module path, the module is
 `org.aristonis.diwan.config`; it exports three packages: `org.aristonis.diwan.config`, `org.aristonis.diwan.config.source` and `org.aristonis.diwan.config.store`.
 
 ## Requirements

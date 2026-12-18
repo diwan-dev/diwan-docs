@@ -4,19 +4,19 @@
 
 ## المصادر { #sources }
 
-‏في الإصدار 0.1.0 خمسة مصادر، كلها في الحزمة `org.aristonis.diwan.config.source`:
+‏في الإصدار 0.1.0 صنفا مصدر، كلاهما في الحزمة `org.aristonis.diwan.config.source`:
 
 | المصدر | ما يقرأه |
 |---|---|
-| [`MapConfigSource`](guides/source.md#mapconfigsource) | قيم مكتوبة في الكود، من map مفاتيحها نقطية ونصوصها قيم. |
-| [`EnvConfigSource`](guides/source.md#envconfigsource) | لقطة من بيئة العملية، بأسماء مطابقة تمامًا. |
-| [`PropertiesConfigSource`](guides/source.md#propertiesconfigsource) | ملف `.properties` أو stream أو مورد في class path، يُقرأ بترميز UTF-8. |
+| [`MapConfigSource.of`](guides/source.md#mapconfigsource-of) | قيم مكتوبة في الكود، من map مفاتيحها نقطية ونصوصها قيم. |
+| [`MapConfigSource.system`](guides/source.md#system) | لقطة من بيئة العملية، بأسماء مطابقة تمامًا. |
+| [`MapConfigSource.properties`](guides/source.md#properties) و[`propertiesFromClasspath`](guides/source.md#propertiesfromclasspath) | ملف `.properties` أو stream أو مورد في class path، يُقرأ بترميز UTF-8. |
 | [`LayeredConfigSource`](guides/source.md#layeredconfigsource) | عدة مصادر بترتيب أولوية: يفوز أول مصدر فيه الاسم. |
-| [`InterpolatingConfigSource`](guides/source.md#interpolatingconfigsource) | مصدر آخر، تُستبدل فيه المراجع `${NAME}` بقيم من مصدر ثالث. |
+| [`MapConfigSource.interpolated`](guides/source.md#interpolated) | مصدر آخر، تُستبدل فيه المراجع `${NAME}` بقيم من مصدر ثالث. |
 
-شجرة إعدادات التطبيق ليست واحدًا من الخمسة. هي [`MapConfigRepository`](guides/store.md)، وهي في الحزمة `org.aristonis.diwan.config.store`، النوع الوحيد في هذه الوحدة الذي يتغير بعد بنائه.
+شجرة إعدادات التطبيق ليست واحدًا من هذه المصادر. هي [`MapConfigRepository`](guides/store.md)، وهي في الحزمة `org.aristonis.diwan.config.store`، النوع الوحيد في هذه الوحدة الذي يتغير بعد بنائه.
 
-كلها أصناف نهائية (final) تُبنى بدوال مصنع ثابتة. كل واحد منها غير قابل للتغيير بعد بنائه، وآمن للقراءة من عدة خيوط. مثال قصير:
+كلا الصنفين نهائي (final) تُبنى بدوال مصنع ثابتة. كل واحد منها غير قابل للتغيير بعد بنائه، وآمن للقراءة من عدة خيوط. مثال قصير:
 
 === "Java"
 
@@ -71,7 +71,7 @@
     </dependency>
     ```
 
-‏الاعتماد الوحيد هو Diwan Contracts. على module path اسم الوحدة `org.aristonis.diwan.config`، وهي تصدّر ثلاث حزم: `org.aristonis.diwan.config` و`org.aristonis.diwan.config.source` و`org.aristonis.diwan.config.store`.
+‏الاعتمادان هما Diwan Contracts (`org.aristonis:diwan-contracts`) وDiwan Collections (`org.aristonis:diwan-collections`). على module path اسم الوحدة `org.aristonis.diwan.config`، وهي تصدّر ثلاث حزم: `org.aristonis.diwan.config` و`org.aristonis.diwan.config.source` و`org.aristonis.diwan.config.store`.
 
 ## المتطلبات { #requirements }
 

@@ -12,7 +12,18 @@ added. For how to catch and read them, see [Errors](../errors.md). The classes a
 | `diwan.config.NULL_CONFIG_FILE_RESULT` | `USAGE` | `file`, `member` | Thrown as `DiwanConfigFileNullResultException`. A `ConfigFile` returned null from `key()` or from `values(env)`. `file` holds the class name of the config file; `member` holds `key` or `values`. | Return a non-null key and a non-null map, an empty one if the file has no values. |
 | `diwan.config.LIMIT_OUT_OF_RANGE` | `CONFIG` | `key`, `min`, `max` | Thrown as `DiwanConfigLimitOutOfRangeException`. The key depth limit `config.max_key_depth`, read when the repository is built, is outside the range 3 to 1024. The value that was read is never in the message or the context. | Set `CONFIG_MAX_KEY_DEPTH` to a whole number from 3 to 1024. |
 
-## Codes from Diwan Contracts
+## Codes from other Diwan packages
+
+The repository raises these codes of Diwan Contracts when a write meets the stored tree. The
+sources and the other contracts codes are in the
+[contracts error codes](../../contracts/reference/error-codes.md); the shipped codes pinned for this
+package are only the `diwan.config` ones above.
+
+| Code | Kind | Context keys | Meaning | What to do |
+|---|---|---|---|---|
+| `diwan.contracts.CONFIG_SET_CONFLICT` | `CONFIG` | `key` | A write collides with the stored state: the key lies below a single value or a stored null, or it is at a position of a stored list that is not an index or is past the end of the list. See [Errors](../errors.md). | Remove the stored value first, or write to another key. Write a list item at an index inside the list or at its size. |
+| `diwan.contracts.CONFIG_UNSUPPORTED_VALUE` | `USAGE` | `key`, `type` | A value is outside the accepted set, or the key lies below a list index: a list holds no map and no list. See [Errors](../errors.md). | Convert the value to a supported type, or write the key outside the list. |
+
 
 The sources also raise `diwan.contracts.CONFIG_KEY_MALFORMED`. It is listed in the
 [contracts error codes](../../contracts/reference/error-codes.md).

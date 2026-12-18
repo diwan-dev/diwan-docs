@@ -10,7 +10,14 @@
 | `diwan.config.NULL_CONFIG_FILE_RESULT` | `USAGE` | `file`, `member` | يُطلق في صورة `DiwanConfigFileNullResultException`. أرجع `ConfigFile` القيمة null من `key()` أو من `values(env)`. يحمل `file` اسم صنف ملف الإعداد، ويحمل `member` القيمة `key` أو `values`. | أرجع مفتاحًا غير null و map غير null، فارغة إن لم يكن للملف قيم. |
 | `diwan.config.LIMIT_OUT_OF_RANGE` | `CONFIG` | `key`, `min`, `max` | يُطلق في صورة `DiwanConfigLimitOutOfRangeException`. حد عمق المفاتيح `config.max_key_depth` المقروء عند بناء المستودع خارج النطاق من 3 إلى 1024. لا تظهر القيمة التي قُرئت في الرسالة ولا في السياق أبدًا. | اضبط `CONFIG_MAX_KEY_DEPTH` على عدد صحيح من 3 إلى 1024. |
 
-## رموز من Diwan Contracts { #codes-from-diwan-contracts }
+## رموز من حزم Diwan الأخرى { #codes-from-diwan-contracts }
+
+‏يطلق المستودع هذين الرمزين من Diwan Contracts حين تلاقي الكتابة الشجرة المخزنة. المصادر ورموز العقود الأخرى في [رموز أخطاء العقود](../../contracts/reference/error-codes.md)؛ والرموز المشحونة المثبتة لهذه الحزمة هي رموز `diwan.config` أعلاه فقط.
+
+| الرمز | النوع | مفاتيح السياق | المعنى | ما يجب فعله |
+|---|---|---|---|---|
+| `diwan.contracts.CONFIG_SET_CONFLICT` | `CONFIG` | `key` | كتابة تتعارض مع الحالة المخزنة: المفتاح تحت قيمة مفردة أو null مخزن، أو هو في موضع من قائمة مخزنة ليس فهرسًا أو بعد نهاية القائمة. انظر [الأخطاء](../errors.md). | أزل القيمة المخزنة أولًا، أو اكتب في مفتاح آخر. اكتب عنصر القائمة بفهرس داخل القائمة أو بفهرس يساوي حجمها. |
+| `diwan.contracts.CONFIG_UNSUPPORTED_VALUE` | `USAGE` | `key`, `type` | قيمة خارج المجموعة المقبولة، أو مفتاح تحت فهرس قائمة: القائمة لا تحمل map ولا قائمة. انظر [الأخطاء](../errors.md). | حوّل القيمة إلى نوع مدعوم، أو اكتب المفتاح خارج القائمة. |
 
 ‏تطلق المصادر أيضًا `diwan.contracts.CONFIG_KEY_MALFORMED`. وهو مسرود في [رموز أخطاء العقود](../../contracts/reference/error-codes.md).
 

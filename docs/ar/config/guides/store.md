@@ -57,11 +57,11 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(EnvConfigSource.system(), new DatabaseConfig());
+            MapConfigRepository.of(MapConfigSource.system(), new DatabaseConfig());
 
     int port = config.getInt("database.port").orElse(5432);
     ```
@@ -69,10 +69,10 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(EnvConfigSource.system(), DatabaseConfig())
+    val config = MapConfigRepository.of(MapConfigSource.system(), DatabaseConfig())
 
     val port: Int = config.getInt("database.port").orElse(5432)
     ```
@@ -114,6 +114,8 @@
 
 تُنسخ الـ map مرة واحدة عند بناء المستودع. التغييرات اللاحقة في الـ map لا تصل إلى المستودع. القيم المقبولة هي المذكورة في توثيق العقود: `String` و`Int` و`Long` و`Double` و`Boolean` وثابت enum و`Duration` غير سالبة وقائمة منها. المفتاح الفارغ أو الذي فيه نقطة يفشل بـ `CONFIG_KEY_MALFORMED`، والقيمة خارج الصور المقبولة تفشل بـ `CONFIG_UNSUPPORTED_VALUE`.
 
+تحفظ الشجرة ترتيب الـ map التي تعطيها: `toMap()` تعيد الـ maps بترتيب كتابتها. مرّر map بترتيب محدد، مثل `LinkedHashMap` أو `mapOf`. أما `HashMap` و`Properties` فلا تعطيان ترتيبًا محددًا. والأمر نفسه في `setAll`: تكتب الإدخالات بترتيب الـ map، ومع map غير مرتبة لا يكون للنتيجة شكل محدد حين يقرر إدخال كيف يُكتب آخر. المفاتيح التي تعيدها `keys(prefix)` تبقى مرتبة، بكلفة O(n log n) في كل استدعاء. والكتابة على مفتاح له أبناء تستبدله، والقائمة المخزنة تُكتب بالفهرس: فهرس داخل القائمة يستبدل العنصر، وفهرس يساوي الحجم يضيف عنصرًا.
+
 ### فارغ { #empty }
 
 ‏`MapConfigRepository.empty()` تعيد مستودعًا جديدًا بلا مفاتيح، يُملأ بـ `set` و`setAll`، وغالبًا في اختبار:
@@ -143,14 +145,13 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.source.EnvConfigSource;
     import org.aristonis.diwan.config.source.LayeredConfigSource;
-    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
-    ConfigSource env = LayeredConfigSource.of(EnvConfigSource.system(), file);
+    ConfigSource file = MapConfigSource.propertiesFromClasspath("env.properties");
+    ConfigSource env = LayeredConfigSource.of(MapConfigSource.system(), file);
 
     MapConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig());
     ```
@@ -158,14 +159,13 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.source.EnvConfigSource
     import org.aristonis.diwan.config.source.LayeredConfigSource
-    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
-    val env: ConfigSource = LayeredConfigSource.of(EnvConfigSource.system(), file)
+    val file: ConfigSource = MapConfigSource.propertiesFromClasspath("env.properties")
+    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.system(), file)
 
     val config = MapConfigRepository.of(env, DatabaseConfig())
     ```
@@ -206,7 +206,7 @@
 
 - `keys(prefix)` تسرد الأسماء في مستوى واحد تحت البادئة. والبادئة الفارغة تسرد المستوى الأعلى.
 - `getStringList(key)` تعيد قائمة فارغة لمفتاح لا شيء مخزّن فيه، وتفشل بـ `CONFIG_NOT_A_LIST` لمفتاح يحمل قيمة مفردة.
-- `toMap()` تعيد الشجرة في صورة maps وقوائم متداخلة. وهي لقطة: الكتابة اللاحقة لا تغيّر map أخذتها من قبل، ولا تستطيع تغيير الـ maps والقوائم التي تعيدها.
+- `toMap()` تعيد الشجرة في صورة maps وقوائم متداخلة، بترتيب كتابتها. وهي لقطة: الكتابة اللاحقة لا تغيّر map أخذتها من قبل، ولا تستطيع تغيير الـ maps والقوائم التي تعيدها.
 
 ## مرّره في صورة ConfigSource { #pass-as-config-source }
 
@@ -344,7 +344,8 @@
 من حدّها، في البناء وفي القراءة وفي الكتابة. وفهرس القائمة يُحسب مقطعًا واحدًا، فـ `hosts.0.name` له ثلاثة.
 
 بدون ملف إعدادات ولا مدخل `config.max_key_depth` في الـ map، الحد 32. والمفتاح هو `config.max_key_depth`، وتقرؤه `ConfigConfigFile` من اسم البيئة
-`CONFIG_MAX_KEY_DEPTH`. يقرأ المستودع الحد مرة واحدة، عند بنائه: من ملف الإعدادات الممرَّر إلى
+`CONFIG_MAX_KEY_DEPTH`؛ ونوعه وافتراضيه ونطاقه في
+[مفاتيح الإعدادات](../reference/configuration.md). يقرأ المستودع الحد مرة واحدة، عند بنائه: من ملف الإعدادات الممرَّر إلى
 `of(env, files...)`، أو من الـ map الممرَّرة إلى `of(Map)`. يجب أن تكون القيمة عددًا صحيحًا من 3 إلى 1024.
 
 الحد ثابت طوال عمر المستودع. استدعاء لاحق مثل `set("config.max_key_depth", 100)` يخزّن القيمة، لكن الحد يبقى الذي قُرئ عند البناء؛ و`maxKeyDepth()` تعيد الحد المعمول به.
@@ -401,21 +402,21 @@
 
     ```java
     import com.example.app.config.ConfigConfigFile;
-    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(EnvConfigSource.system(), new ConfigConfigFile());
+            MapConfigRepository.of(MapConfigSource.system(), new ConfigConfigFile());
     ```
 
 === "Kotlin"
 
     ```kotlin
     import com.example.app.config.ConfigConfigFile
-    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(EnvConfigSource.system(), ConfigConfigFile())
+    val config = MapConfigRepository.of(MapConfigSource.system(), ConfigConfigFile())
     ```
 
 يمكن للحد أن يفشل بثلاث طرق:
@@ -434,9 +435,9 @@
 |---|---|
 | `CONFIG_KEY_MALFORMED` | مفتاح فارغ أو فيه مقطع فارغ، في map أو في قراءة أو في كتابة. أو `key()` فيه نقطة أو مسافة أو محرف تحكم. |
 | `CONFIG_KEY_TOO_DEEP` | مفتاح أو بادئة لها مقاطع أكثر من الحد، أو map متداخلة أعمق من الحد أو تحوي نفسها، في البناء أو القراءة أو الكتابة. انظر [حد عمق المفاتيح](#key-depth-limit). |
-| `CONFIG_UNSUPPORTED_VALUE` | قيمة خارج الصور المقبولة (مثل `Float` في Kotlin)، أو مفتاح ليس نصًا. |
+| `CONFIG_UNSUPPORTED_VALUE` | قيمة خارج الصور المقبولة (مثل `Float` في Kotlin)، أو مفتاح ليس نصًا، أو مفتاح تحت فهرس قائمة (القائمة لا تحمل map ولا قائمة). |
 | `CONFIG_KEYS_CLASH` | ملفا إعدادات بالـ `key()` نفسه، أو مفتاحان على مسار واحد في `setAll`. |
-| `CONFIG_SET_CONFLICT` | كتابة تحت قيمة مفردة أو null مخزّن أو قائمة، أو على مفتاح تحته مفاتيح. |
+| `CONFIG_SET_CONFLICT` | كتابة تحت قيمة مفردة أو null مخزّن، أو في موضع من قائمة مخزنة ليس فهرسًا أو بعد نهاية القائمة. |
 | `CONFIG_NOT_A_LIST` | `getStringList` أو `prepend` أو `push` على مفتاح ليس قائمة. |
 | `NULL_CONFIG_FILE_RESULT` | أرجعت `key()` أو `values(env)` في ملف إعدادات القيمة `null`. هذا الرمز في مساحة الأسماء `diwan.config` ويُطلق في صورة `DiwanConfigFileNullResultException`. |
 | `LIMIT_OUT_OF_RANGE` | حد عمق المفاتيح المقروء عند البناء خارج النطاق من 3 إلى 1024. هذا الرمز في مساحة الأسماء `diwan.config` ويُطلق في صورة `DiwanConfigLimitOutOfRangeException`. |

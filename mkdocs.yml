@@ -104,6 +104,7 @@ nav:
           - Sources: config/guides/source.md
       - Errors: config/errors.md
       - Reference:
+          - Configuration keys: config/reference/configuration.md
           - Error codes: config/reference/error-codes.md
       - AI agents:
           - AI agents overview: config/ai/index.md
@@ -147,6 +148,7 @@ plugins:
             Guides: "الأدلة"
             Connections and transactions: "الاتصالات والمعاملات"
             Configuration: "مرجع الإعدادات"
+            Configuration keys: "مفاتيح الإعدادات"
             Query builder: "Query builder"
             Schema builder: "Schema builder"
             Migrations: "Migrations"

@@ -11,7 +11,7 @@ tree of your application.
 The application's config tree is the [repository](store.md), which is built from these sources
 and is itself a `ConfigSource`.
 
-These rules hold for all five:
+These rules hold for every source:
 
 - A source is built once through a static factory and never changes afterwards. Any number of
   threads can read it at the same time.
@@ -20,10 +20,18 @@ These rules hold for all five:
 - A name may hold a value and also have names below it, such as `FOO` and `FOO.BAR`. Each name keeps
   its own value, and no source refuses the pair. A malformed key is refused with
   `CONFIG_KEY_MALFORMED`, and a key with more segments than the source's limit with
-  `CONFIG_KEY_TOO_DEEP`. The limit is 32 for the Map, Env and Properties sources; a Layered source
-  uses the smallest limit of its layers, and an Interpolating source the limit of the source it wraps.
+  `CONFIG_KEY_TOO_DEEP`. The limit is 32 for the `MapConfigSource` factories except `interpolated`, which uses the limit of
+  the source it wraps; a Layered source uses the smallest limit of its layers.
 
-## MapConfigSource
+## MapConfigSource { #mapconfigsource }
+
+`MapConfigSource` is the one source class for values in memory. It has one factory per kind of
+input: [`of`](#mapconfigsource-of) for values written in code, [`system`](#system) for the process
+environment, [`properties`](#properties) and [`propertiesFromClasspath`](#propertiesfromclasspath)
+for `.properties` text, and [`interpolated`](#interpolated) for another source with its `${NAME}`
+references resolved.
+
+### of(map) { #mapconfigsource-of }
 
 Values written in code.
 
@@ -58,18 +66,18 @@ Rules:
 - A key with more segments than the limit (32) fails at build with `CONFIG_KEY_TOO_DEEP`.
 - A `null` map or a `null` key fails with a `NullPointerException`.
 
-## EnvConfigSource
+## MapConfigSource.system() { #system }
 
-Environment variables. `EnvConfigSource.system()` takes a snapshot of the process environment when
+Environment variables. `MapConfigSource.system()` takes a snapshot of the process environment when
 you call it; later changes to the environment are not seen.
 
 === "Java"
 
     ```java
     import java.util.Set;
-    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
-    EnvConfigSource env = EnvConfigSource.system();
+    MapConfigSource env = MapConfigSource.system();
     String home = env.get("HOME").orElse("");
     Set<String> skipped = env.skippedNames();
     ```
@@ -77,9 +85,9 @@ you call it; later changes to the environment are not seen.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
-    val env = EnvConfigSource.system()
+    val env = MapConfigSource.system()
     val home: String = env.get("HOME").orElse("")
     val skipped: Set<String> = env.skippedNames()
     ```
@@ -90,37 +98,36 @@ Rules:
   from `_` to `.`, so `get("db.host")` never finds `DB_HOST`. Read an environment name by its exact name, as in
   `env.get("DB_HOST")`, and let the package's config class store the result under its own config key.
   A file can also refer to the name as `${DB_HOST}` through an
-  [`InterpolatingConfigSource`](#interpolatingconfigsource).
+  [`MapConfigSource.interpolated`](#interpolated).
 - The environment can hold names that are not valid keys (an empty name, `a..b`, a leading or
   trailing dot, Windows names that start with `=`). `system()` does not fail your application start
   for them. It skips only those names, and a name with more than 32 segments the same way as a malformed one. Every other name is kept with its value, so `FOO` and
   `FOO.BAR` are both kept. The result does not depend on the order of the environment.
 - Nothing is skipped silently. `skippedNames()` lists the skipped names in natural string order,
   never their values.
-- `EnvConfigSource.of(map)` builds a strict source from a map of names to text. It behaves like
-  `MapConfigSource.of`: nothing is skipped, `skippedNames()` is empty, and a malformed name or a name
-  with more than 32 segments fails at build. It is meant for tests.
+- `MapConfigSource.of(map)` is the strict form, meant for tests: it skips nothing, `skippedNames()`
+  is empty, and a malformed name or a name with more than 32 segments fails at build.
 - Windows: `System.getenv` finds a name without regard to case, but the snapshot is case-sensitive,
   so `Path` and `PATH` are different names here. Use the spelling the system shows you.
-- Android: an app cannot set its process environment. Use `MapConfigSource` or
-  `PropertiesConfigSource` there.
+- Android: an app cannot set its process environment. Use `MapConfigSource.of` or
+  `MapConfigSource.properties` there.
 
-## PropertiesConfigSource
+## MapConfigSource.properties(...) { #properties }
 
-A `.properties` file, an open stream or a class path resource, read once as UTF-8.
+A `.properties` file or an open stream, read once as UTF-8. A class path resource is read with
+[`propertiesFromClasspath`](#propertiesfromclasspath).
 
 === "Java"
 
     ```java
     import java.io.InputStream;
     import java.nio.file.Path;
-    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
-    PropertiesConfigSource fromFile = PropertiesConfigSource.of(Path.of("database.properties"));
-    PropertiesConfigSource fromResource = PropertiesConfigSource.fromClasspath("diwan.properties");
+    MapConfigSource fromFile = MapConfigSource.properties(Path.of("database.properties"));
 
-    static PropertiesConfigSource fromStream(InputStream stream) {
-        return PropertiesConfigSource.of(stream);
+    static MapConfigSource fromStream(InputStream stream) {
+        return MapConfigSource.properties(stream);
     }
     ```
 
@@ -129,12 +136,11 @@ A `.properties` file, an open stream or a class path resource, read once as UTF-
     ```kotlin
     import java.io.InputStream
     import java.nio.file.Path
-    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
-    val fromFile = PropertiesConfigSource.of(Path.of("database.properties"))
-    val fromResource = PropertiesConfigSource.fromClasspath("diwan.properties")
+    val fromFile = MapConfigSource.properties(Path.of("database.properties"))
 
-    fun fromStream(stream: InputStream): PropertiesConfigSource = PropertiesConfigSource.of(stream)
+    fun fromStream(stream: InputStream): MapConfigSource = MapConfigSource.properties(stream)
     ```
 
 Rules:
@@ -144,9 +150,7 @@ Rules:
   value on the next line; escapes such as `\n` and `\u00e9` are read.
 - The text is read as UTF-8, to the end, when the factory runs. The source holds no file or stream
   afterwards.
-- `of(Path)` reads a file. `of(InputStream)` reads a stream. `fromClasspath(name)` reads a resource
-  from the class path: the context class loader is tried first, then the loader of this library, and
-  a leading slash in the name is ignored.
+- `properties(Path)` reads a file. `properties(InputStream)` reads a stream.
 - The stream is not closed. You opened it, so you close it.
 - A properties file cannot hold a stored null: a key without a value reads as the empty text.
 - A file that is missing or unreadable, a resource that is not found, or a malformed `\u` escape
@@ -154,7 +158,36 @@ Rules:
   file name, the resource name or `stream`, never a directory path and never a value.
 - Keys are checked like in every source: `CONFIG_KEY_MALFORMED` and `CONFIG_KEY_TOO_DEEP` (more than 32 segments) at build.
 - Android: an asset is not on the class path. Open it with the asset manager and pass the stream to
-  `of(InputStream)`. `fromClasspath` works only for a resource packaged in the application.
+  `properties(InputStream)`.
+
+## MapConfigSource.propertiesFromClasspath(name) { #propertiesfromclasspath }
+
+A `.properties` resource on the class path, read once as UTF-8 with the same syntax and rules as
+[`properties`](#properties).
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.config.source.MapConfigSource;
+
+    MapConfigSource fromResource = MapConfigSource.propertiesFromClasspath("diwan.properties");
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.config.source.MapConfigSource
+
+    val fromResource = MapConfigSource.propertiesFromClasspath("diwan.properties")
+    ```
+
+Rules:
+
+- The context class loader is tried first, then the loader of this library, and a leading slash in
+  the name is ignored.
+- A resource that is not found fails with `READ_FAILED`, thrown as
+  `DiwanConfigReadFailedException`, and the error names only the resource name.
+- Android: it works only for a resource packaged in the application.
 
 ## LayeredConfigSource
 
@@ -193,7 +226,7 @@ Rules:
   read as one snapshot. Items are never mixed across layers.
 - A `null` array or a `null` layer fails with a `NullPointerException`.
 
-## InterpolatingConfigSource
+## MapConfigSource.interpolated(source, variables) { #interpolated }
 
 Replaces references in the values of one source with values from another. The first argument holds
 the references; the second supplies the variables.
@@ -202,21 +235,19 @@ the references; the second supplies the variables.
 
     ```java
     import java.util.Map;
-    import org.aristonis.diwan.config.source.InterpolatingConfigSource;
     import org.aristonis.diwan.config.source.MapConfigSource;
 
     MapConfigSource values = MapConfigSource.of(Map.of(
             "DB_URL", "jdbc:postgresql://${DB_HOST:-127.0.0.1}/app"));
     MapConfigSource variables = MapConfigSource.of(Map.of("DB_HOST", "db.internal"));
 
-    InterpolatingConfigSource source = InterpolatingConfigSource.of(values, variables);
+    MapConfigSource source = MapConfigSource.interpolated(values, variables);
     String url = source.get("DB_URL").orElse(""); // jdbc:postgresql://db.internal/app
     ```
 
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.source.InterpolatingConfigSource
     import org.aristonis.diwan.config.source.MapConfigSource
 
     val values = MapConfigSource.of(
@@ -224,7 +255,7 @@ the references; the second supplies the variables.
     )
     val variables = MapConfigSource.of(mapOf("DB_HOST" to "db.internal"))
 
-    val source = InterpolatingConfigSource.of(values, variables)
+    val source = MapConfigSource.interpolated(values, variables)
     val url: String = source.get("DB_URL").orElse("") // jdbc:postgresql://db.internal/app
     ```
 

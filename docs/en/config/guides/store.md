@@ -68,11 +68,11 @@ Build the repository from the environment of the [previous page](../getting-star
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(EnvConfigSource.system(), new DatabaseConfig());
+            MapConfigRepository.of(MapConfigSource.system(), new DatabaseConfig());
 
     int port = config.getInt("database.port").orElse(5432);
     ```
@@ -80,10 +80,10 @@ Build the repository from the environment of the [previous page](../getting-star
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(EnvConfigSource.system(), DatabaseConfig())
+    val config = MapConfigRepository.of(MapConfigSource.system(), DatabaseConfig())
 
     val port: Int = config.getInt("database.port").orElse(5432)
     ```
@@ -132,6 +132,14 @@ repository. The accepted values are the ones listed in the contracts docs: `Stri
 is empty or has a dot fails with `CONFIG_KEY_MALFORMED`, and a value outside the accepted forms
 fails with `CONFIG_UNSUPPORTED_VALUE`.
 
+The tree keeps the order of your map: `toMap()` returns the maps in the order they were written.
+Pass a map with a defined order, such as a `LinkedHashMap` or `mapOf`. A `HashMap` or a
+`Properties` gives no defined order. The same holds for `setAll`: it writes the entries in the
+order of the map, and with an unordered map the result has no defined shape where one entry decides
+how another is written. The keys that `keys(prefix)` returns stay sorted, at O(n log n) per call.
+A write on a key that has children replaces it, and a stored list is written by index: an index
+inside the list replaces the item, and the list size appends.
+
 ### Empty { #empty }
 
 `MapConfigRepository.empty()` returns a new repository with no keys, to be filled with `set` and
@@ -163,14 +171,13 @@ fails with `CONFIG_UNSUPPORTED_VALUE`.
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.source.EnvConfigSource;
     import org.aristonis.diwan.config.source.LayeredConfigSource;
-    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
-    ConfigSource env = LayeredConfigSource.of(EnvConfigSource.system(), file);
+    ConfigSource file = MapConfigSource.propertiesFromClasspath("env.properties");
+    ConfigSource env = LayeredConfigSource.of(MapConfigSource.system(), file);
 
     MapConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig());
     ```
@@ -178,14 +185,13 @@ fails with `CONFIG_UNSUPPORTED_VALUE`.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.source.EnvConfigSource
     import org.aristonis.diwan.config.source.LayeredConfigSource
-    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
-    val env: ConfigSource = LayeredConfigSource.of(EnvConfigSource.system(), file)
+    val file: ConfigSource = MapConfigSource.propertiesFromClasspath("env.properties")
+    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.system(), file)
 
     val config = MapConfigRepository.of(env, DatabaseConfig())
     ```
@@ -231,7 +237,7 @@ gives the default:
 - `keys(prefix)` lists the names one level below the prefix. The empty prefix lists the top level.
 - `getStringList(key)` returns an empty list for a key with nothing stored, and fails with
   `CONFIG_NOT_A_LIST` for a key that holds a single value.
-- `toMap()` returns the tree as nested maps and lists. It is a snapshot: a later write does not
+- `toMap()` returns the tree as nested maps and lists, in the order they were written. It is a snapshot: a later write does not
   change a map you already hold, and you cannot change the maps and lists it returns.
 
 ## Pass it as ConfigSource { #pass-as-config-source }
@@ -383,9 +389,10 @@ segment, so `hosts.0.name` has three.
 
 Without a config file or a `config.max_key_depth` entry in the map, the limit is 32. The key is
 `config.max_key_depth`, which `ConfigConfigFile` reads from the environment name
-`CONFIG_MAX_KEY_DEPTH`. The repository reads the limit once, when it is built: from the config file
-passed to `of(env, files...)`, or from the map passed to `of(Map)`. The value must be a whole number
-from 3 to 1024.
+`CONFIG_MAX_KEY_DEPTH`; its type, default and range are in
+[Configuration keys](../reference/configuration.md). The repository reads the limit once, when it
+is built: from the config file passed to `of(env, files...)`, or from the map passed to `of(Map)`.
+The value must be a whole number from 3 to 1024.
 
 The limit is fixed for the life of the repository. A later `set("config.max_key_depth", 100)` stores
 the value, but the limit stays the one read at build; `maxKeyDepth()` returns the limit in force.
@@ -442,21 +449,21 @@ Pass the copy to the repository like any other config file:
 
     ```java
     import com.example.app.config.ConfigConfigFile;
-    import org.aristonis.diwan.config.source.EnvConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(EnvConfigSource.system(), new ConfigConfigFile());
+            MapConfigRepository.of(MapConfigSource.system(), new ConfigConfigFile());
     ```
 
 === "Kotlin"
 
     ```kotlin
     import com.example.app.config.ConfigConfigFile
-    import org.aristonis.diwan.config.source.EnvConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(EnvConfigSource.system(), ConfigConfigFile())
+    val config = MapConfigRepository.of(MapConfigSource.system(), ConfigConfigFile())
     ```
 
 The limit can fail in three ways:
@@ -476,9 +483,9 @@ call. The context names keys, never a value. The full tables are in [Errors](../
 |---|---|
 | `CONFIG_KEY_MALFORMED` | A key is empty or has an empty segment, in a map, in a read or in a write. A `key()` with a dot, a space or a control character. |
 | `CONFIG_KEY_TOO_DEEP` | A key or a prefix has more segments than the limit, or a map is nested deeper than the limit or holds itself, in a build, a read or a write. See [Key depth limit](#key-depth-limit). |
-| `CONFIG_UNSUPPORTED_VALUE` | A value outside the accepted forms (such as a Kotlin `Float`), a key that is not text. |
+| `CONFIG_UNSUPPORTED_VALUE` | A value outside the accepted forms (such as a Kotlin `Float`), a key that is not text, or a key below a list index (a list holds no map and no list). |
 | `CONFIG_KEYS_CLASH` | Two config files with the same `key()`, or two keys on one path in `setAll`. |
-| `CONFIG_SET_CONFLICT` | A write below a single value, a stored null or a list, or on a key that has keys below it. |
+| `CONFIG_SET_CONFLICT` | A write below a single value or a stored null, or at a position of a stored list that is not an index or is past the end of the list. |
 | `CONFIG_NOT_A_LIST` | `getStringList`, `prepend` or `push` on a key that is not a list. |
 | `NULL_CONFIG_FILE_RESULT` | `key()` or `values(env)` of a config file returned `null`. This code is in the `diwan.config` namespace and is raised as a `DiwanConfigFileNullResultException`. |
 | `LIMIT_OUT_OF_RANGE` | The key depth limit read at build is outside 3 to 1024. This code is in the `diwan.config` namespace and is raised as a `DiwanConfigLimitOutOfRangeException`. |

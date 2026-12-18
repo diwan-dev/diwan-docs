@@ -1,12 +1,12 @@
 # Diwan Config rules
 
 Diwan Config (`org.aristonis:diwan-config`) gives Java ready-made sources of configuration values
-for the `ConfigSource` contract of `org.aristonis:diwan-contracts`: `MapConfigSource`,
-`EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource` and
-`InterpolatingConfigSource`, and the application's config tree `MapConfigRepository`, a
+for the `ConfigSource` contract of `org.aristonis:diwan-contracts`: `MapConfigSource`
+(factories `of`, `system`, `properties`, `propertiesFromClasspath` and `interpolated`) and
+`LayeredConfigSource`, and the application's config tree `MapConfigRepository`, a
 `ConfigRepository`. Errors are `DiwanConfigException` with its code enum `DiwanConfigErrorCode`.
 It runs on Java 17 or later and on Android 9 (API 28) or later, and its
-only runtime dependency is `org.aristonis:diwan-contracts`. The sources are in the package
+runtime dependencies are `org.aristonis:diwan-contracts` and `org.aristonis:diwan-collections`. The sources are in the package
 `org.aristonis.diwan.config.source`, `MapConfigRepository` is in `org.aristonis.diwan.config.store`,
 and `DiwanConfigException` and `DiwanConfigErrorCode` are in `org.aristonis.diwan.config`.
 
@@ -17,7 +17,7 @@ properties file or a layered source as the application's config.
 
 Diwan Config is optional. Every Diwan package reads its settings through its own config class and
 a `ConfigSource`; a package never needs Diwan Config to work. Use this library when you want one of
-the five sources below, or the config tree, instead of writing your own `ConfigSource`.
+the sources below, or the config tree, instead of writing your own `ConfigSource`.
 
 ## Entry points
 
@@ -26,14 +26,14 @@ the `ConfigSource` interface.
 
 ```java
 ConfigSource map = MapConfigSource.of(Map.of("db.host", "localhost", "db.port", "5432"));
-EnvConfigSource env = EnvConfigSource.system();                       // copy of System.getenv()
-EnvConfigSource fixedEnv = EnvConfigSource.of(Map.of("DB_HOST", "db1")); // for tests, no real environment
+MapConfigSource env = MapConfigSource.system();                         // copy of System.getenv()
+MapConfigSource fixedEnv = MapConfigSource.of(Map.of("DB_HOST", "db1")); // for tests, no real environment
 Set<String> dropped = env.skippedNames();                              // names that were not valid keys, never values
-ConfigSource file = PropertiesConfigSource.of(Path.of("app.properties"));        // UTF-8
-ConfigSource stream = PropertiesConfigSource.of(inputStream);                    // UTF-8, you close the stream
-ConfigSource bundled = PropertiesConfigSource.fromClasspath("diwan.properties");
+ConfigSource file = MapConfigSource.properties(Path.of("app.properties"));       // UTF-8
+ConfigSource stream = MapConfigSource.properties(inputStream);                   // UTF-8, you close the stream
+ConfigSource bundled = MapConfigSource.propertiesFromClasspath("diwan.properties");
 ConfigSource layered = LayeredConfigSource.of(map, file);              // first source with a name wins
-ConfigSource resolved = InterpolatingConfigSource.of(file, env);       // ${NAME} in file values read from env
+ConfigSource resolved = MapConfigSource.interpolated(file, env);      // ${NAME} in file values read from env
 
 Optional<Integer> port = env.getInt("DB_PORT");                        // a name, read by exact spelling
 String host = env.require("DB_HOST");                                  // throws when missing
@@ -47,7 +47,7 @@ ConfigRepository none = MapConfigRepository.empty();
 from a nested map (`of(Map)`). `set`, `setAll`, `prepend` and `push` are for tests and rare changes
 at run time. Code that only reads takes the repository as a `ConfigSource`.
 
-`${...}` grammar in `InterpolatingConfigSource`: `${NAME}` takes the value of `NAME` from the
+`${...}` grammar in `MapConfigSource.interpolated`: `${NAME}` takes the value of `NAME` from the
 variables source, `${NAME:-fallback}` uses the fallback when `NAME` is missing or empty, and `$${`
 is the literal text `${`. A `$` not followed by `{` is plain text. Replacement text is not scanned
 again and references do not nest.
@@ -74,13 +74,13 @@ Always:
 - Expect `LayeredConfigSource` to be a plain overwrite: the first layer that has a name wins, names
   from all layers merge, and `getStringList` asks one layer. There are no list or map rules and no
   check at build.
-- Use `EnvConfigSource` names exactly as the environment has them. There is no case folding and no
+- Use `MapConfigSource.system()` names exactly as the environment has them. There is no case folding and no
   `_` to `.` mapping, so `get("db.host")` never finds `DB_HOST`. To read an environment name as a
-  config key, put the environment under an `InterpolatingConfigSource` as the variables source, or
+  config key, put the environment under `MapConfigSource.interpolated` as the variables source, or
   read `env.getString("DB_HOST")` yourself and put the value under your own config key.
-- Expect `EnvConfigSource.system()` not to fail on bad environment names. It skips only names that
-  are not valid keys; read `skippedNames()` to see what was skipped. `EnvConfigSource.of(Map)` is strict and throws.
-- Expect `InterpolatingConfigSource.of(source, variables)` to resolve every value at build, so a
+- Expect `MapConfigSource.system()` not to fail on bad environment names. It skips only names that
+  are not valid keys; read `skippedNames()` to see what was skipped. `MapConfigSource.of(Map)` is strict and throws.
+- Expect `MapConfigSource.interpolated(source, variables)` to resolve every value at build, so a
   bad reference fails there and not at the first read.
 - Catch `DiwanContractsConfigException` (from diwan-contracts) for key and value problems, `DiwanConfigException`
   (abstract root) for all errors of this library, or its specific class, or `DiwanException` for the errors of every Diwan package. All are
@@ -108,13 +108,13 @@ Never:
 - Never print or log a value in a message of your own that you read with `require`; the library's
   own messages hold no value, so keep yours the same.
 - Never change a map after passing it to a source and expect the source to follow. It was copied.
-- Never rely on `EnvConfigSource` being case-insensitive, even on Windows.
+- Never rely on `MapConfigSource.system()` being case-insensitive, even on Windows.
 - Never use reflection or annotations to load configuration through this library; there is none.
 - Never store a `float` or a `short`: the repository refuses them with `CONFIG_UNSUPPORTED_VALUE`.
   Write `1.5`, not `1.5f`. Accepted scalars are `String`, `Integer`, `Long`, a finite `Double`,
   `Boolean`, an enum constant and a non-negative `Duration`.
 - Never look for `getMany` on the repository; there is none. Read each key with `get`.
-- Never write a second `ConfigSource` for a job one of the five sources already does.
+- Never write a second `ConfigSource` for a job one of these sources already does.
 
 ## Docs
 

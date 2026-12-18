@@ -1,6 +1,6 @@
 # الأخطاء
 
-‏تطلق الحزمة نوعين من الأخطاء: خمسة رموز خاصة بها في مساحة الأسماء `diwan.config`، ورموزًا من Diwan Contracts تعيد المصادر و[المستودع](guides/store.md) استعمالها. كلها تمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق كما هو موصوف في [الأخطاء](../contracts/errors.md). الاستثناء الجذر للحزمة هو `DiwanConfigException` المجرد، في الحزمة `org.aristonis.diwan.config`؛ و`PropertiesConfigSource` في `org.aristonis.diwan.config.source`. لكل رمز في هذه الحزمة صنف استثناء خاص به في `org.aristonis.diwan.config.exception`، وكل صنف يمتد من `DiwanConfigException`. التقط الصنف؛ والرمز للسجلات وللدعم.
+‏تطلق الحزمة نوعين من الأخطاء: خمسة رموز خاصة بها في مساحة الأسماء `diwan.config`، ورموزًا من Diwan Contracts تعيد المصادر و[المستودع](guides/store.md) استعمالها. كلها تمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق كما هو موصوف في [الأخطاء](../contracts/errors.md). الاستثناء الجذر للحزمة هو `DiwanConfigException` المجرد، في الحزمة `org.aristonis.diwan.config`؛ و`MapConfigSource` في `org.aristonis.diwan.config.source`. لكل رمز في هذه الحزمة صنف استثناء خاص به في `org.aristonis.diwan.config.exception`، وكل صنف يمتد من `DiwanConfigException`. التقط الصنف؛ والرمز للسجلات وللدعم.
 
 ‏الأخطاء خالية من القيم. الرسالة والسياق يذكران المفاتيح والمتغيرات والملفات، ولا يذكران أبدًا قيمة إعداد، لأن القيمة قد تكون كلمة مرور أو token.
 
@@ -8,7 +8,7 @@
 
 | الرمز | الصنف | النوع | متى |
 |---|---|---|---|
-| `READ_FAILED` | `DiwanConfigReadFailedException` | `ENVIRONMENT` | لم تستطع `PropertiesConfigSource` قراءة ملف أو stream أو مورد في class path، أو يحوي النص تسلسل `\u` معيبًا. مفتاح السياق `source` يحمل اسم الملف أو المورد، وليس المسار الكامل أبدًا. الفشل الأصلي هو السبب (cause). |
+| `READ_FAILED` | `DiwanConfigReadFailedException` | `ENVIRONMENT` | لم تستطع `MapConfigSource.properties` أو `MapConfigSource.propertiesFromClasspath` قراءة ملف أو stream أو مورد في class path، أو يحوي النص تسلسل `\u` معيبًا. مفتاح السياق `source` يحمل اسم الملف أو المورد، وليس المسار الكامل أبدًا. الفشل الأصلي هو السبب (cause). |
 | `INTERPOLATION_SYNTAX` | `DiwanConfigInterpolationSyntaxException` | `CONFIG` | مرجع `${...}` في قيمة غير مغلق أو متداخل أو فارغ أو باسم معيب. مفتاح السياق `key` يحمل المفتاح الذي في قيمته المرجع. |
 | `INTERPOLATION_VARIABLE_MISSING` | `DiwanConfigInterpolationVariableMissingException` | `CONFIG` | مرجع `${NAME}` بلا قيمة افتراضية يسمّي متغيرًا لا يوجد في مصدر المتغيرات. مفتاحا السياق `key` و`variable`. |
 | `LIMIT_OUT_OF_RANGE` | `DiwanConfigLimitOutOfRangeException` | `CONFIG` | حد عمق المفاتيح الذي يُقرأ عند بناء المستودع خارج النطاق من 3 إلى 1024. مفاتيح السياق `key` و`min` و`max`، ولا تظهر القيمة التي قُرئت في الرسالة أبدًا. |
@@ -26,10 +26,10 @@
 
     ```java
     import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException;
-    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
     try {
-        PropertiesConfigSource.fromClasspath("app.properties");
+        MapConfigSource.propertiesFromClasspath("app.properties");
     } catch (DiwanConfigReadFailedException e) {
         String code = e.errorCode().caseName();
         Object source = e.context().get("source");
@@ -41,10 +41,10 @@
 
     ```kotlin
     import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException
-    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
     try {
-        PropertiesConfigSource.fromClasspath("app.properties")
+        MapConfigSource.propertiesFromClasspath("app.properties")
     } catch (e: DiwanConfigReadFailedException) {
         val code = e.errorCode().caseName()
         val source = e.context()["source"]
@@ -61,7 +61,7 @@
 | الرمز | متى يطلقه مصدر |
 |---|---|
 | `CONFIG_KEY_MALFORMED` | مفتاح أو اسم فارغ أو فيه مقطع فارغ: مفتاح في map، أو اسم في ملف properties أو في map البيئة، أو مفتاح أو بادئة مررت إلى قراءة. |
-| `CONFIG_KEY_TOO_DEEP` | مفتاح أو بادئة لها مقاطع أكثر من حد المصدر: 32 لـ `MapConfigSource` و`EnvConfigSource` و`PropertiesConfigSource`. و`LayeredConfigSource` تستعمل أصغر حد في طبقاتها، و`InterpolatingConfigSource` حد المصدر الذي تغلّفه. |
+| `CONFIG_KEY_TOO_DEEP` | مفتاح أو بادئة لها مقاطع أكثر من حد المصدر: 32 لكل دالة مصنع في `MapConfigSource` ما عدا `interpolated` فتستعمل حد المصدر الذي تغلّفه. و`LayeredConfigSource` تستعمل أصغر حد في طبقاتها. |
 
 لا يرفض أي مصدر اسمًا بسبب الأسماء المجاورة له: `FOO` و`FOO.BAR` اسمان، ولكل منهما قيمته.
 
@@ -71,8 +71,8 @@
 |---|---|---|
 | `CONFIG_KEY_MALFORMED` | `USAGE` | مفتاح أو بادئة فارغة أو فيها مقطع فارغ، في بناء أو قراءة أو كتابة. |
 | `CONFIG_KEY_TOO_DEEP` | `USAGE` | مفتاح أو بادئة لها مقاطع أكثر من الحد المعمول به، في البناء أو القراءة أو الكتابة. الحد هو `config.max_key_depth`؛ انظر [المستودع](guides/store.md#key-depth-limit). |
-| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | قيمة خارج المجموعة المقبولة: map أو كائن مخصص أو قائمة متداخلة أو عنصر قائمة null أو double غير منتهٍ. و`Float` في Kotlin مثل `1.5f` منها؛ استعمل `1.5`. |
-| `CONFIG_SET_CONFLICT` | `CONFIG` | كتابة تتعارض مع الحالة المخزنة: المفتاح تحت قيمة مفردة، أو للمفتاح نفسه أبناء. |
+| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | قيمة خارج المجموعة المقبولة: map أو كائن مخصص أو قائمة متداخلة أو عنصر قائمة null أو double غير منتهٍ. و`Float` في Kotlin مثل `1.5f` منها؛ استعمل `1.5`. وكذلك مفتاح تحت فهرس قائمة: القائمة لا تحمل map ولا قائمة. |
+| `CONFIG_SET_CONFLICT` | `CONFIG` | كتابة تتعارض مع الحالة المخزنة: المفتاح تحت قيمة مفردة أو null مخزن، أو هو في موضع من قائمة مخزنة ليس فهرسًا أو بعد نهاية القائمة. |
 | `CONFIG_KEYS_CLASH` | `USAGE` | مفتاحان على مسار واحد، أحدهما بادئة للآخر. لا يطلقه إلا `setAll` و`of(env, files...)`، ولا يطلقه أي مصدر. |
 | `CONFIG_NOT_A_LIST` | `CONFIG` | قراءة قائمة أو توسيعها حيث لا يحمل المفتاح قائمة: قيمة مفردة، أو null مخزن، أو مفتاح map، أو أبناء مفهرسون بفجوة أو بفهرس غير قياسي أو بشقيق غير رقمي. |
 

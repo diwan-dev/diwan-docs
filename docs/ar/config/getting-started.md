@@ -74,13 +74,12 @@ DB_PORT = 5432
 === "Java"
 
     ```java
-    import org.aristonis.diwan.config.source.EnvConfigSource;
     import org.aristonis.diwan.config.source.LayeredConfigSource;
-    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    ConfigSource file = PropertiesConfigSource.fromClasspath("env.properties");
-    ConfigSource env = LayeredConfigSource.of(EnvConfigSource.system(), file);
+    ConfigSource file = MapConfigSource.propertiesFromClasspath("env.properties");
+    ConfigSource env = LayeredConfigSource.of(MapConfigSource.system(), file);
 
     int port = env.getInt("DB_PORT").orElse(5432); // the process value, or 5432 from the file
     String host = env.get("DB_HOST").orElse("");   // the process value, or localhost
@@ -89,13 +88,12 @@ DB_PORT = 5432
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.config.source.EnvConfigSource
     import org.aristonis.diwan.config.source.LayeredConfigSource
-    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    val file: ConfigSource = PropertiesConfigSource.fromClasspath("env.properties")
-    val env: ConfigSource = LayeredConfigSource.of(EnvConfigSource.system(), file)
+    val file: ConfigSource = MapConfigSource.propertiesFromClasspath("env.properties")
+    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.system(), file)
 
     val port: Int = env.getInt("DB_PORT").orElse(5432) // the process value, or 5432 from the file
     val host: String = env.get("DB_HOST").orElse("")   // the process value, or localhost

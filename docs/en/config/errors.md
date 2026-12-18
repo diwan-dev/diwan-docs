@@ -4,7 +4,7 @@ The package raises two kinds of error: five codes of its own in the `diwan.confi
 codes of Diwan Contracts that the sources and the [repository](guides/store.md) reuse. All of them
 extend `DiwanException`, so you read the code, the kind and the context as described in
 [Errors](../contracts/errors.md). The package root exception is the abstract `DiwanConfigException`, in package
-`org.aristonis.diwan.config`; `PropertiesConfigSource` is in `org.aristonis.diwan.config.source`.
+`org.aristonis.diwan.config`; `MapConfigSource` is in `org.aristonis.diwan.config.source`.
 Every code of this package has its own exception class in `org.aristonis.diwan.config.exception`, and
 each class extends `DiwanConfigException`. Catch the class; the code is for logs and support.
 
@@ -15,7 +15,7 @@ value, because a value may be a password or a token.
 
 | Code | Class | Kind | When |
 |---|---|---|---|
-| `READ_FAILED` | `DiwanConfigReadFailedException` | `ENVIRONMENT` | `PropertiesConfigSource` could not read a file, a stream or a class path resource, or the text holds a malformed `\u` escape. The context key `source` holds the file or resource name, never a full path. The original failure is the cause. |
+| `READ_FAILED` | `DiwanConfigReadFailedException` | `ENVIRONMENT` | `MapConfigSource.properties` or `MapConfigSource.propertiesFromClasspath` could not read a file, a stream or a class path resource, or the text holds a malformed `\u` escape. The context key `source` holds the file or resource name, never a full path. The original failure is the cause. |
 | `INTERPOLATION_SYNTAX` | `DiwanConfigInterpolationSyntaxException` | `CONFIG` | A `${...}` reference in a value is unclosed, nested, empty or has a malformed name. The context key `key` holds the key whose value has the reference. |
 | `INTERPOLATION_VARIABLE_MISSING` | `DiwanConfigInterpolationVariableMissingException` | `CONFIG` | A `${NAME}` reference without a fallback names a variable the variables source does not have. The context keys are `key` and `variable`. |
 | `NULL_CONFIG_FILE_RESULT` | `DiwanConfigFileNullResultException` | `USAGE` | A `ConfigFile` returned null from `key()` or from `values(env)`. The context keys are `file`, the class name of the config file, and `member`, which is `key` or `values`. Fix the file so it returns a non-null key and map. |
@@ -35,10 +35,10 @@ Catch the class of the failure you can handle:
 
     ```java
     import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException;
-    import org.aristonis.diwan.config.source.PropertiesConfigSource;
+    import org.aristonis.diwan.config.source.MapConfigSource;
 
     try {
-        PropertiesConfigSource.fromClasspath("app.properties");
+        MapConfigSource.propertiesFromClasspath("app.properties");
     } catch (DiwanConfigReadFailedException e) {
         String code = e.errorCode().caseName();
         Object source = e.context().get("source");
@@ -50,10 +50,10 @@ Catch the class of the failure you can handle:
 
     ```kotlin
     import org.aristonis.diwan.config.exception.DiwanConfigReadFailedException
-    import org.aristonis.diwan.config.source.PropertiesConfigSource
+    import org.aristonis.diwan.config.source.MapConfigSource
 
     try {
-        PropertiesConfigSource.fromClasspath("app.properties")
+        MapConfigSource.propertiesFromClasspath("app.properties")
     } catch (e: DiwanConfigReadFailedException) {
         val code = e.errorCode().caseName()
         val source = e.context()["source"]
@@ -72,7 +72,7 @@ The sources raise two codes. They are `USAGE` errors:
 | Code | When a source raises it |
 |---|---|
 | `CONFIG_KEY_MALFORMED` | A key or a name is empty or has an empty segment: a key in a map, a name in a properties file or the environment map, or a key or prefix passed to a read. |
-| `CONFIG_KEY_TOO_DEEP` | A key or a prefix has more segments than the limit of the source: 32 for `MapConfigSource`, `EnvConfigSource` and `PropertiesConfigSource`. A `LayeredConfigSource` uses the smallest limit of its layers, and an `InterpolatingConfigSource` the limit of the source it wraps. |
+| `CONFIG_KEY_TOO_DEEP` | A key or a prefix has more segments than the limit of the source: 32 for every `MapConfigSource` factory except `interpolated`, which uses the limit of the source it wraps. A `LayeredConfigSource` uses the smallest limit of its layers. |
 
 No source refuses a name because of the names around it: `FOO` and `FOO.BAR` are two names, and each
 keeps its own value.
@@ -83,8 +83,8 @@ keeps its own value.
 |---|---|---|
 | `CONFIG_KEY_MALFORMED` | `USAGE` | A key or a prefix is empty or has an empty segment, in a build, a read or a write. |
 | `CONFIG_KEY_TOO_DEEP` | `USAGE` | A key or a prefix has more segments than the limit in force, in a build, a read or a write. The limit is `config.max_key_depth`; see [Repository](guides/store.md#key-depth-limit). |
-| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | A value is outside the accepted set: a map, a custom object, a nested list, a null list element or a non-finite double. A Kotlin `Float` such as `1.5f` is one of these; use `1.5`. |
-| `CONFIG_SET_CONFLICT` | `CONFIG` | A write collides with the stored state: the key lies below a single value, or the key itself has children. |
+| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | A value is outside the accepted set: a map, a custom object, a nested list, a null list element or a non-finite double. A Kotlin `Float` such as `1.5f` is one of these; use `1.5`. Also a key below a list index: a list holds no map and no list. |
+| `CONFIG_SET_CONFLICT` | `CONFIG` | A write collides with the stored state: the key lies below a single value or a stored null, or it is at a position of a stored list that is not an index or is past the end of the list. |
 | `CONFIG_KEYS_CLASH` | `USAGE` | Two keys sit on one path, where one is a prefix of the other. Only `setAll` and `of(env, files...)` raise it, never a source. |
 | `CONFIG_NOT_A_LIST` | `CONFIG` | A list is read or extended where the key does not hold a list: a single value, a stored null or a map key, or indexed children with a gap, a non-canonical index or a non-numeric sibling. |
 

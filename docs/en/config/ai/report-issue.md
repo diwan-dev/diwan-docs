@@ -8,7 +8,7 @@ A security problem is not filed as a public issue, a public discussion or a pull
 
 ## Before you file
 
-1. Check the [Sources](../guides/source.md) and [Errors](../errors.md) guides. Some behavior that looks wrong is a documented rule, such as `EnvConfigSource` not mapping `DB_HOST` to `db.host`, or a bad `${...}` reference failing at build.
+1. Check the [Sources](../guides/source.md) and [Errors](../errors.md) guides. Some behavior that looks wrong is a documented rule, such as `MapConfigSource.system()` not mapping `DB_HOST` to `db.host`, or a bad `${...}` reference failing at build.
 2. Check that the key is a valid dot key and that no name is both a value and a prefix.
 3. Reduce the failure to the smallest code that still fails.
 
@@ -42,7 +42,7 @@ Write the report to a file, then:
 
 ```bash
 gh issue create --repo diwan-dev/diwan-config \
-  --title "EnvConfigSource.of does not return a value that was given" \
+  --title "MapConfigSource.of does not return a value that was given" \
   --body-file issue.md
 ```
 
