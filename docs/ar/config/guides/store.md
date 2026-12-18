@@ -234,6 +234,39 @@
     val text = describe(config)
     ```
 
+## اقرأ فرعًا { #read-a-branch }
+
+‏`snapshot(prefix)` تعيد `ConfigSource` للقراءة فقط على فرع واحد من الشجرة. استعملها لتعطي إضافة أو جزءًا فرعيًا إعداداته وحدها:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    ConfigSource db = config.snapshot("database.connections.main");
+    String host = db.getString("host").orElse("localhost");
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    val db: ConfigSource = config.snapshot("database.connections.main")
+    val host = db.getString("host").orElse("localhost")
+    ```
+
+القواعد:
+
+- المفاتيح نسبية إلى البادئة: `db.getString("host")` تقرأ `database.connections.main.host`. وكل دوال القراءة تعمل عليه: `get` و`require` والدوال محددة النوع و`keys` و`getStringList`.
+- الخطأ يذكر المفتاح الكامل. فإذا قُرئ `host` ناقص بـ `require` فشلت القراءة وذكرت `database.connections.main.host`.
+- `maxKeyDepth()` هي دالة المستودع نفسه. وعمق القراءة يحسب البادئة مع المفتاح.
+- `prefix()` تسمّي الفرع. وهي فارغة للمصدر كله، و`snapshot("")` هي المصدر كله.
+- القيم تثبت عند الاستدعاء. اللقطة تشارك الشجرة التي يحملها المستودع في تلك اللحظة ولا تنسخ شيئًا. أي `set` أو `setAll` أو `prepend` أو `push` لاحق لا تراه: خذ لقطة جديدة لترى التغيير.
+- البادئة الناقصة، أو التي لا تحمل إلا قيمة، أو التي تحمل `null` مخزّنًا تعطي مصدرًا فارغًا لا خطأ. وتبقى القيمة مقروءة على المستودع. والبادئة التي تحمل قائمة تعطي الأبناء `0` إلى `n-1`.
+- النتيجة ليست `ConfigRepository` أبدًا: لا دوال كتابة فيها.
+- لا تضيف رمز خطأ. والبادئة المعيبة أو العميقة أكثر من اللازم تفشل كأي مفتاح آخر.
+
 ## اقرأ عدة مفاتيح { #read-several-keys }
 
 ليست هناك دالة تقرأ عدة مفاتيح دفعة واحدة. اقرأها في حلقة واحتفظ بالنتيجة في map. استعمل `orElse(null)` لمفتاح قد يكون ناقصًا، وmap تقبل القيم `null`:

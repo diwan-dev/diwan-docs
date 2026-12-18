@@ -2,13 +2,16 @@
 
 Diwan Config (`org.aristonis:diwan-config`) gives Java ready-made sources of configuration values
 for the `ConfigSource` contract of `org.aristonis:diwan-contracts`: `MapConfigSource`
-(factories `of`, `system`, `properties`, `propertiesFromClasspath` and `interpolated`) and
+(factories `of`, `system`, `properties`, `propertiesFromClasspath` and `interpolated`),
 `LayeredConfigSource`, and the application's config tree `MapConfigRepository`, a
-`ConfigRepository`. Errors are `DiwanConfigException` with its code enum `DiwanConfigErrorCode`.
-It runs on Java 17 or later and on Android 9 (API 28) or later, and its
-runtime dependencies are `org.aristonis:diwan-contracts` and `org.aristonis:diwan-collections`. The sources are in the package
-`org.aristonis.diwan.config.source`, `MapConfigRepository` is in `org.aristonis.diwan.config.store`,
-and `DiwanConfigException` and `DiwanConfigErrorCode` are in `org.aristonis.diwan.config`.
+`ConfigRepository`. Errors extend the abstract `DiwanConfigException`; each error code has its own
+exception class. It runs on Java 17 or later and on Android 9 (API 28) or later, and its
+runtime dependencies are `org.aristonis:diwan-contracts` and `org.aristonis:diwan-collections`
+(an implementation dependency; Gradle and Maven bring both in). Public types are in five packages:
+`org.aristonis.diwan.config` (the abstract `DiwanConfigException`), `org.aristonis.diwan.config.config`
+(`ConfigConfigFile`, the file that sets the key depth limit), `org.aristonis.diwan.config.exception`
+(one class per error code), `org.aristonis.diwan.config.source` (the sources)
+and `org.aristonis.diwan.config.store` (`MapConfigRepository`).
 
 These sources are the input side: the process environment and properties files. A
 package's config class reads them by exact name, for example `env.getString("DB_HOST")`, and puts
@@ -41,11 +44,25 @@ String host = env.require("DB_HOST");                                  // throws
 ConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig()); // config tree, built once
 ConfigRepository fromMap = MapConfigRepository.of(Map.of("database", Map.of("host", "localhost")));
 ConfigRepository none = MapConfigRepository.empty();
+
+ConfigSource db = config.snapshot("database.connections.main");       // read-only branch, keys relative
+String dbHost = db.getString("host").orElseThrow();                    // an error names database.connections.main.host
 ```
 
 `MapConfigRepository` is built once at startup, from `ConfigFile` objects (`of(env, files...)`) or
 from a nested map (`of(Map)`). `set`, `setAll`, `prepend` and `push` are for tests and rare changes
 at run time. Code that only reads takes the repository as a `ConfigSource`.
+
+Write rules of the repository:
+
+- A `set` on a key that has children replaces the whole branch below it.
+- A stored list is written by index: index 0 to size-1 replaces that element, and index size appends.
+- A key below a list index is refused with `CONFIG_UNSUPPORTED_VALUE`.
+- `CONFIG_SET_CONFLICT` is thrown for a write below a single value or a stored `null`, or for a
+  non-index or past-the-end position of a list.
+- `toMap` keeps write order, and keys stay sorted.
+- `setAll` and `of(map)` follow the map's order. Pass an ordered map such as `LinkedHashMap`; a
+  `HashMap` or `Properties` gives no defined order.
 
 `${...}` grammar in `MapConfigSource.interpolated`: `${NAME}` takes the value of `NAME` from the
 variables source, `${NAME:-fallback}` uses the fallback when `NAME` is missing or empty, and `$${`
@@ -60,7 +77,7 @@ Always:
   A change to the map, the file or the environment after the build is not seen; build a new source.
 - Build the config tree once at startup and pass it to read-only code as a `ConfigSource`. A change
   to a source file needs a restart to apply. `set`, `setAll`, `prepend` and `push` are for tests and
-  rare run-time changes.
+  rare run-time changes; the write rules are in Entry points.
 - Read through the `ConfigSource` getters: `get`, `require`, `getString`, `getInt`, `getLong`,
   `getDouble`, `getBoolean`, `getEnum`, `getDuration` and `getStringList`. The typed getters return
   an `Optional`, empty for a missing key. `require` throws instead.
@@ -71,6 +88,18 @@ Always:
 - Expect every source to keep a value and the names below it: `FOO` and `FOO.BAR` are two names.
   No source throws `CONFIG_KEYS_CLASH`. The repository throws it, from `setAll` when one key lies
   below another and from `of(env, files...)` when two `ConfigFile` objects share a key.
+- Hand a plug-in or a sub-part its branch with `snapshot(prefix)`, never your own scoped view class.
+  It returns a read-only `ConfigSource` over one branch: keys are relative to the prefix, every
+  read works on it (`get`, `require`, the typed getters, `keys`, `getStringList`), and an error
+  names the full key (prefix, a dot, the key). `maxKeyDepth()` is the parent's and the depth counts
+  the prefix plus the key. `prefix()` names the branch, empty for a whole source, and
+  `snapshot("")` is the whole source. Values are fixed at the call: a later `set`, `setAll`,
+  `prepend` or `push` on `MapConfigRepository` is not seen, so take a new snapshot to see it.
+  `MapConfigRepository` shares its current tree and copies nothing; `LayeredConfigSource` fixes
+  each layer at its own moment; `MapConfigSource` is fixed after the build anyway. A missing
+  prefix, a prefix that holds only a value and a stored `null` give an empty source, with no
+  error; the value stays readable on the parent. A list prefix gives the children `0` to `n-1`.
+  The result is never a `ConfigRepository` and has no write method. There is no new error code.
 - Expect `LayeredConfigSource` to be a plain overwrite: the first layer that has a name wins, names
   from all layers merge, and `getStringList` asks one layer. There are no list or map rules and no
   check at build.
@@ -82,22 +111,35 @@ Always:
   are not valid keys; read `skippedNames()` to see what was skipped. `MapConfigSource.of(Map)` is strict and throws.
 - Expect `MapConfigSource.interpolated(source, variables)` to resolve every value at build, so a
   bad reference fails there and not at the first read.
-- Catch `DiwanContractsConfigException` (from diwan-contracts) for key and value problems, `DiwanConfigException`
-  (abstract root) for all errors of this library, or its specific class, or `DiwanException` for the errors of every Diwan package. All are
-  unchecked. Prefer the specific class; the code is for logs and support. Classes are in
-  `org.aristonis.diwan.config.exception`. The codes:
-  - `diwan.config.READ_FAILED` (`DiwanConfigReadFailedException`, context `source`): a properties file or resource is missing or
+- Expect every read and write to check key depth: a key or prefix with more segments than
+  `maxKeyDepth()` throws `CONFIG_KEY_TOO_DEEP`. The limit is 32 by default. Set it with
+  `config.max_key_depth` (environment `CONFIG_MAX_KEY_DEPTH`, range 3 to 1024) through
+  `ConfigConfigFile` passed to `MapConfigRepository.of(env, ...)`. A layered or interpolating source
+  uses the smallest limit of the sources under it.
+- Catch `DiwanContractsConfigException` (diwan-contracts) for key and value problems, its case
+  class such as `DiwanContractsConfigKeyTooDeepException` for a deep key, the specific exception
+  class of this library (`DiwanConfigReadFailedException`, `DiwanConfigInterpolationSyntaxException`,
+  `DiwanConfigInterpolationVariableMissingException`, `DiwanConfigFileNullResultException`,
+  `DiwanConfigLimitOutOfRangeException`) for its errors, or `DiwanException` for the errors of every
+  Diwan package. `DiwanConfigException` is the abstract base: catch it to handle the library's errors
+  at once; it is never thrown itself. All are unchecked. Catch the class, not the code; the code is
+  for logs and support. The codes:
+  - `diwan.config.READ_FAILED` (context `source`): a properties file or resource is missing or
     cannot be read or decoded. The context holds the file or resource name without a directory.
-  - `diwan.config.INTERPOLATION_SYNTAX` (`DiwanConfigInterpolationSyntaxException`, context `key`): a `${...}` reference is unclosed, nested,
+  - `diwan.config.INTERPOLATION_SYNTAX` (context `key`): a `${...}` reference is unclosed, nested,
     empty or has a malformed name.
-  - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (`DiwanConfigInterpolationVariableMissingException`, context `key`, `variable`): `${NAME}` has no
+  - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (context `key`, `variable`): `${NAME}` has no
     fallback and the variables source has no `NAME`.
-  - `CONFIG_KEY_MALFORMED` and `CONFIG_KEY_TOO_DEEP` come from diwan-contracts as
-    `DiwanContractsConfigKeyMalformedException` and `DiwanContractsConfigKeyTooDeepException`.
-  - `diwan.config.NULL_CONFIG_FILE_RESULT` (`DiwanConfigFileNullResultException`, context `file`, `member`): a `ConfigFile` returns `null`
+  - `CONFIG_KEY_MALFORMED` comes from diwan-contracts (`DiwanContractsConfigKeyMalformedException`).
+  - `CONFIG_KEY_TOO_DEEP` comes from diwan-contracts (`DiwanContractsConfigKeyTooDeepException`): a
+    key or prefix has more segments than the source's `maxKeyDepth()`.
+  - `diwan.config.LIMIT_OUT_OF_RANGE` (`DiwanConfigLimitOutOfRangeException`; context `key`, `min`,
+    `max`): `config.max_key_depth` is outside 3 to 1024.
+  - `diwan.config.NULL_CONFIG_FILE_RESULT` (context `file`, `member`): a `ConfigFile` returns `null`
     from `key()` or `values(env)`.
-  - The repository also throws the contracts codes `CONFIG_KEYS_CLASH`, `CONFIG_KEY_TOO_DEEP`, `CONFIG_UNSUPPORTED_VALUE`,
-    `CONFIG_SET_CONFLICT` and `CONFIG_NOT_A_LIST`.
+  - The repository also throws the contracts codes `CONFIG_KEYS_CLASH`, `CONFIG_UNSUPPORTED_VALUE`
+    (a float or short, or a key below a list index), `CONFIG_SET_CONFLICT` (a write below a single
+    value or a stored `null`, or a non-index or past-the-end list position) and `CONFIG_NOT_A_LIST`.
 - Expect messages, context and `toString` to name keys, variable names and file names, and never a
   configuration value.
 

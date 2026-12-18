@@ -26,6 +26,10 @@ These rules hold for every source:
   accept nothing looser. `getBoolean` reads only `true` or `false`, in any letter case, so `yes`, `1`
   and `on` fail with `CONFIG_VALUE_INVALID`. A package that wants such words reads the value with
   `get` and converts the text itself.
+- Every source has `snapshot(prefix)`, a read-only `ConfigSource` over one branch with the same
+  reads and keys relative to the prefix. A `MapConfigSource` is fixed after build, and a
+  `LayeredConfigSource` fixes each layer at its own moment. The full rules are in
+  [Read a branch](store.md#read-a-branch).
 
 ## MapConfigSource { #mapconfigsource }
 

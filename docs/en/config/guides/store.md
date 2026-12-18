@@ -267,6 +267,47 @@ and a test can hand it any source:
     val text = describe(config)
     ```
 
+## Read a branch { #read-a-branch }
+
+`snapshot(prefix)` returns a read-only `ConfigSource` over one branch of the tree. Use it to give a
+plug-in or a sub-part only its own settings:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    ConfigSource db = config.snapshot("database.connections.main");
+    String host = db.getString("host").orElse("localhost");
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    val db: ConfigSource = config.snapshot("database.connections.main")
+    val host = db.getString("host").orElse("localhost")
+    ```
+
+The rules:
+
+- Keys are relative to the prefix: `db.getString("host")` reads `database.connections.main.host`.
+  Every read works on it: `get`, `require`, the typed getters, `keys` and `getStringList`.
+- An error names the full key. A missing `host` read with `require` fails naming
+  `database.connections.main.host`.
+- `maxKeyDepth()` is the repository's. The depth of a read counts the prefix plus the key.
+- `prefix()` names the branch. It is empty for a whole source, and `snapshot("")` is the whole
+  source.
+- The values are fixed at the call. The snapshot shares the tree the repository holds at that
+  moment and copies nothing. A later `set`, `setAll`, `prepend` or `push` is not seen: take a new
+  snapshot to see a change.
+- A prefix that is missing, that holds only a value, or that holds a stored `null` gives an empty
+  source, not an error. The value stays readable on the repository. A prefix that holds a list gives
+  the children `0` to `n-1`.
+- The result is never a `ConfigRepository`: it has no write methods.
+- It adds no error code. A malformed or too deep prefix fails like any other key.
+
 ## Read several keys { #read-several-keys }
 
 There is no method that reads many keys at once. Read them in a loop and keep the result in a map.

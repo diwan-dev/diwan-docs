@@ -13,6 +13,7 @@
 - `toString()` ورسائل الأخطاء تذكر المفاتيح والمتغيرات والملفات، ولا تذكر أبدًا قيمة.
 - يجوز أن يحمل الاسم قيمة وتحته أسماء أيضًا، مثل `FOO` و`FOO.BAR`. يحتفظ كل اسم بقيمته، ولا يرفض أي مصدر هذا الزوج. والمفتاح المعيب يُرفض بـ `CONFIG_KEY_MALFORMED`، والمفتاح الذي له أكثر من حد المصدر بـ `CONFIG_KEY_TOO_DEEP`. الحد 32 لدوال المصنع في `MapConfigSource` ما عدا `interpolated`، فتستعمل حد المصدر الذي تغلّفه؛ و`LayeredConfigSource` تستعمل أصغر حد في طبقاتها.
 - القراءات محددة النوع تتبع [قاعدة كل نوع](../../contracts/config.md#the-rule-for-each-type) ولا تقبل ما هو أوسع منها. `getBoolean` لا تقرأ إلا `true` أو `false` بأي حالة أحرف، فتفشل `yes` و`1` و`on` بـ `CONFIG_VALUE_INVALID`. والحزمة التي تريد مثل هذه الكلمات تقرأ القيمة بـ `get` وتحوّل النص بنفسها.
+- لكل مصدر `snapshot(prefix)`، وهي `ConfigSource` للقراءة فقط على فرع واحد، بنفس القراءات ومفاتيح نسبية إلى البادئة. `MapConfigSource` ثابت بعد البناء، و`LayeredConfigSource` تثبّت كل طبقة في لحظتها. القواعد كاملة في [اقرأ فرعًا](store.md#read-a-branch).
 
 ## MapConfigSource { #mapconfigsource }
 
