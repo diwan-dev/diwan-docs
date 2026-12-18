@@ -55,7 +55,7 @@ module com.example.app {
 
 تضم الحزمة `org.aristonis.diwan.contracts.config` الواجهتين `ConfigSource` و`ConfigRepository` والصنف `ConfigValues`. يستعمل كودك الواجهتين الأوليين حين يقرأ الإعدادات أو يطبّق مصدرًا، ويستعين مؤلف المستودع بـ`ConfigValues`. انظر [الإعدادات (Config)](config.md).
 
-مجموعة الاختبار ملف مستقل هو `org.aristonis:diwan-contracts-testing`، وحزمتها `org.aristonis.diwan.contracts.testing`. أضفه إلى مسار الاختبار في مشروعك:
+مجموعة الاختبار ملف مستقل هو `org.aristonis:diwan-contracts-testing`، وحزمتها الجذر `org.aristonis.diwan.contracts.testing` (فيها `ContractCheck`) وحزمة لكل مجموعة (`config` و`console` و`error` و`support` و`validation`). أضفه إلى مسار الاختبار في مشروعك:
 
 ```kotlin
 testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")

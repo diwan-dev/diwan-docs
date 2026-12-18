@@ -285,7 +285,7 @@
 
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.JsonEncoderContract;
+    import org.aristonis.diwan.contracts.testing.support.JsonEncoderContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -308,7 +308,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.JsonEncoderContract
+    import org.aristonis.diwan.contracts.testing.support.JsonEncoderContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -344,7 +344,7 @@
     ```java
     import java.util.LinkedHashMap;
     import java.util.Map;
-    import org.aristonis.diwan.contracts.testing.JsonableContract;
+    import org.aristonis.diwan.contracts.testing.support.JsonableContract;
     import org.junit.jupiter.api.Test;
 
     class InvoiceJsonableTest {
@@ -362,7 +362,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.JsonableContract
+    import org.aristonis.diwan.contracts.testing.support.JsonableContract
     import org.junit.jupiter.api.Test
 
     class InvoiceJsonableTest {

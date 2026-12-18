@@ -772,7 +772,7 @@ JUnit, one test method, or one dynamic test per check:
 
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.ValidatorContract;
+    import org.aristonis.diwan.contracts.testing.validation.ValidatorContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -795,7 +795,7 @@ JUnit, one test method, or one dynamic test per check:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ValidatorContract
+    import org.aristonis.diwan.contracts.testing.validation.ValidatorContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -819,7 +819,7 @@ TestNG, one test method:
 === "Java"
 
     ```java
-    import org.aristonis.diwan.contracts.testing.ValidatorContract;
+    import org.aristonis.diwan.contracts.testing.validation.ValidatorContract;
     import org.testng.annotations.Test;
 
     public class MyValidatorContractTest {
@@ -834,7 +834,7 @@ TestNG, one test method:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ValidatorContract
+    import org.aristonis.diwan.contracts.testing.validation.ValidatorContract
     import org.testng.annotations.Test
 
     class MyValidatorContractTest {
@@ -858,7 +858,7 @@ Kotest, one test per check:
 
     ```kotlin
     import io.kotest.core.spec.style.FunSpec
-    import org.aristonis.diwan.contracts.testing.ValidatorContract
+    import org.aristonis.diwan.contracts.testing.validation.ValidatorContract
 
     class MyValidatorContractTest : FunSpec({
         ValidatorContract { MyFactory() }.checks().forEach { check ->
@@ -940,7 +940,7 @@ JUnit, one test method, or one dynamic test per check:
 
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract;
+    import org.aristonis.diwan.contracts.testing.validation.UncompromisedVerifierContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -964,7 +964,7 @@ JUnit, one test method, or one dynamic test per check:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract
+    import org.aristonis.diwan.contracts.testing.validation.UncompromisedVerifierContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -988,7 +988,7 @@ TestNG, one test method:
 === "Java"
 
     ```java
-    import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract;
+    import org.aristonis.diwan.contracts.testing.validation.UncompromisedVerifierContract;
     import org.testng.annotations.Test;
 
     public class MyVerifierContractTest {
@@ -1003,7 +1003,7 @@ TestNG, one test method:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract
+    import org.aristonis.diwan.contracts.testing.validation.UncompromisedVerifierContract
     import org.testng.annotations.Test
 
     class MyVerifierContractTest {
@@ -1027,7 +1027,7 @@ Kotest, one test per check:
 
     ```kotlin
     import io.kotest.core.spec.style.FunSpec
-    import org.aristonis.diwan.contracts.testing.UncompromisedVerifierContract
+    import org.aristonis.diwan.contracts.testing.validation.UncompromisedVerifierContract
 
     class MyVerifierContractTest : FunSpec({
         UncompromisedVerifierContract { source -> MyVerifier(source) }.checks().forEach { check ->

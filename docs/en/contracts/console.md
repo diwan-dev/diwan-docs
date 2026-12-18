@@ -551,7 +551,7 @@ ends with `verifyAll()`:
 === "Java"
 
     ```java
-    import org.aristonis.diwan.contracts.testing.KernelContract;
+    import org.aristonis.diwan.contracts.testing.console.KernelContract;
     import org.junit.jupiter.api.Test;
 
     class MyKernelContractTest {
@@ -587,7 +587,7 @@ ends with `verifyAll()`:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.KernelContract
+    import org.aristonis.diwan.contracts.testing.console.KernelContract
     import org.junit.jupiter.api.Test
 
     class MyKernelContractTest {

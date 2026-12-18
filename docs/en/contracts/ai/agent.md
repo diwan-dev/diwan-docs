@@ -38,7 +38,7 @@ class implements it to give its data as keys and values. Code that accepts an `A
 error. Catch it to handle any Diwan error. Read `errorCode().code()` for the stable code,
 `errorCode().kind()` for the `ErrorKind`, and `context()` for the read-only values that describe
 the error. To pin a package's shipped error codes, add `org.aristonis:diwan-contracts-testing` as a test
-dependency and run `new ErrorCodePin(() -> MyCodesPinTest.class.getResourceAsStream("shipped-codes.txt"),
+dependency (package `org.aristonis.diwan.contracts.testing.error`) and run `new ErrorCodePin(() -> MyCodesPinTest.class.getResourceAsStream("shipped-codes.txt"),
 "shipped-codes.txt", MyErrorCode.class).verifyAll()`; the supplier opens the pin from the test's own
 class and must return a new stream on every call.
 
@@ -53,7 +53,7 @@ natural string order); every other method is a default built on those two. A sou
 can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
 `ConfigKeys` holds the key and prefix checks. A list is stored as indexed children
 (`key.0`, `key.1`, ...). To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
-`org.aristonis.diwan.contracts.testing`) as a test dependency and run
+`org.aristonis.diwan.contracts.testing.config`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
 `new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a
 supplier of an empty repository). A repository calls `ConfigValues.copyForSet` or

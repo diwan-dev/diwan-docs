@@ -459,7 +459,7 @@ Exception`. تكتب المجموعة كل الأجسام. تُبنى الأسم
 === "Java"
 
     ```java
-    import org.aristonis.diwan.contracts.testing.KernelContract;
+    import org.aristonis.diwan.contracts.testing.console.KernelContract;
     import org.junit.jupiter.api.Test;
 
     class MyKernelContractTest {
@@ -495,7 +495,7 @@ Exception`. تكتب المجموعة كل الأجسام. تُبنى الأسم
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.KernelContract
+    import org.aristonis.diwan.contracts.testing.console.KernelContract
     import org.junit.jupiter.api.Test
 
     class MyKernelContractTest {

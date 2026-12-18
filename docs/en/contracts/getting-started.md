@@ -59,8 +59,9 @@ The `org.aristonis.diwan.contracts.config` package holds `ConfigSource`, `Config
 `ConfigValues`. Your code uses the first two when it reads configuration or implements a source;
 `ConfigValues` serves the author of a repository. See [Config](config.md).
 
-The test kit is a separate artifact, `org.aristonis:diwan-contracts-testing`, with the package
-`org.aristonis.diwan.contracts.testing`. Add it to the test classpath of your project:
+The test kit is a separate artifact, `org.aristonis:diwan-contracts-testing`, with the root package
+`org.aristonis.diwan.contracts.testing` (`ContractCheck`) and one package per group (`config`,
+`console`, `error`, `support`, `validation`). Add it to the test classpath of your project:
 
 ```kotlin
 testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")

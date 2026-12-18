@@ -598,7 +598,7 @@ public interface ConfigFile {
 
 ## شغّل مجموعة الاختبار { #run-the-test-kit }
 
-‏تفحص المجموعة (kit) كل قاعدة في عقد `ConfigSource` على تطبيقك. هي Java عادية. القاعدة المكسورة `AssertionError`، فيستطيع أي إطار اختبار تشغيلها، ولا تضيف أي اعتماد. تُنشر كملف مستقل هو `org.aristonis:diwan-contracts-testing`، ولا يحملها jar وقت التشغيل أبدًا. صفوفها في الحزمة `org.aristonis.diwan.contracts.testing`.
+‏تفحص المجموعة (kit) كل قاعدة في عقد `ConfigSource` على تطبيقك. هي Java عادية. القاعدة المكسورة `AssertionError`، فيستطيع أي إطار اختبار تشغيلها، ولا تضيف أي اعتماد. تُنشر كملف مستقل هو `org.aristonis:diwan-contracts-testing`، ولا يحملها jar وقت التشغيل أبدًا. صفوف الإعدادات فيها في الحزمة `org.aristonis.diwan.contracts.testing.config`.
 
 ‏أضفها إلى اعتمادات الاختبار:
 
@@ -628,7 +628,7 @@ public interface ConfigFile {
 === "Java"
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -649,7 +649,7 @@ public interface ConfigFile {
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -676,7 +676,7 @@ public interface ConfigFile {
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
 
     static void runWithoutGrammar() {
         new ConfigSourceContract(MapSource::new).checks().stream()
@@ -686,7 +686,7 @@ public interface ConfigFile {
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
 
     fun runTheKitWithoutGrammar() {
         ConfigSourceContract { MapSource(it) }.checks()
@@ -712,7 +712,7 @@ public interface ConfigFile {
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigFileContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigFileContract;
     import org.junit.jupiter.api.Test;
 
     class DatabaseConfigFileTest {
@@ -725,7 +725,7 @@ public interface ConfigFile {
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigFileContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigFileContract
     import org.junit.jupiter.api.Test
 
     class DatabaseConfigFileTest {
@@ -745,7 +745,7 @@ public interface ConfigFile {
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigRepositoryContract;
     import org.junit.jupiter.api.Test;
 
     class MyRepositoryContractTest {
@@ -758,7 +758,7 @@ public interface ConfigFile {
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigRepositoryContract
     import org.junit.jupiter.api.Test
 
     class MyRepositoryContractTest {

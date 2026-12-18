@@ -155,6 +155,38 @@ keys must come in order. To store a whole list, use `set(key, List)`.
     // redis.0.host is refused with CONFIG_UNSUPPORTED_VALUE
     ```
 
+### Test kit imports
+
+The classes of `diwan-contracts-testing` moved from the one package
+`org.aristonis.diwan.contracts.testing` into one package per group. Change the import of each kit
+class you use. `ContractCheck` and all check names are unchanged.
+
+| Class | New package |
+|---|---|
+| `ContractCheck` | `org.aristonis.diwan.contracts.testing` (unchanged) |
+| `ConfigSourceContract`, `ConfigRepositoryContract`, `ConfigFileContract` | `org.aristonis.diwan.contracts.testing.config` |
+| `KernelContract`, `KernelFixture`, `KitCommand` | `org.aristonis.diwan.contracts.testing.console` |
+| `ErrorCodePin` | `org.aristonis.diwan.contracts.testing.error` |
+| `MessageBagContract`, `JsonEncoderContract`, `JsonableContract` | `org.aristonis.diwan.contracts.testing.support` |
+| `ValidatorContract`, `UncompromisedVerifierContract`, `VerifierSource` | `org.aristonis.diwan.contracts.testing.validation` |
+
+=== "Java"
+    ```java
+    // 0.3
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+
+    // 0.4
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+
+    // 0.4
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
+    ```
+
 ### Kit checks renamed
 
 If you run the checks of `diwan-contracts-testing` against your own repository, three checks changed

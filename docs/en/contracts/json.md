@@ -358,7 +358,7 @@ The encoder may be new or shared, because an encoder holds no per-call state.
 
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.JsonEncoderContract;
+    import org.aristonis.diwan.contracts.testing.support.JsonEncoderContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -381,7 +381,7 @@ The encoder may be new or shared, because an encoder holds no per-call state.
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.JsonEncoderContract
+    import org.aristonis.diwan.contracts.testing.support.JsonEncoderContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -429,7 +429,7 @@ with `String` keys or a `List`, nested as needed. Numbers are compared by value,
     ```java
     import java.util.LinkedHashMap;
     import java.util.Map;
-    import org.aristonis.diwan.contracts.testing.JsonableContract;
+    import org.aristonis.diwan.contracts.testing.support.JsonableContract;
     import org.junit.jupiter.api.Test;
 
     class InvoiceJsonableTest {
@@ -447,7 +447,7 @@ with `String` keys or a `List`, nested as needed. Numbers are compared by value,
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.JsonableContract
+    import org.aristonis.diwan.contracts.testing.support.JsonableContract
     import org.junit.jupiter.api.Test
 
     class InvoiceJsonableTest {

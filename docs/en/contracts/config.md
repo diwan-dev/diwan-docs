@@ -691,7 +691,7 @@ final; the replacement still states every key, since nothing is merged.
 The kit checks every rule of the `ConfigSource` contract against your implementation. It is plain
 Java. A broken rule is an `AssertionError`, so any test framework can run it, and it adds no
 dependency. It is published as its own artifact, `org.aristonis:diwan-contracts-testing`, and the runtime jar
-never holds it. Its classes are in the package `org.aristonis.diwan.contracts.testing`.
+never holds it. Its config classes are in the package `org.aristonis.diwan.contracts.testing.config`.
 
 Add it to the test dependencies:
 
@@ -723,7 +723,7 @@ framework can report each rule on its own. With JUnit, use one test method, or o
 === "Java"
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -744,7 +744,7 @@ framework can report each rule on its own. With JUnit, use one test method, or o
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -774,7 +774,7 @@ of `checks()`. Check names outside `source.grammar.` never change once shipped; 
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
 
     static void runWithoutGrammar() {
         new ConfigSourceContract(MapSource::new).checks().stream()
@@ -784,7 +784,7 @@ of `checks()`. Check names outside `source.grammar.` never change once shipped; 
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
 
     fun runTheKitWithoutGrammar() {
         ConfigSourceContract { MapSource(it) }.checks()
@@ -817,7 +817,7 @@ The names never change once shipped.
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigFileContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigFileContract;
     import org.junit.jupiter.api.Test;
 
     class DatabaseConfigFileTest {
@@ -830,7 +830,7 @@ The names never change once shipped.
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigFileContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigFileContract
     import org.junit.jupiter.api.Test
 
     class DatabaseConfigFileTest {
@@ -856,7 +856,7 @@ text values, so the repository must accept that form.
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigRepositoryContract;
     import org.junit.jupiter.api.Test;
 
     class MyRepositoryContractTest {
@@ -869,7 +869,7 @@ text values, so the repository must accept that form.
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigRepositoryContract
     import org.junit.jupiter.api.Test
 
     class MyRepositoryContractTest {

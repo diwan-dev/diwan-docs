@@ -306,7 +306,7 @@
 
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.MessageBagContract;
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -329,7 +329,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.MessageBagContract
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -353,7 +353,7 @@
 === "Java"
 
     ```java
-    import org.aristonis.diwan.contracts.testing.MessageBagContract;
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract;
     import org.testng.annotations.Test;
 
     public class MyBagContractTest {
@@ -368,7 +368,7 @@
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.MessageBagContract
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract
     import org.testng.annotations.Test
 
     class MyBagContractTest {
@@ -392,7 +392,7 @@
 
     ```kotlin
     import io.kotest.core.spec.style.FunSpec
-    import org.aristonis.diwan.contracts.testing.MessageBagContract
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract
 
     class MyBagContractTest : FunSpec({
         MessageBagContract { MyBag() }.checks().forEach { check ->

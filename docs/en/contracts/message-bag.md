@@ -357,7 +357,7 @@ JUnit, one test method, or one dynamic test per check:
 
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.MessageBagContract;
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -380,7 +380,7 @@ JUnit, one test method, or one dynamic test per check:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.MessageBagContract
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -404,7 +404,7 @@ TestNG, one test method, or a `@Factory` that makes one test per check:
 === "Java"
 
     ```java
-    import org.aristonis.diwan.contracts.testing.MessageBagContract;
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract;
     import org.testng.annotations.Test;
 
     public class MyBagContractTest {
@@ -419,7 +419,7 @@ TestNG, one test method, or a `@Factory` that makes one test per check:
 === "Kotlin"
 
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.MessageBagContract
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract
     import org.testng.annotations.Test
 
     class MyBagContractTest {
@@ -443,7 +443,7 @@ Kotest, one test per check:
 
     ```kotlin
     import io.kotest.core.spec.style.FunSpec
-    import org.aristonis.diwan.contracts.testing.MessageBagContract
+    import org.aristonis.diwan.contracts.testing.support.MessageBagContract
 
     class MyBagContractTest : FunSpec({
         MessageBagContract { MyBag() }.checks().forEach { check ->

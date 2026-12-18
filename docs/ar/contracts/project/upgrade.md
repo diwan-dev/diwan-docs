@@ -162,3 +162,33 @@
     // 0.4
     checks.filter { it.name().endsWith("toMapKeepsWriteOrder") }
     ```
+
+### استيراد صفوف مجموعة الاختبار
+
+انتقلت صفوف `diwan-contracts-testing` من الحزمة الواحدة `org.aristonis.diwan.contracts.testing` إلى حزمة لكل مجموعة. غيّر استيراد كل صنف من المجموعة تستعمله. أما `ContractCheck` وأسماء الفحوص كلها فلم تتغيّر.
+
+| الصنف | الحزمة الجديدة |
+|---|---|
+| `ContractCheck` | `org.aristonis.diwan.contracts.testing` (دون تغيير) |
+| `ConfigSourceContract`, `ConfigRepositoryContract`, `ConfigFileContract` | `org.aristonis.diwan.contracts.testing.config` |
+| `KernelContract`, `KernelFixture`, `KitCommand` | `org.aristonis.diwan.contracts.testing.console` |
+| `ErrorCodePin` | `org.aristonis.diwan.contracts.testing.error` |
+| `MessageBagContract`, `JsonEncoderContract`, `JsonableContract` | `org.aristonis.diwan.contracts.testing.support` |
+| `ValidatorContract`, `UncompromisedVerifierContract`, `VerifierSource` | `org.aristonis.diwan.contracts.testing.validation` |
+
+=== "Java"
+    ```java
+    // 0.3
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+
+    // 0.4
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+
+    // 0.4
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
+    ```
