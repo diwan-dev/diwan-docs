@@ -173,6 +173,7 @@
 | `flip()` | كل قيمة مفتاحًا وكل مفتاح قيمةً. وحين يشترك مفتاحان في قيمة يفوز المفتاح الأخير، في الموضع الذي كانت فيه القيمة أول مرة. |
 | `sortKeys()` | المدخلات مرتبة بالمفتاح، تصاعديًا. |
 | `sortKeys(direction)` | المدخلات مرتبة بالمفتاح بحسب `SortDirection` المعطى. |
+| `sortKeys(order)` | المدخلات مرتبة بالمفتاح بالمقارِن `Comparator` الذي تعطيه. |
 | `only(keys)` | المدخلات التي مفاتيحها مذكورة، بترتيب المصدر. |
 | `except(keys)` | المدخلات التي مفاتيحها غير مذكورة، بترتيب المصدر. |
 
@@ -208,7 +209,86 @@
     val rest = m.except(setOf("b")) // {a=1, c=3}
     ```
 
-الترتيب مستقر (stable). ومفتاح `null` يرمي `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`. والمفاتيح التي لا يمكن مقارنة بعضها ببعض ترمي `ClassCastException`؛ والمترجم لا يفحص ذلك، وخريطة بمفتاح واحد لا تقارن شيئًا. المفتاح قيمة عادية: `only` و`except` تعاملان `"a.b"` مفتاحًا واحدًا لا مسارًا. والمفاتيح المذكورة التي لا توجد في الخريطة تُتجاهل.
+الترتيب مستقر (stable). ومع `sortKeys()` و`sortKeys(direction)` يرمي مفتاح `null` الاستثناء `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`. والمفاتيح التي لا يمكن مقارنة بعضها ببعض ترمي `ClassCastException`؛ والمترجم لا يفحص ذلك، وخريطة بمفتاح واحد لا تقارن شيئًا. المفتاح قيمة عادية: `only` و`except` تعاملان `"a.b"` مفتاحًا واحدًا لا مسارًا. والمفاتيح المذكورة التي لا توجد في الخريطة تُتجاهل.
+
+## رتّب المفاتيح بمقارِن { #order-keys-with-a-comparator }
+
+تأخذ `sortKeys(order)` مقارِنًا `Comparator` على المفاتيح. والمقارِن هو الذي يقرّر موضع مفتاح `null`، فـ`Comparator.nullsFirst` تضعه أولًا. تبقى كل المفاتيح، والمفاتيح التي يعدّها المقارِن متساوية تحتفظ بترتيبها في الخريطة. والمقارِن `null` يرمي `NullPointerException`. وأي فشل داخل المقارِن، مثل مفتاح `null` لا يقبله، يصلك كما هو.
+
+=== "Java"
+
+    ```java
+    import java.util.Comparator;
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, Integer> mixed = new LinkedHashMap<>();
+    mixed.put("b", 2);
+    mixed.put("A", 1);
+    mixed.put("c", 3);
+    EnumerableMap<String, Integer> byName =
+            EnumerableMap.of(mixed).sortKeys(String.CASE_INSENSITIVE_ORDER); // {A=1, b=2, c=3}
+
+    Map<String, Integer> withNull = new LinkedHashMap<>();
+    withNull.put("b", 2);
+    withNull.put(null, 0);
+    withNull.put("a", 1);
+    EnumerableMap<String, Integer> nullFirst = EnumerableMap.of(withNull)
+            .sortKeys(Comparator.nullsFirst(Comparator.<String>naturalOrder())); // {null=0, a=1, b=2}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val mixed = EnumerableMap.of(linkedMapOf("b" to 2, "A" to 1, "c" to 3))
+    val byName = mixed.sortKeys(String.CASE_INSENSITIVE_ORDER) // {A=1, b=2, c=3}
+
+    val withNull = EnumerableMap.of(linkedMapOf<String?, Int>("b" to 2, null to 0, "a" to 1))
+    val nullFirst = withNull.sortKeys(Comparator.nullsFirst(Comparator.naturalOrder<String>())) // {null=0, a=1, b=2}
+    ```
+
+الترتيب هو ترتيب المقارِن كما هو. وتحت `String.CASE_INSENSITIVE_ORDER` يأتي المفتاح `"10"` قبل `"2"`.
+
+## ادمج خريطتين { #combine-two-maps }
+
+تعيد `mergeWith(other)` و`union(other)` خريطة جديدة للقراءة فقط ولا تغيّران أيًّا من الخريطتين. تحتفظ مفاتيح هذه الخريطة بترتيبها، وتُلحَق المفاتيح الموجودة في `other` فقط بالترتيب الذي في `other`. وتختلفان في المفتاح المشترك: مع `mergeWith` تفوز قيمة `other`، حتى لو كانت `null`؛ ومع `union` تفوز هذه الخريطة، وتبقى القيمة `null` أو `0` أو النص الفارغ أو `false` التي تخزنها. تتطابق المفاتيح بـ `equals`، فالعدد `Integer` 1 والنص `String` `"1"` مفتاحان. يُقرأ المعامل مرة واحدة عند الاستدعاء، ولا يظهر في النتيجة أي تغيير لاحق عليه. والمعامل `null` يرمي `NullPointerException`.
+
+سُمّيت الدالة `mergeWith` لأن `Map.merge` دالة JDK تغيّر الخريطة في مكانها، وترمي على خريطة للقراءة فقط.
+
+=== "Java"
+
+    ```java
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, Integer> base = new LinkedHashMap<>();
+    base.put("a", 1);
+    base.put("b", null);
+    base.put("c", 3);
+    Map<String, Integer> other = new LinkedHashMap<>();
+    other.put("b", 20);
+    other.put("d", 4);
+    EnumerableMap<String, Integer> m = EnumerableMap.of(base);
+
+    EnumerableMap<String, Integer> merged = m.mergeWith(other); // {a=1, b=20, c=3, d=4}
+    EnumerableMap<String, Integer> united = m.union(other);     // {a=1, b=null, c=3, d=4}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val m = EnumerableMap.of(linkedMapOf<String, Int?>("a" to 1, "b" to null, "c" to 3))
+    val other = linkedMapOf<String, Int?>("b" to 20, "d" to 4)
+
+    val merged = m.mergeWith(other) // {a=1, b=20, c=3, d=4}
+    val united = m.union(other) // {a=1, b=null, c=3, d=4}
+    ```
+
+كل استدعاء يعيد خريطة جديدة، لذلك يؤدي ضمّ خرائط كثيرة بـ `mergeWith` مكررًا إلى نسخ الخريطة كاملةً في كل استدعاء. ولضمّ خرائط كثيرة، املأ `LinkedHashMap` واحدة بمدخلاتها، ثم استدعِ `EnumerableMap.adopt` مرة واحدة.
+
+مرّر خريطة لا يغيّرها أي خيط (thread) آخر أثناء الاستدعاء، لأن الخريطة المتزامنة (concurrent) قد تعطي خليطًا من المدخلات القديمة والجديدة، والخريطة العادية قد ترمي `ConcurrentModificationException`. ولتثبيت الخريطة، أمسِك قفل الخريطة المتزامنة (synchronized) حول الاستدعاء، أو مرّر نسخة منها.
 
 ## ابنِ خريطة من خريطة { #build-a-map-from-a-map }
 
@@ -268,6 +348,9 @@
 | `flip()` | القيم مفاتيح والمفاتيح قيم. |
 | `sortKeys()` | المدخلات مرتبة بالمفتاح، تصاعديًا. |
 | `sortKeys(direction)` | المدخلات مرتبة بالمفتاح بالاتجاه المعطى. |
+| `sortKeys(order)` | المدخلات مرتبة بالمفتاح بمقارِن. |
+| `mergeWith(other)` | مدخلات هذه الخريطة وفوقها مدخلات خريطة أخرى؛ تفوز الأخرى. |
+| `union(other)` | مدخلات هذه الخريطة مع المفاتيح الناقصة منها من خريطة أخرى؛ تفوز هذه الخريطة. |
 | `only(keys)` | المدخلات التي مفاتيحها مذكورة. |
 | `except(keys)` | المدخلات التي مفاتيحها غير مذكورة. |
 | `mapWithKeys(mapper)` | الأزواج التي يعيدها المحوّل لكل مدخل. |

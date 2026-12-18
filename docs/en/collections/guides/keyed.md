@@ -186,6 +186,7 @@ Each of these returns a new read-only map and leaves the original as it was.
 | `flip()` | Each value as a key and each key as a value. When two keys share a value, the last key wins, at the position the value had first. |
 | `sortKeys()` | The entries ordered by key, ascending. |
 | `sortKeys(direction)` | The entries ordered by key in the given `SortDirection`. |
+| `sortKeys(order)` | The entries ordered by key with your `Comparator`. |
 | `only(keys)` | The entries whose keys are listed, in source order. |
 | `except(keys)` | The entries whose keys are not listed, in source order. |
 
@@ -221,10 +222,99 @@ Each of these returns a new read-only map and leaves the original as it was.
     val rest = m.except(setOf("b")) // {a=1, c=3}
     ```
 
-The sort is stable. A `null` key throws `DiwanCollectionsException` with code `NULL_SORT_KEY`.
+The sort is stable. With `sortKeys()` and `sortKeys(direction)`, a `null` key throws `DiwanCollectionsException` with code `NULL_SORT_KEY`.
 Keys that cannot be compared with each other throw `ClassCastException`; the compiler does not
 check this, and a map of one key never compares. A key is a plain value: `only` and `except` treat
 `"a.b"` as one key, not as a path. Listed keys the map does not hold are ignored.
+
+## Order keys with a comparator
+
+`sortKeys(order)` takes a `Comparator` over the keys. The comparator decides how a `null` key sorts,
+so `Comparator.nullsFirst` places it first. Every key is kept, and keys the comparator ties keep
+their order in the map. A `null` comparator throws `NullPointerException`. A failure inside the
+comparator, for example on a `null` key it does not accept, reaches you as it is.
+
+=== "Java"
+
+    ```java
+    import java.util.Comparator;
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, Integer> mixed = new LinkedHashMap<>();
+    mixed.put("b", 2);
+    mixed.put("A", 1);
+    mixed.put("c", 3);
+    EnumerableMap<String, Integer> byName =
+            EnumerableMap.of(mixed).sortKeys(String.CASE_INSENSITIVE_ORDER); // {A=1, b=2, c=3}
+
+    Map<String, Integer> withNull = new LinkedHashMap<>();
+    withNull.put("b", 2);
+    withNull.put(null, 0);
+    withNull.put("a", 1);
+    EnumerableMap<String, Integer> nullFirst = EnumerableMap.of(withNull)
+            .sortKeys(Comparator.nullsFirst(Comparator.<String>naturalOrder())); // {null=0, a=1, b=2}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val mixed = EnumerableMap.of(linkedMapOf("b" to 2, "A" to 1, "c" to 3))
+    val byName = mixed.sortKeys(String.CASE_INSENSITIVE_ORDER) // {A=1, b=2, c=3}
+
+    val withNull = EnumerableMap.of(linkedMapOf<String?, Int>("b" to 2, null to 0, "a" to 1))
+    val nullFirst = withNull.sortKeys(Comparator.nullsFirst(Comparator.naturalOrder<String>())) // {null=0, a=1, b=2}
+    ```
+
+The order is the plain comparator order. Under `String.CASE_INSENSITIVE_ORDER` the key `"10"` sorts
+before `"2"`.
+
+## Combine two maps
+
+`mergeWith(other)` and `union(other)` return a new read-only map and change neither map. Keys of this
+map keep their order, and keys only in `other` are appended in the order `other` has them. They differ
+on a shared key: with `mergeWith` the value of `other` wins, a `null` too; with `union` this map wins,
+and a `null`, `0`, empty string or `false` it stores stays. Keys match by `equals`, so the `Integer` 1
+and the `String` `"1"` are two keys. The argument is read once, when you call; later changes to it do
+not show in the result. A `null` argument throws `NullPointerException`.
+
+The method is named `mergeWith` because `Map.merge` is the JDK method that changes a map in place, and
+on a read-only map it throws.
+
+=== "Java"
+
+    ```java
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, Integer> base = new LinkedHashMap<>();
+    base.put("a", 1);
+    base.put("b", null);
+    base.put("c", 3);
+    Map<String, Integer> other = new LinkedHashMap<>();
+    other.put("b", 20);
+    other.put("d", 4);
+    EnumerableMap<String, Integer> m = EnumerableMap.of(base);
+
+    EnumerableMap<String, Integer> merged = m.mergeWith(other); // {a=1, b=20, c=3, d=4}
+    EnumerableMap<String, Integer> united = m.union(other);     // {a=1, b=null, c=3, d=4}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val m = EnumerableMap.of(linkedMapOf<String, Int?>("a" to 1, "b" to null, "c" to 3))
+    val other = linkedMapOf<String, Int?>("b" to 20, "d" to 4)
+
+    val merged = m.mergeWith(other) // {a=1, b=20, c=3, d=4}
+    val united = m.union(other) // {a=1, b=null, c=3, d=4}
+    ```
+
+Each call returns a new map, so folding many maps with repeated `mergeWith` copies the whole map on every call. To combine many maps, fill one `LinkedHashMap` with their entries and call `EnumerableMap.adopt` once.
+
+Pass a map that no other thread changes during the call, because a concurrent map can give a mix of old and new entries and a plain map may throw `ConcurrentModificationException`. To keep the map steady, hold the lock of a synchronized map around the call, or pass a copy.
 
 ## Build a map from a map
 
@@ -291,6 +381,9 @@ is safely published. A map from `adopt` is as thread-safe as the map you handed 
 | `flip()` | Values as keys and keys as values. |
 | `sortKeys()` | The entries ordered by key, ascending. |
 | `sortKeys(direction)` | The entries ordered by key in the given direction. |
+| `sortKeys(order)` | The entries ordered by key with a comparator. |
+| `mergeWith(other)` | This map's entries with another map's entries on top; the other map wins. |
+| `union(other)` | This map's entries plus the keys it lacks from another map; this map wins. |
 | `only(keys)` | The entries whose keys are listed. |
 | `except(keys)` | The entries whose keys are not listed. |
 | `mapWithKeys(mapper)` | The pairs the mapper returns for each entry. |
