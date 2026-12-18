@@ -38,4 +38,5 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Cast an `EnumerableList` to a writable list, or wrap it to write through. | It does not accept writes. | [Lists](../guides/lists.md#read-it) |
 | Override a change method in an `AbstractEnumerableList` subclass. | They are `final`, so a subclass cannot make the list writable. | [Custom lists](../guides/custom-lists.md#abstractenumerablelist) |
 | Rely on a `null` item coming back inside an `Optional`. | An `Optional` cannot hold `null`, so the result is empty. `firstOrFail` and `sole` return the item as `null`. | [Lists](../guides/lists.md#find-items) |
+| Call `Map.merge`, `put`, `putAll` or `putIfAbsent` on an `EnumerableMap` to combine maps. | The map is read-only, so every change method throws. `mergeWith` lets the other map win; `union` lets this map win and keeps a stored `null`. | [Keyed maps](../guides/keyed.md#combine-two-maps) |
 | Put secrets or personal data in an issue or a report. | Issues are public. | [Report an issue](report-issue.md) |
