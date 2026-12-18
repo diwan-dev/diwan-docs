@@ -3,7 +3,7 @@
 Diwan Config gives ready-made sources for the `ConfigSource` contract of Diwan Contracts: values from
 a map, from environment variables, from a `.properties` file, from several sources in priority order,
 and with `${NAME}` references resolved. It is optional. These sources are the input side of
-configuration: the process environment, `.env` text and properties files. A package's config class
+configuration: the process environment and properties files. A package's config class
 reads the names it needs from them by exact name, such as `env.get("DB_HOST")`, and stores each value
 under its own config key. The application's config tree is a `MapConfigRepository`, built from these
 sources and one `ConfigFile` per package. It is itself a `ConfigSource`. You can also write your own

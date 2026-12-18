@@ -10,7 +10,7 @@ runtime dependencies are `org.aristonis:diwan-contracts` and `org.aristonis:diwa
 `org.aristonis.diwan.config.source`, `MapConfigRepository` is in `org.aristonis.diwan.config.store`,
 and `DiwanConfigException` and `DiwanConfigErrorCode` are in `org.aristonis.diwan.config`.
 
-These sources are the input side: the process environment, `.env` text and properties files. A
+These sources are the input side: the process environment and properties files. A
 package's config class reads them by exact name, for example `env.getString("DB_HOST")`, and puts
 each value under its own config key. They are not the application's config tree; never present a
 properties file or a layered source as the application's config.

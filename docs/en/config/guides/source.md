@@ -3,7 +3,7 @@
 Every source implements `ConfigSource`, so it has `get`, `keys` and all the typed getters described
 in [Config](../../contracts/config.md). This page gives the rules that are specific to each source.
 
-The sources are the input side of configuration: the process environment, `.env` text and properties
+The sources are the input side of configuration: the process environment and properties
 files. A package's config class reads the names it needs from them by exact name, such as
 `env.get("DB_HOST")`, and stores each value under its own config key. A source is not the config
 tree of your application.
@@ -22,6 +22,10 @@ These rules hold for every source:
   `CONFIG_KEY_MALFORMED`, and a key with more segments than the source's limit with
   `CONFIG_KEY_TOO_DEEP`. The limit is 32 for the `MapConfigSource` factories except `interpolated`, which uses the limit of
   the source it wraps; a Layered source uses the smallest limit of its layers.
+- Typed reads follow the [rule for each type](../../contracts/config.md#the-rule-for-each-type) and
+  accept nothing looser. `getBoolean` reads only `true` or `false`, in any letter case, so `yes`, `1`
+  and `on` fail with `CONFIG_VALUE_INVALID`. A package that wants such words reads the value with
+  `get` and converts the text itself.
 
 ## MapConfigSource { #mapconfigsource }
 
@@ -99,6 +103,9 @@ Rules:
   `env.get("DB_HOST")`, and let the package's config class store the result under its own config key.
   A file can also refer to the name as `${DB_HOST}` through an
   [`MapConfigSource.interpolated`](#interpolated).
+- No config key is linked to an environment name by itself: the package's config class names every
+  variable it reads. To use another variable name, copy the package's config class into your own
+  config folder and change the name there.
 - The environment can hold names that are not valid keys (an empty name, `a..b`, a leading or
   trailing dot, Windows names that start with `=`). `system()` does not fail your application start
   for them. It skips only those names, and a name with more than 32 segments the same way as a malformed one. Every other name is kept with its value, so `FOO` and
@@ -153,6 +160,10 @@ Rules:
 - `properties(Path)` reads a file. `properties(InputStream)` reads a stream.
 - The stream is not closed. You opened it, so you close it.
 - A properties file cannot hold a stored null: a key without a value reads as the empty text.
+- There is no separate `.env` reader. A `.env` file made only of `KEY=VALUE` lines and `#` comments
+  reads with `properties`, under the properties syntax: quotes around a value stay part of the
+  value, and a line such as `export DB_HOST=db` is read as the key `export` with the value
+  `DB_HOST=db`.
 - A file that is missing or unreadable, a resource that is not found, or a malformed `\u` escape
   fails with `READ_FAILED`, thrown as `DiwanConfigReadFailedException`. The original failure is kept as the cause. The error names only the
   file name, the resource name or `stream`, never a directory path and never a value.
@@ -191,7 +202,7 @@ Rules:
 
 ## LayeredConfigSource
 
-Several sources in priority order, such as the process environment over a `.env` or properties file.
+Several sources in priority order, such as the process environment over a properties file.
 List the highest priority first. It answers lookups by name for a package's config class; it is not
 the config tree of your application.
 
@@ -201,7 +212,7 @@ the config tree of your application.
     import org.aristonis.diwan.config.source.LayeredConfigSource;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    ConfigSource env = LayeredConfigSource.of(processEnv, dotEnv, defaults);
+    ConfigSource env = LayeredConfigSource.of(processEnv, fileValues, defaults);
     ```
 
 === "Kotlin"
@@ -210,7 +221,7 @@ the config tree of your application.
     import org.aristonis.diwan.config.source.LayeredConfigSource
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    val env: ConfigSource = LayeredConfigSource.of(processEnv, dotEnv, defaults)
+    val env: ConfigSource = LayeredConfigSource.of(processEnv, fileValues, defaults)
     ```
 
 Rules:
@@ -272,6 +283,9 @@ Rules:
 
 - References do not nest, and replacement text is never scanned again. A value that a variable
   brings in and that itself contains `${...}` stays as it is.
+- Only the forms in the table are read. Other shell forms have no meaning here: in
+  `${NAME-fallback}` or `${NAME:?message}` the whole text inside the braces is taken as one variable
+  name, which is normally missing, so the build fails.
 - A variable name must be a valid configuration key without white space or control characters. The
   characters `$` and backslash in values, variables and fallbacks are copied as they are.
 - Every value is resolved once, when the source is built. A variables source that changes later is

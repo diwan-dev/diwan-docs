@@ -3,8 +3,8 @@
 This page builds a source, reads typed values from it and layers the process environment over a
 properties file. For the install lines, see [Diwan Config](index.md#install).
 
-The sources of this package are the input side of configuration: process environment, `.env` text
-and properties files. A package reads the names it needs from them by exact name, for example
+The sources of this package are the input side of configuration: the process environment and
+properties files. A package reads the names it needs from them by exact name, for example
 `env.get("DB_HOST")`, and stores the value under its own config key. The config tree of your
 application is built from them: see [Build the application config](#build-the-application-config).
 
