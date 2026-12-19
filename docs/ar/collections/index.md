@@ -78,6 +78,7 @@
 - [القوائم](guides/lists.md): أنشئ قائمة للقراءة فقط، وحوّلها، وابحث عن عناصر فيها.
 - [قوائم مخصّصة](guides/custom-lists.md): اصنع `Enumerable` أو `EnumerableList` خاصًّا بك.
 - [JSON](guides/json.md): اكتب قائمة أو خريطة بصيغة JSON باستخدام `toJson()` و`toPrettyJson()`.
+- [التحميل الكسول](guides/lazy.md): عرض كسول (`lazy()`) يقرأ المصدر بقدر ما تحتاجه السلسلة فقط، ويغلق مصدر `AutoCloseable` حين تنتهي السلسلة.
 - [وكلاء الذكاء الاصطناعي](../../en/collections/ai/index.md): أعطِ الـ agent عندك قواعد Diwan Collections ومهاراتها.
 
 ## المصدر { #source }

@@ -61,7 +61,7 @@ Catch the class of the case you handle, and the base type for the rest:
 
 Clients catch classes. `errorCode()` and `context()` are for logs: `errorCode().code()` returns the full
 code text, such as `diwan.collections.MULTIPLE_ITEMS_FOUND`, and `context()` the values the code declares.
-Every code has a kind, `data` or `usage`, and declares the context keys it fills. Context values are
+Every code has a kind, `data`, `usage` or `environment` (an outside failure that a retry will not fix, such as a source that fails to close), and declares the context keys it fills. Context values are
 numbers or names, never an item of the list. The full list of codes, with the operation that throws
 each one, is on the [Error codes](reference/error-codes.md) page.
 

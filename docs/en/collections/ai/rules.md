@@ -30,6 +30,9 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Expect `Arr.dataForget` and `Arr.dataFill` with a trailing `*` to change nothing. | A `*` at the end has no element below it to remove or fill. | [Paths](../guides/paths.md#wildcard-paths) |
 | Expect `Arr.dataFill` through a scalar or a stored `null` to throw `PATH_SET_CONFLICT`. | A fill never replaces a value that is in the way. | [Paths](../guides/paths.md#fill-only-where-missing) |
 | Expect `Arr.dataForget` on a list to shift the later elements. | The removed element is gone and every later element moves down by one. | [Paths](../guides/paths.md#remove-with) |
+| Call `lazy()` first on a large, slow or cursor source, and end with `eager()`, `toList()` or `findFirst()`. | `filter`, `map` and `take` on a plain `Enumerable` are eager, so only a lazy view reads the source one element at a time. | [Lazy views](../guides/lazy.md#start-a-lazy-view) |
+| Expect a lazy pass to close an `AutoCloseable` source when it ends, stops early or fails. | `findFirst` and `isEmpty` close it, `take(0)` never opens it, and a `break` out of a loop needs try-with-resources. | [Lazy views](../guides/lazy.md#when-the-source-is-closed) |
+| Expect a close that throws a checked exception to give `SOURCE_CLOSE_FAILED`. | The error carries the original exception as its cause; fix the source's `close()` so it does not throw a checked exception. | [Error codes](../reference/error-codes.md#the-codes) |
 
 ## Never
 

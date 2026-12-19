@@ -81,6 +81,7 @@ A path lookup with `Arr`:
 - [Lists](guides/lists.md): create a read-only list, convert it and find items in it.
 - [Custom lists](guides/custom-lists.md): make your own `Enumerable` or `EnumerableList`.
 - [JSON](guides/json.md): write a list or map as JSON with `toJson()` and `toPrettyJson()`.
+- [Lazy](guides/lazy.md): a lazy view (`lazy()`) that reads a source only as far as a chain needs and closes an `AutoCloseable` source when the chain is done.
 - [AI agents](ai/index.md): give your coding agent the Diwan Collections rules and skills.
 
 ## Source

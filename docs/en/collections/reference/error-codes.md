@@ -26,6 +26,7 @@ Every code starts with `diwan.collections.`. Every code has its own exception cl
 | `diwan.collections.PATH_SET_CONFLICT` | data | `member`, `position`, `actual` | `dataSet` and `dataFill` when a write meets a value it cannot write into, such as a scalar root, a scalar or a stored null in the way, a list index past the end, or a list segment that is not an index. `dataForget` never throws it. `position` is the segment and `actual` the class name of the value met. Thrown as `DiwanCollectionsPathSetConflictException`. | Check the data or write at a shorter path. |
 | `diwan.collections.PATH_KEY_NOT_SEGMENT` | data | `member`, `depth` | `dot` or `undot` met a key that is `null`, not a `String`, empty or holds a dot. `depth` is the nesting depth. Thrown as `DiwanCollectionsPathKeyNotSegmentException`. | Rename the key or read it with the segment-list form. |
 | `diwan.collections.PATH_CYCLE` | data | `member`, `depth` | `dot` met a map or list that contains itself. `depth` is where the cycle closed. Thrown as `DiwanCollectionsPathCycleException`. | Remove the cycle. |
+| `diwan.collections.SOURCE_CLOSE_FAILED` | environment | none | A checked exception came out of `close()` when a lazy chain closed its source; the cause is the original exception. Thrown as `DiwanCollectionsSourceCloseFailedException`. | Fix the source `close()` so it does not throw a checked exception. |
 
 Context values are numbers or names, never an item of the list.
 

@@ -26,6 +26,7 @@
 | `diwan.collections.PATH_SET_CONFLICT` | بيانات | `member`, `position`, `actual` | `dataSet` و`dataFill` عند كتابة تصادف قيمة لا تستطيع الكتابة فيها، مثل جذر مفرد، أو قيمة مفردة أو `null` مخزّنة في الطريق، أو فهرس قائمة بعد النهاية، أو مقطع قائمة ليس فهرسًا. و`dataForget` لا يرميها أبدًا. و`position` هو المقطع و`actual` اسم صنف القيمة التي صودفت. يُرمى كـ `DiwanCollectionsPathSetConflictException`. | افحص البيانات أو اكتب عند مسار أقصر. |
 | `diwan.collections.PATH_KEY_NOT_SEGMENT` | بيانات | `member`, `depth` | صادفت `dot` أو `undot` مفتاحًا `null` أو غير `String` أو فارغًا أو فيه نقطة. و`depth` عمق التداخل. يُرمى كـ `DiwanCollectionsPathKeyNotSegmentException`. | غيّر اسم المفتاح أو اقرأه بصيغة قائمة المقاطع. |
 | `diwan.collections.PATH_CYCLE` | بيانات | `member`, `depth` | صادفت `dot` خريطة أو قائمة تحوي نفسها. و`depth` هو الموضع الذي أُغلقت فيه الدورة. يُرمى كـ `DiwanCollectionsPathCycleException`. | أزل الدورة. |
+| `diwan.collections.SOURCE_CLOSE_FAILED` | بيئة | لا شيء | ألقت `close()` استثناءً مُعلَنًا حين أغلقت سلسلة كسولة مصدرها؛ والسبب هو الاستثناء الأصلي. يُرمى كـ `DiwanCollectionsSourceCloseFailedException`. | أصلح `close()` الخاص بالمصدر بحيث لا يرمي استثناءً مُعلَنًا. |
 
 قيم السياق أعداد أو أسماء، ولا تكون أبدًا عنصرًا من القائمة.
 

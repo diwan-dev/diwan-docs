@@ -78,6 +78,7 @@ nav:
           - Path helpers: collections/guides/paths.md
           - Custom lists: collections/guides/custom-lists.md
           - JSON: collections/guides/json.md
+          - Lazy views: collections/guides/lazy.md
       - Errors: collections/errors.md
       - Reference:
           - Error codes: collections/reference/error-codes.md
@@ -131,9 +132,11 @@ plugins:
             Collections: "المجموعات (Collections)"
             Contracts: "العقود (Contracts)"
             Lists: "القوائم (Lists)"
+            JSON: "كتابة JSON (JSON)"
             Keyed maps: "الخرائط المفتاحية (Keyed maps)"
             Path helpers: "مساعدات المسارات (Path helpers)"
             Custom lists: "قوائم مخصّصة"
+            Lazy views: "العروض الكسولة (Lazy views)"
             Errors: "الأخطاء"
             Project: "المشروع"
             Reference: "المرجع"
