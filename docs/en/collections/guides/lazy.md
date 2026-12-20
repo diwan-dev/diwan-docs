@@ -88,6 +88,251 @@ what happens when the view is read.
 
 Only the first six numbers are read here, because `take(3)` stops asking after its third element.
 
+## Pairing with zip
+
+`zip(other, combiner)` pairs each element with the element of another iterable at the same
+position and combines the two. The longer side decides the length: the shorter side pads with
+`null`, so the combiner sees a `null` for each missing element. Building the step reads nothing.
+
+- The other iterable is opened at the first pull, read once per pass and never copied. A change
+  to it before the pass starts is seen.
+- In each round every side that is not finished is asked once; a finished side is never asked
+  again.
+- A Diwan lazy view passed as `other` ends with the outer pass. Any other closeable iterable is
+  not closed by the chain.
+- Do not zip two passes of one closeable source: the first pass to end closes it. Use
+  `sliding(2)` for neighbours, or call `keepOpen()`.
+
+A `null` `other` or `combiner` throws a `NullPointerException`.
+
+=== "Java"
+
+    ```java
+    List<String> pairs = LazyEnumerable.range(1, 3)
+        .zip(EnumerableList.make("a", "b"), (n, s) -> n + ":" + s)
+        .toList();                                   // [1:a, 2:b, 3:null]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val pairs = LazyEnumerable.range(1, 3)
+        .zip(EnumerableList.make("a", "b")) { n, s -> "$n:$s" }
+        .toList()                                    // [1:a, 2:b, 3:null]
+    ```
+
+In Kotlin, a call such as `a.lazy().zip(b) { x, y -> ... }` binds to this member, so it pads with
+`null`. The Kotlin standard library `zip` on a list stops at the shorter side.
+
+## Groups
+
+Three steps cut a view into lists. Every list is read-only and its own: a later step of the pass
+does not change a list you already hold. The elements are in source order.
+
+| Step | Read rule |
+|---|---|
+| `chunk(size)` | Reads exactly `size` elements before it gives a list, and never asks the source for one beyond it. The last list may be shorter. One chunk is held in memory. `chunk(5)` followed by `take(3)` pulls 15 elements. |
+| `sliding(size)` | Windows of `size` elements that move one element at a time. `sliding(2)` pulls 2 elements for the first window and one more for each next one. |
+| `sliding(size, step)` | Windows of `size` elements, each starting `step` after the one before. A window is given as soon as it is full, and the elements between two windows are read on the next pull. `sliding(3, 5)` followed by `take(3)` pulls 13 elements. Each window is a copy. |
+| `chunkWhile(test)` | Reads one element, tests it against the run so far and gives a run only when the test refuses an element or the source ends: one look-ahead, each element read once. |
+
+`chunk(0)` throws `DiwanCollectionsSizeTooSmallException` (`SIZE_TOO_SMALL`), and `sliding` with a
+size below 1 does too. A `step` below 1 throws `DiwanCollectionsStepTooSmallException`
+(`STEP_TOO_SMALL`). The error comes when the step is built, before any element is read. See the
+[error codes](../reference/error-codes.md).
+
+The test of `chunkWhile(test)` gets the next element and the run so far, and returns `true` to
+keep the element in the run. The run it receives is a live read-only view of the run being built,
+so the test must not keep it. An always-true test never ends a run, so on an endless source it
+never gives one. A `null` test throws a `NullPointerException`.
+
+=== "Java"
+
+    ```java
+    List<EnumerableList<Integer>> chunks = LazyEnumerable.range(1, 5).chunk(2).toList();
+    // [[1, 2], [3, 4], [5]]
+
+    List<EnumerableList<Integer>> windows = LazyEnumerable.range(1, 4).sliding(2).toList();
+    // [[1, 2], [2, 3], [3, 4]]
+
+    List<EnumerableList<Integer>> strides = LazyEnumerable.range(1, 7).sliding(3, 2).toList();
+    // [[1, 2, 3], [3, 4, 5], [5, 6, 7]]
+
+    List<EnumerableList<Integer>> runs = EnumerableList.make(1, 2, 4, 5, 7).lazy()
+        .chunkWhile((n, current) -> n == current.get(current.size() - 1) + 1)
+        .toList();                                   // [[1, 2], [4, 5], [7]]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val chunks = LazyEnumerable.range(1, 5).chunk(2).toList()
+    // [[1, 2], [3, 4], [5]]
+
+    val windows = LazyEnumerable.range(1, 4).sliding(2).toList()
+    // [[1, 2], [2, 3], [3, 4]]
+
+    val strides = LazyEnumerable.range(1, 7).sliding(3, 2).toList()
+    // [[1, 2, 3], [3, 4, 5], [5, 6, 7]]
+
+    val runs = EnumerableList.make(1, 2, 4, 5, 7).lazy()
+        .chunkWhile { n, current -> n == current[current.size - 1] + 1 }
+        .toList()                                    // [[1, 2], [4, 5], [7]]
+    ```
+
+In Kotlin the standard library names for these are `chunked` and `windowed`; they stay Kotlin's
+own and work on a list, not on a lazy view. On a lazy view, call `chunk` and `sliding`.
+
+## Find one item
+
+These terminals look for one element. Each stops as soon as its answer is known and closes an
+`AutoCloseable` source once. When the answer needs the end of the view (no match, or `every` that
+holds), they read to the end, so on an endless source they never return.
+
+| Terminal | Result and read rule |
+|---|---|
+| `findFirst(test)` | The first element that passes, as an `Optional`. Stops at the first match. A matching `null` gives an empty result. |
+| `firstOrFail()` | The first element, which may be `null`. Reads at most one element. |
+| `firstOrFail(test)` | The first element that passes. Stops at the first match. |
+| `sole()` | The only element. Stops at the second element. |
+| `sole(test)` | The only element that passes. Stops at the second match. |
+| `containsWhere(test)` | `true` when an element passes. Stops at the first match. |
+| `every(test)` | `true` when no element fails the test; an empty view gives `true`. Stops at the first refusal. |
+| `search(test)` | The position of the first element that passes, as an `OptionalLong`. Stops at the first match. |
+
+`firstOrFail` throws `DiwanCollectionsItemNotFoundException` (`ITEM_NOT_FOUND`) when nothing is
+found. `sole` throws the same error for no match, and
+`DiwanCollectionsMultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`) when there is more than one.
+`sole` stops at the second match, so the count in that error is the number found before it
+stopped: 2. A `null` test throws a `NullPointerException` before anything is read.
+
+The position from `search` counts from zero in the view, after any earlier step; it is not a key of
+the source. On the `OptionalLong`, use `isPresent()`, `orElse(long)` or `getAsLong()`.
+
+=== "Java"
+
+    ```java
+    LazyEnumerable<Integer> numbers = LazyEnumerable.times(Integer.MAX_VALUE, i -> i);
+
+    Optional<Integer> firstBig = numbers.findFirst(n -> n > 3);      // Optional[4]
+    int firstEven = numbers.firstOrFail(n -> n % 2 == 0);            // 2
+    boolean hasBig = numbers.containsWhere(n -> n > 10);             // true
+    boolean allSmall = numbers.every(n -> n < 5);                    // false, stops at 5
+
+    OptionalLong position = numbers.search(n -> n == 4);
+    if (position.isPresent()) {
+        long at = position.getAsLong();                              // 3
+    }
+    long missing = LazyEnumerable.range(1, 3).search(n -> n > 9).orElse(-1);   // -1
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.LazyEnumerable
+
+    val numbers = LazyEnumerable.times(Int.MAX_VALUE) { i -> i }
+
+    val firstBig = numbers.findFirst { it > 3 }                     // Optional[4]
+    val firstEven = numbers.firstOrFail { it % 2 == 0 }             // 2
+    val hasBig = numbers.containsWhere { it > 10 }                  // true
+    val allSmall = numbers.every { it < 5 }                         // false, stops at 5
+
+    val position = numbers.search { it == 4 }
+    if (position.isPresent) {
+        val at = position.asLong                                    // 3
+    }
+    val missing = LazyEnumerable.range(1, 3).search { it > 9 }.orElse(-1)   // -1
+    ```
+
+## Fold the view
+
+These terminals read the view to the end in one pass and close the source once. On an endless
+source they never return; the same holds for `count()`. A close failure in the middle of the pass
+does not stop it: the rest of the pass is read first, then the failure is reported. A `null`
+argument throws a `NullPointerException` before anything is read.
+
+| Terminal | Result |
+|---|---|
+| `sum(value)` | The `long` total of `value(element)`. An empty view gives 0. |
+| `sumDouble(value)` | The `double` total. An empty view gives 0.0. |
+| `sumDecimal(value, scale)` | The `BigDecimal` total, added exactly and rounded once at the end, half up, at `scale`. |
+| `sumDecimal(value, scale, mode)` | The same, rounded with `mode`. `UNNECESSARY` throws the JDK `ArithmeticException` when rounding is needed. |
+| `avg(value)` | An `OptionalDouble`; empty for an empty view. |
+| `min(key)`, `max(key)` | The smallest or largest key value, not the element, as an `Optional`. A `null` key is skipped; the first of equal keys is returned. Empty when there is no key. |
+| `reduce(initial, step)` | Folds the elements into one value, starting from `initial`; an empty view gives `initial`. |
+| `implode(glue)` | The elements written with `String.valueOf`, with `glue` between them. |
+| `implode(text, glue)` | The same, using the text `text(element)` gives for each element. |
+| `join(glue, finalGlue)` | Like `implode(glue)`, but `finalGlue` goes before the last element. |
+
+`sum` is exact: the running total may leave the `long` range and come back, and only the exact
+total is checked once every element was read. A total outside the range throws
+`DiwanCollectionsSumOverflowException` (`SUM_OVERFLOW`).
+
+`sumDecimal` adds the values exactly and rounds once. A scale below 0 throws
+`DiwanCollectionsScaleTooSmallException` (`SCALE_TOO_SMALL`) before the source is read; scale 0 is
+accepted, and a very large scale may take long or use much memory. A `null` value from the callback
+throws `DiwanCollectionsNullCallbackResultException` (`NULL_CALLBACK_RESULT`) and ends the pass.
+
+=== "Java"
+
+    ```java
+    import java.math.BigDecimal;
+
+    LazyEnumerable<Integer> view = LazyEnumerable.range(1, 4);
+
+    long total = view.sum(n -> n);                                   // 10
+    boolean hasAverage = view.avg(n -> n).isPresent();               // true
+    Optional<Integer> largestSquare = view.max(n -> n * n);          // Optional[16]
+    int product = view.reduce(1, (acc, n) -> acc * n);               // 24
+    String list = view.implode(", ");                                // 1, 2, 3, 4
+    String words = view.join(", ", " and ");                         // 1, 2, 3 and 4
+
+    BigDecimal money = LazyEnumerable.from(List.of("1.005", "2.5"))
+        .sumDecimal(BigDecimal::new, 2);                             // 3.51
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import java.math.BigDecimal
+    import org.aristonis.diwan.collection.LazyEnumerable
+
+    val view = LazyEnumerable.range(1, 4)
+
+    val total = view.sum { it.toLong() }                             // 10
+    val hasAverage = view.avg { it.toDouble() }.isPresent            // true
+    val largestSquare = view.max { it * it }                         // Optional[16]
+    val product = view.reduce(1) { acc, n -> acc * n }               // 24
+    val list = view.implode(", ")                                    // 1, 2, 3, 4
+    val words = view.join(", ", " and ")                             // 1, 2, 3 and 4
+
+    val money = LazyEnumerable.from(listOf("1.005", "2.5"))
+        .sumDecimal({ s -> BigDecimal(s) }, 2)                       // 3.51
+    ```
+
+In Kotlin, `sum`, `min`, `max` and `reduce` share a name with Kotlin standard library functions
+that take a different number of arguments, so a call reaches one of them only. `view.sum()`,
+`view.min()` and `view.max()` with no argument stay Kotlin's. `view.reduce { a, b -> ... }` with one
+argument stays Kotlin's; the Diwan `reduce(initial) { ... }` is Kotlin's `fold`. `first`,
+`contains`, `chunked` and `windowed` also stay Kotlin's own.
+
+## Close timing of the terminals
+
+Every terminal above closes an `AutoCloseable` source once, when its pass ends, at the same points
+as in the rest of this guide; `keepOpen()` turns the close off. A pass that stops early closes at
+the moment of the answer.
+
+- If a coded error is thrown (`ITEM_NOT_FOUND`, `MULTIPLE_ITEMS_FOUND`, `SUM_OVERFLOW`,
+  `NULL_CALLBACK_RESULT`), it comes first. A failure of `close()` is added to it as suppressed and
+  may carry the source's own text.
+- If `close()` fails and no error is pending, you get `SOURCE_CLOSE_FAILED`, as described under
+  [Errors](#errors).
+- If `close()` fails in the middle of a fold, the rest of the pass is read first, then the failure
+  is reported.
+
+The error codes are listed on the [error codes](../reference/error-codes.md) page.
+
 ## Read the result
 
 `eager()` reads one pass to the end into a read-only `EnumerableList`, so you can use the full list
