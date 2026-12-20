@@ -496,6 +496,85 @@ list. A `null` iterable from `flatMap` throws `DiwanCollectionsException` with c
 `NULL_FLAT_MAP_RESULT` and the message `flatMap result is null at index N`, where `N` is the
 zero-based index of the item.
 
+### Named filters
+
+The `where` family filters by a key that a function reads from each item. Each name is a short form
+of `filter` or `reject`, so each returns a new read-only list in the original order. The comments
+below show each user by name.
+
+=== "Java"
+
+    ```java
+    record User(String name, Integer age, Long id) {}
+
+    EnumerableList<User> users = EnumerableList.make(
+        new User("Ada", 36, 1L), new User("Grace", 45, 2L), new User("Alan", null, 3L));
+
+    users.where(User::name, "Ada");                       // [Ada]
+    users.whereNull(User::age);                           // [Alan]
+    users.whereNotNull(User::age);                        // [Ada, Grace]
+    users.whereIn(User::id, List.of(1L, 3L));             // [Ada, Alan]
+    users.whereNotIn(User::id, List.of(1L, 3L));          // [Grace]
+    users.whereBetween(User::id, 2L, 3L);                 // [Grace, Alan]
+    users.whereNotBetween(User::id, 2L, 3L);              // [Ada]
+
+    EnumerableList<Object> mixed = EnumerableList.make("a", 1, null, 2);
+    EnumerableList<Integer> numbers = mixed.whereInstanceOf(Integer.class);   // [1, 2]
+    EnumerableList<Object> some = mixed.whereInstanceOf(Integer.class, String.class); // [a, 1, 2]
+    EnumerableList<Object> present = mixed.whereNotNull();                    // [a, 1, 2]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    data class User(val name: String, val age: Int?, val id: Long)
+
+    val users = EnumerableList.make(User("Ada", 36, 1L), User("Grace", 45, 2L), User("Alan", null, 3L))
+
+    users.where({ it.name }, "Ada")                       // [Ada]
+    users.whereNull { it.age }                            // [Alan]
+    users.whereNotNull { it.age }                         // [Ada, Grace]
+    users.whereIn({ it.id }, listOf(1L, 3L))              // [Ada, Alan]
+    users.whereNotIn({ it.id }, listOf(1L, 3L))           // [Grace]
+    users.whereBetween({ it.id }, 2L, 3L)                 // [Grace, Alan]
+    users.whereNotBetween({ it.id }, 2L, 3L)              // [Ada]
+
+    val mixed = EnumerableList.make<Any?>("a", 1, null, 2)
+    val numbers = mixed.whereInstanceOf(Int::class.javaObjectType)                 // [1, 2]
+    val some = mixed.whereInstanceOf(Int::class.javaObjectType, String::class.java) // [a, 1, 2]
+    val present = mixed.whereNotNull()                                             // [a, 1, 2]
+    ```
+
+| Method | Result |
+|---|---|
+| `where(key, value)` | The items whose key equals `value`. |
+| `whereNull(key)` | The items whose key is `null`. |
+| `whereNotNull(key)` | The items whose key is not `null`. |
+| `whereNotNull()` | The items that are not `null`. |
+| `whereIn(key, values)` | The items whose key equals one of `values`. |
+| `whereNotIn(key, values)` | The items whose key equals none of `values`. |
+| `whereBetween(key, from, to)` | The items whose key is from `from` to `to`, both included. |
+| `whereNotBetween(key, from, to)` | The items whose key is outside that range. |
+| `whereInstanceOf(type)` | The items that are instances of `type`, as a plain list of that type. |
+| `whereInstanceOf(types...)` | The items that are instances of any of `types`, in the list's own type. |
+
+`where`, `whereIn` and `whereNotIn` compare with `equals`, so values of different types never
+match: a `Long` id never equals the `Integer` `5`, so write `5L`. A `null` value matches a `null`
+key. `whereIn` and `whereNotIn` copy `values` when they are called, so a later change to your
+collection does not change the result.
+
+`whereBetween` and `whereNotBetween` compare the key with `compareTo`, and both bounds are
+included. A `String` key compares by `String.compareTo`, so `"10"` sorts before `"9"`. An item whose
+key is `null` is never between, so `whereNotBetween` keeps it. If `from` is greater than `to`,
+nothing is between. A `null` key function or bound throws `NullPointerException`. In Kotlin
+the key function of these two must return a non-null type, such as `Long` rather than `Int?`.
+
+`whereInstanceOf(type)` returns a plain read-only `EnumerableList<R>` of the items cast to `type`.
+`whereInstanceOf(types...)` keeps the list's own type and gives an empty list when you pass no
+classes. Both drop `null` items. A primitive class such as `int.class` matches nothing, so use
+`Integer.class`; in Kotlin write `Int::class.javaObjectType`, because `Int::class.java` is the
+primitive `int`.
+
 ## Loop over items
 
 `each` runs an action on every item. `eachWhile` runs a test on the items and stops after the first

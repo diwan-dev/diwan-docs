@@ -55,6 +55,7 @@ what happens when the view is read.
 |---|---|
 | `filter(test)` | Reads the parent one element at a time; keeps the elements that pass. |
 | `reject(test)` | Reads the parent one element at a time; drops the elements that pass. |
+| `where(key, value)`, `whereNull(key)`, `whereNotNull()`, `whereNotNull(key)`, `whereIn(key, values)`, `whereNotIn(key, values)`, `whereBetween(key, from, to)`, `whereNotBetween(key, from, to)`, `whereInstanceOf(type)`, `whereInstanceOf(types...)` | The same as `filter` or `reject` with a test built from the key: each element is tested once, in order, and nothing is read before the first element is asked for. `whereInstanceOf(type)` gives a `LazyEnumerable` of that type. |
 | `map(mapper)` | Reads the parent one element at a time; a `null` result is kept. |
 | `flatMap(mapper)` | Reads each returned iterable only when the elements before it are used up. A `null` return throws `DiwanCollectionsNullFlatMapResultException`. |
 | `tapEach(action)` | Runs the action once per element that is pulled; an element never pulled gets no action. |

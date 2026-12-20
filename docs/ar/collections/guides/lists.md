@@ -456,6 +456,72 @@
 
 عنصر `null` يذهب إلى الاختبار أو الدالة مثل أي عنصر آخر. ونتيجة `null` من `map` تبقى في القائمة. وكائن `null` قابل للتكرار من `flatMap` يرمي `DiwanCollectionsException` بالرمز `NULL_FLAT_MAP_RESULT` وبرسالة `flatMap result is null at index N`، حيث `N` فهرس العنصر بدءًا من الصفر.
 
+### المرشّحات المسمّاة { #named-filters }
+
+عائلة `where` ترشّح بمفتاح تقرؤه دالة من كل عنصر. كل اسم صيغة مختصرة من `filter` أو `reject`، فتعيد كل واحدة قائمة جديدة للقراءة فقط بالترتيب الأصلي. تعرض التعليقات أدناه كل مستخدم باسمه.
+
+=== "Java"
+
+    ```java
+    record User(String name, Integer age, Long id) {}
+
+    EnumerableList<User> users = EnumerableList.make(
+        new User("Ada", 36, 1L), new User("Grace", 45, 2L), new User("Alan", null, 3L));
+
+    users.where(User::name, "Ada");                       // [Ada]
+    users.whereNull(User::age);                           // [Alan]
+    users.whereNotNull(User::age);                        // [Ada, Grace]
+    users.whereIn(User::id, List.of(1L, 3L));             // [Ada, Alan]
+    users.whereNotIn(User::id, List.of(1L, 3L));          // [Grace]
+    users.whereBetween(User::id, 2L, 3L);                 // [Grace, Alan]
+    users.whereNotBetween(User::id, 2L, 3L);              // [Ada]
+
+    EnumerableList<Object> mixed = EnumerableList.make("a", 1, null, 2);
+    EnumerableList<Integer> numbers = mixed.whereInstanceOf(Integer.class);   // [1, 2]
+    EnumerableList<Object> some = mixed.whereInstanceOf(Integer.class, String.class); // [a, 1, 2]
+    EnumerableList<Object> present = mixed.whereNotNull();                    // [a, 1, 2]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    data class User(val name: String, val age: Int?, val id: Long)
+
+    val users = EnumerableList.make(User("Ada", 36, 1L), User("Grace", 45, 2L), User("Alan", null, 3L))
+
+    users.where({ it.name }, "Ada")                       // [Ada]
+    users.whereNull { it.age }                            // [Alan]
+    users.whereNotNull { it.age }                         // [Ada, Grace]
+    users.whereIn({ it.id }, listOf(1L, 3L))              // [Ada, Alan]
+    users.whereNotIn({ it.id }, listOf(1L, 3L))           // [Grace]
+    users.whereBetween({ it.id }, 2L, 3L)                 // [Grace, Alan]
+    users.whereNotBetween({ it.id }, 2L, 3L)              // [Ada]
+
+    val mixed = EnumerableList.make<Any?>("a", 1, null, 2)
+    val numbers = mixed.whereInstanceOf(Int::class.javaObjectType)                 // [1, 2]
+    val some = mixed.whereInstanceOf(Int::class.javaObjectType, String::class.java) // [a, 1, 2]
+    val present = mixed.whereNotNull()                                             // [a, 1, 2]
+    ```
+
+| الدالة | النتيجة |
+|---|---|
+| `where(key, value)` | العناصر التي يساوي مفتاحها `value`. |
+| `whereNull(key)` | العناصر التي مفتاحها `null`. |
+| `whereNotNull(key)` | العناصر التي مفتاحها ليس `null`. |
+| `whereNotNull()` | العناصر التي ليست `null`. |
+| `whereIn(key, values)` | العناصر التي يساوي مفتاحها إحدى `values`. |
+| `whereNotIn(key, values)` | العناصر التي لا يساوي مفتاحها أيًّا من `values`. |
+| `whereBetween(key, from, to)` | العناصر التي مفتاحها من `from` إلى `to`، والطرفان داخلان. |
+| `whereNotBetween(key, from, to)` | العناصر التي مفتاحها خارج هذا المدى. |
+| `whereInstanceOf(type)` | العناصر التي هي نسخ من `type`، في قائمة عادية من ذلك النوع. |
+| `whereInstanceOf(types...)` | العناصر التي هي نسخ من أي من `types`، بنوع القائمة نفسها. |
+
+تقارن `where` و`whereIn` و`whereNotIn` بـ`equals`، فلا تتطابق قيم من أنواع مختلفة: معرّف `Long` لا يساوي `Integer` ‏`5` أبدًا، فاكتب `5L`. وقيمة `null` تطابق مفتاحًا `null`. وتنسخ `whereIn` و`whereNotIn` القيم `values` عند استدعائها، فلا يغيّر تعديلٌ لاحق في مجموعتك النتيجة.
+
+تقارن `whereBetween` و`whereNotBetween` المفتاح بـ`compareTo`، والطرفان داخلان. ومفتاح `String` يُقارن بـ`String.compareTo`، فيأتي `"10"` قبل `"9"`. والعنصر ذو المفتاح `null` ليس بين الطرفين أبدًا، فتُبقيه `whereNotBetween`. وإذا كان `from` أكبر من `to` فلا شيء بينهما. ودالة مفتاح أو طرف `null` يرمي `NullPointerException`. وفي Kotlin يجب أن تعيد دالة المفتاح في هاتين نوعًا لا يقبل `null`، مثل `Long` لا `Int?`.
+
+تعيد `whereInstanceOf(type)` قائمة `EnumerableList<R>` عادية للقراءة فقط من العناصر بعد تحويلها إلى `type`. وتحتفظ `whereInstanceOf(types...)` بنوع القائمة نفسها وتعطي قائمة فارغة إن لم تمرّر أي صنف. وكلتاهما تُسقط عناصر `null`. والصنف البدائي مثل `int.class` لا يطابق شيئًا، فاستخدم `Integer.class`؛ وفي Kotlin اكتب `Int::class.javaObjectType`، لأن `Int::class.java` هو `int` البدائي.
+
 ## كرّر على العناصر { #loop-over-items }
 
 تشغّل `each` إجراءً على كل عنصر. وتشغّل `eachWhile` اختبارًا على العناصر وتتوقف بعد أول عنصر يعيد `false`. وتمرّر `tap` القائمة كلها إلى إجراء، وتمرّرها `pipe` إلى دالة وتعيد ما تعيده الدالة. وتعيد `each` و`eachWhile` و`tap` القائمة نفسها، لا نسخة منها:

@@ -210,7 +210,11 @@ interface, and a subclass that overrides neither behaves as before.
 
 `newList` builds the result of `sortBy`, `sortUsing`, `unique` (both forms), `duplicates()`,
 `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`, `take`, `skip`,
-`slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile` and `groupBy`.
+`slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile`, `groupBy`, `where`,
+`whereNull`, `whereNotNull` (both forms), `whereIn`, `whereNotIn`, `whereBetween`, `whereNotBetween`
+and `whereInstanceOf(Class...)`.
+`whereInstanceOf(Class<R>)` returns a plain list of `R` and never calls `newList`, because the
+element type changes.
 `partition` calls it once for each half.
 
 ### Groups

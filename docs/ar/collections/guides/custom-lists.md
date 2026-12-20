@@ -200,7 +200,9 @@
 
 ### أي العمليات تستخدم الدالتين { #which-operations-use-the-hooks }
 
-تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition` و`take` و`skip` و`slice` و`nth` و`forPage` و`takeUntil` و`takeWhile` و`skipUntil` و`skipWhile` و`groupBy`. تستدعيها `partition` مرة لكل نصف.
+تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition` و`take` و`skip` و`slice` و`nth` و`forPage` و`takeUntil` و`takeWhile` و`skipUntil` و`skipWhile` و`groupBy` و`where` و`whereNull` و`whereNotNull` (بالشكلين) و`whereIn` و`whereNotIn` و`whereBetween` و`whereNotBetween` و`whereInstanceOf(Class...)`.
+و`whereInstanceOf(Class<R>)` تعيد قائمة عادية من `R` ولا تستدعي `newList` أبدًا، لأن نوع العنصر يتغيّر.
+تستدعيها `partition` مرة لكل نصف.
 
 ### المجموعات { #groups }
 

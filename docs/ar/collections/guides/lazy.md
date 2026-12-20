@@ -48,6 +48,7 @@
 |---|---|
 | `filter(test)` | تقرأ الأصل عنصرًا بعد عنصر؛ وتُبقي العناصر التي تجتاز الاختبار. |
 | `reject(test)` | تقرأ الأصل عنصرًا بعد عنصر؛ وتُسقط العناصر التي تجتاز الاختبار. |
+| `where(key, value)`, `whereNull(key)`, `whereNotNull()`, `whereNotNull(key)`, `whereIn(key, values)`, `whereNotIn(key, values)`, `whereBetween(key, from, to)`, `whereNotBetween(key, from, to)`, `whereInstanceOf(type)`, `whereInstanceOf(types...)` | مثل `filter` أو `reject` باختبار مبني من المفتاح: يُختبر كل عنصر مرة واحدة بالترتيب، ولا يُقرأ شيء قبل طلب العنصر الأول. و`whereInstanceOf(type)` تعطي `LazyEnumerable` من ذلك النوع. |
 | `map(mapper)` | تقرأ الأصل عنصرًا بعد عنصر؛ والنتيجة `null` تبقى. |
 | `flatMap(mapper)` | تقرأ كل `Iterable` مُعاد فقط حين تُستنفد العناصر التي قبله. والإرجاع `null` يرمي `DiwanCollectionsNullFlatMapResultException`. |
 | `tapEach(action)` | تشغّل الإجراء مرة لكل عنصر يُسحب؛ والعنصر الذي لا يُسحب لا يناله إجراء. |
