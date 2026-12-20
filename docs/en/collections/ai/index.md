@@ -10,7 +10,7 @@ For all Diwan packages together, see [Use Diwan with AI agents](../../ai/index.m
 |---|---|
 | `ai/README.md` | What the folder is and how to load it. |
 | `ai/AGENTS.md` | The rules file. What Diwan Collections is, the entry points, the must and never rules, where the docs live. See [Agent rules file](agent.md). |
-| `ai/skills/<name>/SKILL.md` | One skill per task, in the Agent Skills format. See [Skills](skills.md). |
+| `ai/skills/<name>/SKILL.md` | One skill per task, in the Agent Skills format. A long skill also has `references/` files. See [Skills](skills.md). |
 
 The rules are listed with reasons on [Rules](rules.md). To report a bug, see [Report an issue](report-issue.md). To comment on the docs or a skill, see [Feedback](feedback.md).
 
