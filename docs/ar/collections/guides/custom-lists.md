@@ -200,7 +200,7 @@
 
 ### أي العمليات تستخدم الدالتين { #which-operations-use-the-hooks }
 
-تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition` و`take` و`skip` و`slice` و`nth` و`forPage` و`takeUntil` و`takeWhile` و`skipUntil` و`skipWhile` و`groupBy` و`where` و`whereNull` و`whereNotNull` (بالشكلين) و`whereIn` و`whereNotIn` و`whereBetween` و`whereNotBetween` و`whereInstanceOf(Class...)`.
+تبني `newList` نتيجة `sortBy` و`sortUsing` و`unique` (بالشكلين) و`duplicates()` و`diff` و`intersection` و`filter` و`reject` و`concat` و`reverse` و`partition` و`take` و`skip` و`slice` و`nth` و`forPage` و`takeUntil` و`takeWhile` و`skipUntil` و`skipWhile` و`shuffled` (بالشكلين) و`groupBy` و`where` و`whereNull` و`whereNotNull` (بالشكلين) و`whereIn` و`whereNotIn` و`whereBetween` و`whereNotBetween` و`whereInstanceOf(Class...)`.
 و`whereInstanceOf(Class<R>)` تعيد قائمة عادية من `R` ولا تستدعي `newList` أبدًا، لأن نوع العنصر يتغيّر.
 تستدعيها `partition` مرة لكل نصف.
 
@@ -210,13 +210,13 @@
 
 الدالة `newList` التي تعيد `null` تجعل `groupBy` يرمي `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`، ويُضبط العضو على `groupBy` والوسيط على `newList`.
 
-تستدعي `chunk` و`chunkWhile` و`split` و`splitIn` و`sliding` الدالة `newList` مرة لكل قائمة داخلية. القائمة الخارجية قائمة عادية ولا تستدعيها. النتيجة الفارغة لا تستدعيها لأي قائمة داخلية.
+تستدعي `chunk` و`chunkWhile` و`chunkBy` و`split` و`splitIn` و`sliding` الدالة `newList` مرة لكل قائمة داخلية. القائمة الخارجية قائمة عادية ولا تستدعيها. النتيجة الفارغة لا تستدعيها لأي قائمة داخلية.
 
 تستدعي `mode()` الدالة `newList` مرة في كل استدعاء، حتى لو كانت النتيجة فارغة.
 
 تُستخدم `sameness` في `unique()` و`duplicates()` و`diff` و`intersection` و`mode()`. تستدعيها `mode()` مرة لكل عنصر غير `null`.
 
-لا تستدعي هذه العمليات `newList` أبدًا: `pad` و`map` و`pluck` و`flatMap` و`zip` و`duplicates(function)` و`mode(function)`. ولا تستدعي `mode(function)` أيًّا من الدالتين. والدوال الحسابية المفردة `sum` و`sumDouble` و`sumDecimal` و`avg` و`median` و`min` و`max` و`percentage` و`percentageDecimal` و`reduce` و`every` لا تستدعي أيًّا منهما.
+لا تستدعي هذه العمليات `newList` أبدًا: `pad` و`applyWhenEmpty` و`map` و`pluck` و`flatMap` و`zip` و`duplicates(function)` و`mode(function)`. ولا تستدعي `mode(function)` أيًّا من الدالتين. والدوال الحسابية المفردة `sum` و`sumDouble` و`sumDecimal` و`avg` و`median` و`min` و`max` و`percentage` و`percentageDecimal` و`reduce` و`every` لا تستدعي أيًّا منهما.
 
 لا تستدعي `unique(function)` و`duplicates(function)` و`mode(function)` الدالة `sameness`، ولا تستدعيها الدوال الحسابية المفردة، ولا `contains` و`indexOf` و`equals`.
 

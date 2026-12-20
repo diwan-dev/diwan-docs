@@ -127,7 +127,7 @@ In Kotlin, a call such as `a.lazy().zip(b) { x, y -> ... }` binds to this member
 
 ## Groups
 
-Three steps cut a view into lists. Every list is read-only and its own: a later step of the pass
+Four steps cut a view into lists. Every list is read-only and its own: a later step of the pass
 does not change a list you already hold. The elements are in source order.
 
 | Step | Read rule |
@@ -136,6 +136,7 @@ does not change a list you already hold. The elements are in source order.
 | `sliding(size)` | Windows of `size` elements that move one element at a time. `sliding(2)` pulls 2 elements for the first window and one more for each next one. |
 | `sliding(size, step)` | Windows of `size` elements, each starting `step` after the one before. A window is given as soon as it is full, and the elements between two windows are read on the next pull. `sliding(3, 5)` followed by `take(3)` pulls 13 elements. Each window is a copy. |
 | `chunkWhile(test)` | Reads one element, tests it against the run so far and gives a run only when the test refuses an element or the source ends: one look-ahead, each element read once. |
+| `chunkBy(key)` | Reads one element, takes its key once and gives a run only when the key of the next element differs or the source ends: one look-ahead, the key called once per element in each pass. Keys are compared with `equals`. |
 
 `chunk(0)` throws `DiwanCollectionsSizeTooSmallException` (`SIZE_TOO_SMALL`), and `sliding` with a
 size below 1 does too. A `step` below 1 throws `DiwanCollectionsStepTooSmallException`

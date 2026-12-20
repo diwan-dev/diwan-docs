@@ -210,7 +210,7 @@ interface, and a subclass that overrides neither behaves as before.
 
 `newList` builds the result of `sortBy`, `sortUsing`, `unique` (both forms), `duplicates()`,
 `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`, `take`, `skip`,
-`slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile`, `groupBy`, `where`,
+`slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile`, `shuffled` (both forms), `groupBy`, `where`,
 `whereNull`, `whereNotNull` (both forms), `whereIn`, `whereNotIn`, `whereBetween`, `whereNotBetween`
 and `whereInstanceOf(Class...)`.
 `whereInstanceOf(Class<R>)` returns a plain list of `R` and never calls `newList`, because the
@@ -225,7 +225,7 @@ outer map is a plain map and never calls it.
 A `newList` that returns `null` makes `groupBy` throw a `DiwanCollectionsException` with the code
 `NULL_CALLBACK_RESULT`, the member set to `groupBy` and the argument set to `newList`.
 
-`chunk`, `chunkWhile`, `split`, `splitIn` and `sliding` call `newList` once for each inner list.
+`chunk`, `chunkWhile`, `chunkBy`, `split`, `splitIn` and `sliding` call `newList` once for each inner list.
 The outer list is a plain list and does not call it. An empty result calls it for no inner list.
 
 `mode()` calls `newList` once per call, also for an empty result.
@@ -233,7 +233,7 @@ The outer list is a plain list and does not call it. An empty result calls it fo
 `sameness` is used by `unique()`, `duplicates()`, `diff`, `intersection` and `mode()`. `mode()`
 calls it once for each non-null element.
 
-These operations never call `newList`: `pad`, `map`, `pluck`, `flatMap`, `zip`, `duplicates(function)`
+These operations never call `newList`: `pad`, `applyWhenEmpty`, `map`, `pluck`, `flatMap`, `zip`, `duplicates(function)`
 and `mode(function)`. The scalar aggregates `sum`, `sumDouble`,
 `sumDecimal`, `avg`, `median`, `min`, `max`, `percentage`, `percentageDecimal`, `reduce` and `every`
 call neither hook either.

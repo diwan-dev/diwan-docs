@@ -595,6 +595,10 @@
     // [Alan, Grace, Ada]
     EnumerableList<String> unless = names.applyUnless(onlyLong, l -> l.reverse());
     // [Ada, Grace, Alan], the same list
+    EnumerableList<String> filled = EnumerableList.<String>empty().applyWhenEmpty(l -> l.concat(List.of("none")));
+    // [none]
+    EnumerableList<String> notEmpty = names.applyWhenEmpty(l -> l.concat(List.of("none")));
+    // [Ada, Grace, Alan], the same list
     ```
 
 === "Kotlin"
@@ -612,6 +616,10 @@
     // [Alan, Grace, Ada]
     val unless = names.applyUnless(onlyLong) { it.reverse() }
     // [Ada, Grace, Alan], the same list
+    val filled = EnumerableList.empty<String>().applyWhenEmpty { it.concat(listOf("none")) }
+    // [none]
+    val notEmpty = names.applyWhenEmpty { it.concat(listOf("none")) }
+    // [Ada, Grace, Alan], the same list
     ```
 
 | الدالة | النتيجة |
@@ -620,8 +628,12 @@
 | `applyWhen(condition, callback, otherwise)` | `callback(list)` عندما يكون `condition` هو `true`، وإلا `otherwise(list)`. |
 | `applyUnless(condition, callback)` | `callback(list)` عندما يكون `condition` هو `false`، وإلا القائمة نفسها. |
 | `applyUnless(condition, callback, otherwise)` | `callback(list)` عندما يكون `condition` هو `false`، وإلا `otherwise(list)`. |
+| `applyWhenEmpty(callback)` | `callback(list)` عندما تكون القائمة فارغة، وإلا القائمة نفسها. |
+| `applyWhenEmpty(callback, otherwise)` | `callback(list)` عندما تكون القائمة فارغة، وإلا `otherwise(list)`. |
 
 يجب أن تعيد الدالة قائمة. وعندما تعيد الدالة التي تعمل `null` يرمي الاستدعاء `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT` وبرسالة `applyWhen callback returned null` (و`applyUnless callback returned null` مع `applyUnless`)، أو `applyWhen otherwise returned null` (و`applyUnless otherwise returned null`) للدالة الثانية. وللآثار الجانبية استعمل `tap`. وتُفحص الدوال بحثًا عن `null` قبل قراءة الشرط، فدالة `null` ترمي حتى في الفرع الذي لن يعمل.
+
+تتبع `applyWhenEmpty` القواعد نفسها، وشرطها كون القائمة فارغة. ورسالتاها `applyWhenEmpty callback returned null` و`applyWhenEmpty otherwise returned null`.
 
 الاسم `applyWhen` وليس `when`، حتى تستدعيه Kotlin دون علامات الاقتباس العكسية.
 
@@ -710,9 +722,9 @@
 
 `combine` و`crossJoin` على `EnumerableList` فقط. والعرض الكسول يستدعي `eager()` أولًا.
 
-## اقلب وأتمّ { #reverse-and-pad }
+## اقلب وبعثر وأتمّ { #reverse-and-pad }
 
-تعطي `reverse` العناصر بترتيب معكوس. وتكبّر `pad` القائمة إلى حجم بقيمة معينة: الحجم الموجب يضيف في النهاية، والحجم السالب يضيف في البداية:
+تعطي `reverse` العناصر بترتيب معكوس. وتعطيها `shuffled` بترتيب عشوائي. وتكبّر `pad` القائمة إلى حجم بقيمة معينة: الحجم الموجب يضيف في النهاية، والحجم السالب يضيف في البداية:
 
 === "Java"
 
@@ -723,6 +735,10 @@
     EnumerableList<String> atEnd = names.pad(5, "-");   // [Ada, Grace, Alan, -, -]
     EnumerableList<String> atStart = names.pad(-5, "-"); // [-, -, Ada, Grace, Alan]
     EnumerableList<String> copy = names.pad(2, "-");    // [Ada, Grace, Alan]
+
+    EnumerableList<Integer> seeded = EnumerableList.range(1, 10).shuffled(new Random(42));
+    // [5, 7, 3, 2, 8, 10, 9, 6, 4, 1]
+    EnumerableList<String> mixed = names.shuffled();    // the same names, any order
     ```
 
 === "Kotlin"
@@ -734,12 +750,20 @@
     val atEnd = names.pad(5, "-")    // [Ada, Grace, Alan, -, -]
     val atStart = names.pad(-5, "-") // [-, -, Ada, Grace, Alan]
     val copy = names.pad(2, "-")     // [Ada, Grace, Alan]
+
+    val seeded = EnumerableList.range(1, 10).shuffled(java.util.Random(42))
+    // [5, 7, 3, 2, 8, 10, 9, 6, 4, 1]
+    val mixed = names.shuffled()     // the same names, any order
     ```
 
 | الدالة | النتيجة |
 |---|---|
 | `reverse()` | قائمة جديدة بالعناصر، من الأخير إلى الأول. |
+| `shuffled(random)` | قائمة جديدة بالعناصر بالترتيب الذي يختاره `Random` المعطى. والبذرة نفسها على القائمة نفسها تعطي الترتيب نفسه. |
+| `shuffled()` | قائمة جديدة بالعناصر بترتيب عشوائي، من `Random` جديد في كل استدعاء. |
 | `pad(size, value)` | قائمة فيها على الأقل عدد من العناصر يساوي القيمة المطلقة لـ `size`. الحجم الموجب يضيف `value` في النهاية، والسالب يضيفها في البداية. |
+
+تنسخ `shuffled` القائمة وتترك الأصل دون تغيير. و`Random` الذي تمرّره هو المستعمل نفسه، فيتقدّم. وعنصر `null` يبقى، والقائمة الفارغة تعطي قائمة فارغة. و`random` بقيمة `null` يرمي `NullPointerException`.
 
 عندما لا يكون `size`، دون إشارته، أكبر من القائمة، تعطي `pad` نسخة. و`value` قد تكون `null`. وحجم أكبر مما تتسع له قائمة، مثل `Integer.MIN_VALUE` أو `Integer.MAX_VALUE`، يرمي `DiwanCollectionsException` بالرمز `PAD_SIZE_TOO_LARGE` وبرسالة مثل `pad size 2147483647 is too large`.
 
@@ -838,6 +862,8 @@
                             // [[1, 2], [4, 5, 6], [9]]
     EnumerableList.range(1, 5).sliding(2, 3);  // [[1, 2], [4, 5]]
     EnumerableList.range(1, 5).sliding(2);     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    EnumerableList.make(1, 1, 2, 2, 3, 3, 3).chunkBy(n -> n);
+                            // [[1, 1], [2, 2], [3, 3, 3]]
     ```
 
 === "Kotlin"
@@ -853,12 +879,15 @@
                            // [[1, 2], [4, 5, 6], [9]]
     EnumerableList.range(1, 5).sliding(2, 3)  // [[1, 2], [4, 5]]
     EnumerableList.range(1, 5).sliding(2)     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    EnumerableList.make(1, 1, 2, 2, 3, 3, 3).chunkBy { it }
+                           // [[1, 1], [2, 2], [3, 3, 3]]
     ```
 
 | الدالة | النتيجة |
 |---|---|
 | `chunk(size)` | قوائم من `size` عنصر. والأخيرة أصغر حين لا تنقسم العناصر بالتساوي. |
 | `chunkWhile(test)` | قائمة لكل تتابع. يستلم الاختبار العنصر التالي والجزء المبني حتى الآن. |
+| `chunkBy(key)` | قائمة لكل تتابع من عناصر متجاورة مفاتيحها متساوية. |
 | `split(groups)` | `groups` قائمة على الأكثر، الأكبر أولًا. |
 | `splitIn(groups)` | `groups` قائمة على الأكثر بحجم متساوٍ، تُملأ من الأمام. |
 | `sliding(size)` | نوافذ متداخلة من `size` عنصر، تتحرك عنصرًا واحدًا كل مرة. |
@@ -877,6 +906,8 @@
 
 تغلق `chunkWhile` الجزء حين يعيد الاختبار `false` للعنصر التالي، ويبدأ ذلك العنصر الجزء الذي بعده. والعنصر الأول يبدأ جزءًا فقط، فلا يُستدعى الاختبار له. والوسيط الثاني عرض غير قابل للتعديل للجزء المبني حتى الآن، وليس نسخة، ويكبر كلما أُضيفت عناصر. اقرأه داخل الاختبار ولا تحتفظ به.
 
+تستدعي `chunkBy` الدالة `key` مرة لكل عنصر بالترتيب، وتقارن كل مفتاح بمفتاح العنصر الذي قبله بـ `equals`. ومفتاحان `null` متساويان، و`NaN` يساوي `NaN`، و`0.0` يخالف `-0.0`، وقيمتا `BigDecimal` هما `1.0` و`1.00` مختلفتان. والمفاتيح المتساوية غير المتجاورة تبدأ قائمة جديدة. ويجوز أن يكون المفتاح `null`.
+
 تعطي `sliding` نوافذ كاملة فقط. والقائمة الأقصر من `size` لا تعطي نوافذ، والنافذة التي تتجاوز النهاية تُترك. ومع الخطوة الافتراضية 1 تعطي قائمة من `count` عنصر `count - size + 1` نافذة. ومع خطوة تعطي `(count - size) / step + 1`.
 
 كل نافذة نسخة، فتستهلك `sliding` ذاكرة بقدر عدد النوافذ مضروبًا في `size` تقريبًا.
@@ -891,7 +922,7 @@
 | `splitIn(groups)` | `GROUP_COUNT_TOO_SMALL` | `splitIn groups must be at least 1: 0` |
 | `sliding(size, step)` | `STEP_TOO_SMALL` | `sliding step must be at least 1: 0` |
 
-تفحص `sliding` قيمة `size` قبل `step`. واختبار `null` في `chunkWhile` يرمي `NullPointerException`.
+تفحص `sliding` قيمة `size` قبل `step`. واختبار `null` في `chunkWhile` ودالة `null` في `chunkBy` يرميان `NullPointerException`.
 
 ## خرائط مفتاحية من قائمة { #keyed-maps-from-a-list }
 
@@ -1163,7 +1194,7 @@
 - `DiwanCollectionsException` بالرمز `GROUP_COUNT_TOO_SMALL`: أخذت `split` أو `splitIn` عدد مجموعات أقل من 1. ومفتاح السياق `groups`.
 - `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`: مفتاح `sortBy` يساوي `null`.
 - `DiwanCollectionsException` بالرمز `NULL_FLAT_MAP_RESULT`: نتيجة `flatMap` تساوي `null`.
-- `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` القيمة `null`، أو أعادت دالة `sumDecimal` القيمة `null`، أو أعادت `newList` في صنف فرعي القيمة `null` لـ `mode()`.
+- `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` أو `applyWhenEmpty` القيمة `null`، أو أعادت دالة `sumDecimal` القيمة `null`، أو أعادت `newList` في صنف فرعي القيمة `null` لـ `mode()`.
 - `DiwanCollectionsException` بالرمز `SUM_OVERFLOW`: المجموع الدقيق في `sum` لا يتسع في `long`. وليس له مفتاح سياق.
 - `DiwanCollectionsException` بالرمز `SCALE_TOO_SMALL`: أخذت `percentage` أو `percentageDecimal` أو `sumDecimal` مقياسًا أقل من 0. والرسالة `<method> scale must be at least 0: <value>`، ومفتاح السياق `scale`.
 - `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`): أخذت `combine` قائمة قيم بحجم مختلف عن حجم القائمة. والرسالة `<keyCount> keys but <valueCount> values`، ومفتاحا السياق `keyCount` و`valueCount`.
@@ -1218,9 +1249,10 @@
 
 تسمّي المكتبة عمليات المجموعات `intersection` و`unique`، فتبقى `intersect` في Kotlin (وتعيد `Set`) و`distinct` (وتعيد `List`) تجيبان. ولاستدعاء نسخة مكتبة Kotlin القياسية من اسم مشترك استورده باسم آخر، مثل `import kotlin.collections.partition as kotlinPartition`، ثم استدعِ `list.kotlinPartition { }`. ويعيد هذا الاستدعاء `Pair` من Kotlin بقائمتين عاديتين.
 
-على مستقبِل من نوع `EnumerableList` يستدعي Kotlin أيضًا أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها: `filter` و`reject` و`map` و`flatMap` و`concat` و`reverse()` و`zip(other) { a, b -> ... }` و`pad` و`tap` و`applyWhen` و`applyUnless`. وتعيد هذه الدوال `EnumerableList` للقراءة فقط. واسم `applyWhen` بهذا الشكل لأن `when` كلمة محجوزة في Kotlin.
+على مستقبِل من نوع `EnumerableList` يستدعي Kotlin أيضًا أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها: `filter` و`reject` و`map` و`flatMap` و`concat` و`reverse()` و`zip(other) { a, b -> ... }` و`pad` و`tap` و`applyWhen` و`applyUnless` و`applyWhenEmpty` و`shuffled`. وتعيد هذه الدوال `EnumerableList` للقراءة فقط. واسم `applyWhen` بهذا الشكل لأن `when` كلمة محجوزة في Kotlin.
 
 - تعيد `reverse()` قائمة جديدة معكوسة وتترك المستقبِل كما كان. ولا تُستدعى `reverse()` في Kotlin التي تعمل في المكان.
+- تعيد `shuffled(random)` مع `java.util.Random` و`shuffled()` قيمة `EnumerableList`. أما وسيط `kotlin.random.Random` فيذهب إلى `shuffled` في مكتبة Kotlin القياسية ويعيد `List` عادية من Kotlin؛ فمرّر `java.util.Random` لتحتفظ بـ `EnumerableList`.
 - تأخذ `zip` دالة lambda للدمج وتملأ الجانب الأقصر بـ `null`. ولا توجد صيغة `Pair`.
 - لا تُترجَم دالة lambda في `flatMap` تعيد `Sequence` على مستقبِل `EnumerableList`، لأن العضو يأخذ `Iterable`. ولاستعمال `flatMap` الخاصة بـ Kotlin استدعِها عبر عرض من نوع `List`. والنتيجة قائمة Kotlin عادية:
 
@@ -1230,7 +1262,7 @@ val asList: List<String> = names
 val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
 ```
 
-`take(Int)` و`takeWhile { }` عضوان في `EnumerableList`، فعلى مستقبِل من نوع `EnumerableList` يستدعي Kotlin أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها. و`take(2)` و`takeWhile { }` تعيدان `EnumerableList`. وتعيد `take(-n)` آخر `n` عنصر، بينما ترمي `take` الخاصة بـ Kotlin، فـ `take(-1)` على قائمة تعطي آخر عنصر ولا ترمي. أما `slice(IntRange)` و`slice(Iterable)` فليستا عضوين وتبقيان على مكتبة Kotlin القياسية، وتعيدان قائمة Kotlin عادية. والأسماء الجديدة الأخرى، وهي `skip` و`takeUntil` و`skipUntil` و`skipWhile` و`nth` و`forPage` و`chunk` و`chunkWhile` و`split` و`splitIn` و`sliding`، لا تتعارض مع شيء في Kotlin. و`drop` و`dropWhile` و`chunked` و`windowed` في Kotlin أسماء مختلفة وتبقى متاحة.
+`take(Int)` و`takeWhile { }` عضوان في `EnumerableList`، فعلى مستقبِل من نوع `EnumerableList` يستدعي Kotlin أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها. و`take(2)` و`takeWhile { }` تعيدان `EnumerableList`. وتعيد `take(-n)` آخر `n` عنصر، بينما ترمي `take` الخاصة بـ Kotlin، فـ `take(-1)` على قائمة تعطي آخر عنصر ولا ترمي. أما `slice(IntRange)` و`slice(Iterable)` فليستا عضوين وتبقيان على مكتبة Kotlin القياسية، وتعيدان قائمة Kotlin عادية. والأسماء الجديدة الأخرى، وهي `skip` و`takeUntil` و`skipUntil` و`skipWhile` و`nth` و`forPage` و`chunk` و`chunkWhile` و`chunkBy` و`split` و`splitIn` و`sliding`، لا تتعارض مع شيء في Kotlin. و`drop` و`dropWhile` و`chunked` و`windowed` في Kotlin أسماء مختلفة وتبقى متاحة.
 
 `sum` و`avg` و`min` و`max` و`reduce` أعضاء بعدد وسائط يختلف عن دوال Kotlin التي تحمل الأسماء نفسها: فـ `sum()` و`min()` و`max()` و`reduce(operation)` في Kotlin لا تأخذ مفتاحًا أو لا تأخذ قيمة أولية، و`average()` اسم آخر. وتبقى دوال Kotlin هذه متاحة. أما `sumDouble` و`sumDecimal` و`median` و`mode` و`percentage` و`every` فليس لها اسم في Kotlin. ولا تُوسَّع دالة lambda من نوع `Int` في Kotlin لتناسب `ToLongFunction` في `sum`، فاكتب `{ it.toLong() }` أو أعد `Long`.
 

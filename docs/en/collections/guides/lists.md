@@ -654,6 +654,10 @@ back. A third argument gives the step to run on the other branch:
     // [Alan, Grace, Ada]
     EnumerableList<String> unless = names.applyUnless(onlyLong, l -> l.reverse());
     // [Ada, Grace, Alan], the same list
+    EnumerableList<String> filled = EnumerableList.<String>empty().applyWhenEmpty(l -> l.concat(List.of("none")));
+    // [none]
+    EnumerableList<String> notEmpty = names.applyWhenEmpty(l -> l.concat(List.of("none")));
+    // [Ada, Grace, Alan], the same list
     ```
 
 === "Kotlin"
@@ -671,6 +675,10 @@ back. A third argument gives the step to run on the other branch:
     // [Alan, Grace, Ada]
     val unless = names.applyUnless(onlyLong) { it.reverse() }
     // [Ada, Grace, Alan], the same list
+    val filled = EnumerableList.empty<String>().applyWhenEmpty { it.concat(listOf("none")) }
+    // [none]
+    val notEmpty = names.applyWhenEmpty { it.concat(listOf("none")) }
+    // [Ada, Grace, Alan], the same list
     ```
 
 | Method | Result |
@@ -679,6 +687,8 @@ back. A third argument gives the step to run on the other branch:
 | `applyWhen(condition, callback, otherwise)` | `callback(list)` when `condition` is `true`, otherwise `otherwise(list)`. |
 | `applyUnless(condition, callback)` | `callback(list)` when `condition` is `false`, otherwise the same list. |
 | `applyUnless(condition, callback, otherwise)` | `callback(list)` when `condition` is `false`, otherwise `otherwise(list)`. |
+| `applyWhenEmpty(callback)` | `callback(list)` when the list is empty, otherwise the same list. |
+| `applyWhenEmpty(callback, otherwise)` | `callback(list)` when the list is empty, otherwise `otherwise(list)`. |
 
 A callback must return a list. When the callback that runs returns `null`, the call throws
 `DiwanCollectionsException` with code `NULL_CALLBACK_RESULT` and the message `applyWhen callback returned null` (`applyUnless callback
@@ -686,6 +696,9 @@ returned null` for `applyUnless`), or `applyWhen otherwise returned null` (`appl
 callback. For side
 effects, use `tap`. The callbacks are checked for `null` before the condition is read, so a
 `null` callback throws even on the branch that would not run.
+
+`applyWhenEmpty` follows the same rules, with the emptiness of the list as the condition. Its
+messages read `applyWhenEmpty callback returned null` and `applyWhenEmpty otherwise returned null`.
 
 The name is `applyWhen`, not `when`, so Kotlin calls it without backticks.
 
@@ -784,9 +797,9 @@ The ceiling is the largest list Java can hold, not a memory budget.
 
 `combine` and `crossJoin` are on `EnumerableList` only. A lazy view calls `eager()` first.
 
-## Reverse and pad
+## Reverse, shuffle and pad { #reverse-and-pad }
 
-`reverse` gives the items in the opposite order. `pad` grows the list to a size with a value: a
+`reverse` gives the items in the opposite order. `shuffled` gives them in random order. `pad` grows the list to a size with a value: a
 positive size adds at the end and a negative size adds at the start:
 
 === "Java"
@@ -798,6 +811,10 @@ positive size adds at the end and a negative size adds at the start:
     EnumerableList<String> atEnd = names.pad(5, "-");   // [Ada, Grace, Alan, -, -]
     EnumerableList<String> atStart = names.pad(-5, "-"); // [-, -, Ada, Grace, Alan]
     EnumerableList<String> copy = names.pad(2, "-");    // [Ada, Grace, Alan]
+
+    EnumerableList<Integer> seeded = EnumerableList.range(1, 10).shuffled(new Random(42));
+    // [5, 7, 3, 2, 8, 10, 9, 6, 4, 1]
+    EnumerableList<String> mixed = names.shuffled();    // the same names, any order
     ```
 
 === "Kotlin"
@@ -809,12 +826,22 @@ positive size adds at the end and a negative size adds at the start:
     val atEnd = names.pad(5, "-")    // [Ada, Grace, Alan, -, -]
     val atStart = names.pad(-5, "-") // [-, -, Ada, Grace, Alan]
     val copy = names.pad(2, "-")     // [Ada, Grace, Alan]
+
+    val seeded = EnumerableList.range(1, 10).shuffled(java.util.Random(42))
+    // [5, 7, 3, 2, 8, 10, 9, 6, 4, 1]
+    val mixed = names.shuffled()     // the same names, any order
     ```
 
 | Method | Result |
 |---|---|
 | `reverse()` | A new list with the items, last to first. |
+| `shuffled(random)` | A new list with the items in the order the given `Random` picks. The same seed on the same list gives the same order. |
+| `shuffled()` | A new list with the items in random order, from a new `Random` on each call. |
 | `pad(size, value)` | A list of at least the absolute value of `size` items. A positive `size` adds `value` at the end, a negative `size` adds it at the start. |
+
+`shuffled` copies the list and leaves it unchanged. The `Random` you pass is the one used, so it
+advances. A `null` item is kept, and an empty list gives an empty list. A `null` `random` throws
+`NullPointerException`.
 
 When `size`, taken without its sign, is not larger than the list, `pad` gives a copy. `value` may be
 `null`. A size that is too large for a list, such as `Integer.MIN_VALUE` or `Integer.MAX_VALUE`,
@@ -926,6 +953,8 @@ and a `null` item is kept. An empty list gives an empty list.
                             // [[1, 2], [4, 5, 6], [9]]
     EnumerableList.range(1, 5).sliding(2, 3);  // [[1, 2], [4, 5]]
     EnumerableList.range(1, 5).sliding(2);     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    EnumerableList.make(1, 1, 2, 2, 3, 3, 3).chunkBy(n -> n);
+                            // [[1, 1], [2, 2], [3, 3, 3]]
     ```
 
 === "Kotlin"
@@ -941,12 +970,15 @@ and a `null` item is kept. An empty list gives an empty list.
                            // [[1, 2], [4, 5, 6], [9]]
     EnumerableList.range(1, 5).sliding(2, 3)  // [[1, 2], [4, 5]]
     EnumerableList.range(1, 5).sliding(2)     // [[1, 2], [2, 3], [3, 4], [4, 5]]
+    EnumerableList.make(1, 1, 2, 2, 3, 3, 3).chunkBy { it }
+                           // [[1, 1], [2, 2], [3, 3, 3]]
     ```
 
 | Method | Result |
 |---|---|
 | `chunk(size)` | Lists of `size` items. The last one is smaller when the items do not divide evenly. |
 | `chunkWhile(test)` | One list per run. The test gets the next item and the chunk so far. |
+| `chunkBy(key)` | One list per run of adjacent items with equal keys. |
 | `split(groups)` | At most `groups` lists, the larger ones first. |
 | `splitIn(groups)` | At most `groups` lists of equal size, filled from the front. |
 | `sliding(size)` | Overlapping windows of `size` items, moving one item each time. |
@@ -970,6 +1002,11 @@ next chunk. The first item only starts a chunk, so the test is not called for it
 is an unmodifiable view of the chunk so far, not a copy, and it grows as items are added. Read it
 inside the test and do not keep it.
 
+`chunkBy` calls `key` once per item, in order, and compares each key with the key of the item
+before it using `equals`. Two `null` keys are equal, `NaN` equals `NaN`, `0.0` and `-0.0` differ, and
+`BigDecimal` values `1.0` and `1.00` differ. Equal keys that are not next to each other start a new
+list. The key may be `null`.
+
 `sliding` gives full windows only. A list shorter than `size` gives no windows, and a window that
 would run past the end is left out. With the default step of 1 a list of `count` items gives
 `count - size + 1` windows. With a step it gives `(count - size) / step + 1`.
@@ -987,7 +1024,8 @@ Each window is a copy, so `sliding` uses memory for about the number of windows 
 | `splitIn(groups)` | `GROUP_COUNT_TOO_SMALL` | `splitIn groups must be at least 1: 0` |
 | `sliding(size, step)` | `STEP_TOO_SMALL` | `sliding step must be at least 1: 0` |
 
-`sliding` checks `size` before `step`. A `null` test in `chunkWhile` throws `NullPointerException`.
+`sliding` checks `size` before `step`. A `null` test in `chunkWhile` and a `null` function in
+`chunkBy` throw `NullPointerException`.
 
 ## Keyed maps from a list
 
@@ -1298,8 +1336,8 @@ To catch and read these errors, see [Errors](../errors.md).
   below 1. The context key is `groups`.
 - `DiwanCollectionsException` with `NULL_SORT_KEY`: a `sortBy` key is `null`.
 - `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT`: a `flatMap` result is `null`.
-- `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`: an `applyWhen` or `applyUnless`
-  callback returned `null`, a `sumDecimal` callback returned `null`, or the `newList` of a subclass
+- `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`: an `applyWhen`, `applyUnless` or
+  `applyWhenEmpty` callback returned `null`, a `sumDecimal` callback returned `null`, or the `newList` of a subclass
   returned `null` for `mode()`.
 - `DiwanCollectionsException` with `SUM_OVERFLOW`: the exact total of `sum` does not fit in a
   `long`. It has no context key.
@@ -1375,11 +1413,15 @@ call returns a Kotlin `Pair` of plain lists.
 
 On a receiver typed as `EnumerableList`, Kotlin also calls the library members, not its own
 functions of the same name: `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse()`,
-`zip(other) { a, b -> ... }`, `pad`, `tap`, `applyWhen` and `applyUnless`. They return a read-only
+`zip(other) { a, b -> ... }`, `pad`, `tap`, `applyWhen`, `applyUnless`, `applyWhenEmpty` and
+`shuffled`. They return a read-only
 `EnumerableList`. `applyWhen` is named so because `when` is a Kotlin keyword.
 
 - `reverse()` returns a new reversed list and leaves the receiver as it was. Kotlin's in-place
   `reverse()` is not called.
+- `shuffled(random)` with a `java.util.Random` and `shuffled()` return an `EnumerableList`. A
+  `kotlin.random.Random` argument goes to the Kotlin standard library `shuffled` and returns a plain
+  Kotlin `List`; pass a `java.util.Random` to keep an `EnumerableList`.
 - `zip` takes a combining lambda and pads the shorter side with `null`. There is no `Pair` form.
 - A `flatMap` lambda that returns a `Sequence` does not compile on an `EnumerableList` receiver,
   because the member takes an `Iterable`. To use Kotlin's own `flatMap`, call it through a
@@ -1397,7 +1439,7 @@ val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
 returns the last `n` items, where Kotlin's own `take` throws, so `take(-1)` on a list gives the last
 item and does not throw. `slice(IntRange)` and `slice(Iterable)` are not members and stay on the
 Kotlin standard library, and they return a plain Kotlin list. The other new names, `skip`,
-`takeUntil`, `skipUntil`, `skipWhile`, `nth`, `forPage`, `chunk`, `chunkWhile`, `split`, `splitIn`
+`takeUntil`, `skipUntil`, `skipWhile`, `nth`, `forPage`, `chunk`, `chunkWhile`, `chunkBy`, `split`, `splitIn`
 and `sliding`, have no Kotlin clash. Kotlin's `drop`, `dropWhile`, `chunked` and `windowed` are
 different names and stay available.
 
