@@ -27,8 +27,10 @@
 | `diwan.collections.PATH_KEY_NOT_SEGMENT` | بيانات | `member`, `depth` | صادفت `dot` أو `undot` مفتاحًا `null` أو غير `String` أو فارغًا أو فيه نقطة. و`depth` عمق التداخل. يُرمى كـ `DiwanCollectionsPathKeyNotSegmentException`. | غيّر اسم المفتاح أو اقرأه بصيغة قائمة المقاطع. |
 | `diwan.collections.PATH_CYCLE` | بيانات | `member`, `depth` | صادفت `dot` خريطة أو قائمة تحوي نفسها. و`depth` هو الموضع الذي أُغلقت فيه الدورة. يُرمى كـ `DiwanCollectionsPathCycleException`. | أزل الدورة. |
 | `diwan.collections.SOURCE_CLOSE_FAILED` | بيئة | لا شيء | ألقت `close()` استثناءً مُعلَنًا حين أغلقت سلسلة كسولة مصدرها، ومنها كل عضو طرفي في عرض كسول يغلق مصدره؛ والسبب هو الاستثناء الأصلي. يُرمى كـ `DiwanCollectionsSourceCloseFailedException`. | أصلح `close()` الخاص بالمصدر بحيث لا يرمي استثناءً مُعلَنًا. |
+| `diwan.collections.SIZE_MISMATCH` | استخدام | `keyCount`, `valueCount` | `combine(values)` حين يختلف حجم قائمة القيم عن حجم قائمة المفاتيح. يُرمى كـ `DiwanCollectionsSizeMismatchException`. | مرّر قائمة قيم فيها قيمة لكل مفتاح. |
+| `diwan.collections.PRODUCT_TOO_LARGE` | استخدام | `sizes` | `crossJoin(...)` حين تكون نتيجة الضرب أكثر صفوفًا مما تتسع له قائمة؛ و`sizes` تحمل حجم كل قائمة مدخلة، وهذه القائمة أولًا. يُرمى كـ `DiwanCollectionsProductTooLargeException`. | اضرب قوائم أقل أو أصغر. |
 
-قيم السياق أعداد أو أسماء، ولا تكون أبدًا عنصرًا من القائمة.
+قيم السياق أعداد أو قوائم أعداد أو أسماء، ولا تكون أبدًا عنصرًا من القائمة.
 
 ## الرسالة { #the-message }
 

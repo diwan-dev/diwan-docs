@@ -91,8 +91,14 @@ EnumerableMap<String, Integer> pairs = names.mapWithKeys(n -> Collections.single
 Map<Integer, String> plain = names.toMap(String::length);               // a Map copy, not an EnumerableMap
 ```
 
+`EnumerableList` only (a lazy view calls `eager()` first): `combine(List values)` returns an
+`EnumerableMap` of this list as keys to values by position, and a size mismatch throws
+`DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`); `crossJoin(List<List> lists)` returns the
+rows (built in memory, so the product of the sizes can need gigabytes), this list slowest, empty when any input is empty, and throws
+`DiwanCollectionsProductTooLargeException` (`PRODUCT_TOO_LARGE`) above `Integer.MAX_VALUE - 8` rows.
+
 `Enumerable<T>` is the smaller contract: implement `iterator()` and you get `stream`, `toList`,
-`toSet`, `toMap`, `groupBy` (an `EnumerableMap` of `EnumerableList` values), `count`, `isEmpty` and `findFirst`. For your own list, extend
+`toSet`, `toMap`, `groupBy(key)` and `groupBy(key, value)` (an `EnumerableMap` of read-only `EnumerableList` values), `count`, `isEmpty` and `findFirst`. For your own list, extend
 `AbstractEnumerableList<T>` and supply `get(int)` and `size()`.
 
 ## Rules
@@ -237,6 +243,8 @@ Never:
   null element, while `firstOrFail` and `sole` return it as `null`.
 - Call `Map.merge` (or `put`, `putAll`, `putIfAbsent`) on an `EnumerableMap` to combine maps. It is
   read-only and throws; use `mergeWith` (the other map wins) or `union` (this map wins).
+- Pair two lists into a map with `zip` or `Collectors.toMap`: `zip` pads the short side with `null`
+  and `toMap` throws on a duplicate key; use `combine`.
 - Put secrets or personal data in an issue or a report.
 
 ## Docs

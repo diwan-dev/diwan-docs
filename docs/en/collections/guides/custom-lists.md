@@ -215,7 +215,7 @@ interface, and a subclass that overrides neither behaves as before.
 
 ### Groups
 
-`groupBy` calls `newList` once for each group, in key order, and each call receives a fresh list. The
+`groupBy` calls `newList` once for each group, in key order, and each call receives a fresh list. Only the one-function `groupBy(key)` uses the hook; `groupBy(key, value)` never calls `newList`, because its groups hold the mapped values, not the elements. The
 outer map is a plain map and never calls it.
 
 A `newList` that returns `null` makes `groupBy` throw a `DiwanCollectionsException` with the code

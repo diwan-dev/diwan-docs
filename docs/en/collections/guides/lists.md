@@ -182,6 +182,7 @@ It also has the `Enumerable` conversions:
 | `toMap(key)` | A new unmodifiable map from `key(item)` to the item. |
 | `toMap(key, value)` | A new unmodifiable map from `key(item)` to `value(item)`. |
 | `groupBy(key)` | A new read-only `EnumerableMap` from each key to a read-only `EnumerableList` of its items, in list order. |
+| `groupBy(key, value)` | The same groups, but each group holds `value(item)` instead of the item. Keys and values may be `null`. |
 | `count()` | The number of items, the same as `size()`. |
 | `isEmpty()` | `true` when the list has no items. |
 | `findFirst()` | The first item as an `Optional`. |
@@ -646,6 +647,64 @@ another iterable and builds one result from each pair:
 A `null` item is kept. A `null` argument throws `NullPointerException`. To zip more than two lists,
 chain `zip` calls.
 
+## Combine as a map
+
+`combine(values)` uses the list as keys and `values` as the values, by position. The two sizes must
+match, or it throws `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`). `zip` is different: it
+pads the shorter side with `null`. A later duplicate key keeps its first position and takes the later
+value. `null` keys and values are ordinary entries. `values` is read once, at the call.
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> keys = EnumerableList.make("a", "b");
+
+    EnumerableMap<String, Integer> map = keys.combine(List.of(1, 2));
+    // {a=1, b=2}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val keys = EnumerableList.make("a", "b")
+
+    val map = keys.combine(listOf(1, 2))
+    // {a=1, b=2}
+    ```
+
+## Cross join
+
+`crossJoin(lists)` takes a list of lists and returns every row with one item from this list and one
+from each list given. This list varies slowest. With no lists, each item is a one-item row. If any
+input is empty, the result is empty. If the row count is above `Integer.MAX_VALUE - 8`, it throws
+`DiwanCollectionsProductTooLargeException` (`PRODUCT_TOO_LARGE`), before any row is built. The result is built in memory, one list per row, and the
+row count is the product of the sizes, so a few lists of a few thousand items already need gigabytes.
+The ceiling is the largest list Java can hold, not a memory budget.
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> sizes = EnumerableList.make("S", "M");
+    List<String> colors = List.of("red", "blue");
+    List<String> styles = List.of("plain");
+
+    EnumerableList<EnumerableList<String>> rows = sizes.crossJoin(List.of(colors, styles));
+    // [[S, red, plain], [S, blue, plain], [M, red, plain], [M, blue, plain]]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val sizes = EnumerableList.make("S", "M")
+    val colors = listOf("red", "blue")
+    val styles = listOf("plain")
+
+    val rows = sizes.crossJoin(listOf(colors, styles))
+    // [[S, red, plain], [S, blue, plain], [M, red, plain], [M, blue, plain]]
+    ```
+
+`combine` and `crossJoin` are on `EnumerableList` only. A lazy view calls `eager()` first.
+
 ## Reverse and pad
 
 `reverse` gives the items in the opposite order. `pad` grows the list to a size with a value: a
@@ -885,6 +944,9 @@ leaves the list unchanged. The [keyed maps page](keyed.md) describes the map typ
 | `mapWithKeys(function)` | A map of the pairs the function returns for each item. A later equal key replaces the value. See [keyed maps](keyed.md). |
 | `keyBy(function)` | A map from `function(item)` to the item. See [keyed maps](keyed.md). |
 | `groupBy(function)` | A map from `function(item)` to a read-only list of the items with that key. See [keyed maps](keyed.md). |
+| `groupBy(key, value)` | A map from `key(item)` to a read-only list of `value(item)`, in first-seen key order. |
+| `combine(values)` | A map from each item to the value at the same position. |
+| `crossJoin(lists)` | Every row that takes one item from this list and one from each list in `lists`. |
 | `countBy()` | A map from each distinct item to how many times it appears. See [keyed maps](keyed.md). |
 | `countBy(function)` | A map from `function(item)` to how many items share that key. See [keyed maps](keyed.md). |
 
@@ -1165,6 +1227,11 @@ To catch and read these errors, see [Errors](../errors.md).
 - `DiwanCollectionsException` with `SCALE_TOO_SMALL`: `percentage`, `percentageDecimal` or
   `sumDecimal` got a scale below 0. The message is `<method> scale must be at least 0: <value>`, and
   the context key is `scale`.
+- `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`): `combine` got a values list of a
+  different size than the list. The message is `<keyCount> keys but <valueCount> values`, and the
+  context keys are `keyCount` and `valueCount`.
+- `DiwanCollectionsProductTooLargeException` (`PRODUCT_TOO_LARGE`): `crossJoin` would give more rows
+  than a list can hold. The context key is `sizes`, the size of every input list, this list first.
 
 === "Java"
 

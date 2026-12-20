@@ -296,12 +296,15 @@
 | `toList()`, `toSet()` | قائمة أو مجموعة غير قابلة للتعديل. |
 | `toMap(key)`, `toMap(key, value)` | خريطة غير قابلة للتعديل. |
 | `groupBy(key)` | خريطة من قوائم للقراءة فقط. |
+| `groupBy(key, value)` | خريطة من قوائم للقراءة فقط من `value(element)`. |
 | `count()` | عدد العناصر دون الاحتفاظ بها. |
 | `isEmpty()` | تقرأ عنصرًا واحدًا على الأكثر. |
 | `findFirst()` | العنصر الأول في `Optional`، وتقرأ عنصرًا واحدًا على الأكثر. والعنصر الأول `null` يعطي نتيجة فارغة. |
 | `stream()` | تيار متسلسل؛ ولا يُقرأ شيء حتى عمليته النهائية. |
 
 يُغلق المصدر قبل أن تعمل أي `hashCode` أو `equals` أو دالة مفتاح في `toSet` و`toMap` و`groupBy`.
+
+`combine` و`crossJoin` على `EnumerableList` فقط: استدعِ `eager()` أولًا، مثل `view.eager().combine(values)`.
 
 ## اقرأ العرض مرة أخرى { #read-the-view-again }
 

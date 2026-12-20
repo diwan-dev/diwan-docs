@@ -27,8 +27,10 @@ Every code starts with `diwan.collections.`. Every code has its own exception cl
 | `diwan.collections.PATH_KEY_NOT_SEGMENT` | data | `member`, `depth` | `dot` or `undot` met a key that is `null`, not a `String`, empty or holds a dot. `depth` is the nesting depth. Thrown as `DiwanCollectionsPathKeyNotSegmentException`. | Rename the key or read it with the segment-list form. |
 | `diwan.collections.PATH_CYCLE` | data | `member`, `depth` | `dot` met a map or list that contains itself. `depth` is where the cycle closed. Thrown as `DiwanCollectionsPathCycleException`. | Remove the cycle. |
 | `diwan.collections.SOURCE_CLOSE_FAILED` | environment | none | A checked exception came out of `close()` when a lazy chain closed its source, including every terminal member of a lazy view that closes its source; the cause is the original exception. Thrown as `DiwanCollectionsSourceCloseFailedException`. | Fix the source `close()` so it does not throw a checked exception. |
+| `diwan.collections.SIZE_MISMATCH` | usage | `keyCount`, `valueCount` | `combine(values)` when the values list has a different size than the key list. Thrown as `DiwanCollectionsSizeMismatchException`. | Pass a values list with one value per key. |
+| `diwan.collections.PRODUCT_TOO_LARGE` | usage | `sizes` | `crossJoin(...)` when the result would have more rows than a list can hold; `sizes` holds every input list size, this list first. Thrown as `DiwanCollectionsProductTooLargeException`. | Join fewer or smaller lists. |
 
-Context values are numbers or names, never an item of the list.
+Context values are numbers, lists of numbers or names, never an item of the list.
 
 ## The message
 

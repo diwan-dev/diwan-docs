@@ -344,6 +344,7 @@ methods. The terminals below read the view too.
 | `toList()`, `toSet()` | An unmodifiable list or set. |
 | `toMap(key)`, `toMap(key, value)` | An unmodifiable map. |
 | `groupBy(key)` | A map of read-only lists. |
+| `groupBy(key, value)` | A map of read-only lists of `value(element)`. |
 | `count()` | The number of elements, without keeping them. |
 | `isEmpty()` | Reads at most one element. |
 | `findFirst()` | The first element as an `Optional`, reading at most one. A `null` first element gives an empty result. |
@@ -351,6 +352,9 @@ methods. The terminals below read the view too.
 
 The source is closed before any `hashCode`, `equals` or key function of `toSet`, `toMap` and
 `groupBy` runs.
+
+`combine` and `crossJoin` are on `EnumerableList` only: call `eager()` first, for example
+`view.eager().combine(values)`.
 
 ## Read the view again
 

@@ -170,6 +170,7 @@
 | `toMap(key)` | خريطة جديدة غير قابلة للتعديل من `key(item)` إلى العنصر. |
 | `toMap(key, value)` | خريطة جديدة غير قابلة للتعديل من `key(item)` إلى `value(item)`. |
 | `groupBy(key)` | `EnumerableMap` جديدة للقراءة فقط من كل مفتاح إلى `EnumerableList` للقراءة فقط بعناصره، بترتيب القائمة. |
+| `groupBy(key, value)` | المجموعات نفسها، لكن كل مجموعة تحمل `value(item)` بدل العنصر. ويجوز أن تكون المفاتيح والقيم `null`. |
 | `count()` | عدد العناصر، ويساوي `size()`. |
 | `isEmpty()` | `true` حين تخلو القائمة من العناصر. |
 | `findFirst()` | العنصر الأول داخل `Optional`. |
@@ -593,6 +594,56 @@
 
 عنصر `null` يبقى. ووسيط `null` يرمي `NullPointerException`. ولضم أكثر من قائمتين اربط استدعاءات `zip` بعضها ببعض.
 
+## اجمع كخريطة { #combine-as-a-map }
+
+تستعمل `combine(values)` القائمة مفاتيحَ و`values` قيمًا، بحسب الموضع. ويجب أن يتطابق الحجمان، وإلا رمت `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`). أما `zip` فتختلف: تملأ الجانب الأقصر بـ `null`. والمفتاح المكرّر اللاحق يبقى في موضعه الأول ويأخذ القيمة اللاحقة. ومفاتيح `null` وقيمها مدخلات عادية. ويُقرأ `values` مرة واحدة، عند الاستدعاء.
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> keys = EnumerableList.make("a", "b");
+
+    EnumerableMap<String, Integer> map = keys.combine(List.of(1, 2));
+    // {a=1, b=2}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val keys = EnumerableList.make("a", "b")
+
+    val map = keys.combine(listOf(1, 2))
+    // {a=1, b=2}
+    ```
+
+## الضرب الديكارتي { #cross-join }
+
+تأخذ `crossJoin(lists)` قائمة من القوائم وتعيد كل صف فيه عنصر من هذه القائمة وعنصر من كل قائمة ممرَّرة. وتتغير هذه القائمة أبطأ من غيرها. وبلا قوائم يكون كل عنصر صفًّا من عنصر واحد. وإن كان أي مُدخل فارغًا فالنتيجة فارغة. وإن زاد عدد الصفوف على `Integer.MAX_VALUE - 8` رمت `DiwanCollectionsProductTooLargeException` (`PRODUCT_TOO_LARGE`)، قبل إنشاء أي صف. وتُبنى النتيجة في الذاكرة، قائمة لكل صف، وعدد الصفوف هو حاصل ضرب الأحجام، فبضع قوائم من بضعة آلاف عنصر تحتاج إلى غيغابايتات. والحد الأقصى هو أكبر قائمة تستطيع Java حملها، لا ميزانية ذاكرة.
+
+=== "Java"
+
+    ```java
+    EnumerableList<String> sizes = EnumerableList.make("S", "M");
+    List<String> colors = List.of("red", "blue");
+    List<String> styles = List.of("plain");
+
+    EnumerableList<EnumerableList<String>> rows = sizes.crossJoin(List.of(colors, styles));
+    // [[S, red, plain], [S, blue, plain], [M, red, plain], [M, blue, plain]]
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val sizes = EnumerableList.make("S", "M")
+    val colors = listOf("red", "blue")
+    val styles = listOf("plain")
+
+    val rows = sizes.crossJoin(listOf(colors, styles))
+    // [[S, red, plain], [S, blue, plain], [M, red, plain], [M, blue, plain]]
+    ```
+
+`combine` و`crossJoin` على `EnumerableList` فقط. والعرض الكسول يستدعي `eager()` أولًا.
+
 ## اقلب وأتمّ { #reverse-and-pad }
 
 تعطي `reverse` العناصر بترتيب معكوس. وتكبّر `pad` القائمة إلى حجم بقيمة معينة: الحجم الموجب يضيف في النهاية، والحجم السالب يضيف في البداية:
@@ -809,6 +860,9 @@
 | `mapWithKeys(function)` | خريطة من الأزواج التي تعيدها الدالة لكل عنصر. والمفتاح المساوي اللاحق يحلّ محلّ القيمة. انظر [الخرائط المفتاحية](keyed.md). |
 | `keyBy(function)` | خريطة من `function(item)` إلى العنصر. انظر [الخرائط المفتاحية](keyed.md). |
 | `groupBy(function)` | خريطة من `function(item)` إلى قائمة للقراءة فقط بالعناصر ذات هذا المفتاح. انظر [الخرائط المفتاحية](keyed.md). |
+| `groupBy(key, value)` | خريطة من `key(item)` إلى قائمة للقراءة فقط من `value(item)`، بترتيب أول ظهور للمفاتيح. |
+| `combine(values)` | خريطة من كل عنصر إلى القيمة في الموضع نفسه. |
+| `crossJoin(lists)` | كل صف يأخذ عنصرًا من هذه القائمة وعنصرًا من كل قائمة في `lists`. |
 | `countBy()` | خريطة من كل عنصر مميّز إلى عدد مرات ظهوره. انظر [الخرائط المفتاحية](keyed.md). |
 | `countBy(function)` | خريطة من `function(item)` إلى عدد العناصر التي تشترك في هذا المفتاح. انظر [الخرائط المفتاحية](keyed.md). |
 
@@ -1046,6 +1100,8 @@
 - `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` القيمة `null`، أو أعادت دالة `sumDecimal` القيمة `null`، أو أعادت `newList` في صنف فرعي القيمة `null` لـ `mode()`.
 - `DiwanCollectionsException` بالرمز `SUM_OVERFLOW`: المجموع الدقيق في `sum` لا يتسع في `long`. وليس له مفتاح سياق.
 - `DiwanCollectionsException` بالرمز `SCALE_TOO_SMALL`: أخذت `percentage` أو `percentageDecimal` أو `sumDecimal` مقياسًا أقل من 0. والرسالة `<method> scale must be at least 0: <value>`، ومفتاح السياق `scale`.
+- `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`): أخذت `combine` قائمة قيم بحجم مختلف عن حجم القائمة. والرسالة `<keyCount> keys but <valueCount> values`، ومفتاحا السياق `keyCount` و`valueCount`.
+- `DiwanCollectionsProductTooLargeException` (`PRODUCT_TOO_LARGE`): ستعطي `crossJoin` صفوفًا أكثر مما تتسع له قائمة. ومفتاح السياق `sizes`، وهو حجم كل قائمة مدخلة، وهذه القائمة أولًا.
 
 === "Java"
 
