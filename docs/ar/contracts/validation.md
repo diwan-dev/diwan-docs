@@ -195,6 +195,78 @@
     }
     ```
 
+## قواعد النوع { #type-rules }
+
+قاعدة النوع تحوّل قيمة الإدخال إلى النوع الذي تفحصه بقية قواعد حقلها. هي `TypeRule<T>`، أي `ValidationRule` بدالة إضافية واحدة هي `cast(attribute, value, fail)`. تعيد القيمة التي تستقبلها بقية القواعد، مثل العدد 25 للنص `"25"`. يستدعي المدقِّق `cast` ولا يستدعي `validate` أبدًا على قاعدة النوع. سمِّ القاعدة بـ `ruleName()` كأي قاعدة أخرى.
+
+- **ترتيب التشغيل.** في كل قائمة قواعد تعمل قاعدة النوع أولًا، أيًّا كان موضعها في القائمة.
+- **تحويل فاشل.** يفشل التحويل إذا استدعت القاعدة `fail` مرة واحدة على الأقل أثناء `cast`، على أي خاصية. تُهمَل القيمة التي أعادتها حينئذ. تُتخطى بقية قواعد تلك القائمة عند ذلك المسار، ويُبلَّغ الفشل تحت `ruleName()` الخاص بقاعدة النوع. وتعمل قواعد الحقول والمسارات الأخرى كالمعتاد.
+- **القيمة المحوَّلة.** تستقبل بقية قواعد القائمة القيمة المحوَّلة بوصفها `value`. إعادة null دون استدعاء `fail` هي القيمة المحوَّلة: حقل يجوز أن يكون null.
+- **النتيجة.** تحمل `validate()` و`validated()` القيمة المحوَّلة للمسار الذي في قائمته قاعدة نوع، وقيمة الإدخال لكل مسار آخر. مع الإدخال `{name: "jhon Duo", age: "25"}`، و`name` بقاعدة عادية و`age` بقاعدة نوع إلى `Integer`، تكون النتيجة `{name="jhon Duo", age=25}`.
+- **الإدخال.** لا تتغيّر map الإدخال أبدًا. قاعدة `DataAware` وقاعدة `after` تريان قيم الإدخال لا القيم المحوَّلة.
+- **قاعدة تلف قاعدة نوع.** القاعدة التي تلف قاعدة نوع (nullable أو message أو الإيقاف المبكر) يجب أن تنفّذ `TypeRule` بنفسها وتعيد القيمة المحوَّلة للقاعدة الملفوفة. الغلاف nullable يعيد `null` دون استدعاء `fail`.
+- **حقل غائب.** الحقل الغائب من الإدخال يبقى خارج `validate()` و`validated()` حتى لو استُدعيت له قاعدة نوع ضمنية؛ فتحويلها لا يمكنه إلا إفشال الحقل.
+- **قائمتان ومسار واحد.** حين تصل قائمتا قواعد فيهما قاعدتا نوع إلى مسار واحد، تحمل `validated()` تحويل آخر قائمة بترتيب التشغيل.
+- **واحدة لكل قائمة.** تحمل قائمة القواعد قاعدة نوع واحدة على الأكثر. الثانية تجعل `make` أو `sometimes` يرميان `DiwanContractsValidationTypeRuleDuplicateException` برمز `VALIDATION_TYPE_RULE_DUPLICATE` ونوع `USAGE`. انظر [مرجع رموز الأخطاء](reference/error-codes.md).
+
+=== "Java"
+    ```java
+    import java.util.Arrays;
+    import java.util.Collections;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.TypeRule;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class ToInteger implements TypeRule<Integer> {
+        @Override
+        public String ruleName() {
+            return "integer";
+        }
+
+        @Override
+        public Integer cast(String attribute, Object value, Failures fail) {
+            String text = String.valueOf(value);
+            if (!text.matches("[0-9]{1,9}")) {
+                fail.fail("The " + attribute + " must be a whole number.");
+                return null;
+            }
+            return Integer.valueOf(text);
+        }
+    }
+
+    static Map<String, Object> typed(Factory factory) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("name", "jhon Duo");
+        data.put("age", "25");
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("name", Collections.<ValidationRule>singletonList(new MaxLength(20)));
+        rules.put("age", Arrays.<ValidationRule>asList(new ToInteger()));
+        return factory.make(data, rules).validated();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.TypeRule
+
+    class ToInteger : TypeRule<Int> {
+        override fun ruleName(): String = "integer"
+
+        override fun cast(attribute: String, value: Any?, fail: Failures): Int? {
+            val text = value.toString()
+            if (!Regex("[0-9]{1,9}").matches(text)) {
+                fail.fail("The $attribute must be a whole number.")
+                return null
+            }
+            return text.toInt()
+        }
+    }
+    ```
+
 ## ابنِ مدقِّقًا وشغّله { #build-and-run-a-validator }
 
 ‏`Factory.make(data, rules)` تبني مدقِّقًا. `rules` تربط كل حقل بقائمة قواعده. استعمل map تحفظ ترتيب الإدراج مثل `LinkedHashMap`، لأن القواعد والأخطاء تحفظ هذا الترتيب.
@@ -246,7 +318,7 @@
 
 ## شغّل مرة واحدة { #run-once }
 
-‏أول استدعاء لـ `fails()` أو `errors()` أو `failed()` أو `validated()` أو `validate()` أو `getMessageBag()` يشغّل القواعد مرة واحدة. تعمل كل قواعد الحقل افتراضيًا، فالقاعدة التي تفشل لا تتخطى القواعد التي بعدها. القاعدة التي تتوقف مبكرًا هي قاعدة تلفّ غيرها. الاستدعاءات اللاحقة تعيد النتيجة نفسها ولا تشغّل شيئًا.
+‏أول استدعاء لـ `fails()` أو `errors()` أو `failed()` أو `validated()` أو `validate()` أو `getMessageBag()` يشغّل القواعد مرة واحدة. تعمل كل قواعد الحقل افتراضيًا، فالقاعدة التي تفشل لا تتخطى القواعد التي بعدها. الاستثناء الوحيد هو التحويل الفاشل لـ[قاعدة نوع](#type-rules)، فهو يتخطى بقية قواعد قائمتها عند ذلك المسار. القاعدة التي تتوقف مبكرًا هي قاعدة تلفّ غيرها. الاستدعاءات اللاحقة تعيد النتيجة نفسها ولا تشغّل شيئًا.
 
 ‏`sometimes(...)` تضيف قواعد لحقول حين يتحقق شرط على البيانات. `after(rule)` تضيف `ValidationRule` يعمل مرة واحدة بعد كل قواعد الحقول. كلتاهما يجب أن تسبق أول استدعاء للنتيجة. إذا استُدعيتا بعد بدء التشغيل، أثناءه أو بعده، ترميان `DiwanContractsValidationAlreadyRunException` برمز `VALIDATION_ALREADY_RUN`.
 
@@ -774,7 +846,7 @@ Kotest، اختبار واحد لكل فحص:
     })
     ```
 
-تحتوي المجموعة على 56 فحصًا. لكل اسم الشكل `validator.<group>.<rule>`.
+تحتوي المجموعة على 66 فحصًا. لكل اسم الشكل `validator.<group>.<rule>`.
 
 | المجموعة | ما تفحصه |
 |---|---|
@@ -791,6 +863,7 @@ Kotest، اختبار واحد لكل فحص:
 | `validator.path.*` | فهارس القوائم أرقام عادية فقط |
 | `validator.messages.*` | تُحفظ الرسائل كما أُعطيت، وحقيبة الرسائل تعكس الأخطاء |
 | `validator.validated.*` | البيانات المتحقَّق منها تحتفظ بالمفاتيح المفحوصة فقط، بشكل المدخل |
+| `validator.type.*` | قاعدة النوع تعمل أولًا، والتحويل الفاشل يتخطى بقية قواعد قائمتها، وبقية القواعد والبيانات المتحقَّق منها تحصل على القيمة المحوَّلة، والإدخال لا يتغيّر، وقاعدة نوع ثانية في قائمة واحدة مرفوضة، وحقل غائب من الإدخال يبقى خارج النتيجة، وتحويل آخر قائمة يغلب على مسار مشترك |
 | `validator.order.*` | الحقول الفاشلة تحتفظ بالترتيب المسجَّل، وكل قاعدة فاشلة تحتفظ بهويتها |
 | `validator.readOnly.*` | النتائج المرجَعة لا تُغيَّر ولا تتبع تغييرات المصدر اللاحقة |
 | `validator.leak.*` | لا نص خطأ ولا تتبّع ولا مسار حقل يحمل قيمة مدخل |
@@ -980,7 +1053,7 @@ Kotest، اختبار واحد لكل فحص:
 
 ## الأخطاء والرموز { #errors-and-codes }
 
-‏`DiwanContractsValidationException` صنف مجرّد يمتد من `DiwanContractsException` (وهو `DiwanException`). لكل رمز صنف نهائي عام خاص به في `org.aristonis.diwan.contracts.validation.exception` (صنف `MESSAGE_EMPTY` في `org.aristonis.diwan.contracts.support.exception`)، والتقاط الأساس يغطي أصناف التحقق الأربعة. الرموز من `DiwanContractsErrorCode`.
+‏`DiwanContractsValidationException` صنف مجرّد يمتد من `DiwanContractsException` (وهو `DiwanException`). لكل رمز صنف نهائي عام خاص به في `org.aristonis.diwan.contracts.validation.exception` (صنف `MESSAGE_EMPTY` في `org.aristonis.diwan.contracts.support.exception`)، والتقاط الأساس يغطي كل أصناف التحقق. الرموز من `DiwanContractsErrorCode`.
 
 | الرمز | الصنف | النوع | متى |
 |---|---|---|---|
@@ -989,5 +1062,6 @@ Kotest، اختبار واحد لكل فحص:
 | `VALIDATION_VERIFIER_UNAVAILABLE` | `DiwanContractsValidationVerifierUnavailableException` | `TRANSIENT` | تعذّر على الفاحص الوصول إلى مصدره. |
 | `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | أبلغت قاعدة برسالة فارغة. |
 | `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | استُدعيت دالة نتيجة من داخل قاعدة والتشغيل جارٍ. |
+| `VALIDATION_TYPE_RULE_DUPLICATE` | `DiwanContractsValidationTypeRuleDuplicateException` | `USAGE` | قائمة قواعد مرّت إلى `make` أو `sometimes` فيها قاعدتا نوع أو أكثر. |
 
 ‏انظر [مرجع رموز الأخطاء](reference/error-codes.md) لمفاتيح السياق وما يجب فعله.

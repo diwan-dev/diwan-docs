@@ -217,6 +217,93 @@ for each validator: one instance shared between validators would hold the view o
     }
     ```
 
+## Type rules
+
+A type rule turns the input value into the type the other rules of its field check. It is a
+`TypeRule<T>`, which is a `ValidationRule` with one more method, `cast(attribute, value, fail)`. It
+returns the value the other rules receive, such as the number 25 for the text `"25"`. The validator
+calls `cast` and never `validate` on a type rule. Name the rule with `ruleName()` as for any other
+rule.
+
+- **Run order.** In each rule list the type rule runs first, whatever its place in the list.
+- **A failed cast.** A cast failed when the rule called `fail` at least once during `cast`, on any
+  attribute. The value it returned is then ignored. The other rules of that list are skipped at that
+  path, and the failure is reported under the `ruleName()` of the type rule. The rules of other
+  fields and of other paths still run.
+- **The cast value.** The other rules of the list get the cast value as their `value`. A null return without a call to `fail` is the cast
+  value: a field that may be null.
+- **The result.** `validate()` and `validated()` hold the cast value for a path whose list has a
+  type rule, and the input value for every other path. With the input
+  `{name: "jhon Duo", age: "25"}`, `name` with a plain rule and `age` with a type rule to `Integer`,
+  the result is `{name="jhon Duo", age=25}`.
+- **The input.** The input map is never changed. A data-aware rule and an `after` rule see the input
+  values, not the cast values.
+- **A wrapping rule.** A rule that wraps a type rule (nullable, message, stop early) must itself implement `TypeRule` and return the wrapped cast. A nullable wrapper returns `null` without calling `fail`.
+- **A missing field.** A field missing from the input stays out of `validate()` and `validated()`, even when an implicit type rule was called for it; that cast can only fail the field.
+- **Two lists, one path.** When two rule lists with type rules reach one path, `validated()` holds the cast of the last list in run order.
+- **One per list.** A rule list holds at most one type rule. A second one makes `make` or
+  `sometimes` throw `DiwanContractsValidationTypeRuleDuplicateException`, code
+  `VALIDATION_TYPE_RULE_DUPLICATE`, kind `USAGE`. See the
+  [error code reference](reference/error-codes.md).
+
+=== "Java"
+    ```java
+    import java.util.Arrays;
+    import java.util.Collections;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.TypeRule;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class ToInteger implements TypeRule<Integer> {
+        @Override
+        public String ruleName() {
+            return "integer";
+        }
+
+        @Override
+        public Integer cast(String attribute, Object value, Failures fail) {
+            String text = String.valueOf(value);
+            if (!text.matches("[0-9]{1,9}")) {
+                fail.fail("The " + attribute + " must be a whole number.");
+                return null;
+            }
+            return Integer.valueOf(text);
+        }
+    }
+
+    static Map<String, Object> typed(Factory factory) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("name", "jhon Duo");
+        data.put("age", "25");
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("name", Collections.<ValidationRule>singletonList(new MaxLength(20)));
+        rules.put("age", Arrays.<ValidationRule>asList(new ToInteger()));
+        return factory.make(data, rules).validated();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.TypeRule
+
+    class ToInteger : TypeRule<Int> {
+        override fun ruleName(): String = "integer"
+
+        override fun cast(attribute: String, value: Any?, fail: Failures): Int? {
+            val text = value.toString()
+            if (!Regex("[0-9]{1,9}").matches(text)) {
+                fail.fail("The $attribute must be a whole number.")
+                return null
+            }
+            return text.toInt()
+        }
+    }
+    ```
+
 ## Build and run a validator
 
 `Factory.make(data, rules)` builds a validator. `rules` maps a field to its list of rules. Use an
@@ -276,7 +363,9 @@ multiplies the paths the run visits.
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or
 `getMessageBag()` runs the rules once. Every rule of a field runs by default, so a rule that fails
-does not skip the rules after it. A rule that stops early is a rule that wraps others. Later calls
+does not skip the rules after it. The one exception is a failed cast of a
+[type rule](#type-rules), which skips the other rules of its list at that path. A rule that stops
+early is a rule that wraps others. Later calls
 return the same result and run nothing.
 
 `sometimes(...)` adds rules for fields when a condition on the data is true. `after(rule)` adds a
@@ -867,7 +956,7 @@ Kotest, one test per check:
     })
     ```
 
-The kit has 56 checks. Each name has the shape `validator.<group>.<rule>`.
+The kit has 66 checks. Each name has the shape `validator.<group>.<rule>`.
 
 | Group | What it checks |
 |---|---|
@@ -884,6 +973,7 @@ The kit has 56 checks. Each name has the shape `validator.<group>.<rule>`.
 | `validator.path.*` | list indexes are plain digits only |
 | `validator.messages.*` | messages are kept as given, and the message bag mirrors the errors |
 | `validator.validated.*` | validated data keeps only the checked keys, in the shape of the input |
+| `validator.type.*` | a type rule runs first, a failed cast skips the other rules of its list, the other rules and the validated data get the cast value, the input stays unchanged, a second type rule in one list is refused, a field missing from the input stays out of the result, and the cast of the last list wins on a shared path |
 | `validator.order.*` | failed fields keep the recorded order, and each failed rule keeps its identity |
 | `validator.readOnly.*` | returned results cannot be changed and do not follow later changes to the source |
 | `validator.leak.*` | no error text, trace or field path holds an input value |
@@ -1092,7 +1182,7 @@ between validators only if they keep no state, so a rule that implements `DataAw
 
 ## Errors and codes
 
-`DiwanContractsValidationException` is abstract and extends `DiwanContractsException` (a `DiwanException`). Each code has its own public final class in `org.aristonis.diwan.contracts.validation.exception` (`MESSAGE_EMPTY` has its class in `org.aristonis.diwan.contracts.support.exception`), and a catch of the base covers the four validation classes. The codes belong to `DiwanContractsErrorCode`.
+`DiwanContractsValidationException` is abstract and extends `DiwanContractsException` (a `DiwanException`). Each code has its own public final class in `org.aristonis.diwan.contracts.validation.exception` (`MESSAGE_EMPTY` has its class in `org.aristonis.diwan.contracts.support.exception`), and a catch of the base covers all the validation classes. The codes belong to `DiwanContractsErrorCode`.
 
 | Code | Class | Kind | When |
 |---|---|---|---|
@@ -1101,5 +1191,6 @@ between validators only if they keep no state, so a rule that implements `DataAw
 | `VALIDATION_VERIFIER_UNAVAILABLE` | `DiwanContractsValidationVerifierUnavailableException` | `TRANSIENT` | A verifier could not reach its source. |
 | `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | A rule reported an empty message. |
 | `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | A result method was called from inside a rule while the run was in progress. |
+| `VALIDATION_TYPE_RULE_DUPLICATE` | `DiwanContractsValidationTypeRuleDuplicateException` | `USAGE` | A rule list given to `make` or `sometimes` holds two or more type rules. |
 
 See the [error code reference](reference/error-codes.md) for the context keys and what to do.

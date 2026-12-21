@@ -25,6 +25,7 @@
 | شغّل `ValidatorContract.verifyAll()` على كل `Factory` تكتبه. أسماء فحوصها `validator.*`. | عدة الاختبار تفحص السلوك الذي يجب أن تشترك فيه كل `Factory`. | [التحقق (Validation)](../validation.md) |
 | شغّل `KernelContract.verifyAll()` على كل `ConsoleKernel` تكتبه. تُسمّى فحوصها `kernel.*`. | تفحص مجموعة الاختبار السلوك الذي يجب أن تشترك فيه كل نواة (kernel). | [Console](../console.md#test-your-own-kernel) |
 | أعطِ `ruleName()` النص نفسه في كل مرة، مطابقًا لـ `[a-z][a-z0-9_]*`. | يُقسَّم مفتاح الرسالة `<field>.<ruleName>` عند آخر نقطة، فنقطة أو نقطتان رأسيتان في الاسم تكسران البحث. | [التحقق (Validation)](../validation.md) |
+| امنح `TypeRule` دالة `cast` واحدة تستدعي `fail` للفشل وتعيد `null` دون `fail` لقيمة فارغة صحيحة؛ واحدة لكل قائمة قواعد. | يشغّل المحقق التحويل أولًا ويمرر القيمة المحوّلة إلى باقي القواعد، فاثنان في قائمة غامضان ويُرفضان بـ `VALIDATION_TYPE_RULE_DUPLICATE`. | [التحقق (Validation)](../validation.md) |
 | أبقِ الـ map التي تصل `DataAwareRule` كما هي، وابنِ قاعدة واحدة لكل مدقّق (validator). | يشارك المدقّق كل قاعدة واعية بالبيانات عرضًا واحدًا للقراءة فقط، فالنسخ هدر، والقاعدة المشتركة تحمل العرض الخطأ. | [التحقق (Validation)](../validation.md) |
 | رمِّز مسارات الحقول ومفاتيح الحقيبة قبل أن تسجّلها. | لا تُنقّى، وقد تحوي نصًّا من المستخدم. | [التحقق (Validation)](../validation.md) |
 | أغلِق على الفشل في `UncompromisedVerifier`: ارمِ `new DiwanContractsValidationVerifierUnavailableException()` حين لا تصلك إجابة. | إعادة `true` تقبل قيمة لم تُفحص قط. | [التحقق (Validation)](../validation.md) |
