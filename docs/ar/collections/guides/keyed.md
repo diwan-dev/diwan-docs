@@ -250,6 +250,40 @@
 
 الترتيب هو ترتيب المقارِن كما هو. وتحت `String.CASE_INSENSITIVE_ORDER` يأتي المفتاح `"10"` قبل `"2"`.
 
+## صفِّ المدخلات { #filter-entries }
+
+تعيد `filter(test)` خريطة جديدة للقراءة فقط بالمدخلات التي يقبلها الاختبار. ويستلم الاختبار المفتاح أولًا والقيمة ثانيًا. تحتفظ المدخلات بترتيب المصدر، ومفاتيحها وكائنات قيمها هي نفسها التي في المصدر، والمصدر لا يتغير. ومفاتيح `null` وقيم `null` تصل إلى الاختبار كغيرها. والاختبار `null` يرمي `NullPointerException`.
+
+يُبقي هذا المثال من خريطة مفاتيحها منقّطة (dot keys)، مثل التي تعيدها `Arr.dot`، المدخلات التي يبدأ مفتاحها ببادئة:
+
+=== "Java"
+
+    ```java
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, String> source = new LinkedHashMap<>();
+    source.put("user.name", "Ada");
+    source.put("app.name", "Diwan");
+    source.put("user.role", null);
+    EnumerableMap<String, String> dots = EnumerableMap.of(source);
+
+    EnumerableMap<String, String> user = dots.filter((k, v) -> k.startsWith("user."));
+    // {user.name=Ada, user.role=null}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val dots = EnumerableMap.of(
+        linkedMapOf<String, String?>("user.name" to "Ada", "app.name" to "Diwan", "user.role" to null),
+    )
+    val user = dots.filter { k, _ -> k.startsWith("user.") } // {user.name=Ada, user.role=null}
+    ```
+
+في Kotlin، اكتب الـ lambda بمعاملين، `{ k, v -> v > 1 }`، لتستدعي هذا العضو وتحصل على `EnumerableMap`. أما الـ lambda ذات المعامل الواحد، المكتوبة `{ (k, v) -> v > 1 }` أو `{ it.value > 1 }` أو `{ e -> e.value > 1 }`، فتستدعي `filter` الخاصة بـ Kotlin، وهي تعيد `Map` عادية بالمدخلات نفسها.
+
 ## ادمج خريطتين { #combine-two-maps }
 
 تعيد `mergeWith(other)` و`union(other)` خريطة جديدة للقراءة فقط ولا تغيّران أيًّا من الخريطتين. تحتفظ مفاتيح هذه الخريطة بترتيبها، وتُلحَق المفاتيح الموجودة في `other` فقط بالترتيب الذي في `other`. وتختلفان في المفتاح المشترك: مع `mergeWith` تفوز قيمة `other`، حتى لو كانت `null`؛ ومع `union` تفوز هذه الخريطة، وتبقى القيمة `null` أو `0` أو النص الفارغ أو `false` التي تخزنها. تتطابق المفاتيح بـ `equals`، فالعدد `Integer` 1 والنص `String` `"1"` مفتاحان. يُقرأ المعامل مرة واحدة عند الاستدعاء، ولا يظهر في النتيجة أي تغيير لاحق عليه. والمعامل `null` يرمي `NullPointerException`.
@@ -292,7 +326,7 @@
 
 ## ابنِ خريطة من خريطة { #build-a-map-from-a-map }
 
-الصيغ المفتاحية على الخريطة تستدعي دالتك مرة لكل مدخل، بالترتيب، والقيمة أولًا والمفتاح ثانيًا:
+الصيغ المفتاحية على الخريطة تستدعي دالتك مرة لكل مدخل، بالترتيب، والمفتاح أولًا والقيمة ثانيًا، كترتيب `Map.forEach`:
 
 | العضو | النتيجة |
 |---|---|
@@ -312,19 +346,19 @@
     source.put("c", 3);
     EnumerableMap<String, Integer> m = EnumerableMap.of(source);
 
-    EnumerableMap<String, Integer> rekeyed = m.keyBy((v, k) -> k + v); // {a1=1, b2=2, c3=3}
-    EnumerableMap<Integer, EnumerableList<Integer>> grouped = m.groupBy((v, k) -> v % 2);
+    EnumerableMap<String, Integer> rekeyed = m.keyBy((k, v) -> k + v); // {a1=1, b2=2, c3=3}
+    EnumerableMap<Integer, EnumerableList<Integer>> grouped = m.groupBy((k, v) -> v % 2);
     // {1=[1, 3], 0=[2]}
-    EnumerableMap<Integer, Long> counted = m.countBy((v, k) -> v % 2); // {1=2, 0=1}
+    EnumerableMap<Integer, Long> counted = m.countBy((k, v) -> v % 2); // {1=2, 0=1}
     ```
 
 === "Kotlin"
 
     ```kotlin
     val m = EnumerableMap.of(linkedMapOf("a" to 1, "b" to 2, "c" to 3))
-    val rekeyed = m.keyBy { v, k -> k + v } // {a1=1, b2=2, c3=3}
-    val grouped = m.groupBy { v, k -> v % 2 } // {1=[1, 3], 0=[2]}
-    val counted = m.countBy { v, k -> v % 2 } // {1=2, 0=1}
+    val rekeyed = m.keyBy { k, v -> k + v } // {a1=1, b2=2, c3=3}
+    val grouped = m.groupBy { _, v -> v % 2 } // {1=[1, 3], 0=[2]}
+    val counted = m.countBy { _, v -> v % 2 } // {1=2, 0=1}
     ```
 
 `mapWithKeys` تقرأ أزواج كل خريطة معادة بترتيب تلك الخريطة، فأعِد `Collections.singletonMap` أو `LinkedHashMap` حين يهمّك الترتيب. والمفتاح المساوي اللاحق يستبدل القيمة ويبقى في موضعه الأول. والمحوّل الذي يعيد `null` يرمي `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`.
@@ -353,6 +387,7 @@
 | `union(other)` | مدخلات هذه الخريطة مع المفاتيح الناقصة منها من خريطة أخرى؛ تفوز هذه الخريطة. |
 | `only(keys)` | المدخلات التي مفاتيحها مذكورة. |
 | `except(keys)` | المدخلات التي مفاتيحها غير مذكورة. |
+| `filter(test)` | المدخلات التي يقبلها الاختبار. |
 | `mapWithKeys(mapper)` | الأزواج التي يعيدها المحوّل لكل مدخل. |
 | `keyBy(key)` | القيم تحت مفاتيح محسوبة. |
 | `countBy(key)` | عدد المدخلات التي تعطي كل مفتاح محسوب. |

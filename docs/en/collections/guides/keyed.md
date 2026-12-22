@@ -270,6 +270,47 @@ comparator, for example on a `null` key it does not accept, reaches you as it is
 The order is the plain comparator order. Under `String.CASE_INSENSITIVE_ORDER` the key `"10"` sorts
 before `"2"`.
 
+## Filter entries
+
+`filter(test)` returns a new read-only map of the entries the test accepts. The test gets the key
+first and the value second. The entries keep the source order, and their keys and value objects are
+the same as in the source, which does not change. `null` keys and `null` values reach the test like
+any other. A `null` test throws `NullPointerException`.
+
+This example keeps the entries of a map of dot keys, such as one `Arr.dot` returns, whose key starts
+with a prefix:
+
+=== "Java"
+
+    ```java
+    import java.util.LinkedHashMap;
+    import java.util.Map;
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, String> source = new LinkedHashMap<>();
+    source.put("user.name", "Ada");
+    source.put("app.name", "Diwan");
+    source.put("user.role", null);
+    EnumerableMap<String, String> dots = EnumerableMap.of(source);
+
+    EnumerableMap<String, String> user = dots.filter((k, v) -> k.startsWith("user."));
+    // {user.name=Ada, user.role=null}
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val dots = EnumerableMap.of(
+        linkedMapOf<String, String?>("user.name" to "Ada", "app.name" to "Diwan", "user.role" to null),
+    )
+    val user = dots.filter { k, _ -> k.startsWith("user.") } // {user.name=Ada, user.role=null}
+    ```
+
+In Kotlin, write the lambda with two parameters, `{ k, v -> v > 1 }`, to call this member and get an
+`EnumerableMap`. A lambda with one parameter, written `{ (k, v) -> v > 1 }`, `{ it.value > 1 }` or
+`{ e -> e.value > 1 }`, calls Kotlin's own `filter` instead, which returns a plain `Map` with the
+same entries.
+
 ## Combine two maps
 
 `mergeWith(other)` and `union(other)` return a new read-only map and change neither map. Keys of this
@@ -318,8 +359,8 @@ Pass a map that no other thread changes during the call, because a concurrent ma
 
 ## Build a map from a map
 
-The keyed forms on a map call your function once per entry, in order, with the value first and the
-key second:
+The keyed forms on a map call your function once per entry, in order, with the key first and the
+value second, the same order as `Map.forEach`:
 
 | Member | Result |
 |---|---|
@@ -339,19 +380,19 @@ A map has no `countBy()` without an argument. Use `values().countBy()` to count 
     source.put("c", 3);
     EnumerableMap<String, Integer> m = EnumerableMap.of(source);
 
-    EnumerableMap<String, Integer> rekeyed = m.keyBy((v, k) -> k + v); // {a1=1, b2=2, c3=3}
-    EnumerableMap<Integer, EnumerableList<Integer>> grouped = m.groupBy((v, k) -> v % 2);
+    EnumerableMap<String, Integer> rekeyed = m.keyBy((k, v) -> k + v); // {a1=1, b2=2, c3=3}
+    EnumerableMap<Integer, EnumerableList<Integer>> grouped = m.groupBy((k, v) -> v % 2);
     // {1=[1, 3], 0=[2]}
-    EnumerableMap<Integer, Long> counted = m.countBy((v, k) -> v % 2); // {1=2, 0=1}
+    EnumerableMap<Integer, Long> counted = m.countBy((k, v) -> v % 2); // {1=2, 0=1}
     ```
 
 === "Kotlin"
 
     ```kotlin
     val m = EnumerableMap.of(linkedMapOf("a" to 1, "b" to 2, "c" to 3))
-    val rekeyed = m.keyBy { v, k -> k + v } // {a1=1, b2=2, c3=3}
-    val grouped = m.groupBy { v, k -> v % 2 } // {1=[1, 3], 0=[2]}
-    val counted = m.countBy { v, k -> v % 2 } // {1=2, 0=1}
+    val rekeyed = m.keyBy { k, v -> k + v } // {a1=1, b2=2, c3=3}
+    val grouped = m.groupBy { _, v -> v % 2 } // {1=[1, 3], 0=[2]}
+    val counted = m.countBy { _, v -> v % 2 } // {1=2, 0=1}
     ```
 
 `mapWithKeys` reads the pairs of each returned map in that map's order, so return a
@@ -386,6 +427,7 @@ is safely published. A map from `adopt` is as thread-safe as the map you handed 
 | `union(other)` | This map's entries plus the keys it lacks from another map; this map wins. |
 | `only(keys)` | The entries whose keys are listed. |
 | `except(keys)` | The entries whose keys are not listed. |
+| `filter(test)` | The entries the test accepts. |
 | `mapWithKeys(mapper)` | The pairs the mapper returns for each entry. |
 | `keyBy(key)` | The values under computed keys. |
 | `countBy(key)` | How many entries give each computed key. |
