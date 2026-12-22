@@ -27,8 +27,9 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Run `ValidatorContract.verifyAll()` against every `Factory` you write. Its checks are named `validator.*`. | The test kit checks the behavior every factory must share. | [Validation](../validation.md) |
 | Run `KernelContract.verifyAll()` against every `ConsoleKernel` you write. Its checks are named `kernel.*`. | The test kit checks the behavior every kernel must share. | [Console](../console.md#test-your-own-kernel) |
 | Give `ruleName()` the same text every time, matching `[a-z][a-z0-9_]*`. | A message key `<field>.<ruleName>` is split at its last dot, so a dot or a colon in the name breaks the lookup. | [Validation](../validation.md) |
-| Give a `TypeRule` one `cast` that calls `fail` to fail and returns `null` without `fail` for a valid null; keep one per rule list. | The validator runs the cast first and hands the cast value to the other rules, so two casts in a list are ambiguous and are rejected with `VALIDATION_TYPE_RULE_DUPLICATE`. | [Validation](../validation.md) |
+| Give a `TypeRule` one `cast` that calls `fail` to fail and returns `null` without `fail` for a valid null; keep one per rule list. | The validator casts before the other rules that are not implicit and hands them the cast value, so two casts in a list are ambiguous and are rejected with `VALIDATION_TYPE_RULE_DUPLICATE`. | [Validation](../validation.md) |
 | Keep the map a `DataAwareRule` gets as given, and build one rule for each validator. | The validator shares one read-only view with every data-aware rule, so a copy is waste and a shared rule holds the wrong view. | [Validation](../validation.md) |
+| Forward `implicit()`, `allowsNull()` and `stopsOnFailure()` in a rule that wraps another rule. | The validator reads the declarations from the rule it is given, so a wrapper that drops one loses it. | [Validation](../validation.md#handle-a-throwing-rule) |
 | Encode field paths and bag keys before you log them. | They are not sanitized and may hold user text. | [Validation](../validation.md) |
 | Fail closed in an `UncompromisedVerifier`: throw `new DiwanContractsValidationVerifierUnavailableException()` when you get no answer. | Returning `true` would accept a value that was never checked. | [Validation](../validation.md) |
 
@@ -48,9 +49,9 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Return or log `originalMessage()`. | It can hold row values or personal data. Use it for local debugging only. | [Errors](../errors.md) |
 | Put the input value in a rule's failure message. | The message is used as given and reaches logs and screens. | [Validation](../validation.md) |
 | Throw for a wrong-typed value in a rule. | A wrong type is a rule failure. Report it through `fail`. | [Validation](../validation.md) |
-| Call `sometimes` or `after` after the first result call. | It throws `VALIDATION_ALREADY_RUN`. | [Validation](../validation.md) |
+| Call `sometimes`, `after` or `stopOnFirstFailure` after the first result call. | It throws `VALIDATION_ALREADY_RUN`. | [Validation](../validation.md) |
 | Call a result method from inside a rule. | It throws `VALIDATION_RUN_IN_PROGRESS`. | [Validation](../validation.md) |
-| Copy the data map in a `DataAwareRule`, or share one rule instance between validators. | The map is one read-only view for every rule, and a shared rule keeps the view of the last validator. | [Validation](../validation.md) |
+| Copy the data map in a `DataAwareRule`, or share a data-aware or cast-aware rule instance between validators. | The map is one read-only view for every rule, and a shared rule holds the view of the last validator. | [Validation](../validation.md) |
 | Log or serialize `errors()`, or deserialize untrusted data into a `DiwanContractsValidationFailedException`. | `input()` always returns the raw value, and the errors are empty after deserialization. | [Validation](../validation.md) |
 | Rely on `errors()` of a deserialized `DiwanContractsValidationFailedException`. | The errors are transient, so the list is empty after deserialization. | [Validation](../validation.md) |
 

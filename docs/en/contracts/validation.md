@@ -13,7 +13,8 @@ They live in package `org.aristonis.diwan.contracts.validation`. They were added
 | `ValidationRule` | One check on one value. You write `ruleName()` and `validate`. |
 | `Failures` | The callback a rule uses to report a failure. |
 | `DataAwareRule` | A rule that also needs the whole input map. |
-| `ValidatorAwareRule` | A rule that also needs the validator that runs it. |
+| `CastAwareRule` | A rule that also needs the cast value of another field. |
+| `CastValues` | The view of cast values that a cast-aware rule reads. |
 | `Factory` | Builds a `Validator` from data and rules. It never changes rule text. |
 | `Validator` | Runs the rules once and gives the result. It is also a `MessageProvider`. |
 | `ValidationErrors` | All errors of one run, grouped by field in insertion order. |
@@ -33,8 +34,9 @@ A kit for your own validator, `ValidatorContract`, is in the separate test artif
 A rule has a name and one method. `ruleName()` is the name used in `FieldErrors.rule(name)` and by
 an application to find a translation. It returns the same text on every call and matches
 `[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, digits or underscores. It has
-no dot and no colon. `implicit()` is `false` unless you override it. The message a rule reports is
-a finished sentence that may name the field.
+no dot and no colon. `implicit()`, [`allowsNull()`](#accept-a-null-value) and
+[`stopsOnFailure()`](#stop-a-field-after-a-failure) are `false` unless you override them. The message
+a rule reports is a finished sentence that may name the field.
 
 A rule reports a failure through `Failures` and returns. It never throws for bad input. A value of
 the wrong type is a failure like any other, not an exception. A rule never puts the value in its
@@ -100,10 +102,13 @@ one failure in one call of `validate`.
 A rule sees three cases.
 
 - The attribute is present with a value: the rule gets the value.
-- The attribute is present and `null`: the rule gets `null`.
+- The attribute is present and `null`: the rule gets `null`, unless a rule of the path
+  [accepts null](#accept-a-null-value).
 - The attribute is missing: only rules whose `implicit()` is `true` run. Other rules are skipped.
 
-Override `implicit()` for a rule that must fail on a missing field, such as a "required" rule.
+Override `implicit()` for a rule that must fail on a missing field, such as a "required" rule. An
+implicit rule that is not a type rule also runs before the other rules of its path, with the input
+value, and when it fails the rest of the path is skipped. See [Run order](#run-order).
 
 === "Java"
     ```java
@@ -147,14 +152,14 @@ Override `implicit()` for a rule that must fail on a missing field, such as a "r
     }
     ```
 
-## Rules that need data or the validator
+## Rules that need other fields
 
 A rule that compares a field with another field implements `DataAwareRule`. It gets the input
-through `setData(Map<String, Object> data)`. A rule that needs the validator, for example to read
-`errors()` of an earlier field, implements `ValidatorAwareRule` and gets it through
-`setValidator(Validator validator)`.
+through `setData(Map<String, Object> data)`. That map always holds the input values. To compare with
+the cast value of another field, see
+[Compare with another field's cast value](#compare-with-another-fields-cast-value).
 
-The validator calls these setters before it calls `validate` on the rule. The validator builds one
+The validator calls `setData` before it calls `validate` on the rule. The validator builds one
 read-only copy of the input and gives that same view to every data-aware rule. A rule keeps the map
 as given and never copies it, so a rule cannot change the data of the run. Create a data-aware rule
 for each validator: one instance shared between validators would hold the view of the last one.
@@ -225,22 +230,30 @@ returns the value the other rules receive, such as the number 25 for the text `"
 calls `cast` and never `validate` on a type rule. Name the rule with `ruleName()` as for any other
 rule.
 
-- **Run order.** In each rule list the type rule runs first, whatever its place in the list.
+- **Run order.** In each rule list the type rule runs first, whatever its place in the list. Implicit
+  rules that are not type rules run before it, with the input value. See [Run order](#run-order).
 - **A failed cast.** A cast failed when the rule called `fail` at least once during `cast`, on any
   attribute. The value it returned is then ignored. The other rules of that list are skipped at that
   path, and the failure is reported under the `ruleName()` of the type rule. The rules of other
-  fields and of other paths still run.
-- **The cast value.** The other rules of the list get the cast value as their `value`. A null return without a call to `fail` is the cast
-  value: a field that may be null.
+  fields and of other paths still run. When the type rule is implicit, a failed cast skips the rest of
+  the path in every rule list.
+- **The cast value.** The other rules of the list that are not implicit get the cast value as their
+  `value`. A null return without a call to `fail` is the cast value: a field that may be null.
 - **The result.** `validate()` and `validated()` hold the cast value for a path whose list has a
   type rule, and the input value for every other path. With the input
   `{name: "jhon Duo", age: "25"}`, `name` with a plain rule and `age` with a type rule to `Integer`,
   the result is `{name="jhon Duo", age=25}`.
 - **The input.** The input map is never changed. A data-aware rule and an `after` rule see the input
-  values, not the cast values.
-- **A wrapping rule.** A rule that wraps a type rule (nullable, message, stop early) must itself implement `TypeRule` and return the wrapped cast. A nullable wrapper returns `null` without calling `fail`.
-- **A missing field.** A field missing from the input stays out of `validate()` and `validated()`, even when an implicit type rule was called for it; that cast can only fail the field.
-- **Two lists, one path.** When two rule lists with type rules reach one path, `validated()` holds the cast of the last list in run order.
+  values. To read a cast value, implement
+  [`CastAwareRule`](#compare-with-another-fields-cast-value).
+- **A wrapping rule.** A rule that wraps a type rule, for example to change its message, must itself
+  implement `TypeRule` and return the wrapped cast. It forwards `implicit()`, `allowsNull()` and
+  `stopsOnFailure()`. To [accept null](#accept-a-null-value) or to
+  [stop a field](#stop-a-field-after-a-failure) you need no wrapper.
+- **A missing field.** A field missing from the input stays out of `validate()` and `validated()`,
+  even when an implicit type rule was called for it; that cast can only fail the field.
+- **Two lists, one path.** When two rule lists with type rules reach one path, `validated()` holds the
+  cast of the last list in run order.
 - **One per list.** A rule list holds at most one type rule. A second one makes `make` or
   `sometimes` throw `DiwanContractsValidationTypeRuleDuplicateException`, code
   `VALIDATION_TYPE_RULE_DUPLICATE`, kind `USAGE`. See the
@@ -304,6 +317,240 @@ rule.
     }
     ```
 
+## Accept a null value
+
+A rule accepts a present `null` for its field by returning `true` from `allowsNull()`. The validator
+then skips the other checks of that path, so a field may be left empty and still be checked when it
+has a value. The contracts ship no such rule. `Nullable` below is your own, and it uses `ToInteger`
+from [Type rules](#type-rules):
+
+=== "Java"
+    ```java
+    import java.util.Arrays;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class Nullable implements ValidationRule {
+        @Override
+        public String ruleName() {
+            return "nullable";
+        }
+
+        @Override
+        public boolean allowsNull() {
+            return true;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // Nothing to check: the declaration is the whole rule.
+        }
+    }
+
+    static Map<String, Object> optionalAge(Factory factory) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("age", null);
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("age", Arrays.<ValidationRule>asList(new Nullable(), new ToInteger()));
+        return factory.make(data, rules).validated(); // {age=null}
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Factory
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Nullable : ValidationRule {
+        override fun ruleName(): String = "nullable"
+
+        override fun allowsNull(): Boolean = true
+
+        // Nothing to check: the declaration is the whole rule.
+        override fun validate(attribute: String, value: Any?, fail: Failures) = Unit
+    }
+
+    fun optionalAge(factory: Factory): Map<String, Any?> {
+        val data: Map<String, Any?> = mapOf("age" to null)
+        val rules = linkedMapOf<String, List<ValidationRule>>("age" to listOf(Nullable(), ToInteger()))
+        return factory.make(data, rules).validated() // {age=null}
+    }
+    ```
+
+When the input value is present and `null` and any rule of the path allows it:
+
+- Only the implicit rules of the path are called. This holds for every rule list that reaches the
+  path, lists added by `sometimes` included, wherever the declaring rule stands.
+- A type rule that is not implicit is not called, and `validated()` keeps `null`. An implicit type
+  rule is called, and its cast value is the result.
+
+Only a real `null` counts. Empty text, zero, `false`, an empty list or map, a missing field and a
+cast that returns `null` do not.
+
+`allowsNull()` returns the same value on every call, and the validator reads it before any rule of
+the path runs. It has no meaning on an `after` rule. A rule that wraps another rule forwards it.
+
+## Compare with another field's cast value
+
+A rule that needs another field as its type rule casts it implements `CastAwareRule`. It gets a
+`CastValues` view through `setCasts(CastValues casts)`, and reads a field with `has(path)` and
+`get(path)`. `DataAwareRule` gives the input values only. In this example `After` is your own rule,
+and `end` must be a later date than `start`:
+
+=== "Java"
+    ```java
+    import java.time.LocalDate;
+    import java.time.format.DateTimeParseException;
+    import java.util.Arrays;
+    import java.util.Collections;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.CastAwareRule;
+    import org.aristonis.diwan.contracts.validation.CastValues;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.TypeRule;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+
+    final class ToDate implements TypeRule<LocalDate> {
+        @Override
+        public String ruleName() {
+            return "date";
+        }
+
+        @Override
+        public LocalDate cast(String attribute, Object value, Failures fail) {
+            try {
+                return LocalDate.parse(String.valueOf(value));
+            } catch (DateTimeParseException e) {
+                fail.fail("The " + attribute + " must be a date such as 2026-01-31.");
+                return null;
+            }
+        }
+    }
+
+    final class After implements ValidationRule, CastAwareRule {
+        private final String other;
+        private CastValues casts;
+
+        After(String other) {
+            this.other = other;
+        }
+
+        @Override
+        public void setCasts(CastValues casts) {
+            this.casts = casts;
+        }
+
+        @Override
+        public String ruleName() {
+            return "after";
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            Object earlier = casts.get(other);
+            if (!(value instanceof LocalDate) || !(earlier instanceof LocalDate)
+                    || !((LocalDate) value).isAfter((LocalDate) earlier)) {
+                fail.fail("The " + attribute + " must be a date after the " + other + " field.");
+            }
+        }
+    }
+
+    static Validator booking(Factory factory, Map<String, Object> data) {
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("end", Arrays.<ValidationRule>asList(new ToDate(), new After("start")));
+        rules.put("start", Collections.<ValidationRule>singletonList(new ToDate()));
+        return factory.make(data, rules);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.time.LocalDate
+    import java.time.format.DateTimeParseException
+    import org.aristonis.diwan.contracts.validation.CastAwareRule
+    import org.aristonis.diwan.contracts.validation.CastValues
+    import org.aristonis.diwan.contracts.validation.Factory
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.TypeRule
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+
+    class ToDate : TypeRule<LocalDate> {
+        override fun ruleName(): String = "date"
+
+        override fun cast(attribute: String, value: Any?, fail: Failures): LocalDate? =
+            try {
+                LocalDate.parse(value.toString())
+            } catch (e: DateTimeParseException) {
+                fail.fail("The $attribute must be a date such as 2026-01-31.")
+                null
+            }
+    }
+
+    class After(private val other: String) : ValidationRule, CastAwareRule {
+        private lateinit var casts: CastValues
+
+        override fun setCasts(casts: CastValues) {
+            this.casts = casts
+        }
+
+        override fun ruleName(): String = "after"
+
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            val earlier = casts[other]
+            if (value !is LocalDate || earlier !is LocalDate || !value.isAfter(earlier)) {
+                fail.fail("The $attribute must be a date after the $other field.")
+            }
+        }
+    }
+
+    fun booking(factory: Factory, data: Map<String, Any?>): Validator {
+        val rules = linkedMapOf<String, List<ValidationRule>>(
+            "end" to listOf(ToDate(), After("start")),
+            "start" to listOf(ToDate()),
+        )
+        return factory.make(data, rules)
+    }
+    ```
+
+`end` stands before `start` in the map, and the comparison still sees the `LocalDate` of `start`.
+
+- **Cast once.** A field is cast when it is first asked for or at its own turn, whichever comes
+  first. Each rule list casts a path at most once per run, and a `null` cast value is kept. A field
+  is cast on demand even when its own rules are skipped.
+- **`has` and `get`.** `has(path)` is `false` when the field is missing or its cast failed, and `true`
+  otherwise, a `null` value included. `get(path)` returns `null` for a `null` value and also when
+  `has` is `false`.
+- **Which value.** A path with a type rule gives the cast value. A path without a type rule of its own
+  gives the input value, even when paths below it have type rules. When several rule lists with a
+  type rule reach the path, the last list in run order whose type rule is called for the value
+  decides.
+- **A null that is allowed.** A present `null` that a rule [accepts](#accept-a-null-value) is not cast
+  by a type rule that is not implicit. An implicit type rule is called, and the view gives its value.
+- **Paths.** A path is concrete, such as `items.0.start`, and follows the same rules as a
+  [rule key](#build-and-run-a-validator). A path with a `*` segment or an empty segment, a trailing
+  dot included, names nothing. A `null` path throws `NullPointerException`.
+- **Read-only.** Each map and list in the returned value is an unmodifiable copy, so a later change to
+  the object the cast returned does not show in it. Any other object is returned as it is.
+- **Errors.** The failures of a cast made on demand are held and reported under the type rule at the
+  field's own turn. They are dropped when that turn never comes, because the run stopped first or the
+  path was skipped.
+- **A throwing cast.** A type rule that throws while it is cast on demand ends the run with that same
+  object, even when the asking rule catches it.
+
+The validator calls `setCasts` before each `validate` call. Use the view only during that call, and
+check the type of each value you get: report an unexpected one as a failure, never as an exception.
+Create a cast-aware rule for each validator. An `after` rule may be cast-aware. The validator never
+calls `setCasts` on a type rule, so a cast cannot ask for another cast. In Kotlin, a public property
+named `casts` clashes with `setCasts`, so keep it private.
+
 ## Build and run a validator
 
 `Factory.make(data, rules)` builds a validator. `rules` maps a field to its list of rules. Use an
@@ -311,7 +558,8 @@ insertion-ordered map such as `LinkedHashMap`, because rules and errors keep tha
 
 A rule key may contain `*` as a whole path segment. It stands for each existing list item or map
 value at that place. The rule then gets the concrete path, such as `tags.1`. When there are no
-items, nothing runs.
+items, nothing runs. The list of such a key runs path by path: it finishes one concrete path, its
+cast and then its rules, before it starts the next.
 
 A list index in a rule key is `0|[1-9][0-9]*`. `tags.01` and `tags.+1` name no list item. This applies only when the segment addresses a list. When it addresses a map, the segment is matched against the map keys by `equals`, so a key such as `01` is found.
 
@@ -359,29 +607,53 @@ multiplies the paths the run visits.
     }
     ```
 
+## Run order
+
+The rule lists run in the order of the map, and lists added by `sometimes` run after them. A list
+finishes one path, its cast and then its rules, before it starts the next one. The rules of a path
+are those of every rule list that reaches it.
+
+At each path the validator works in this order:
+
+1. When the path is first reached, the implicit rules that are not type rules run, from every list
+   that reaches the path, with the input value. The first one that fails ends the path: the other
+   rules there, implicit ones and type rules included, are skipped in every list.
+2. When the input value is present and `null` and a rule of the path
+   [allows it](#accept-a-null-value), only an implicit type rule is still called.
+3. In each list the [type rule](#type-rules) runs first, whatever its place. The other rules of the
+   list that are not implicit follow in list order, with the cast value.
+
 ## Run once
 
 The first call of `fails()`, `errors()`, `failed()`, `validated()`, `validate()` or
-`getMessageBag()` runs the rules once. Every rule of a field runs by default, so a rule that fails
-does not skip the rules after it. The one exception is a failed cast of a
-[type rule](#type-rules), which skips the other rules of its list at that path. A rule that stops
-early is a rule that wraps others. Later calls
-return the same result and run nothing.
+`getMessageBag()` runs the rules once. Later calls return the same result and run nothing.
+
+Every rule of a field runs by default, so a rule that fails does not skip the rules after it. A
+failure skips rules only in these cases:
+
+- A failed cast of a [type rule](#type-rules) skips the other rules of its list at that path.
+- A failed implicit rule skips the rest of its path.
+- A rule of the path [stops the field](#stop-a-field-after-a-failure).
+- The validator [stops the whole run](#stop-the-whole-run).
 
 `sometimes(...)` adds rules for fields when a condition on the data is true. `after(rule)` adds a
-`ValidationRule` that runs once after all field rules. Both must come before the first result call.
-Called once the run has started, during it or after it, they throw `DiwanContractsValidationAlreadyRunException`, code
-`VALIDATION_ALREADY_RUN`.
+`ValidationRule` that runs once after all field rules. Both, and `stopOnFirstFailure()`, must come
+before the first result call. Called once the run has started, during it or after it, they throw
+`DiwanContractsValidationAlreadyRunException`, code `VALIDATION_ALREADY_RUN`.
 
 An `after` rule is called with the attribute `""` and the read-only input map as its value. It
 reports with `fail(attribute, message)`; `fail(message)` records under `""`. Its errors carry its own
-`ruleName()`. It may also implement `DataAwareRule`.
+`ruleName()`. It may also implement `DataAwareRule` and `CastAwareRule`. Its `allowsNull()` and
+`stopsOnFailure()` are not read.
 
 A rule that throws an exception or an `Error` ends the run. The first result call rethrows that same
 object, and every later result call throws the same object again without running anything. A
 `VirtualMachineError` (`StackOverflowError`, `OutOfMemoryError`, `InternalError`) is the exception:
-it passes through the run unstored, and the validator must not be used after one. To try again,
-build a new validator. To handle one case without ending the run, wrap the rule: see
+it passes through the run unstored, and the validator must not be used after one: every later result
+call throws `VALIDATION_RUN_IN_PROGRESS`, so a broken run never reads as a pass. To try again,
+build a new validator. A type rule that throws while it is
+[cast on demand](#compare-with-another-fields-cast-value) ends the run in the same way, even when
+the asking rule catches it. To handle one case without ending the run, wrap the rule: see
 [Handle a throwing rule](#handle-a-throwing-rule). A result call made from inside a rule, while the run is in progress, throws
 `DiwanContractsValidationRunInProgressException`, code `VALIDATION_RUN_IN_PROGRESS`. If a `sometimes` condition throws,
 the exception leaves `sometimes(...)`, nothing is stored and the validator stays usable.
@@ -439,6 +711,132 @@ the exception leaves `sometimes(...)`, nothing is stored and the validator stays
     }
     ```
 
+## Stop a field after a failure
+
+By default a failing rule does not skip the rules after it. A rule that returns `true` from
+`stopsOnFailure()` changes that for its path: the first failure there skips the rules that remain.
+The contracts ship no such rule. `Bail` below is your own:
+
+=== "Java"
+    ```java
+    import java.util.Arrays;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+
+    final class Bail implements ValidationRule {
+        @Override
+        public String ruleName() {
+            return "bail";
+        }
+
+        @Override
+        public boolean stopsOnFailure() {
+            return true;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // Nothing to check: the declaration is the whole rule.
+        }
+    }
+
+    static Validator signUp(Factory factory, Map<String, Object> data) {
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("password", Arrays.<ValidationRule>asList(
+                new Bail(), new MaxLength(64), new SameAs("password_confirmation")));
+        return factory.make(data, rules);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Factory
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+
+    class Bail : ValidationRule {
+        override fun ruleName(): String = "bail"
+
+        override fun stopsOnFailure(): Boolean = true
+
+        // Nothing to check: the declaration is the whole rule.
+        override fun validate(attribute: String, value: Any?, fail: Failures) = Unit
+    }
+
+    fun signUp(factory: Factory, data: Map<String, Any?>): Validator {
+        val rules = linkedMapOf<String, List<ValidationRule>>(
+            "password" to listOf(Bail(), MaxLength(64), SameAs("password_confirmation")),
+        )
+        return factory.make(data, rules)
+    }
+    ```
+
+If the password is longer than 64 characters, `SameAs` does not run.
+
+- A failure by any rule running at the path counts, whatever attribute it reports under. A failed
+  cast counts too.
+- It covers every rule list that reaches the path, lists added by `sometimes` included, wherever the
+  declaring rule stands.
+- A failure reported under this path by a rule that runs at another path does not count. Other paths
+  still run.
+
+`stopsOnFailure()` returns the same value on every call, and the validator reads it before any rule of
+the path runs. It has no meaning on an `after` rule. A rule that wraps another rule forwards it.
+
+## Stop the whole run
+
+`stopOnFirstFailure()` on the validator ends the run at its first failure. Without it, every rule
+list runs:
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.ValidationErrors;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    static ValidationErrors firstFailure(Factory factory) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("name", "A very long name");
+        data.put("city", "A very long city");
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("name", Collections.<ValidationRule>singletonList(new MaxLength(5)));
+        rules.put("city", Collections.<ValidationRule>singletonList(new MaxLength(5)));
+        return factory.make(data, rules).stopOnFirstFailure().errors();
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Factory
+    import org.aristonis.diwan.contracts.validation.ValidationErrors
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    fun firstFailure(factory: Factory): ValidationErrors {
+        val data: Map<String, Any?> = mapOf("name" to "A very long name", "city" to "A very long city")
+        val rules = linkedMapOf<String, List<ValidationRule>>(
+            "name" to listOf(MaxLength(5)),
+            "city" to listOf(MaxLength(5)),
+        )
+        return factory.make(data, rules).stopOnFirstFailure().errors()
+    }
+    ```
+
+Both values are too long, but the errors hold the failure of `name` only: `city` is not checked.
+
+The rule list in progress finishes its current path first, so that path may report more than one
+failure. After that no further path, rule list or `after` rule runs, and their failures are not
+reported. A failure recorded by an `after` rule also stops the `after` rules that follow it. A second
+call of `stopOnFirstFailure()` changes nothing. Call it before the first result call. Once the run
+has started it throws `DiwanContractsValidationAlreadyRunException`, code `VALIDATION_ALREADY_RUN`.
+
 ## Handle a throwing rule
 
 A rule that throws ends the run for the whole validator. To keep the run going, wrap the rule in
@@ -453,6 +851,14 @@ a rule of your own. The wrapper catches the `Throwable` and decides what to do w
   `Failures.fail`, so the field is reported as invalid and the other fields still run.
 
 A throw is never treated as a pass.
+
+The wrapper must forward `implicit()`, `allowsNull()` and `stopsOnFailure()`, or the validator loses
+those declarations. The one below wraps a plain rule. A wrapper of a `TypeRule`, `DataAwareRule` or
+`CastAwareRule` must implement the same interface and pass the calls on.
+
+A wrapper cannot keep the run going after a throw from a cast made on demand. When the inner rule
+reads `CastValues` and that cast throws, the run still ends with the object the cast threw, even
+though the wrapper catches it.
 
 === "Java"
     ```java
@@ -477,6 +883,16 @@ A throw is never treated as a pass.
         @Override
         public boolean implicit() {
             return inner.implicit();
+        }
+
+        @Override
+        public boolean allowsNull() {
+            return inner.allowsNull();
+        }
+
+        @Override
+        public boolean stopsOnFailure() {
+            return inner.stopsOnFailure();
         }
 
         @Override
@@ -513,6 +929,10 @@ A throw is never treated as a pass.
         override fun ruleName(): String = inner.ruleName()
 
         override fun implicit(): Boolean = inner.implicit()
+
+        override fun allowsNull(): Boolean = inner.allowsNull()
+
+        override fun stopsOnFailure(): Boolean = inner.stopsOnFailure()
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
             try {
@@ -956,7 +1376,7 @@ Kotest, one test per check:
     })
     ```
 
-The kit has 66 checks. Each name has the shape `validator.<group>.<rule>`.
+The kit has 98 checks. Each name has the shape `validator.<group>.<rule>`.
 
 | Group | What it checks |
 |---|---|
@@ -969,11 +1389,16 @@ The kit has 66 checks. Each name has the shape `validator.<group>.<rule>`.
 | `validator.errors.*` | errors are found by field and rule name, counted per error, and missing input is null |
 | `validator.input.*` | implicit rules run for missing input, and present falsy values reach every rule |
 | `validator.make.*` | `make` copies the data and the rules, so later changes by the caller do not reach the validator |
-| `validator.wildcard.*` | a star expands to one path per item, and empty or non-container items are handled |
+| `validator.wildcard.*` | a star expands to one path per item, a path is finished before the next starts, and empty or non-container items are handled |
 | `validator.path.*` | list indexes are plain digits only |
 | `validator.messages.*` | messages are kept as given, and the message bag mirrors the errors |
 | `validator.validated.*` | validated data keeps only the checked keys, in the shape of the input |
 | `validator.type.*` | a type rule runs first, a failed cast skips the other rules of its list, the other rules and the validated data get the cast value, the input stays unchanged, a second type rule in one list is refused, a field missing from the input stays out of the result, and the cast of the last list wins on a shared path |
+| `validator.allowsNull.*` | a present null that a rule allows reaches only implicit rules, on every list at the path, and other values reach every rule |
+| `validator.stopsOnFailure.*` | a failure at a path that declares it skips the rest of that path, and no other path |
+| `validator.implicit.*` | implicit rules run first at a path with the input value, and a failing one skips the rest of the path |
+| `validator.stopOnFirstFailure.*` | the run stops after the path of the first failure, after rules included, and the option is refused once the run has started |
+| `validator.casts.*` | a cast-aware rule reads another field's cast value, each field is cast once, and missing, failed and null values stay apart |
 | `validator.order.*` | failed fields keep the recorded order, and each failed rule keeps its identity |
 | `validator.readOnly.*` | returned results cannot be changed and do not follow later changes to the source |
 | `validator.leak.*` | no error text, trace or field path holds an input value |
@@ -1178,7 +1603,7 @@ as `validate()`.
 
 A validator is built for one run on one thread. Build a new one for each input. Rules may be shared
 between validators only if they keep no state, so a rule that implements `DataAwareRule` or
-`ValidatorAwareRule` should be created for each validator.
+`CastAwareRule` should be created for each validator.
 
 ## Errors and codes
 
@@ -1187,10 +1612,10 @@ between validators only if they keep no state, so a rule that implements `DataAw
 | Code | Class | Kind | When |
 |---|---|---|---|
 | `VALIDATION_FAILED` | `DiwanContractsValidationFailedException` | `DATA` | `validate()`, `validated()` or `validateResolved()` found a failed rule. |
-| `VALIDATION_ALREADY_RUN` | `DiwanContractsValidationAlreadyRunException` | `USAGE` | `sometimes` or `after` was called after the first result. |
+| `VALIDATION_ALREADY_RUN` | `DiwanContractsValidationAlreadyRunException` | `USAGE` | `sometimes`, `after` or `stopOnFirstFailure` was called once the run had started. |
 | `VALIDATION_VERIFIER_UNAVAILABLE` | `DiwanContractsValidationVerifierUnavailableException` | `TRANSIENT` | A verifier could not reach its source. |
 | `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | A rule reported an empty message. |
-| `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | A result method was called from inside a rule while the run was in progress. |
+| `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | A result method was called from inside a rule while the run was in progress, or after a `VirtualMachineError` ended the run. |
 | `VALIDATION_TYPE_RULE_DUPLICATE` | `DiwanContractsValidationTypeRuleDuplicateException` | `USAGE` | A rule list given to `make` or `sometimes` holds two or more type rules. |
 
 See the [error code reference](reference/error-codes.md) for the context keys and what to do.

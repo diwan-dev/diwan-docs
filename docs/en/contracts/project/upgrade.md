@@ -260,36 +260,3 @@ new checks for these rules: `keyBelowListIndexRefused`, `setAllWritesInOrder`,
     // 0.4
     checks.filter { it.name().endsWith("toMapKeepsWriteOrder") }
     ```
-
-### Type rules
-
-`TypeRule<T>` is new. A rule of this type turns the input into the type the other rules of its list
-check, with `cast(attribute, value, fail)`. A `Validator` implementation now runs the type rule of a
-list first at each path. A failed cast skips the other rules of that list at that path, and the
-other rules get the cast value. `validate()` and `validated()` return the cast value for such a path,
-so an implementation that returned the input value there must change. A list with two type rules is
-refused with the new code `VALIDATION_TYPE_RULE_DUPLICATE`, class
-`DiwanContractsValidationTypeRuleDuplicateException`, thrown by `make` and `sometimes`. The kit has
-the new group `validator.type`, so run it again. The rules are on the
-[Validation](../validation.md#type-rules) page.
-
-=== "Java"
-    ```java
-    // 0.3
-    // every rule gets the input value; validated() holds the input value
-    rules.put("age", Arrays.<ValidationRule>asList(new IsNumeric()));
-
-    // 0.4
-    // the type rule runs first; the other rules and validated() get the cast value
-    rules.put("age", Arrays.<ValidationRule>asList(new ToInteger()));
-    ```
-=== "Kotlin"
-    ```kotlin
-    // 0.3
-    // every rule gets the input value; validated() holds the input value
-    rules["age"] = listOf(IsNumeric())
-
-    // 0.4
-    // the type rule runs first; the other rules and validated() get the cast value
-    rules["age"] = listOf(ToInteger())
-    ```

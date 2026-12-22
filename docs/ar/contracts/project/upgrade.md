@@ -231,28 +231,3 @@
     // 0.4
     import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
     ```
-
-### قواعد النوع { #type-rules }
-
-‏`TypeRule<T>` جديدة. قاعدة من هذا النوع تحوّل الإدخال إلى النوع الذي تفحصه بقية قواعد قائمتها، بـ `cast(attribute, value, fail)`. تنفيذ `Validator` يشغّل الآن قاعدة النوع في القائمة أولًا عند كل مسار. التحويل الفاشل يتخطى بقية قواعد تلك القائمة عند ذلك المسار، وتستقبل بقية القواعد القيمة المحوَّلة. تعيد `validate()` و`validated()` القيمة المحوَّلة لمثل هذا المسار، فالتنفيذ الذي كان يعيد قيمة الإدخال هناك يجب أن يتغيّر. القائمة التي فيها قاعدتا نوع تُرفض بالرمز الجديد `VALIDATION_TYPE_RULE_DUPLICATE` والصنف `DiwanContractsValidationTypeRuleDuplicateException`، ترميه `make` و`sometimes`. في مجموعة الاختبار المجموعة الجديدة `validator.type`، فشغّلها من جديد. القواعد في صفحة [التحقق](../validation.md#type-rules).
-
-=== "Java"
-    ```java
-    // 0.3
-    // every rule gets the input value; validated() holds the input value
-    rules.put("age", Arrays.<ValidationRule>asList(new IsNumeric()));
-
-    // 0.4
-    // the type rule runs first; the other rules and validated() get the cast value
-    rules.put("age", Arrays.<ValidationRule>asList(new ToInteger()));
-    ```
-=== "Kotlin"
-    ```kotlin
-    // 0.3
-    // every rule gets the input value; validated() holds the input value
-    rules["age"] = listOf(IsNumeric())
-
-    // 0.4
-    // the type rule runs first; the other rules and validated() get the cast value
-    rules["age"] = listOf(ToInteger())
-    ```
