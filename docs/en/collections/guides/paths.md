@@ -3,7 +3,8 @@
 `Arr` is a final class of static methods that read, write, remove, flatten and expand nested data
 by a dot path such as `app.db.host`. The data is plain `java.util.Map` and `java.util.List`
 values: there is no new type to wrap them in. Reads return the stored values, and writes return
-new read-only copies.
+new read-only copies. It can also
+[copy or guard a whole tree](#copy-and-guard-a-whole-tree).
 
 It lives in package `org.aristonis.diwan.collection.path`.
 
@@ -531,11 +532,154 @@ fits both the `String` and the `List<String>` form.
 
 A segment equal to `*` is always the wildcard. There is no way to name a literal key `*`.
 
+## Copy and guard a whole tree
+
+`deepCopy` and `deepUnmodifiable` work on every map and list of a tree. Both take a `Map` or a
+`List` as the root.
+
+A read-only copy made by `EnumerableMap.of` copies one level only, so a nested map is still shared
+with the source:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, Object> db = new LinkedHashMap<>();
+    db.put("host", "local");
+    Map<String, Object> source = new LinkedHashMap<>();
+    source.put("db", db);
+
+    Map<String, Object> view = EnumerableMap.of(source);
+    db.put("host", "remote");
+    Arr.get(view, "db.host", null); // remote: the nested map is shared
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableMap
+
+    val db = mutableMapOf("host" to "local")
+    val source = mapOf("db" to db)
+
+    val view = EnumerableMap.of(source)
+    db["host"] = "remote"
+    Arr.get(view, "db.host", null) // remote: the nested map is shared
+    ```
+
+`deepCopy` only copies. Every map becomes a new `LinkedHashMap` and every list a new `ArrayList`,
+so the result can be changed at every level:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> copy = Arr.deepCopy(source);
+    db.put("host", "other");
+    Arr.get(copy, "db.host", null);   // remote: the copy has its own maps
+
+    Map<String, Object> copiedDb = (Map<String, Object>) copy.get("db");
+    copiedDb.put("host", "test");     // the copy can be changed
+    Arr.get(source, "db.host", null); // other
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val copy = Arr.deepCopy(source)
+    db["host"] = "other"
+    Arr.get(copy, "db.host", null)   // remote: the copy has its own maps
+
+    val copiedDb = copy["db"] as MutableMap<String, Any?>
+    copiedDb["host"] = "test"        // the copy can be changed
+    Arr.get(source, "db.host", null) // other
+    ```
+
+`deepUnmodifiable` only guards. It puts a read-only cover over the root, and over each nested map
+or list when you read it. It copies nothing, so a later change to the source shows through:
+
+=== "Java"
+
+    ```java
+    EnumerableMap<String, Object> guarded = Arr.deepUnmodifiable(source);
+    Map<String, Object> guardedDb = (Map<String, Object>) guarded.get("db");
+    guardedDb.put("host", "x");        // throws UnsupportedOperationException
+
+    db.put("host", "later");
+    Arr.get(guarded, "db.host", null); // later: a source change shows through
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val guarded = Arr.deepUnmodifiable(source)
+    val guardedDb = guarded["db"] as MutableMap<String, Any?>
+    guardedDb["host"] = "x"          // throws UnsupportedOperationException
+
+    db["host"] = "later"
+    Arr.get(guarded, "db.host", null) // later: a source change shows through
+    ```
+
+For a read-only tree that later changes cannot reach, pass the copy to `deepUnmodifiable`:
+
+=== "Java"
+
+    ```java
+    EnumerableMap<String, Object> safe = Arr.deepUnmodifiable(Arr.deepCopy(source));
+    db.put("host", "newest");
+    Arr.get(safe, "db.host", null); // later
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val safe = Arr.deepUnmodifiable(Arr.deepCopy(source))
+    db["host"] = "newest"
+    Arr.get(safe, "db.host", null) // later
+    ```
+
+To edit the data first, change the copy, then guard it, then read from the guarded tree. Do not
+change `x` after that, because `y` reads it:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> x = Arr.deepCopy(source);
+    ((Map<String, Object>) x.get("db")).put("port", 5432); // change the copy
+
+    EnumerableMap<String, Object> y = Arr.deepUnmodifiable(x); // then guard it
+    Arr.get(y, "db.port", null);      // 5432, read from the guarded tree
+    Arr.has(source, "db.port");       // false
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val x = Arr.deepCopy(source)
+    (x["db"] as MutableMap<String, Any?>)["port"] = 5432 // change the copy
+
+    val y = Arr.deepUnmodifiable(x) // then guard it
+    Arr.get(y, "db.port", null)     // 5432, read from the guarded tree
+    Arr.has(source, "db.port")      // false
+    ```
+
+Limits:
+
+- Only a `Map` and a `List` are copied or guarded. A `Set`, an array and every other object stay
+  the same object, and can still be changed. Keys are the same objects too.
+- In the copy, a sorted map becomes a plain `LinkedHashMap`. It keeps the order the source had,
+  and a new key goes to the end.
+- A map or list reached twice is one map or list in the copy, and a tree that contains itself
+  gives a copy that contains itself.
+- Two reads of one nested value from a guarded tree are equal, but may not be the same instance.
+- `hashCode`, `equals` and `toString` of a tree that contains itself may overflow the stack.
+- On a guarded tree, `toPrettyJson()` writes each nested map or list on one line.
+
 ## What is not offered
 
 - No object access. A path walks maps and lists only, never the getters or fields of an object.
 - No `Supplier` fallback. A fallback is a plain value and is never called.
-- No wrapper type. The helpers work on the plain `Map` and `List` you already have.
+- No new data type to convert to. The helpers take the plain `Map` and `List` you already have.
 
 ## Errors
 
@@ -554,9 +698,11 @@ codes are described in [Error codes](../reference/error-codes.md).
 
 ## Thread safety
 
-Every member is a static method that keeps no state. A result the library made never changes after
-it is built, so you can share it between threads once it is safely published. A branch shared with
-the input is as thread-safe as the input.
+Every member is a static method that keeps no state. The result of a write, `dot` or `undot` never
+changes after it is built, so you can share it between threads once it is safely published. A
+branch shared with the input is as thread-safe as the input. A `deepCopy` result is changeable, so
+guard your own changes to it. A `deepUnmodifiable` result reads its source and is only as
+thread-safe as the source.
 
 ## Members
 
@@ -578,3 +724,5 @@ the input is as thread-safe as the input.
 | `dataFill(root, segments, value)` | The same, with the segments as given. `Object` |
 | `dataForget(root, path)` | A copy without the entry, with `*`. `Object` |
 | `dataForget(root, segments)` | The same, with the segments as given. `Object` |
+| `deepCopy(root)` | A changeable copy of every map and list. `Map<K, Object>` / `List<Object>` |
+| `deepUnmodifiable(root)` | A read-only cover over the tree, with no copy. `EnumerableMap<K, Object>` / `EnumerableList<Object>` |

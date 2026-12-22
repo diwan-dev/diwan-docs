@@ -6,7 +6,7 @@ A skill is a folder with a `SKILL.md` and, for a long skill, a `references/` fol
 
 | Skill | Triggers when |
 |---|---|
-| `diwan-collections-usage` | You add Diwan Collections, make a read-only `EnumerableList` or `EnumerableMap`, find items, slice, chunk or page a list, aggregate it (`sum`, `avg`, `median`, `percentage`), read or write nested maps and lists by dot path (`Arr`), write a list or map as JSON (`toJson`, `StrictJsonEncoder`), read a large source lazily (`lazy`, `LazyEnumerable`), write a custom `Enumerable` or `AbstractEnumerableList` (`newList`, `sameness`), handle `DiwanCollectionsException` and its error codes, or call the library from Kotlin. |
+| `diwan-collections-usage` | You add Diwan Collections, make a read-only `EnumerableList` or `EnumerableMap`, find items, slice, chunk or page a list, aggregate it (`sum`, `avg`, `median`, `percentage`), read, write, copy or guard nested maps and lists (`Arr`), write a list or map as JSON (`toJson`, `StrictJsonEncoder`), read a large source lazily (`lazy`, `LazyEnumerable`), write a custom `Enumerable` or `AbstractEnumerableList` (`newList`, `sameness`), handle `DiwanCollectionsException` and its error codes, or call the library from Kotlin. |
 | `diwan-collections-report-issue` | A Diwan Collections call fails or behaves differently from the docs, or you ask to report a bug. |
 
 Every skill starts with `SKILL.md`: task steps, a minimal example, the error codes and the pitfalls that apply everywhere. When a skill has `references/` files, `SKILL.md` lists them in a table, and the agent reads a reference file only when the task needs that topic (keyed maps, dot paths, aggregates, hooks, JSON, lazy views). Each reference file holds the real API, an example, errors and pitfalls of one topic.

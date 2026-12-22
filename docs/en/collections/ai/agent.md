@@ -53,6 +53,8 @@ EnumerableList<String> shout = names.filter(n -> n.length() > 3).map(String::toU
 EnumerableList<String> shown = names.applyWhen(true, l -> l.concat(List.of("Linus")));
 EnumerableList<String> tagged = names.zip(List.of(1, 2, 3), (n, i) -> i + ":" + n);  // 1:Ada ...
 EnumerableList<String> padded = names.pad(5, "-");                     // Ada, Grace, Alan, -, -
+EnumerableMap<String, Integer> ages = names.combine(List.of(36, 85, 40));   // Ada=36, Grace=85, Alan=40
+EnumerableList<EnumerableList<String>> rows = names.crossJoin(List.of(colors));   // colors: another EnumerableList<String>
 ```
 
 Nested data is read with `Arr` by dot path, and every `Arr` write returns a new read-only result:
@@ -67,6 +69,8 @@ Map<String, ?> trimmed = Arr.forget(config, "db.port");           // a missing p
 Map<String, ?> flat = Arr.dot(config);                            // keys such as "db.host"
 Map<String, ?> nested = Arr.undot(flat);                          // splits every dot
 Object hosts = Arr.dataGet(servers, "*.host", null);              // * reads every element
+Map<String, Object> draft = Arr.deepCopy(config);                 // changeable copy of the whole tree
+Map<String, Object> snapshot = Arr.deepUnmodifiable(Arr.deepCopy(config));  // read-only snapshot
 EnumerableList<String> wrapped = EnumerableList.wrap(value);      // one element; null gives empty
 ```
 
@@ -182,6 +186,8 @@ Always:
   `PATH_SET_CONFLICT`.
 - Expect `Arr.dataForget` to remove the value at the last segment, and a later list element to
   shift down by one. A `*` in the middle removes from every entry; a `*` at the end removes nothing.
+- Do not change the source after `Arr.deepUnmodifiable`: the cover copies nothing, so a later change
+  shows through. Pass it an `Arr.deepCopy` when the source may change.
 - Expect a fill or a removal that changes nothing to return the root itself for a node the library
   copied, and a read-only copy for a plain JDK map or list.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
@@ -200,7 +206,7 @@ Always:
 - To shape the results of your own `AbstractEnumerableList` subclass, override the two protected
   hooks. `newList(List<T> elements)` builds the result of `sortBy`, `sortUsing`, `unique`,
   `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`
-  (twice) and each group of `groupBy` when the hook source is this list; return a read-only list with exactly those elements in order, never `this`. The
+  (twice) and each group of the one-function `groupBy(key)` when the hook source is this list (`groupBy(key, value)` never calls it: its groups hold the mapped values); return a read-only list with exactly those elements in order, never `this`. The
   default keeps the argument as the storage of the result, so do not keep another reference that
   changes it, and pass `super.newList` only a list nothing else changes. A null return throws
   `NULL_CALLBACK_RESULT` with `argument` set to `newList`.
@@ -246,8 +252,7 @@ Never:
   null element, while `firstOrFail` and `sole` return it as `null`.
 - Call `Map.merge` (or `put`, `putAll`, `putIfAbsent`) on an `EnumerableMap` to combine maps. It is
   read-only and throws; use `mergeWith` (the other map wins) or `union` (this map wins).
-- Pair two lists into a map with `zip` or `Collectors.toMap`: `zip` pads the short side with `null`
-  and `toMap` throws on a duplicate key; use `combine`.
+- Never pair two lists into a map with `zip` or `Collectors.toMap`; use `combine` (`zip` pads with null, `toMap` throws on a duplicate key).
 - Put secrets or personal data in an issue or a report.
 
 ## Docs

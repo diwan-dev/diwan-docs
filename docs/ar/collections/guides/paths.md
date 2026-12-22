@@ -1,6 +1,6 @@
 # دوال المسارات
 
-`Arr` صنف نهائي (final) من الدوال الساكنة تقرأ البيانات المتداخلة وتكتبها وتحذفها وتسطّحها وتفرد تسطيحها بمسار منقّط مثل `app.db.host`. البيانات هي `java.util.Map` و`java.util.List` العاديتان: لا يوجد نوع جديد تُلفّ فيه. القراءة تعيد القيم المخزّنة، والكتابة تعيد نسخًا جديدة للقراءة فقط.
+`Arr` صنف نهائي (final) من الدوال الساكنة تقرأ البيانات المتداخلة وتكتبها وتحذفها وتسطّحها وتفرد تسطيحها بمسار منقّط مثل `app.db.host`. البيانات هي `java.util.Map` و`java.util.List` العاديتان: لا يوجد نوع جديد تُلفّ فيه. القراءة تعيد القيم المخزّنة، والكتابة تعيد نسخًا جديدة للقراءة فقط. ويمكنه أيضًا [نسخ الشجرة كلها أو حمايتها](#copy-and-guard-a-whole-tree).
 
 توجد في الحزمة `org.aristonis.diwan.collection.path`.
 
@@ -467,11 +467,146 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 
 المقطع المساوي لـ`*` هو النجمة دائمًا. ولا طريقة لتسمية مفتاح حرفي `*`.
 
+## انسخ الشجرة كلها واحمِها { #copy-and-guard-a-whole-tree }
+
+`deepCopy` و`deepUnmodifiable` تعملان على كل خريطة وقائمة في الشجرة. وكلتاهما تأخذ `Map` أو `List` جذرًا.
+
+النسخة التي للقراءة فقط من `EnumerableMap.of` تنسخ مستوى واحدًا فقط، فتبقى الخريطة المتداخلة مشتركة مع المصدر:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.collection.EnumerableMap;
+
+    Map<String, Object> db = new LinkedHashMap<>();
+    db.put("host", "local");
+    Map<String, Object> source = new LinkedHashMap<>();
+    source.put("db", db);
+
+    Map<String, Object> view = EnumerableMap.of(source);
+    db.put("host", "remote");
+    Arr.get(view, "db.host", null); // remote: the nested map is shared
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.collection.EnumerableMap
+
+    val db = mutableMapOf("host" to "local")
+    val source = mapOf("db" to db)
+
+    val view = EnumerableMap.of(source)
+    db["host"] = "remote"
+    Arr.get(view, "db.host", null) // remote: the nested map is shared
+    ```
+
+`deepCopy` تنسخ فقط. كل خريطة تصبح `LinkedHashMap` جديدة وكل قائمة `ArrayList` جديدة، فيمكن تغيير النتيجة في كل مستوى:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> copy = Arr.deepCopy(source);
+    db.put("host", "other");
+    Arr.get(copy, "db.host", null);   // remote: the copy has its own maps
+
+    Map<String, Object> copiedDb = (Map<String, Object>) copy.get("db");
+    copiedDb.put("host", "test");     // the copy can be changed
+    Arr.get(source, "db.host", null); // other
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val copy = Arr.deepCopy(source)
+    db["host"] = "other"
+    Arr.get(copy, "db.host", null)   // remote: the copy has its own maps
+
+    val copiedDb = copy["db"] as MutableMap<String, Any?>
+    copiedDb["host"] = "test"        // the copy can be changed
+    Arr.get(source, "db.host", null) // other
+    ```
+
+`deepUnmodifiable` تحمي فقط. تضع غلافًا للقراءة فقط على الجذر، وعلى كل خريطة أو قائمة متداخلة حين تقرؤها. وهي لا تنسخ شيئًا، فيظهر فيها أي تغيير لاحق على المصدر:
+
+=== "Java"
+
+    ```java
+    EnumerableMap<String, Object> guarded = Arr.deepUnmodifiable(source);
+    Map<String, Object> guardedDb = (Map<String, Object>) guarded.get("db");
+    guardedDb.put("host", "x");        // throws UnsupportedOperationException
+
+    db.put("host", "later");
+    Arr.get(guarded, "db.host", null); // later: a source change shows through
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val guarded = Arr.deepUnmodifiable(source)
+    val guardedDb = guarded["db"] as MutableMap<String, Any?>
+    guardedDb["host"] = "x"          // throws UnsupportedOperationException
+
+    db["host"] = "later"
+    Arr.get(guarded, "db.host", null) // later: a source change shows through
+    ```
+
+لشجرة للقراءة فقط لا تصلها التغييرات اللاحقة، مرّر النسخة إلى `deepUnmodifiable`:
+
+=== "Java"
+
+    ```java
+    EnumerableMap<String, Object> safe = Arr.deepUnmodifiable(Arr.deepCopy(source));
+    db.put("host", "newest");
+    Arr.get(safe, "db.host", null); // later
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val safe = Arr.deepUnmodifiable(Arr.deepCopy(source))
+    db["host"] = "newest"
+    Arr.get(safe, "db.host", null) // later
+    ```
+
+لتعديل البيانات أولًا: غيّر النسخة، ثم احمِها، ثم اقرأ من الشجرة المحمية. ولا تغيّر `x` بعد ذلك، لأن `y` تقرأ منها:
+
+=== "Java"
+
+    ```java
+    Map<String, Object> x = Arr.deepCopy(source);
+    ((Map<String, Object>) x.get("db")).put("port", 5432); // change the copy
+
+    EnumerableMap<String, Object> y = Arr.deepUnmodifiable(x); // then guard it
+    Arr.get(y, "db.port", null);      // 5432, read from the guarded tree
+    Arr.has(source, "db.port");       // false
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val x = Arr.deepCopy(source)
+    (x["db"] as MutableMap<String, Any?>)["port"] = 5432 // change the copy
+
+    val y = Arr.deepUnmodifiable(x) // then guard it
+    Arr.get(y, "db.port", null)     // 5432, read from the guarded tree
+    Arr.has(source, "db.port")      // false
+    ```
+
+الحدود:
+
+- لا يُنسخ ولا يُحمى إلا `Map` و`List`. أما `Set` والمصفوفة وكل كائن آخر فيبقى الكائن نفسه، ويمكن تغييره. والمفاتيح أيضًا هي الكائنات نفسها.
+- في النسخة تصبح الخريطة المرتّبة `LinkedHashMap` عادية. تحتفظ بترتيب المصدر، ويذهب المفتاح الجديد إلى الآخر.
+- الخريطة أو القائمة التي يُوصَل إليها مرتين تكون خريطة أو قائمة واحدة في النسخة، والشجرة التي تحتوي نفسها تعطي نسخة تحتوي نفسها.
+- قراءتان لقيمة متداخلة واحدة من شجرة محمية متساويتان، لكنهما قد لا تكونان الكائن نفسه.
+- `hashCode` و`equals` و`toString` لشجرة تحتوي نفسها قد تسبب فيضان المكدس (stack overflow).
+- في الشجرة المحمية تكتب `toPrettyJson()` كل خريطة أو قائمة متداخلة في سطر واحد.
+
 ## ما لا يُقدَّم { #what-is-not-offered }
 
 - لا وصول إلى الكائنات. المسار يعبر الخرائط والقوائم فقط، ولا يعبر دوال الجلب أو حقول كائن أبدًا.
 - لا قيمة بديلة من نوع `Supplier`. القيمة البديلة قيمة عادية ولا تُستدعى أبدًا.
-- لا نوع غلاف. الدوال تعمل على `Map` و`List` العاديتين اللتين عندك.
+- لا نوع بيانات جديد تحتاج إلى التحويل إليه. الدوال تأخذ `Map` و`List` العاديتين اللتين عندك.
 
 ## الأخطاء { #errors }
 
@@ -488,7 +623,7 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 
 ## أمان الخيوط { #thread-safety }
 
-كل عضو دالة ساكنة لا تحتفظ بحالة. والنتيجة التي صنعتها المكتبة لا تتغير بعد بنائها، فيمكنك مشاركتها بين الخيوط متى نُشرت نشرًا آمنًا. والفرع المشترك مع المدخل آمن للخيوط بقدر أمان المدخل.
+كل عضو دالة ساكنة لا تحتفظ بحالة. ونتيجة الكتابة أو `dot` أو `undot` لا تتغير بعد بنائها، فيمكنك مشاركتها بين الخيوط متى نُشرت نشرًا آمنًا. والفرع المشترك مع المدخل آمن للخيوط بقدر أمان المدخل. ونتيجة `deepCopy` قابلة للتغيير، فاحمِ تغييراتك عليها بنفسك. ونتيجة `deepUnmodifiable` تقرأ من مصدرها، فأمانها للخيوط بقدر أمان المصدر فقط.
 
 ## الأعضاء { #members }
 
@@ -510,3 +645,5 @@ expected java.lang.Integer`. وفيها اسم العضو وأسماء الأص�
 | `dataFill(root, segments, value)` | الشيء نفسه، بالمقاطع كما هي. `Object` |
 | `dataForget(root, path)` | نسخة بلا المدخل، مع `*`. `Object` |
 | `dataForget(root, segments)` | الشيء نفسه، بالمقاطع كما هي. `Object` |
+| `deepCopy(root)` | نسخة قابلة للتغيير من كل خريطة وقائمة. `Map<K, Object>` / `List<Object>` |
+| `deepUnmodifiable(root)` | غلاف للقراءة فقط على الشجرة، بلا نسخ. `EnumerableMap<K, Object>` / `EnumerableList<Object>` |

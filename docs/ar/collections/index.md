@@ -18,7 +18,7 @@
 | [`DiwanCollectionsErrorCode`](reference/error-codes.md) | رموز أخطاء الحزمة. |
 | [`SortDirection`](guides/lists.md) | اتجاه `sortBy` و`sortKeys`: `ASC` أو `DESC`. |
 | [`Partition<T>`](guides/lists.md) | نتيجة `partition`: العناصر التي نجحت والعناصر التي فشلت. |
-| [`Arr`](guides/paths.md) و `EnumerableList.wrap` | دوال المسارات: يقرأ `Arr` القيم ويكتبها ويحذفها بمسار نقطي في الخرائط والقوائم المتداخلة، و`wrap` يضع قيمة واحدة في قائمة. |
+| [`Arr`](guides/paths.md) و `EnumerableList.wrap` | دوال المسارات: يقرأ `Arr` القيم ويكتبها ويحذفها بمسار نقطي في الخرائط والقوائم المتداخلة، وينسخ شجرة كاملة أو يحميها من التغيير، و`wrap` يضع قيمة واحدة في قائمة. |
 
 يُرجع `groupBy` قيمة من نوع [`EnumerableMap<K, V>`](guides/keyed.md)، وهي خريطة للقراءة فقط تكون فيها المجموعات قيمًا من نوع `EnumerableList`.
 
