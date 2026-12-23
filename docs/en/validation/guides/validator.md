@@ -2,7 +2,8 @@
 
 A validator holds your input and your rules, runs the rules once and keeps the outcome. You make one
 for each set of input. A rule is an object that implements `ValidationRule`; Diwan Validation ships
-[type rules](type-rules.md), [`Rules.nullable()`](rules.md#allows-null) and
+[type rules](type-rules.md), [presence rules](presence-rules.md),
+[`Rules.nullable()`](rules.md#allows-null) and
 [`Rules.bail()`](rules.md#stops-on-failure). The examples on this page use the small rules that
 [Rules](rules.md) writes: `Required`, `AtLeast` and `IntegerType`.
 
@@ -193,6 +194,9 @@ The condition is called at once, not at the run, with a read-only view of the in
 names are copied at the call. If the condition throws, you get that exception from `sometimes`,
 nothing is added and the validator stays usable.
 
+To require or refuse a field because of another field, the
+[presence rules](presence-rules.md#other-field) need no condition of your own.
+
 ## Check after all fields { #after }
 
 An `after` rule runs once, after all field rules. Use it for a check that belongs to no single
@@ -270,8 +274,8 @@ once.
 
 `ValidatorFactory` holds only its key limit, which never changes, so one factory can serve every thread. A validator is not
 thread-safe: use it from one thread at a time. A stateless or immutable rule can be shared. A rule
-that [reads other fields](rules.md#other-fields) holds state, so make a new instance for each
-validator.
+that implements `DataAwareRule` or `CastAwareRule` holds state, so make a new instance for each
+validator; see [Reading other fields](rules.md#other-fields).
 
 ## Limit untrusted input { #untrusted-input }
 

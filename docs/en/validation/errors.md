@@ -168,6 +168,8 @@ back to the rule's own message:
 
 For a field inside a list, `field()` holds the index, such as `tags.1`.
 
+Do not read values out of `message()`: the wording may change in a later version.
+
 ## The failure exception
 
 `validated()` and `validate()` throw `DiwanContractsValidationFailedException`, code
@@ -270,6 +272,15 @@ failure. The wrapper passes on the name and the declarations of the rule it wrap
         }
 
         @Override
+        public void validateMissing(String attribute, Failures fail) {
+            try {
+                rule.validateMissing(attribute, fail);
+            } catch (RuntimeException e) {
+                fail.fail("The " + attribute + " field could not be checked.");
+            }
+        }
+
+        @Override
         public String ruleName() {
             return rule.ruleName();
         }
@@ -304,6 +315,14 @@ failure. The wrapper passes on the name and the declarations of the rule it wrap
             }
         }
 
+        override fun validateMissing(attribute: String, fail: Failures) {
+            try {
+                rule.validateMissing(attribute, fail)
+            } catch (e: RuntimeException) {
+                fail.fail("The $attribute field could not be checked.")
+            }
+        }
+
         override fun ruleName(): String = rule.ruleName()
 
         override fun implicit(): Boolean = rule.implicit()
@@ -314,8 +333,8 @@ failure. The wrapper passes on the name and the declarations of the rule it wrap
     }
     ```
 
-This wrapper is for a plain rule. When the wrapped rule is a `TypeRule`, a `DataAwareRule` or a
-`CastAwareRule`, the wrapper must implement the same interface and pass the calls on; see
+This wrapper is for a plain rule. When the wrapped rule is a `TypeRule`, a `FieldAwareRule`, a
+`DataAwareRule` or a `CastAwareRule`, the wrapper must implement the same interface and pass the calls on; see
 [Rules](guides/rules.md).
 
 A `sometimes` condition that throws is different: the exception comes out of the `sometimes` call,

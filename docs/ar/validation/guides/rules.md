@@ -1,6 +1,6 @@
 # القواعد { #rules }
 
-القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)، و[`Rules.nullable()`](#allows-null) و[`Rules.bail()`](#stops-on-failure)؛ وتكتب الفحوص الأخرى بنفسك.
+القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)، و[قواعد الوجود](presence-rules.md)، و[`Rules.nullable()`](#allows-null) و[`Rules.bail()`](#stops-on-failure)؛ وتكتب الفحوص الأخرى بنفسك.
 
 ## كتابة قاعدة { #writing-a-rule }
 
@@ -96,6 +96,8 @@
     ```
 
 القاعدة الضمنية التي ليست قاعدة نوع تعمل أيضًا قبل بقية قواعد حقلها، وتأخذ قيمة الإدخال لا القيمة المحوّلة (cast value). وحين تفشل تُتخطى بقية قواعد الحقل.
+
+للحقل المفقود يستدعي المدقق `validateMissing(attribute, fail)` بدل `validate`. وهي تستدعي `validate` بقيمة `null` ما لم تعد تعريفها، فأعد تعريفها حين يحتاج الحقل المفقود و`null` إلى جوابين مختلفين. ولفحص أن الحقل موجود أو له قيمة فقط، استعمل [قواعد الوجود](presence-rules.md) الجاهزة.
 
 ## السماح بـ null { #allows-null }
 
@@ -258,9 +260,114 @@
 - تذكر الأخطاء قيمة الإدخال، لا القيمة المحوّلة.
 - قاعدة النوع الضمنية التي تصل إلى حقل مفقود لا تستطيع إلا أن تُفشله: ولا تُضاف قيمتها إلى البيانات المفحوصة.
 
-القاعدة التي تلفّ قاعدة أخرى يجب أن تمرّر `implicit()` و`allowsNull()` و`stopsOnFailure()`. وغلاف قاعدة النوع يجب أن يطبّق `TypeRule` أيضًا ويعيد التحويل الملفوف، وإلا لا يحوّل المدقق. وغلاف القاعدة التي تقرأ حقولًا أخرى يطبّق الواجهة نفسها ويمرّر الاستدعاء.
+القاعدة التي تلفّ قاعدة أخرى يجب أن تمرّر `implicit()` و`allowsNull()` و`stopsOnFailure()`، و`validate` و`validateMissing` كلتيهما. وغلاف قاعدة النوع يجب أن يطبّق `TypeRule` أيضًا ويعيد التحويل الملفوف، وإلا لا يحوّل المدقق. وغلاف القاعدة التي تقرأ حقولًا أخرى يطبّق الواجهة نفسها ويمرّر الاستدعاء.
 
 ## قراءة الحقول الأخرى { #other-fields }
+
+تستطيع القاعدة أن تقرأ حقولًا أخرى بثلاث طرق: `FieldAwareRule` لبعض الحقول كما هي في الإدخال، و`DataAwareRule` للإدخال كله، و`CastAwareRule` للقيمة المحوّلة لحقل آخر.
+
+### بعض الحقول الأخرى { #field-aware }
+
+القاعدة التي تطبّق `FieldAwareRule` تستلم عرض `InputValues` مع كل استدعاء. تعطي `get(path)` قيمة الإدخال، وتفرّق `has(path)` بين الحقل المفقود و`null`. وتمثل `*` في المسار العنصر نفسه الذي تمثله في مفتاح القاعدة. ولا تخزّن القاعدة شيئًا، فيستطيع كائن واحد أن يخدم مدققين كثيرين.
+
+حين تكون في القائمة نفسها قاعدة نوع، تكون `value` القيمة المحوّلة، بينما تعطي `get` قيمة الإدخال. لمقارنة القيم المحوّلة استعمل [`CastAwareRule`](#other-fields).
+
+تجيب `GiftCode` عن الحقل المفقود بـ `validateMissing`، وعن القيمة الموجودة بـ `validate`:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.InputValues;
+
+    public final class GiftCode implements FieldAwareRule {
+        @Override
+        public void validate(String attribute, Object value, InputValues input, Failures fail) {
+            if (isGift(input) && !(value instanceof String code && code.startsWith("G-"))) {
+                fail.fail("The " + attribute + " field must be a gift code.");
+            }
+        }
+
+        @Override
+        public void validateMissing(String attribute, InputValues input, Failures fail) {
+            if (isGift(input)) {
+                fail.fail("The " + attribute + " field must be sent for a gift.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "gift_code";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        private boolean isGift(InputValues input) {
+            return "gift".equals(input.get("items.*.type"));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.InputValues
+
+    class GiftCode : FieldAwareRule {
+        override fun validate(attribute: String, value: Any?, input: InputValues, fail: Failures) {
+            if (isGift(input) && !(value is String && value.startsWith("G-"))) {
+                fail.fail("The $attribute field must be a gift code.")
+            }
+        }
+
+        override fun validateMissing(attribute: String, input: InputValues, fail: Failures) {
+            if (isGift(input)) {
+                fail.fail("The $attribute field must be sent for a gift.")
+            }
+        }
+
+        override fun ruleName(): String = "gift_code"
+
+        override fun implicit(): Boolean = true
+
+        private fun isGift(input: InputValues): Boolean = input.get("items.*.type") == "gift"
+    }
+    ```
+
+يحمل العنصر الثاني `code` قيمته `null`، فيأخذ رسالة `validate`:
+
+=== "Java"
+    ```java
+    Map<String, Object> first = Map.of("type", "gift");
+    Map<String, Object> second = new LinkedHashMap<>();
+    second.put("type", "gift");
+    second.put("code", null);
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("items", List.of(first, second, Map.of("type", "book"))),
+            Map.of("items.*.code", List.of(new GiftCode())));
+
+    validator.errors().fields(); // [items.0.code, items.1.code]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val first = mapOf("type" to "gift")
+    val second = mapOf("type" to "gift", "code" to null)
+
+    val validator = ValidatorFactory().make(
+        mapOf("items" to listOf(first, second, mapOf("type" to "book"))),
+        mapOf("items.*.code" to listOf(GiftCode())),
+    )
+
+    validator.errors().fields() // [items.0.code, items.1.code]
+    ```
+
+الرسالتان هما `The items.0.code field must be sent for a gift.` و`The items.1.code field must be a gift code.`
+
+### الإدخال كله { #data-aware }
 
 القاعدة التي تطبّق `DataAwareRule` تستلم الإدخال كله، للقراءة فقط، قبل كل استدعاء. وهو يحمل قيم الإدخال، لا القيم المحوّلة أبدًا:
 
@@ -462,7 +569,7 @@
 - **الاحتفاظ بحالة لكل حقل.** يمكن استعمال كائن قاعدة واحد على عدة حقول. لا تحتفظ في حقوله إلا بالإعدادات، مثل الحد الأدنى. العرض الذي تعطيه `setData` أو `setCasts` يُضبط من جديد قبل كل استدعاء، ويجب ألا تُشارك بين المدققين القاعدة التي تستلمه.
 - **رمي استثناء لإدخال سيئ.** القيمة من نوع خاطئ فشل: بلّغ عنه بـ `fail`. الاستثناء أو `Error` من قاعدة يُنهي التشغيل كله، ويرميه كل استدعاء للنتيجة.
 - **وضع القيمة في الرسالة.** يجوز للرسالة أن تسمّي الحقل، ولا تسمّي القيمة ولا جزءًا منها أبدًا.
-- **الاحتفاظ بـ `Failures` أو `CastValues`.** لا يعملان إلا أثناء الاستدعاء الذي أُعطيا له؛ والاستعمال اللاحق يرمي `IllegalStateException`.
+- **الاحتفاظ بـ `Failures` أو `CastValues` أو `InputValues`.** لا يعملان إلا أثناء الاستدعاء الذي أُعطيا له؛ والاستعمال اللاحق يرمي `IllegalStateException`.
 - **استدعاء المدقق.** استدعاء النتيجة من داخل قاعدة يرمي `VALIDATION_RUN_IN_PROGRESS`.
 - **إرسال رسالة فارغة.** ترفضها `fail` باستثناء، وينتهي التشغيل به.
 

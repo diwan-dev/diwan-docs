@@ -7,11 +7,12 @@
 - ‏[`ValidatorFactory`](getting-started.md)، ويبني مدققًا (validator) من بيانات الإدخال والقواعد.
 - [قواعد النوع](guides/type-rules.md) الجاهزة: `string` و`integer` و`numeric` و`array` و`list` و`arrayKeys`.
 - ‏[`Rules.nullable()`](guides/rules.md#allows-null) وتسمح بـ `null` موجودة، و[`Rules.bail()`](guides/rules.md#stops-on-failure) وتوقف الحقل عند أول فشل فيه.
+- [قواعد الوجود](guides/presence-rules.md): `present` و`missing` و`filled`، وصيغ `present` و`missing` التي تعتمد على حقل آخر.
 - [مدقق](guides/validator.md) يشغّل قواعده مرة واحدة: `fails()` و`validated()` و`sometimes` و`after` و`stopOnFirstFailure`.
 - [البيانات المتداخلة](guides/nested-data.md): مسارات منقّطة مثل `address.city`، و`*` لكل عنصر في قائمة أو map، وبيانات مفحوصة تحتفظ بشكل الإدخال.
 - [الأخطاء](errors.md) بحسب الحقل وبحسب القاعدة، وحقيبة رسائل (message bag).
 
-تفحص قواعد النوع الجاهزة نوع القيمة؛ أما `nullable` و`bail` فلا تغيّران إلا طريقة تشغيل قواعد الحقل. ولأي فحص آخر تكتب قاعدة بتطبيق `ValidationRule`؛ راجع [القواعد](guides/rules.md). ولا توجد سلاسل قواعد نصية: القاعدة كائن دائمًا.
+تفحص قواعد النوع الجاهزة نوع القيمة، وتفحص قواعد الوجود أن الحقل موجود أو له قيمة؛ أما `nullable` و`bail` فلا تغيّران إلا طريقة تشغيل قواعد الحقل. ولأي فحص آخر تكتب قاعدة بتطبيق `ValidationRule`؛ راجع [القواعد](guides/rules.md). ولا توجد سلاسل قواعد نصية: القاعدة كائن دائمًا.
 
 ## مثال قصير { #a-short-example }
 
@@ -86,6 +87,7 @@
 - [البدء](getting-started.md): افحص أول إدخال لك.
 - [المدقق](guides/validator.md): شغّل القواعد واقرأ النتيجة.
 - [قواعد النوع](guides/type-rules.md): قواعد النوع الجاهزة.
+- [قواعد الوجود](guides/presence-rules.md): اطلب حقلًا أو ارفضه.
 - [القواعد](guides/rules.md): اكتب قواعدك.
 - [البيانات المتداخلة](guides/nested-data.md): المسارات والـ wildcards وشكل البيانات المفحوصة.
 - [الأخطاء](errors.md): اقرأ حالات الفشل وعالج الاستثناءات.

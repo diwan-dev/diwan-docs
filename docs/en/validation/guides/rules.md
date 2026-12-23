@@ -2,8 +2,9 @@
 
 A rule is an object that checks one value. You write it as a class that implements the
 `ValidationRule` contract, and you give it to a [validator](validator.md) under a field name. Diwan
-Validation ships [type rules](type-rules.md), [`Rules.nullable()`](#allows-null) and
-[`Rules.bail()`](#stops-on-failure); you write the other checks yourself.
+Validation ships [type rules](type-rules.md), [presence rules](presence-rules.md),
+[`Rules.nullable()`](#allows-null) and [`Rules.bail()`](#stops-on-failure); you write the other checks
+yourself.
 
 ## Writing a rule { #writing-a-rule }
 
@@ -106,6 +107,11 @@ A field that is missing from the input is skipped by most rules. A rule whose `i
 
 An implicit rule that is not a type rule also runs before the other rules of its field and gets the
 input value, not the cast value. When it fails, the other rules of the field are skipped.
+
+For a missing field the validator calls `validateMissing(attribute, fail)` in place of `validate`. It
+calls `validate` with `null` unless you override it, so override it when a missing field and a `null`
+need different answers. To check only that a field is there or has a value, use the built-in
+[presence rules](presence-rules.md).
 
 ## Allowing null { #allows-null }
 
@@ -284,12 +290,123 @@ and `validated()` holds the number.
 - A type rule that is implicit and reached for a missing field can only fail it: its value is not
   added to the validated data.
 
-A rule that wraps another rule must forward `implicit()`, `allowsNull()` and `stopsOnFailure()`. A
+A rule that wraps another rule must forward `implicit()`, `allowsNull()`, `stopsOnFailure()` and
+both `validate` and `validateMissing`. A
 wrapper of a type rule must also implement `TypeRule` and return the wrapped cast, or the validator
 does not cast. A wrapper of a rule that reads other fields implements the same interface and passes
 the call on.
 
 ## Reading other fields { #other-fields }
+
+A rule can read other fields in three ways: `FieldAwareRule` for some fields as they are in the input,
+`DataAwareRule` for the whole input, and `CastAwareRule` for the cast value of another field.
+
+### Some other fields { #field-aware }
+
+A rule that implements `FieldAwareRule` gets an `InputValues` view with each call. `get(path)` gives
+the input value and `has(path)` tells a missing field from a `null`. A `*` in the path stands for the
+same item as in the rule key. The rule stores nothing, so one object can serve many validators.
+
+With a type rule in the same list, `value` is the cast value while `get` still gives the input value.
+To compare cast values, use a [`CastAwareRule`](#other-fields).
+
+`GiftCode` answers a missing field with `validateMissing` and a present value with `validate`:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.InputValues;
+
+    public final class GiftCode implements FieldAwareRule {
+        @Override
+        public void validate(String attribute, Object value, InputValues input, Failures fail) {
+            if (isGift(input) && !(value instanceof String code && code.startsWith("G-"))) {
+                fail.fail("The " + attribute + " field must be a gift code.");
+            }
+        }
+
+        @Override
+        public void validateMissing(String attribute, InputValues input, Failures fail) {
+            if (isGift(input)) {
+                fail.fail("The " + attribute + " field must be sent for a gift.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "gift_code";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        private boolean isGift(InputValues input) {
+            return "gift".equals(input.get("items.*.type"));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.InputValues
+
+    class GiftCode : FieldAwareRule {
+        override fun validate(attribute: String, value: Any?, input: InputValues, fail: Failures) {
+            if (isGift(input) && !(value is String && value.startsWith("G-"))) {
+                fail.fail("The $attribute field must be a gift code.")
+            }
+        }
+
+        override fun validateMissing(attribute: String, input: InputValues, fail: Failures) {
+            if (isGift(input)) {
+                fail.fail("The $attribute field must be sent for a gift.")
+            }
+        }
+
+        override fun ruleName(): String = "gift_code"
+
+        override fun implicit(): Boolean = true
+
+        private fun isGift(input: InputValues): Boolean = input.get("items.*.type") == "gift"
+    }
+    ```
+
+The second item holds a `null` code, so it gets the `validate` message:
+
+=== "Java"
+    ```java
+    Map<String, Object> first = Map.of("type", "gift");
+    Map<String, Object> second = new LinkedHashMap<>();
+    second.put("type", "gift");
+    second.put("code", null);
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("items", List.of(first, second, Map.of("type", "book"))),
+            Map.of("items.*.code", List.of(new GiftCode())));
+
+    validator.errors().fields(); // [items.0.code, items.1.code]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val first = mapOf("type" to "gift")
+    val second = mapOf("type" to "gift", "code" to null)
+
+    val validator = ValidatorFactory().make(
+        mapOf("items" to listOf(first, second, mapOf("type" to "book"))),
+        mapOf("items.*.code" to listOf(GiftCode())),
+    )
+
+    validator.errors().fields() // [items.0.code, items.1.code]
+    ```
+
+The messages are `The items.0.code field must be sent for a gift.` and
+`The items.1.code field must be a gift code.`
+
+### The whole input { #data-aware }
 
 A rule that implements `DataAwareRule` receives the whole input, read-only, before each call. It
 holds input values, never cast values:
@@ -511,7 +628,7 @@ result to `casts.get`.
 - **Throw for bad input.** A value of the wrong type is a failure: report it with `fail`. An
   exception or an `Error` from a rule ends the whole run, and every result call throws it.
 - **Put the value in the message.** A message may name the field, never the value or a part of it.
-- **Keep `Failures` or `CastValues`.** They work only during the call they were given to; a later
+- **Keep `Failures`, `CastValues` or `InputValues`.** They work only during the call they were given to; a later
   use throws `IllegalStateException`.
 - **Call the validator.** A result call from inside a rule throws `VALIDATION_RUN_IN_PROGRESS`.
 - **Send an empty message.** `fail` refuses it with an exception, which ends the run.

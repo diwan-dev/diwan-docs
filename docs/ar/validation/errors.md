@@ -153,6 +153,8 @@
 
 في حقل داخل قائمة، تحمل `field()` الفهرس، مثل `tags.1`.
 
+لا تستخرج قيمًا من `message()`: قد تتغير صياغتها في إصدار لاحق.
+
 ## استثناء الفشل { #the-failure-exception }
 
 ترمي `validated()` و`validate()` الاستثناء `DiwanContractsValidationFailedException`، ورمزه `VALIDATION_FAILED`، حين تفشل أي قاعدة. وتحمل `errors()` فيه حالات الفشل:
@@ -243,6 +245,15 @@
         }
 
         @Override
+        public void validateMissing(String attribute, Failures fail) {
+            try {
+                rule.validateMissing(attribute, fail);
+            } catch (RuntimeException e) {
+                fail.fail("The " + attribute + " field could not be checked.");
+            }
+        }
+
+        @Override
         public String ruleName() {
             return rule.ruleName();
         }
@@ -277,6 +288,14 @@
             }
         }
 
+        override fun validateMissing(attribute: String, fail: Failures) {
+            try {
+                rule.validateMissing(attribute, fail)
+            } catch (e: RuntimeException) {
+                fail.fail("The $attribute field could not be checked.")
+            }
+        }
+
         override fun ruleName(): String = rule.ruleName()
 
         override fun implicit(): Boolean = rule.implicit()
@@ -287,7 +306,7 @@
     }
     ```
 
-هذا الغلاف لقاعدة عادية. حين تكون القاعدة الملفوفة `TypeRule` أو `DataAwareRule` أو `CastAwareRule`، يجب أن يطبّق الغلاف الواجهة نفسها ويمرّر الاستدعاءات؛ راجع [القواعد](guides/rules.md).
+هذا الغلاف لقاعدة عادية. حين تكون القاعدة الملفوفة `TypeRule` أو `FieldAwareRule` أو `DataAwareRule` أو `CastAwareRule`، يجب أن يطبّق الغلاف الواجهة نفسها ويمرّر الاستدعاءات؛ راجع [القواعد](guides/rules.md).
 
 أما شرط `sometimes` الذي يرمي استثناءً فمختلف: يخرج الاستثناء من استدعاء `sometimes`، ولا يُضاف شيء، ويبقى المدقق صالحًا للاستعمال.
 

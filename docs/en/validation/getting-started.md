@@ -6,9 +6,10 @@ of your own. For the install lines, see [Diwan Validation](index.md#install).
 
 ## Write a rule
 
-The built-in type rules check the type of a value, and they skip a missing field. For any other check,
-you write a rule: a class that implements `ValidationRule`. It reports a failure through `fail`; a call that never calls `fail` means the value
-passed. `ruleName()` is the name you later look errors up by.
+The built-in type rules check the type of a value, and they skip a missing field. To require a field
+or a value, Diwan has [presence rules](guides/presence-rules.md). For any other check, you write a
+rule: a class that implements `ValidationRule`. It reports a failure through `fail`; a call that never
+calls `fail` means the value passed. `ruleName()` is the name you later look errors up by.
 
 This rule fails when a value is missing, null or empty text. `implicit()` returns true so the rule
 also runs for a field that is not in the input:
@@ -149,6 +150,7 @@ A field name printed or shown from the errors can hold user text; see
 
 - [Validator](guides/validator.md): conditional rules, after rules and stopping early.
 - [Type rules](guides/type-rules.md): every built-in type rule.
+- [Presence rules](guides/presence-rules.md): require or refuse a field.
 - [Rules](guides/rules.md): more about writing rules.
 - [Nested data](guides/nested-data.md): check nested maps and lists.
 - [Errors](errors.md): read and translate failures.

@@ -88,7 +88,8 @@ A `*` that is a whole segment stands for each item of a list, or each value of a
 
 - The rule is called with the concrete path, such as `items.0.name`, one path after the other.
 - Two stars give every combination of both places.
-- An empty list or a missing parent runs nothing, implicit rules included.
+- An empty list or a missing parent runs nothing, implicit rules included. Give the parent its own
+  rules, such as [`present()` and `list()`](presence-rules.md#same-item).
 - An item that is not a map or list counts as missing its `name`.
 
 Errors are grouped by the path text. A map entry with the key `a.b` and the entry `b` inside `a`
