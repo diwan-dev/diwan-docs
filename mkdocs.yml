@@ -1,5 +1,5 @@
 site_name: Diwan
-site_description: "Diwan is a family of Java libraries for your app: a database layer, collections and shared contracts."
+site_description: "Diwan is a family of Java libraries for your app: a database layer, collections, shared contracts and validation."
 site_url: https://aristonis.org/open-source/diwan/
 repo_url: https://github.com/diwan-dev
 repo_name: diwan-dev
@@ -96,6 +96,23 @@ nav:
           - Rules: contracts/ai/rules.md
           - Feedback: contracts/ai/feedback.md
           - Report an issue: contracts/ai/report-issue.md
+  - Validation:
+      - Home: validation/index.md
+      - Getting started: validation/getting-started.md
+      - Guides:
+          - Validator: validation/guides/validator.md
+          - Writing rules: validation/guides/rules.md
+          - Nested data: validation/guides/nested-data.md
+      - Errors: validation/errors.md
+      - Reference:
+          - Error codes: validation/reference/error-codes.md
+      - AI agents:
+          - AI agents overview: validation/ai/index.md
+          - Agent rules file: validation/ai/agent.md
+          - Skills: validation/ai/skills.md
+          - Rules: validation/ai/rules.md
+          - Feedback: validation/ai/feedback.md
+          - Report an issue: validation/ai/report-issue.md
 
 extra_css:
   - stylesheets/brand.css
@@ -119,12 +136,16 @@ plugins:
         - name: العربية
           locale: ar
           build: true
-          site_description: "Diwan مجموعة مكتبات Java لتطبيقك: طبقة قواعد بيانات ومجموعات (collections) وعقود مشتركة (contracts)."
+          site_description: "Diwan مجموعة مكتبات Java لتطبيقك: طبقة قواعد بيانات ومجموعات (collections) وعقود مشتركة (contracts) وتحقق من البيانات (validation)."
           nav_translations:
             Home: "الرئيسية"
             Database: "قاعدة البيانات (Database)"
             Collections: "المجموعات (Collections)"
             Contracts: "العقود (Contracts)"
+            Validation: "التحقق (Validation)"
+            Validator: "المدقق (Validator)"
+            Writing rules: "كتابة القواعد"
+            Nested data: "البيانات المتداخلة"
             Lists: "القوائم (Lists)"
             Custom lists: "قوائم مخصّصة"
             Getting started: "البدء"

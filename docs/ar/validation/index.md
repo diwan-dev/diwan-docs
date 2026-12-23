@@ -1,0 +1,87 @@
+# Diwan Validation
+
+تفحص Diwan Validation بيانات الإدخال، وهي map من القيم قد تحتوي maps وقوائم متداخلة، وفق قواعد، وتبلّغ عن كل فشل. وهي تطبّق عقود التحقق (validation) في Diwan Contracts: تكتب القاعدة كائنًا، وتعطي قواعد كل حقل، ثم تقرأ البيانات التي فُحصت أو الأخطاء.
+
+## ما في 0.1.0 { #what-is-in-010 }
+
+- ‏[`ValidatorFactory`](getting-started.md)، ويبني مدققًا (validator) من بيانات الإدخال والقواعد.
+- [مدقق](guides/validator.md) يشغّل قواعده مرة واحدة: `fails()` و`validated()` و`sometimes` و`after` و`stopOnFirstFailure`.
+- [البيانات المتداخلة](guides/nested-data.md): مسارات منقّطة مثل `address.city`، و`*` لكل عنصر في قائمة أو map، وبيانات مفحوصة تحتفظ بشكل الإدخال.
+- [الأخطاء](errors.md) بحسب الحقل وبحسب القاعدة، وحقيبة رسائل (message bag).
+
+لا توجد قواعد جاهزة بعد: لا `required` ولا `email` ولا أي قاعدة أخرى جاهزة. تكتب كل قاعدة بنفسك بتطبيق `ValidationRule`؛ راجع [القواعد](guides/rules.md). ولا توجد سلاسل قواعد نصية أيضًا: القاعدة كائن دائمًا.
+
+## مثال قصير { #a-short-example }
+
+‏`Required` هنا صنف قاعدة تكتبه أنت، وهو معروض في [البدء](getting-started.md#write-a-rule):
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.ValidatorFactory;
+
+    Map<String, Object> input = Collections.singletonMap("name", "Ali");
+    Map<String, List<ValidationRule>> rules =
+            Collections.singletonMap("name", Collections.singletonList(new Required()));
+
+    Validator validator = new ValidatorFactory().make(input, rules);
+    Map<String, Object> checked = validator.validated();
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.validation.ValidatorFactory
+
+    val input = mapOf<String, Any?>("name" to "Ali")
+    val rules = mapOf("name" to listOf<ValidationRule>(Required()))
+
+    val validator: Validator = ValidatorFactory().make(input, rules)
+    val checked = validator.validated()
+    ```
+
+‏`validated()` تعيد البيانات المفحوصة، أو ترمي استثناءً حين تفشل قاعدة.
+
+## التثبيت { #install }
+
+=== "Gradle (Kotlin)"
+    ```kotlin
+    dependencies {
+        implementation("org.aristonis:diwan-validation:0.1.0")
+    }
+    ```
+=== "Gradle (Groovy)"
+    ```groovy
+    dependencies {
+        implementation 'org.aristonis:diwan-validation:0.1.0'
+    }
+    ```
+=== "Maven"
+    ```xml
+    <dependency>
+      <groupId>org.aristonis</groupId>
+      <artifactId>diwan-validation</artifactId>
+      <version>0.1.0</version>
+    </dependency>
+    ```
+
+الاعتمادات هي Diwan Contracts (`org.aristonis:diwan-contracts`)، وتظهر أنواعها في الـ API العام، وDiwan Collections (`org.aristonis:diwan-collections`)، وتُستعمل داخليًا. على مسار الوحدات (module path) اسم الوحدة `org.aristonis.diwan.validation`؛ وهي تصدّر `org.aristonis.diwan.validation` و`org.aristonis.diwan.validation.exception`، وتطلب وحدة العقود بشكل متعدٍّ (transitively).
+
+## المتطلبات { #requirements }
+
+- ‏Java 17 أو أحدث وقت التشغيل.
+- ‏Android 9 (API 28) أو أحدث.
+- يستطيع كود Kotlin أن يستدعي كل نوع ودالة.
+
+## الخطوات التالية { #next-steps }
+
+- [البدء](getting-started.md): افحص أول إدخال لك.
+- [المدقق](guides/validator.md): شغّل القواعد واقرأ النتيجة.
+- [القواعد](guides/rules.md): اكتب قواعدك.
+- [البيانات المتداخلة](guides/nested-data.md): المسارات والـ wildcards وشكل البيانات المفحوصة.
+- [الأخطاء](errors.md): اقرأ حالات الفشل وعالج الاستثناءات.
+- [رموز الأخطاء](reference/error-codes.md): جدول الرموز.

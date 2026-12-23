@@ -1,0 +1,370 @@
+# Errors
+
+There are two different things here. A **validation failure** is a rule saying that a value is not
+valid: it is a normal result, which you read from the validator. An **exception** means a call could
+not be done, or `validated()` was asked for data that did not pass.
+
+The examples use the `validator` and the `Required` rule of [Getting started](getting-started.md).
+That input passes; leave `email` out of it to see an error.
+
+## Read errors by field
+
+`errors()` returns a `ValidationErrors`. It groups the errors by field, in the order of each field's
+first error:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.FieldErrors;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+    import org.aristonis.diwan.contracts.validation.ValidationErrors;
+
+    ValidationErrors errors = validator.errors();
+    boolean isClean = errors.isEmpty();
+    int total = errors.count();
+    boolean hasEmailError = errors.has("email");
+
+    FieldErrors email = errors.field("email");
+    String message = email.first().map(ValidationError::message).orElse("");
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.FieldErrors
+    import org.aristonis.diwan.contracts.validation.ValidationErrors
+
+    val errors: ValidationErrors = validator.errors()
+    val isClean: Boolean = errors.isEmpty()
+    val total: Int = errors.count()
+    val hasEmailError: Boolean = errors.has("email")
+
+    val email: FieldErrors = errors.field("email")
+    val message: String = email.first().map { it.message() }.orElse("")
+    ```
+
+A field without errors gives an empty `FieldErrors`, never null. `errors.fields()` lists the fields
+that have errors, `errors.all()` every error, and `errors.toMap()` the errors of each field. A wildcard
+rule reports under the concrete path, such as `tags.1`; see [Nested data](guides/nested-data.md).
+
+Each `ValidationError` holds:
+
+| Method | What it gives |
+|---|---|
+| `field()` | The path of the field that failed. |
+| `rule()` | The rule object that failed. Its name is `rule().ruleName()`. |
+| `message()` | The text exactly as the rule reported it. |
+| `input()` | The raw input value, or null when the field is missing or null. It is not masked, so hiding a password or a token is your job. |
+
+## Read errors by rule
+
+Ask a field for one rule by its name, or for the names of all rules that failed there:
+
+=== "Java"
+    ```java
+    boolean isMissing = validator.errors().field("email").rule("required").isPresent();
+    List<String> failedNames = validator.errors().field("email").rules();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val isMissing: Boolean = validator.errors().field("email").rule("required").isPresent
+    val failedNames: List<String> = validator.errors().field("email").rules()
+    ```
+
+`failed()` gives the rule objects instead, as a map from field to the rules that failed, with the
+fields in the order of their first failure:
+
+=== "Java"
+    ```java
+    for (Map.Entry<String, List<ValidationRule>> entry : validator.failed().entrySet()) {
+        for (ValidationRule rule : entry.getValue()) {
+            boolean isRequired = rule instanceof Required;
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    for ((field, failedRules) in validator.failed()) {
+        for (rule in failedRules) {
+            val isRequired: Boolean = rule is Required
+        }
+    }
+    ```
+
+## Show field names safely
+
+A field path comes from the input as it is. When a rule uses `*` over a map, the keys in the path are
+chosen by whoever sent the data and may hold any text, even a newline. Escape `field()`, and the keys
+of `fields()`, `failed()`, `toMap()` and the message bag, before you log or show them. Use the
+escaping of the place you write to, such as HTML escaping for a page. For a log line, removing control
+characters is one way:
+
+=== "Java"
+    ```java
+    for (ValidationError error : validator.errors().all()) {
+        String safeField = error.field().replaceAll("\\p{Cntrl}", "?");
+        System.out.println(safeField + ": " + error.rule().ruleName());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    for (error in validator.errors().all()) {
+        val safeField = error.field().replace(Regex("\\p{Cntrl}"), "?")
+        println("$safeField: ${error.rule().ruleName()}")
+    }
+    ```
+
+A message may name the field too, when the rule puts the attribute in its text, so escape messages
+in the same way.
+
+## The message bag
+
+`getMessageBag()` gives the same failures as plain text, keyed by field:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.support.MessageBag;
+
+    MessageBag bag = validator.getMessageBag();
+    Optional<String> firstEmailMessage = bag.first("email");
+    List<String> allMessages = bag.all();
+    Map<String, List<String>> byField = bag.toMap();
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.support.MessageBag
+
+    val bag: MessageBag = validator.getMessageBag()
+    val firstEmailMessage = bag.first("email")
+    val allMessages: List<String> = bag.all()
+    val byField = bag.toMap()
+    ```
+
+The bag has the same keys, texts and order as `errors()`, except that the same text under one field
+appears once. Each call builds a new bag, so a change to one bag does not reach the validator or a
+later bag.
+
+## Translate messages
+
+The validator never changes the text of a rule. Translate by the rule name and the field, and fall
+back to the rule's own message:
+
+=== "Java"
+    ```java
+    Map<String, String> translations = new HashMap<>();
+    translations.put("required.email", "Please enter your email address.");
+
+    for (ValidationError error : validator.errors().all()) {
+        String key = error.rule().ruleName() + "." + error.field();
+        String text = translations.getOrDefault(key, error.message());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    val translations = mapOf("required.email" to "Please enter your email address.")
+
+    for (error in validator.errors().all()) {
+        val key = "${error.rule().ruleName()}.${error.field()}"
+        val text = translations[key] ?: error.message()
+    }
+    ```
+
+For a field inside a list, `field()` holds the index, such as `tags.1`.
+
+## The failure exception
+
+`validated()` and `validate()` throw `DiwanContractsValidationFailedException`, code
+`VALIDATION_FAILED`, when any rule failed. Its `errors()` holds the failures:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+
+    try {
+        Map<String, Object> checked = validator.validated();
+    } catch (DiwanContractsValidationFailedException e) {
+        ValidationErrors errors = e.errors();
+        Object fieldCount = e.context().get("fieldCount");
+        Object errorCount = e.context().get("errorCount");
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException
+
+    try {
+        val checked = validator.validated()
+    } catch (e: DiwanContractsValidationFailedException) {
+        val errors = e.errors()
+        val fieldCount = e.context()["fieldCount"]
+        val errorCount = e.context()["errorCount"]
+    }
+    ```
+
+The message and the context of the exception hold only counts. The errors themselves keep the input
+values and the rule objects, so do not log or serialize `errors()`. An exception read back from a
+serialized form has empty errors.
+
+## Calls at the wrong time
+
+Add rules and options before the first result call. Once the run has started, `sometimes`, `after` and
+`stopOnFirstFailure` throw `DiwanContractsValidationAlreadyRunException`
+(`VALIDATION_ALREADY_RUN`):
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException;
+
+    validator.fails();
+    try {
+        validator.stopOnFirstFailure();
+    } catch (DiwanContractsValidationAlreadyRunException e) {
+        System.out.println(e.errorCode().code());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationAlreadyRunException
+
+    validator.fails()
+    try {
+        validator.stopOnFirstFailure()
+    } catch (e: DiwanContractsValidationAlreadyRunException) {
+        println(e.errorCode().code())
+    }
+    ```
+
+A rule must not ask its own validator for a result. A result call made while the run is in progress
+throws `DiwanContractsValidationRunInProgressException` (`VALIDATION_RUN_IN_PROGRESS`).
+
+## A rule that throws
+
+A rule reports an invalid value through `fail`; it does not throw for it. If a rule does throw, the
+run ends: the first result call throws that same object, and every later result call throws it again
+without running anything. A validator never counts a throw as a pass. To try again, make a new
+validator.
+
+A `VirtualMachineError`, such as `OutOfMemoryError` or `StackOverflowError`, is not stored. It passes
+through, and you must not use the validator after it; a later result call throws
+`VALIDATION_RUN_IN_PROGRESS`.
+
+To handle an exception of one rule, wrap the rule in another rule that catches it and reports a
+failure. The wrapper passes on the name and the declarations of the rule it wraps:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    public final class Guarded implements ValidationRule {
+        private final ValidationRule rule;
+
+        public Guarded(ValidationRule rule) {
+            this.rule = rule;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            try {
+                rule.validate(attribute, value, fail);
+            } catch (RuntimeException e) {
+                fail.fail("The " + attribute + " field could not be checked.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return rule.ruleName();
+        }
+
+        @Override
+        public boolean implicit() {
+            return rule.implicit();
+        }
+
+        @Override
+        public boolean allowsNull() {
+            return rule.allowsNull();
+        }
+
+        @Override
+        public boolean stopsOnFailure() {
+            return rule.stopsOnFailure();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Guarded(private val rule: ValidationRule) : ValidationRule {
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            try {
+                rule.validate(attribute, value, fail)
+            } catch (e: RuntimeException) {
+                fail.fail("The $attribute field could not be checked.")
+            }
+        }
+
+        override fun ruleName(): String = rule.ruleName()
+
+        override fun implicit(): Boolean = rule.implicit()
+
+        override fun allowsNull(): Boolean = rule.allowsNull()
+
+        override fun stopsOnFailure(): Boolean = rule.stopsOnFailure()
+    }
+    ```
+
+This wrapper is for a plain rule. When the wrapped rule is a `TypeRule`, a `DataAwareRule` or a
+`CastAwareRule`, the wrapper must implement the same interface and pass the calls on; see
+[Rules](guides/rules.md).
+
+A `sometimes` condition that throws is different: the exception comes out of the `sometimes` call,
+nothing is added, and the validator stays usable.
+
+## A map key that is too long
+
+When a `*` in a rule key meets a map key longer than the factory's limit, the first result call
+throws `DiwanValidationInputKeyTooLongException` (`INPUT_KEY_TOO_LONG`), and so does every later
+one. Its kind is `DATA`: the sender of the input caused it, so answer it as you answer other bad
+input. The context key `key` holds your rule key; `length` and `limit` hold the length of the
+sender's key and the limit. It is not a
+validation failure: `errors()` does not list it, but throws it as every result call does. See
+[Key length limit](guides/validator.md#key-length-limit).
+
+## Errors in the calls themselves
+
+A rule key that is empty, starts or ends with a dot, or has two dots in a row is a mistake in your
+code. `make` and `sometimes` throw `DiwanValidationRuleKeyMalformedException`
+(`RULE_KEY_MALFORMED`); the context key `key` holds the key you wrote:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.validation.exception.DiwanValidationRuleKeyMalformedException;
+
+    try {
+        new ValidatorFactory().make(
+                Collections.emptyMap(),
+                Collections.singletonMap("address..city", Collections.singletonList(new Required())));
+    } catch (DiwanValidationRuleKeyMalformedException e) {
+        Object key = e.context().get("key"); // address..city
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.validation.exception.DiwanValidationRuleKeyMalformedException
+
+    try {
+        ValidatorFactory().make(
+            emptyMap(),
+            mapOf("address..city" to listOf<ValidationRule>(Required())),
+        )
+    } catch (e: DiwanValidationRuleKeyMalformedException) {
+        val key = e.context()["key"] // address..city
+    }
+    ```
+
+Every exception with a code extends `DiwanException`, so you read the code, the kind and the context
+in the same way; see the [contracts errors](../contracts/errors.md). Catch a class for one failure.
+`DiwanValidationException` covers the codes of this package only, not the contracts codes that the
+validator also throws. A `null` argument fails with a `NullPointerException`. The full list is in
+[Error codes](reference/error-codes.md).

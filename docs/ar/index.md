@@ -11,8 +11,9 @@
 | [Database](database/index.md) | طبقة قواعد بيانات لـ Java: الاتصالات والمعاملات المتداخلة وباني المخطط وباني الاستعلامات والـ `migration` والنماذج مع علاقاتها. SQLite وPostgreSQL وAndroid. | الإصدار 0.7.0 على Maven Central |
 | [Collections](collections/index.md) | تسلسلات للقراءة فقط تتحوّل إلى مجموعات JDK عادية. | الإصدار 0.1.0 على Maven Central |
 | [Contracts](contracts/index.md) | واجهات مشتركة تطبّقها مكتبات Diwan وتقبلها، ورموز الأخطاء المشتركة بينها. | الإصدار 0.3.0 على Maven Central |
+| [Validation](validation/index.md) | افحص بيانات الإدخال بقواعدك، ومنها الـ maps والقوائم المتداخلة، واقرأ كل فشل. | الإصدار 0.1.0 قيد العمل |
 
-كل حزم Java تستعمل الـ groupId `org.aristonis`، وتحتاج Java 17 أو أحدث، وليس لها أي اعتماد وقت التشغيل.
+كل حزم Java تستعمل الـ groupId `org.aristonis`، وتحتاج Java 17 أو أحدث، وليس لها أي اعتماد وقت التشغيل خارج Diwan.
 
 ## وكلاء الذكاء الاصطناعي (AI agents) { #ai-agents }
 

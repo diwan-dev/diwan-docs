@@ -1,0 +1,29 @@
+# Rules
+
+These are the rules in `ai/AGENTS.md`, each with its reason and the page that explains it.
+
+## Always
+
+| Rule | Why | Read |
+|---|---|---|
+| Write each rule as a class. Report a bad value with `fail.fail(message)`, a finished sentence. | There are no built-in rules and no rule strings. A rule is an object that implements `ValidationRule` or `TypeRule<T>`. | [Writing rules](../guides/rules.md#writing-a-rule) |
+| Pass the rules in an insertion-ordered map such as `LinkedHashMap`. | The rule lists run in the iteration order of the rule map. `Map.of` and `HashMap` give no defined order. | [Run order](../guides/validator.md#run-order) |
+| Make a new validator for each input, and use it from one thread at a time. | A validator runs its rules once, on the first result call. Later calls read the stored result. | [Run once](../guides/validator.md#run-once), [Threads](../guides/validator.md#threads) |
+| Override `implicit()` to return `true` in a rule that must run for a missing field. | A missing field skips every rule except the implicit ones. | [Implicit rules](../guides/rules.md#implicit) |
+| Make a new instance of a `DataAwareRule` or `CastAwareRule` for each validator. | These rules hold state for one run. | [Reading other fields](../guides/rules.md#other-fields) |
+| Limit the size and depth of data from a client before `make`, and answer `diwan.validation.INPUT_KEY_TOO_LONG` like other bad input from the sender. | The library limits only the length of a map key that a `*` matches: 255 by default, another value with `withMaxKeyLength(int)`. A longer key ends the run with that code. The library sets no other size or depth limit. | [Limit untrusted input](../guides/validator.md#untrusted-input), [Error codes](../reference/error-codes.md) |
+| Escape `field()` and the keys of the error maps and the message bag before you log or show them. | A `*` path holds keys the sender chose, so a key can hold any text. | [Errors](../guides/rules.md#errors), [Show field names safely](../errors.md#show-field-names-safely) |
+| Give a parent that has rules under it a rule of its own when it must be a map or a list. | `validated()` returns only the ruled children of a parent, and a plain value such as text passes the parent unless a rule fails it. | [A parent with rules under it](../guides/nested-data.md#parents) |
+| Keep the data returned by `validate()` or `validated()`, not the raw input. | The checked data holds only the fields with rules and the cast values. | [What validated() returns](../guides/nested-data.md#validated) |
+
+## Never
+
+| Rule | Why | Read |
+|---|---|---|
+| Write a rule string such as `"required|max:255"`. | A rule is an object. The library has no rule parser. | [Writing rules](../guides/rules.md#writing-a-rule) |
+| Throw from a rule for bad input. | A thrown exception ends the whole run, and the same exception is thrown again by every later result call. Report the failure with `fail` instead. | [A rule that throws](../errors.md#a-rule-that-throws) |
+| Put the value, or a part of it, in a message. | Messages can reach logs and users. The library's own messages hold no input data. | [Errors](../errors.md) |
+| Log or serialize `errors()` as a whole. | Each error holds the raw input value in `input()`, which is not masked. | [Errors](../errors.md) |
+| Keep `Failures` or `CastValues` after the call that gave them. | Using them after the call ends throws `IllegalStateException`. | [What a rule must not do](../guides/rules.md#must-not) |
+| Call the validator from inside one of its own rules. | The result calls are refused during the run with `diwan.contracts.VALIDATION_RUN_IN_PROGRESS`. | [Error codes](../reference/error-codes.md) |
+| Split `attribute` on dots to walk the input map under a `*` in a `DataAwareRule`. | A map key can hold a dot, so the split reaches another field. A `CastAwareRule` reads the path with `casts.get`, which looks it up next to the current field first. | [Reading other fields](../guides/rules.md#other-fields) |

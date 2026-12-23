@@ -76,6 +76,26 @@
         }
       ],
       "defaultVersion": "main"
+    },
+    {
+      "key": "validation",
+      "title": "Validation",
+      "source": "docs/{lang}/validation/",
+      "defaultPage": "index.md",
+      "repository": "https://github.com/diwan-dev/diwan-validation",
+      "versions": [
+        {
+          "name": "main",
+          "title": "main",
+          "ref": "main"
+        },
+        {
+          "name": "0.x",
+          "title": "0.1.0",
+          "ref": "validation/0.x"
+        }
+      ],
+      "defaultVersion": "main"
     }
   ],
   "versioning": {

@@ -1,0 +1,140 @@
+# البدء
+
+تأخذ هذه الصفحة map من المدخلات إلى بيانات مفحوصة: اكتب قاعدة، وأعط قواعد كل حقل، وأنشئ مدققًا (validator)، واقرأ النتيجة. لأسطر التثبيت راجع [Diwan Validation](index.md#install).
+
+## اكتب قاعدة { #write-a-rule }
+
+ليس في الحزمة قواعد جاهزة بعد، فتكتب قواعدك بنفسك. القاعدة صنف يطبّق `ValidationRule`. تبلّغ عن الفشل عبر `fail`؛ والاستدعاء الذي لا يستدعي `fail` أبدًا يعني أن القيمة نجحت. و`ruleName()` هو الاسم الذي تبحث به لاحقًا عن الأخطاء.
+
+تفشل هذه القاعدة حين تكون القيمة مفقودة أو null أو نصًا فارغًا. تعيد `implicit()` القيمة true فتعمل القاعدة أيضًا على حقل غير موجود في الإدخال:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    public final class Required implements ValidationRule {
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            if (value == null || "".equals(value)) {
+                fail.fail("The " + attribute + " field is required.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "required";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Required : ValidationRule {
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            if (value == null || value == "") {
+                fail.fail("The $attribute field is required.")
+            }
+        }
+
+        override fun ruleName(): String = "required"
+
+        override fun implicit(): Boolean = true
+    }
+    ```
+
+تشرح [القواعد](guides/rules.md) كل دالة في القاعدة.
+
+## أنشئ مدققًا { #make-a-validator }
+
+أعط الإدخال في map، والقواعد في map من اسم الحقل إلى قائمة قواعد. تعمل قوائم القواعد بترتيب map القواعد، فاستعمل map تحفظ ترتيب الإدراج، مثل `LinkedHashMap`:
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.ValidatorFactory;
+
+    Map<String, Object> input = new LinkedHashMap<>();
+    input.put("name", "Ali");
+    input.put("email", "ali@example.com");
+    input.put("role", "admin");
+
+    ValidationRule required = new Required();
+    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+    rules.put("name", Collections.singletonList(required));
+    rules.put("email", Collections.singletonList(required));
+
+    Validator validator = new ValidatorFactory().make(input, rules);
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.validation.ValidatorFactory
+
+    val input = mapOf<String, Any?>(
+        "name" to "Ali",
+        "email" to "ali@example.com",
+        "role" to "admin",
+    )
+
+    val required: ValidationRule = Required()
+    val rules = mapOf(
+        "name" to listOf(required),
+        "email" to listOf(required),
+    )
+
+    val validator: Validator = ValidatorFactory().make(input, rules)
+    ```
+
+لا تشغّل `make` أي قاعدة. وهي تأخذ نسختها الخاصة من الـ maps والقوائم، فلا يصل إلى المدقق أي تغيير لاحق على `input` أو `rules`.
+
+## اقرأ النتيجة { #read-the-result }
+
+أول استدعاء للنتيجة، مثل `fails()`، يشغّل القواعد. وتقرأ الاستدعاءات اللاحقة النتيجة المخزّنة:
+
+=== "Java"
+    ```java
+    if (validator.fails()) {
+        for (String field : validator.errors().fields()) {
+            System.out.println(validator.errors().field(field).first().get().message());
+        }
+    } else {
+        Map<String, Object> checked = validator.validated();
+        System.out.println(checked); // {name=Ali, email=ali@example.com}
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    if (validator.fails()) {
+        for (field in validator.errors().fields()) {
+            println(validator.errors().field(field).first().get().message())
+        }
+    } else {
+        val checked = validator.validated()
+        println(checked) // {name=Ali, email=ali@example.com}
+    }
+    ```
+
+لا تحتوي البيانات المفحوصة إلا الحقول التي لها قواعد: `role` ليس فيها. وهي غير قابلة للتعديل.
+
+قد يحمل اسم الحقل المطبوع أو المعروض من الأخطاء نصًا كتبه المستخدم؛ راجع [الأخطاء](errors.md#show-field-names-safely).
+
+## الخطوات التالية { #next-steps }
+
+- [المدقق](guides/validator.md): القواعد المشروطة، وقواعد after، والإيقاف المبكر.
+- [القواعد](guides/rules.md): المزيد عن كتابة القواعد.
+- [البيانات المتداخلة](guides/nested-data.md): افحص maps وقوائم متداخلة.
+- [الأخطاء](errors.md): اقرأ حالات الفشل وترجمها.
