@@ -10,6 +10,8 @@
 |---|---|
 | `ValidationRule` | فحص واحد على قيمة واحدة. تكتب `ruleName()` و`validate`. |
 | `Failures` | دالة الاستدعاء التي تبلّغ بها القاعدة عن فشل. |
+| `FieldAwareRule` | قاعدة تقرأ حقولًا أخرى عبر عرض تأخذه مع كل استدعاء. |
+| `InputValues` | عرض حقول الإدخال الذي تقرأ منه القاعدة الواعية بالحقول. |
 | `DataAwareRule` | قاعدة تحتاج أيضًا إلى map الإدخال كاملة. |
 | `CastAwareRule` | قاعدة تحتاج أيضًا إلى القيمة المحوَّلة لحقل آخر. |
 | `CastValues` | عرض القيم المحوَّلة الذي تقرأ منه القاعدة الواعية بالتحويل. |
@@ -191,10 +193,138 @@
 - ‏لا أثر لتجاوز `validateMissing` ما لم تُعِد `implicit()` القيمة `true`.
 - ‏يستدعي المدقِّق `setData` و`setCasts` قبل `validateMissing`، كما يفعل قبل `validate`.
 - ‏لا تُستدعى أبدًا على قاعدة `after` ولا على [قاعدة نوع](#type-rules). وقاعدة النوع الضمنية تأخذ `cast(attribute, null, fail)` للحقل المفقود.
+- [القاعدة الواعية بالحقول](#read-another-field-with-a-fieldawarerule) تأخذ الاستدعاءين نفسيهما مع عرض للإدخال: `validateMissing(attribute, input, fail)`.
 
 ## قواعد تحتاج حقولًا أخرى { #rules-that-need-other-fields }
 
-‏القاعدة التي تقارن حقلًا بحقل آخر تطبّق `DataAwareRule`. تأخذ الإدخال عبر `setData(Map<String, Object> data)`. وتحمل هذه الـ map دائمًا قيم الإدخال. للمقارنة بالقيمة المحوَّلة لحقل آخر، انظر [قارن بالقيمة المحوَّلة لحقل آخر](#compare-with-another-fields-cast-value).
+‏ثلاث واجهات تتيح للقاعدة أن ترى أكثر من قيمتها. اختر حسب ما تحتاجه القاعدة:
+
+| ما تحتاجه القاعدة | طبّق |
+|---|---|
+| بعض الحقول الأخرى، كما هي في الإدخال | `FieldAwareRule` |
+| الإدخال كله كـ map، مثلًا للمرور على مفاتيحه | `DataAwareRule` |
+| حقلًا آخر كما تحوّله قاعدة نوعه | [`CastAwareRule`](#compare-with-another-fields-cast-value) |
+
+‏يجوز أن تطبّق القاعدة `FieldAwareRule` و`CastAwareRule` معًا.
+
+### اقرأ حقلًا آخر بـ FieldAwareRule { #read-another-field-with-a-fieldawarerule }
+
+‏تأخذ `FieldAwareRule` عرض `InputValues` وسيطًا في الاستدعاء نفسه، فلا تخزّن شيئًا، ويجوز أن يخدم كائن واحد عدة مدقِّقين وخيوط. تكتب `ruleName()` و`validate(attribute, value, input, fail)`. يحمل العرض قيم الإدخال، لا القيم المحوَّلة أبدًا. يعيد `has(path)` القيمة `true` حين يكون الحقل حاضرًا، حتى لو كانت قيمته `null`. ويعيد `get(path)` القيمة، ويعيد `null` للقيمة `null` وللحقل المفقود معًا.
+
+‏`RequiredWhen` أدناه قاعدة من عندك. وهي على `items.*.code`، ولا تطلب الرمز إلا حين يكون نوع العنصر نفسه `"book"`:
+
+=== "Java"
+    ```java
+    import java.util.Arrays;
+    import java.util.Collections;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.InputValues;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+
+    final class RequiredWhen implements FieldAwareRule {
+        private final String other;
+        private final Object expected;
+
+        RequiredWhen(String other, Object expected) {
+            this.other = other;
+            this.expected = expected;
+        }
+
+        @Override
+        public String ruleName() {
+            return "required_when";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, InputValues input, Failures fail) {
+            if (value == null && expected.equals(input.get(other))) {
+                fail.fail("The " + attribute + " is required.");
+            }
+        }
+    }
+
+    static Validator orderLines(Factory factory) {
+        Map<String, Object> data = Collections.<String, Object>singletonMap("items", Arrays.asList(
+                Collections.singletonMap("type", "book"),
+                Collections.singletonMap("type", "pen")));
+        Map<String, List<ValidationRule>> rules = Collections.singletonMap("items.*.code",
+                Collections.<ValidationRule>singletonList(new RequiredWhen("items.*.type", "book")));
+        return factory.make(data, rules);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Factory
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.InputValues
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+
+    class RequiredWhen(private val other: String, private val expected: Any) : FieldAwareRule {
+        override fun ruleName(): String = "required_when"
+
+        override fun implicit(): Boolean = true
+
+        override fun validate(attribute: String, value: Any?, input: InputValues, fail: Failures) {
+            if (value == null && expected == input[other]) {
+                fail.fail("The $attribute is required.")
+            }
+        }
+    }
+
+    fun orderLines(factory: Factory): Validator {
+        val data: Map<String, Any?> =
+            mapOf("items" to listOf(mapOf("type" to "book"), mapOf("type" to "pen")))
+        val rules = mapOf<String, List<ValidationRule>>(
+            "items.*.code" to listOf(RequiredWhen("items.*.type", "book")),
+        )
+        return factory.make(data, rules)
+    }
+    ```
+
+‏العنصر الأول كتاب بلا رمز، فيفشل `items.0.code`. والعنصر الثاني قلم، فينجح. `RequiredWhen` ضمنية، فتعمل أيضًا للحقل المفقود: يستدعي `validateMissing(attribute, input, fail)` الافتراضي `validate` بقيمة `null`. تجاوزه لتعامل الحقل المفقود معاملة مختلفة عن `null` الحاضرة.
+
+‏يتبع المسار هذه القواعد:
+
+- يُكتب مثل مفتاح القاعدة، بنقاط للتداخل، ويُقرأ دائمًا من أعلى الإدخال. يُسمّى عنصر القائمة بـ `0|[1-9][0-9]*`، ويُطابَق مفتاح الـ map بـ `equals`.
+- تأخذ `*` عنصر الحقل الحالي. النجمة الأولى في المسار تمثّل عنصر النجمة الأولى في مفتاح القاعدة، والثانية تمثّل عنصر الثانية، وهكذا. مفتاح القاعدة هو مفتاح قائمة القواعد التي تحمل القاعدة.
+- تُملأ النجمة بمفتاح الـ map نفسه أو بموضع القائمة نفسه، فيُعثر على العنصر الذي يحوي مفتاحه نقطة، أو كان فارغًا، أو `null`، أو ليس `String`. وحين يكون في أحد المسارين قائمة وفي الآخر map، يسمّي الموضع 0 والمفتاح `"0"` كلٌّ منهما الآخر.
+- الـ map أو القائمة التي يعيدها `get` للقراءة فقط، على كل عمق.
+
+‏استعمل العرض أثناء الاستدعاء الذي أُعطي له فقط، ولا تحتفظ به.
+
+‏هذه أخطاء في الشيفرة، وهي ترمي. الرمي ينهي التشغيل، كما في [أي قاعدة](#run-once).
+
+| الخطأ | ما يُرمى |
+|---|---|
+| مسار `null` | `NullPointerException` |
+| مسار فارغ، أو مسار فيه مقطع فارغ | `IllegalArgumentException` |
+| مسار فيه نجوم أكثر من مفتاح القاعدة | `IllegalArgumentException` |
+| نجمة في مسار تطلبه قاعدة `after`، وليس لها مفتاح قاعدة | `IllegalArgumentException` |
+| استدعاء `validate(attribute, value, fail)` أو `validateMissing(attribute, fail)` على قاعدة واعية بالحقول | `UnsupportedOperationException` |
+
+‏المسار الخاطئ لا يُقرأ أبدًا حقلًا مفقودًا. يذكر `IllegalArgumentException` المسار المطلوب، ولا يذكر أي مفتاح أو قيمة من الإدخال. ويرمي الاستدعاءان اللذان بلا عرض حتى لا يُحسب فحص لم يتمكن من العمل نجاحًا أبدًا. لا تتجاوزهما.
+
+‏القاعدة التي تلف قاعدة واعية بالحقول تطبّق `FieldAwareRule` أيضًا. تمرّر العرض في `validate` و`validateMissing` معًا، وتمرّر `ruleName()` و`implicit()` و`allowsNull()` و`stopsOnFailure()`. ولا يستدعي المدقِّق [قاعدة النوع](#type-rules) عبر هذه الواجهة أبدًا.
+
+- **قارن بحذر.** تكون `value` القيمة المحوَّلة حين تكون في قائمة القواعد قاعدة نوع، أما `input` فيعطي قيمة الإدخال دائمًا. ولمقارنة قيمتين محوَّلتين نفّذ [`CastAwareRule`](#compare-with-another-fields-cast-value).
+- **Kotlin.** لا تكتب غلافًا بـ `by`: لا يمرّر Kotlin الدوال الافتراضية لواجهة Java، فتصير `implicit()` بقيمة `false` وقد لا تعمل القاعدة أبدًا. مرّر كل دالة بنفسك.
+- **تغيير قاعدة قديمة.** لا تُستدعى `validateMissing(attribute, fail)` السابقة على قاعدة واعية بالحقول. انقل كودها إلى الدالة التي تستلم `input`.
+
+### خذ الإدخال كله بـ DataAwareRule { #take-the-whole-input-with-a-dataawarerule }
+
+‏القاعدة التي تحتاج الإدخال كله تطبّق `DataAwareRule`. تأخذ الإدخال عبر `setData(Map<String, Object> data)`. وتحمل هذه الـ map دائمًا قيم الإدخال. للمقارنة بالقيمة المحوَّلة لحقل آخر، انظر [قارن بالقيمة المحوَّلة لحقل آخر](#compare-with-another-fields-cast-value).
 
 ‏يستدعي المدقِّق `setData` قبل أن يستدعي `validate` أو `validateMissing` على القاعدة. يبني المدقِّق نسخة واحدة للقراءة فقط من الإدخال ويعطي العرض نفسه لكل قاعدة واعية بالبيانات. تُبقي القاعدة الـ map كما أُعطيت ولا تنسخها أبدًا، فلا تستطيع القاعدة تغيير بيانات التشغيل. أنشئ القاعدة الواعية بالبيانات لكل مدقِّق: نسخة واحدة مشتركة بين مدقِّقين تحمل عرض آخر مدقِّق.
 
@@ -264,7 +394,7 @@
 - **تحويل فاشل.** يفشل التحويل إذا استدعت القاعدة `fail` مرة واحدة على الأقل أثناء `cast`، على أي خاصية. تُهمَل القيمة التي أعادتها حينئذ. تُتخطى بقية قواعد تلك القائمة عند ذلك المسار، ويُبلَّغ الفشل تحت `ruleName()` الخاص بقاعدة النوع. وتعمل قواعد الحقول والمسارات الأخرى كالمعتاد. وحين تكون قاعدة النوع ضمنية، يتخطى التحويل الفاشل باقي المسار في كل قائمة قواعد.
 - **القيمة المحوَّلة.** تستقبل بقية قواعد القائمة غير الضمنية القيمة المحوَّلة بوصفها `value`. إعادة null دون استدعاء `fail` هي القيمة المحوَّلة: حقل يجوز أن يكون null.
 - **النتيجة.** تحمل `validate()` و`validated()` القيمة المحوَّلة للمسار الذي في قائمته قاعدة نوع، وقيمة الإدخال لكل مسار آخر. مع الإدخال `{name: "jhon Duo", age: "25"}`، و`name` بقاعدة عادية و`age` بقاعدة نوع إلى `Integer`، تكون النتيجة `{name="jhon Duo", age=25}`.
-- **الإدخال.** لا تتغيّر map الإدخال أبدًا. قاعدة `DataAware` وقاعدة `after` تريان قيم الإدخال لا القيم المحوَّلة. لقراءة قيمة محوَّلة، طبّق [`CastAwareRule`](#compare-with-another-fields-cast-value).
+- **الإدخال.** لا تتغيّر map الإدخال أبدًا. القاعدة الواعية بالحقول وقاعدة `DataAware` وقاعدة `after` ترى قيم الإدخال لا القيم المحوَّلة. لقراءة قيمة محوَّلة، طبّق [`CastAwareRule`](#compare-with-another-fields-cast-value).
 - **قاعدة تلف قاعدة نوع.** القاعدة التي تلف قاعدة نوع، مثلًا لتغيّر رسالتها، يجب أن تنفّذ `TypeRule` بنفسها وتعيد القيمة المحوَّلة للقاعدة الملفوفة. وهي تمرّر `implicit()` و`allowsNull()` و`stopsOnFailure()`. أما [قبول null](#accept-a-null-value) أو [إيقاف الحقل](#stop-a-field-after-a-failure) فلا يحتاجان إلى غلاف.
 - **حقل غائب.** الحقل الغائب من الإدخال يبقى خارج `validate()` و`validated()` حتى لو استُدعيت له قاعدة نوع ضمنية؛ فتحويلها لا يمكنه إلا إفشال الحقل.
 - **قائمتان ومسار واحد.** حين تصل قائمتا قواعد فيهما قاعدتا نوع إلى مسار واحد، تحمل `validated()` تحويل آخر قائمة بترتيب التشغيل.
@@ -400,7 +530,7 @@
 
 ## قارن بالقيمة المحوَّلة لحقل آخر { #compare-with-another-fields-cast-value }
 
-‏القاعدة التي تحتاج حقلًا آخر كما تحوّله قاعدة نوعه تطبّق `CastAwareRule`. تأخذ عرض `CastValues` عبر `setCasts(CastValues casts)`، وتقرأ الحقل بـ `has(path)` و`get(path)`. أما `DataAwareRule` فتعطي قيم الإدخال فقط. في هذا المثال `After` قاعدة من عندك، ويجب أن يكون `end` تاريخًا بعد `start`:
+‏القاعدة التي تحتاج حقلًا آخر كما تحوّله قاعدة نوعه تطبّق `CastAwareRule`. تأخذ عرض `CastValues` عبر `setCasts(CastValues casts)`، وتقرأ الحقل بـ `has(path)` و`get(path)`. أما `FieldAwareRule` و`DataAwareRule` فتعطيان قيم الإدخال فقط. في هذا المثال `After` قاعدة من عندك، ويجب أن يكون `end` تاريخًا بعد `start`:
 
 === "Java"
     ```java
@@ -542,6 +672,8 @@
 
 ‏فهرس القائمة في مفتاح القاعدة هو `0|[1-9][0-9]*`. `tags.01` و`tags.+1` لا تسمّيان أي عنصر في قائمة. هذا ينطبق فقط حين يشير الجزء إلى قائمة. وحين يشير إلى map يُطابَق الجزء مع مفاتيحها بـ `equals`، فيُوجد مفتاح مثل `01`.
 
+‏يجوز للتنفيذ أن يرفض قاعدة يعلم أنها لا يمكن أن تعمل: ترمي `make` و`sometimes` حينئذ `IllegalArgumentException` بسبب مفتاح القاعدة، وترميه `after` لقاعدة لا تعمل إلا على حقل.
+
 ### حجم الإدخال { #size-of-input }
 
 ‏لا يضع العقد أي حد على الإدخال. حدّد حجم الجسم وعمق التداخل وطول القائمة في طبقة المحلِّل (parser) أو HTTP، قبل أن تستدعي `make`. في JSON، يضبط `StreamReadConstraints` في Jackson هذه الحدود. أبقِ عدد مفاتيح القواعد التي فيها عدة أجزاء `*` قليلًا، لأن كل `*` يضاعف المسارات التي يزورها التشغيل.
@@ -606,7 +738,7 @@
 
 ‏`sometimes(...)` تضيف قواعد لحقول حين يتحقق شرط على البيانات. `after(rule)` تضيف `ValidationRule` يعمل مرة واحدة بعد كل قواعد الحقول. وكلتاهما، ومعهما `stopOnFirstFailure()`، يجب أن تسبق أول استدعاء للنتيجة. إذا استُدعيت بعد بدء التشغيل، أثناءه أو بعده، ترمي `DiwanContractsValidationAlreadyRunException` برمز `VALIDATION_ALREADY_RUN`.
 
-‏تُستدعى قاعدة `after` بالخاصية `""` وبـ map الإدخال للقراءة فقط قيمةً لها. تبلّغ بـ `fail(attribute, message)`، أما `fail(message)` فتسجّل تحت `""`. تحمل أخطاؤها `ruleName()` الخاص بها. ويجوز أن تطبّق أيضًا `DataAwareRule` و`CastAwareRule`. ولا تُقرأ `allowsNull()` و`stopsOnFailure()` الخاصتان بها.
+‏تُستدعى قاعدة `after` بالخاصية `""` وبـ map الإدخال للقراءة فقط قيمةً لها. تبلّغ بـ `fail(attribute, message)`، أما `fail(message)` فتسجّل تحت `""`. تحمل أخطاؤها `ruleName()` الخاص بها. ويجوز أن تطبّق أيضًا `FieldAwareRule` و`DataAwareRule` و`CastAwareRule`. ولا تُقرأ `allowsNull()` و`stopsOnFailure()` الخاصتان بها.
 
 ‏القاعدة التي ترمي استثناءً أو `Error` تنهي التشغيل. يعيد أول استدعاء للنتيجة رمي ذلك الكائن نفسه، ويرمي كل استدعاء لاحق للنتيجة الكائن نفسه مرة أخرى دون تشغيل شيء. أما `VirtualMachineError` (`StackOverflowError` و`OutOfMemoryError` و`InternalError`) فهو الاستثناء: يمرّ عبر التشغيل دون أن يُخزَّن، ويجب ألا يُستعمل المدقِّق بعده: كل استدعاء لاحق للنتيجة يرمي `VALIDATION_RUN_IN_PROGRESS`، فلا يُقرأ تشغيل معطوب على أنه نجاح. للمحاولة من جديد ابنِ مدقِّقًا جديدًا. وقاعدة النوع التي ترمي أثناء [تحويلها عند الطلب](#compare-with-another-fields-cast-value) تنهي التشغيل بالطريقة نفسها، حتى حين تلتقط القاعدةُ الطالبة ما رُمي. ولمعالجة حالة واحدة دون إنهاء التشغيل، لفّ القاعدة: انظر [تعامل مع قاعدة ترمي](#handle-a-throwing-rule). واستدعاء نتيجة من داخل قاعدة والتشغيل جارٍ يرمي `DiwanContractsValidationRunInProgressException` برمز `VALIDATION_RUN_IN_PROGRESS`. وإذا رمى شرط `sometimes` استثناءً، يخرج الاستثناء من `sometimes(...)` ولا يُخزَّن شيء ويبقى المدقِّق صالحًا للاستعمال.
 
@@ -789,7 +921,7 @@
 
 ‏الرمي لا يُعامَل أبدًا كنجاح.
 
-‏يجب أن يمرّر الغلاف `implicit()` و`allowsNull()` و`stopsOnFailure()` و`validateMissing`. من دون الثلاثة الأولى يفقد المدقِّق تلك الإعلانات. ومن دون `validateMissing` يصل الحقل المفقود إلى `validate` الداخلية بقيمة `null`، فتقبل قاعدة [`present`](#tell-a-missing-field-from-a-null-value) الملفوفة حقلًا مفقودًا. الغلاف أدناه يلف قاعدة عادية. أما غلاف `TypeRule` أو `DataAwareRule` أو `CastAwareRule` فيجب أن يطبّق الواجهة نفسها ويمرّر الاستدعاءات.
+‏يجب أن يمرّر الغلاف `implicit()` و`allowsNull()` و`stopsOnFailure()` و`validateMissing`. من دون الثلاثة الأولى يفقد المدقِّق تلك الإعلانات. ومن دون `validateMissing` يصل الحقل المفقود إلى `validate` الداخلية بقيمة `null`، فتقبل قاعدة [`present`](#tell-a-missing-field-from-a-null-value) الملفوفة حقلًا مفقودًا. الغلاف أدناه يلف قاعدة عادية. أما غلاف `TypeRule` أو `FieldAwareRule` أو `DataAwareRule` أو `CastAwareRule` فيجب أن يطبّق الواجهة نفسها ويمرّر الاستدعاءات.
 
 ‏لا يستطيع الغلاف إبقاء التشغيل جاريًا بعد رمي من تحويل جرى عند الطلب. حين تقرأ القاعدة الداخلية `CastValues` ويرمي ذلك التحويل، ينتهي التشغيل مع ذلك بالكائن الذي رماه التحويل، ولو التقطه الغلاف.
 
@@ -1280,7 +1412,7 @@ Kotest، اختبار واحد لكل فحص:
     })
     ```
 
-تحتوي المجموعة على 100 فحصًا. لكل اسم الشكل `validator.<group>.<rule>`.
+تحتوي المجموعة على 112 فحصًا. لكل اسم الشكل `validator.<group>.<rule>`.
 
 | المجموعة | ما تفحصه |
 |---|---|
@@ -1303,6 +1435,7 @@ Kotest، اختبار واحد لكل فحص:
 | `validator.implicit.*` | القواعد الضمنية تعمل أولًا عند المسار بقيمة الإدخال، والفاشلة منها تتخطى باقي المسار |
 | `validator.stopOnFirstFailure.*` | التشغيل يتوقف بعد مسار أول فشل، بما فيها قواعد after، ويُرفض الخيار بعد بدء التشغيل |
 | `validator.casts.*` | القاعدة الواعية بالتحويل تقرأ القيمة المحوَّلة لحقل آخر، وكل حقل يُحوَّل مرة واحدة، والقيم المفقودة والفاشلة وnull تبقى متمايزة |
+| `validator.fields.*` | القاعدة الواعية بالحقول تأخذ العرض مع استدعاءاتها، وتُسجَّل إخفاقاتها، وتأخذ القيمة المحوَّلة بجانب قاعدة النوع، والعرض يعطي قيم الإدخال للقراءة فقط ويميّز قيمة null الحاضرة من الحقل المفقود، والنجمة تسمّي العنصر بحسب مفتاح القائمة التي تضم القاعدة، والمسار الخاطئ يرمي، والقاعدة التي هي أيضًا قاعدة نوع أو واعية بالبيانات أو بالتحويل تحتفظ بتلك الاستدعاءات والعروض |
 | `validator.order.*` | الحقول الفاشلة تحتفظ بالترتيب المسجَّل، وكل قاعدة فاشلة تحتفظ بهويتها |
 | `validator.readOnly.*` | النتائج المرجَعة لا تُغيَّر ولا تتبع تغييرات المصدر اللاحقة |
 | `validator.leak.*` | لا نص خطأ ولا تتبّع ولا مسار حقل يحمل قيمة مدخل |
@@ -1488,7 +1621,7 @@ Kotest، اختبار واحد لكل فحص:
 
 ## أمان الخيوط { #thread-safety }
 
-‏يُبنى المدقِّق لتشغيل واحد على خيط واحد. ابنِ مدقِّقًا جديدًا لكل إدخال. يجوز أن تُشارك القواعد بين المدقِّقين فقط إذا لم تحتفظ بحالة، فالقاعدة التي تطبّق `DataAwareRule` أو `CastAwareRule` يجب إنشاؤها لكل مدقِّق.
+‏يُبنى المدقِّق لتشغيل واحد على خيط واحد. ابنِ مدقِّقًا جديدًا لكل إدخال. يجوز أن تُشارك القواعد بين المدقِّقين فقط إذا لم تحتفظ بحالة، فالقاعدة التي تطبّق `DataAwareRule` أو `CastAwareRule` يجب إنشاؤها لكل مدقِّق. أما `FieldAwareRule` فتأخذ عرضها مع كل استدعاء، فيمكن مشاركتها ما لم تطبّق أيضًا إحدى هاتين الواجهتين.
 
 ## الأخطاء والرموز { #errors-and-codes }
 

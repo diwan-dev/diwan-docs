@@ -30,6 +30,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Give a `TypeRule` one `cast` that calls `fail` to fail and returns `null` without `fail` for a valid null; keep one per rule list. | The validator casts before the other rules that are not implicit and hands them the cast value, so two casts in a list are ambiguous and are rejected with `VALIDATION_TYPE_RULE_DUPLICATE`. | [Validation](../validation.md) |
 | Keep the map a `DataAwareRule` gets as given, and build one rule for each validator. | The validator shares one read-only view with every data-aware rule, so a copy is waste and a shared rule holds the wrong view. | [Validation](../validation.md) |
 | Forward `implicit()`, `allowsNull()`, `stopsOnFailure()` and `validateMissing` in a rule that wraps another rule. | The validator calls the rule it is given, so a wrapper that drops one loses it; without `validateMissing` a missing field reaches the wrapped rule as `null`. | [Validation](../validation.md#handle-a-throwing-rule) |
+| Read other input fields with `FieldAwareRule`, unless the rule needs a cast value or the whole map. A wrapper of one implements it too and passes the view on. | The rule stores nothing, so it may be shared, and it tells a present `null` from a missing field. | [Validation](../validation.md) |
 | Encode field paths and bag keys before you log them. | They are not sanitized and may hold user text. | [Validation](../validation.md) |
 | Fail closed in an `UncompromisedVerifier`: throw `new DiwanContractsValidationVerifierUnavailableException()` when you get no answer. | Returning `true` would accept a value that was never checked. | [Validation](../validation.md) |
 
@@ -54,5 +55,6 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Copy the data map in a `DataAwareRule`, or share a data-aware or cast-aware rule instance between validators. | The map is one read-only view for every rule, and a shared rule holds the view of the last validator. | [Validation](../validation.md) |
 | Log or serialize `errors()`, or deserialize untrusted data into a `DiwanContractsValidationFailedException`. | `input()` always returns the raw value, and the errors are empty after deserialization. | [Validation](../validation.md) |
 | Rely on `errors()` of a deserialized `DiwanContractsValidationFailedException`. | The errors are transient, so the list is empty after deserialization. | [Validation](../validation.md) |
+| Keep an `InputValues` after its call, or call a field-aware rule without the view. | The view is valid for one call only, and the calls without it throw `UnsupportedOperationException`. | [Validation](../validation.md) |
 
 See also [Getting started](../getting-started.md) for the module name and the requirements.
