@@ -171,7 +171,7 @@ row with typed getters:
     List<Object> names = rows.values("name");
 
     Map<Long, Row> byId = rows.toMap(r -> r.getLong("id"));
-    Map<Object, List<Row>> byRole = rows.groupBy(r -> r.get("role"));
+    EnumerableMap<Object, EnumerableList<Row>> byRole = rows.groupBy(r -> r.get("role"));
     ```
 
 === "Kotlin"
@@ -204,6 +204,8 @@ row with typed getters:
   `toMaps()`, `toList()`, `toSet()`, `toMap(key)`, `groupBy(key)`, `stream()` and `count()`. `pluck(column)` and
   `values(column)` return an `EnumerableList<Object>`. The results are unmodifiable, and any change through the
   list throws `UnsupportedOperationException`.
+- `groupBy(key)` returns a read-only `EnumerableMap` from each key to an `EnumerableList` of its items. Keys keep
+  the order in which they first appear.
 - `Row.of(map)` and `Rows.of(list)` build them from plain maps, which suits tests.
 - `Enumerable.findFirst()` returns the first element as an `Optional`. It is empty when there is no element, and
   also when the first element is `null`.

@@ -241,7 +241,7 @@ On Android, add `diwan-database-android` and `diwan-database-sqlite` (see [Andro
 
 `lock_wait` sets how long a session waits for a lock before it gives up. Write it as whole milliseconds:
 `5000` is 5 seconds. The range is 1 to 2147483647. A value in any other form, such as `5s`, throws the
-contracts `ConfigException`.
+contracts `DiwanContractsConfigException`.
 
 ```properties
 database.connections.main.driver=pgsql

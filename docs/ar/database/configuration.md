@@ -13,7 +13,7 @@
 
 ## الأخطاء { #errors }
 
-- القيمة ذات الصيغة الخاطئة (منفذ ليس رقمًا، أو `foreign_keys` ليس `true` ولا `false`) هي `ConfigException` من contracts بالرمز `CONFIG_VALUE_INVALID`. وليست `DiwanDatabaseException`. وتسمّي رسالتها المفتاح كاملًا، مثل `database.connections.main.port`، ولا تذكر القيمة أبدًا. وتصل إلى من استدعى `from(...)`، أو استدعى ما يفتح الاتصال، كما رُميت.
+- القيمة ذات الصيغة الخاطئة (منفذ ليس رقمًا، أو `foreign_keys` ليس `true` ولا `false`) هي `DiwanContractsConfigException` من contracts بالرمز `CONFIG_VALUE_INVALID`. وليست `DiwanDatabaseException`. وتسمّي رسالتها المفتاح كاملًا، مثل `database.connections.main.port`، ولا تذكر القيمة أبدًا. وتصل إلى من استدعى `from(...)`، أو استدعى ما يفتح الاتصال، كما رُميت.
 - القاعدة التي يعرفها Diwan وحده (نطاق، أو مفتاحان يجب أن يتفقا، أو اسم يجب أن يوجد) هي `DatabaseConfigException` بالرمز `INVALID_CONFIG`. وهي تسمّي الاتصال والمفتاح ولا تطبع القيمة أبدًا، فلا تصل كلمة سر خاطئة الكتابة إلى سجل (log).
 
 ## بناء الـ manager من الإعدادات { #building-the-manager-from-config }
@@ -70,14 +70,14 @@ database.default=main
 | `driver` | `getString` | `sqlite` أو `pgsql` أو `android`: اسم connector مسجَّل | لا شيء | لا يوجد، مطلوب | مفقود أو فارغ: `DatabaseConfigException`، `needs a driver`. |
 | `url` | `getString` | عنوان JDBC كامل. عند تعيينه لا تُستعمل `host` و`port` ولا `database` (مع `pgsql`). يُقنَّع أينما طُبعت الإعدادات. | لا شيء | لا يوجد | لا شيء |
 | `host` | `getString` | مضيف الخادم: اسم، أو عنوان IPv4، أو عنوان IPv6 بين قوسين، أو عدة مضيفين بينها فواصل. عنوان IPv6 يوضع بين قوسين تلقائيًا. مطلوب مع `pgsql` عند غياب `url`. | لا شيء | لا يوجد | مع `pgsql`: المضيف الذي يحوي `/ ? # & ; = @ \` `[` `]` أو `%` (خارج القوسين) أو مسافة أو محرف تحكّم يرمي `DatabaseConfigException` |
-| `port` | `getInt` | عدد صحيح من 1 إلى 65535: أرقام مع إشارة سالب اختيارية في البداية، بلا إشارة زائد ولا مسافة | لا شيء | `5432` مع `pgsql` | ليس عددًا صحيحًا: `ConfigException`. خارج 1 إلى 65535: `DatabaseConfigException`، `port must be between 1 and 65535`. |
+| `port` | `getInt` | عدد صحيح من 1 إلى 65535: أرقام مع إشارة سالب اختيارية في البداية، بلا إشارة زائد ولا مسافة | لا شيء | `5432` مع `pgsql` | ليس عددًا صحيحًا: `DiwanContractsConfigException`. خارج 1 إلى 65535: `DatabaseConfigException`، `port must be between 1 and 65535`. |
 | `database` | `getString` | مع `pgsql` اسم قاعدة البيانات (مطلوب بلا `url`). ومع `sqlite` مسار ملف أو `:memory:` (مطلوب بلا `url`). | لا شيء | لا يوجد | مع `sqlite`: القيمة التي تحوي `?` ترمي `DatabaseConfigException`؛ ضع إعدادات المشغّل في `url` بدلًا من ذلك |
 | `username` | `getString` | اسم الدخول، يُمرَّر إلى مشغّل JDBC | لا شيء | لا يوجد | لا شيء |
 | `password` | `getString` | كلمة المرور، تُمرَّر إلى مشغّل JDBC. تُقنَّع بـ `***` أينما طُبعت الإعدادات. | لا شيء | لا يوجد | لا شيء |
 | `prefix` | `getString` | أحرف ASCII وأرقام وشرطات سفلية فقط، تُضاف أمام كل اسم جدول | لا شيء | فارغ | `DiwanDatabaseException` عند بناء الاتصال. |
 | `timezone` | `getString`، ثم فحص المنطقة | اسم IANA (`Asia/Dubai`) أو معرّف قصير أو `UTC` أو إزاحة بالدقائق الكاملة (`+03:00`)، كما كُتبت. القيمة الفارغة أو التي فيها مسافة تفشل. | لا شيء | لا يوجد | `DatabaseConfigException`، `option timezone must name a time zone, a short id or a whole-minute offset` (أو رسالة عن أحرف غير مسموحة). |
-| `strict_transactions` | `getBoolean` | `true` أو `false`، بأي حالة أحرف ASCII | لا شيء | `true` | `ConfigException`. |
-| `thread_bound_transactions` | `getBoolean` | `true` أو `false`، بأي حالة أحرف ASCII | لا شيء | `true` | `ConfigException`. |
+| `strict_transactions` | `getBoolean` | `true` أو `false`، بأي حالة أحرف ASCII | لا شيء | `true` | `DiwanContractsConfigException`. |
+| `thread_bound_transactions` | `getBoolean` | `true` أو `false`، بأي حالة أحرف ASCII | لا شيء | `true` | `DiwanContractsConfigException`. |
 
 - `timezone` هي المنطقة التي تكون بها أوقات الجدار (wall times) في قاعدة البيانات. تكتب النماذج التواريخ والأوقات وتقرؤها بها (انظر [المنطقة الزمنية](models.md#time-zone)). وعلى `pgsql` تضبط أيضًا منطقة الجلسة لكل اتصال.
 - `strict_transactions` يرفض استدعاء من خيط داخل معاملة فتحها لكنه يمر عبر الاتصال الجذر، عندما يكون `thread_bound_transactions` مغلقًا (ومع تشغيله تنضم استدعاءات الخيط الجذرية إلى المعاملة بدلًا من ذلك). أوقفه فقط لكود يكتب خارج المعاملة عمدًا.
@@ -102,7 +102,7 @@ database.connections.main.prefix=app_
 | المفتاح | الـ getter | القيم المقبولة | الوحدة | الافتراضي | الخطأ عند القيمة السيئة |
 |---|---|---|---|---|---|
 | `read.host` | `getString` | مضيف قاعدة القراءة | لا شيء | `host` الاتصال | لا شيء |
-| `read.port` | `getInt` | عدد صحيح من 1 إلى 65535 | لا شيء | `port` الاتصال | ليس عددًا صحيحًا: `ConfigException`. خارج النطاق: `DatabaseConfigException` يسمّي `database.connections.<name>.read.port`. |
+| `read.port` | `getInt` | عدد صحيح من 1 إلى 65535 | لا شيء | `port` الاتصال | ليس عددًا صحيحًا: `DiwanContractsConfigException`. خارج النطاق: `DatabaseConfigException` يسمّي `database.connections.<name>.read.port`. |
 | `read.database` | `getString` | اسم قاعدة البيانات، أو مسار الملف مع `sqlite` | لا شيء | `database` الاتصال | لا شيء |
 | `read.username` | `getString` | اسم الدخول لقاعدة القراءة | لا شيء | `username` الاتصال | لا شيء |
 | `read.password` | `getString` | كلمة مرور قاعدة القراءة. تُقنَّع بـ `***` أينما طُبعت الإعدادات. | لا شيء | `password` الاتصال | لا شيء |
@@ -128,10 +128,10 @@ database.connections.main.read.host=replica.internal
 | المفتاح | الـ getter | القيم المقبولة | الوحدة | الافتراضي | الخطأ عند القيمة السيئة |
 |---|---|---|---|---|---|
 | `database` | `getString` | مسار ملف أو `:memory:`. الملف يفتح تلك القاعدة. و`:memory:` (وكذلك الهدف الفارغ أو `file::memory:` أو `mode=memory`) يفتح قاعدة خاصة في الذاكرة تعيش ما دام الاتصال. | لا شيء | لا يوجد | بلا `url` وبلا `database`: `DatabaseConfigException`، `needs a database path or :memory:`. |
-| `foreign_keys` | `getBoolean` | `true` أو `false`، بأي حالة أحرف ASCII | لا شيء | `true` | `ConfigException`. |
-| `busy_timeout` | `getLong` | عدد صحيح من 0 إلى 2147483647 | ميلي ثانية (`5000` = 5 ثوانٍ) | افتراضي المشغّل (ملف)؛ `30000` (في الذاكرة) | ليس عددًا صحيحًا: `ConfigException`. أقل من 0 أو أكثر من 2147483647: `DatabaseConfigException`، `must be a number of milliseconds from 0 to 2147483647`. |
-| `lock_wait` | `getLong` | عدد صحيح من 1 إلى 2147483647 | ميلي ثانية (`5000` = 5 ثوانٍ) | لا يوجد | ليس عددًا صحيحًا: `ConfigException`. خارج النطاق: `DatabaseConfigException`، `must be between 1 and 2147483647 milliseconds`. |
-| `transaction_mode` | `getEnum` | `deferred` أو `immediate` أو `exclusive`، بأي حالة أحرف ASCII | لا شيء | افتراضي مشغّل SQLite، أي `deferred` | `ConfigException`. |
+| `foreign_keys` | `getBoolean` | `true` أو `false`، بأي حالة أحرف ASCII | لا شيء | `true` | `DiwanContractsConfigException`. |
+| `busy_timeout` | `getLong` | عدد صحيح من 0 إلى 2147483647 | ميلي ثانية (`5000` = 5 ثوانٍ) | افتراضي المشغّل (ملف)؛ `30000` (في الذاكرة) | ليس عددًا صحيحًا: `DiwanContractsConfigException`. أقل من 0 أو أكثر من 2147483647: `DatabaseConfigException`، `must be a number of milliseconds from 0 to 2147483647`. |
+| `lock_wait` | `getLong` | عدد صحيح من 1 إلى 2147483647 | ميلي ثانية (`5000` = 5 ثوانٍ) | لا يوجد | ليس عددًا صحيحًا: `DiwanContractsConfigException`. خارج النطاق: `DatabaseConfigException`، `must be between 1 and 2147483647 milliseconds`. |
+| `transaction_mode` | `getEnum` | `deferred` أو `immediate` أو `exclusive`، بأي حالة أحرف ASCII | لا شيء | افتراضي مشغّل SQLite، أي `deferred` | `DiwanContractsConfigException`. |
 
 - `foreign_keys` يفعّل فرض المفاتيح الأجنبية في كل جلسة.
 - `busy_timeout` هو مدة انتظار الجلسة للقفل قبل أن تفشل. و`lock_wait` هو الانتظار نفسه بالاسم الذي تشترك فيه كل الـ drivers. إن عُيّنا معًا وجب أن يعطيا العدد نفسه من الميلي ثانية وإلا رمى الاتصال `DatabaseConfigException`، `name the same wait and must agree`. ومع قاعدة ملف يحدد `lock_wait` أيضًا مدة انتظار الترحيل لقفل ملف الترحيل (60 ثانية إن لم يُعيَّن).
@@ -154,7 +154,7 @@ database.connections.main.transaction_mode=immediate
 | `sslmode` | `getString` | `disable` أو `require` أو `verify-full` وغيرها كما يعرّفها مشغّل JDBC الخاص بـ PostgreSQL. يُضاف إلى العنوان كمعامل `sslmode`؛ ويُتخطى إن كان في `url` أصلًا. | لا شيء | لا يوجد | لا شيء؛ والقيمة الفارغة تُمرَّر معامًلا فارغًا. |
 | `search_path` | `getString` | الـ schema التي تستعملها الجلسة أولًا. يُضاف إلى العنوان باسم `currentSchema`؛ ويُتخطى إن كان `currentSchema` في `url` أصلًا. | لا شيء | لا يوجد | لا شيء |
 | `schema` | `getString` | مثل `search_path`؛ يُستعمل فقط حين لا يكون `search_path` معيّنًا | لا شيء | لا يوجد | لا شيء |
-| `lock_wait` | `getLong` | عدد صحيح من 1 إلى 2147483647. يضيف `-c lock_timeout=<ms>` إلى معامل `options` في العنوان: مدة انتظار الجملة للقفل. | ميلي ثانية (`5000` = 5 ثوانٍ) | لا يوجد | ليس عددًا صحيحًا: `ConfigException`. خارج النطاق: `DatabaseConfigException`. |
+| `lock_wait` | `getLong` | عدد صحيح من 1 إلى 2147483647. يضيف `-c lock_timeout=<ms>` إلى معامل `options` في العنوان: مدة انتظار الجملة للقفل. | ميلي ثانية (`5000` = 5 ثوانٍ) | لا يوجد | ليس عددًا صحيحًا: `DiwanContractsConfigException`. خارج النطاق: `DatabaseConfigException`. |
 | `migration_lock` | `getString` | اسم قفل الترحيل، وهو قفل استشاري على مستوى الجلسة. الاتصالات التي تسمي القفل نفسه تنتظر بعضها. | لا شيء | `diwan-migrations` | فارغ: `DatabaseConfigException`، `must not be blank`. |
 
 المفتاح `timezone` مشترك بين كل الـ drivers (انظر [مفاتيح الاتصال](#connection-keys-all-drivers)). وعلى PostgreSQL ينفّذ Diwan أيضًا `SET TIME ZONE` على كل اتصال يسلّمه، سواء بُني مصدر البيانات من الإعدادات أو قُدّم جاهزًا. وإن كان التجمّع يعيد ضبط الجلسات بـ `DISCARD ALL` أو `RESET ALL` فإنه يلغي هذا الضبط: فاضبط المنطقة في SQL التهيئة الخاص بالتجمّع أو على الخادم. الإزاحة مثل `+03:00` تعني UTC+3. بلا `timezone` تحوّل PostgreSQL القيمة بمنطقة الجلسة، وهي تتبع الـ JVM. خزّن `Instant` في عمود `timestamptz`، فهو يحفظ اللحظة أيًا كانت المنطقة.
@@ -176,8 +176,8 @@ database.connections.main.timezone=UTC
 
 | المفتاح | الـ getter | القيم المقبولة | الوحدة | الافتراضي | الخطأ عند القيمة السيئة |
 |---|---|---|---|---|---|
-| `lock_wait` | `getLong` | عدد صحيح من 1 إلى 2147483647. هو مدة انتظار الجلسة للقفل. ويحدد أيضًا مدة انتظار الترحيل لقفل ملف الترحيل (60 ثانية إن لم يُعيَّن). | ميلي ثانية (`5000` = 5 ثوانٍ) | غير معيّن: تبقي القاعدة مهلتها الخاصة | ليس عددًا صحيحًا: `ConfigException`. خارج النطاق: `DatabaseConfigException`. |
-| `transaction_mode` | `getEnum` | `immediate` أو `exclusive`، بأي حالة أحرف ASCII. `immediate` يستعمل معاملة غير حصرية (non-exclusive). | لا شيء | `exclusive` | أي نص آخر: `ConfigException`. و`deferred`: `DatabaseConfigException`، `Android cannot begin a deferred transaction; use immediate or exclusive`. |
+| `lock_wait` | `getLong` | عدد صحيح من 1 إلى 2147483647. هو مدة انتظار الجلسة للقفل. ويحدد أيضًا مدة انتظار الترحيل لقفل ملف الترحيل (60 ثانية إن لم يُعيَّن). | ميلي ثانية (`5000` = 5 ثوانٍ) | غير معيّن: تبقي القاعدة مهلتها الخاصة | ليس عددًا صحيحًا: `DiwanContractsConfigException`. خارج النطاق: `DatabaseConfigException`. |
+| `transaction_mode` | `getEnum` | `immediate` أو `exclusive`، بأي حالة أحرف ASCII. `immediate` يستعمل معاملة غير حصرية (non-exclusive). | لا شيء | `exclusive` | أي نص آخر: `DiwanContractsConfigException`. و`deferred`: `DatabaseConfigException`، `Android cannot begin a deferred transaction; use immediate or exclusive`. |
 
 ```properties
 database.connections.app.driver=android
@@ -204,7 +204,9 @@ database.connections.app.transaction_mode=immediate
 
 ## مصدرك الخاص { #your-own-source }
 
-المصدر صنف بطريقتين، `get` و`keys`. وهذا يقرأ map. تفحص أدوات المفاتيح في `ConfigKeys` المفاتيح وتقسمها إلى مقاطع بالطريقة التي يحتاجها العقد (contract).
+المصدر صنف فيه `get` و`keys` و`snapshot`. تعيد `snapshot(prefix)` مصدرًا للقراءة فقط لفرع واحد: مفاتيحه نسبية إلى البادئة، وقيمه مثبّتة وقت الاستدعاء. وتقول `prefix()` عند أي فرع قُرئ المصدر، وهي فارغة للمصدر الكامل.
+
+هذا المصدر يقرأ خريطة. دوال المفاتيح في `ConfigKeys` تصل المفتاح بالفرع وتتحقق منه وتقسمه إلى مقاطع كما يتطلب العقد.
 
 === "Java"
     ```java
@@ -220,23 +222,34 @@ database.connections.app.transaction_mode=immediate
 
     final class MapSource implements ConfigSource {
         private final Map<String, String> entries;
+        private final String branch;
 
         MapSource(Map<String, String> entries) {
-            this.entries = new HashMap<>(entries);
+            this(new HashMap<>(entries), "");
+        }
+
+        private MapSource(Map<String, String> entries, String branch) {
+            this.entries = entries;
+            this.branch = branch;
+        }
+
+        @Override
+        public String prefix() {
+            return branch;
         }
 
         @Override
         public Optional<String> get(String key) {
-            ConfigKeys.requireKey(key);
-            return Optional.ofNullable(entries.get(key));
+            String full = ConfigKeys.requireKey(ConfigKeys.join(branch, key));
+            return Optional.ofNullable(entries.get(full));
         }
 
         @Override
         public Set<String> keys(String prefix) {
-            ConfigKeys.requirePrefix(prefix);
-            List<String> head = prefix.isEmpty()
+            String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+            List<String> head = full.isEmpty()
                     ? Collections.<String>emptyList()
-                    : ConfigKeys.segments(prefix);
+                    : ConfigKeys.segments(full);
             Set<String> names = new TreeSet<>();
             for (String key : entries.keySet()) {
                 List<String> parts = ConfigKeys.segments(key);
@@ -245,6 +258,12 @@ database.connections.app.transaction_mode=immediate
                 }
             }
             return Collections.unmodifiableSet(names);
+        }
+
+        @Override
+        public ConfigSource snapshot(String prefix) {
+            String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+            return new MapSource(entries, full);
         }
     }
     ```
@@ -256,18 +275,23 @@ database.connections.app.transaction_mode=immediate
     import org.aristonis.diwan.contracts.config.ConfigKeys
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    class MapSource(entries: Map<String, String>) : ConfigSource {
-        private val entries: Map<String, String> = HashMap(entries)
+    class MapSource private constructor(
+        private val entries: Map<String, String>,
+        private val branch: String,
+    ) : ConfigSource {
+        constructor(entries: Map<String, String>) : this(HashMap(entries), "")
+
+        override fun prefix(): String = branch
 
         override fun get(key: String): Optional<String> {
-            ConfigKeys.requireKey(key)
-            return Optional.ofNullable(entries[key])
+            val full = ConfigKeys.requireKey(ConfigKeys.join(branch, key))
+            return Optional.ofNullable(entries[full])
         }
 
         override fun keys(prefix: String): Set<String> {
-            ConfigKeys.requirePrefix(prefix)
+            val full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix))
             val head: List<String> =
-                if (prefix.isEmpty()) emptyList() else ConfigKeys.segments(prefix)
+                if (full.isEmpty()) emptyList() else ConfigKeys.segments(full)
             val names = TreeSet<String>()
             for (key in entries.keys) {
                 val parts = ConfigKeys.segments(key)
@@ -277,6 +301,11 @@ database.connections.app.transaction_mode=immediate
             }
             return Collections.unmodifiableSet(names)
         }
+
+        override fun snapshot(prefix: String): ConfigSource {
+            val full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix))
+            return MapSource(entries, full)
+        }
     }
     ```
 
@@ -285,6 +314,8 @@ database.connections.app.transaction_mode=immediate
 افحص الصنف بحزمة العقد (contract kit) من `org.aristonis:diwan-contracts-testing` (نطاق test):
 
 ```java
+import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
+
 new ConfigSourceContract(MapSource::new).verifyAll();
 ```
 

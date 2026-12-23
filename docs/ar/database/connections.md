@@ -227,7 +227,7 @@ database.connections.main.read.host=replica.internal
 
 ### انتظار القفل (lock wait) { #lock-wait }
 
-يحدد `lock_wait` كم تنتظر الجلسة القفل قبل أن تستسلم. اكتبه بالميلي ثانية كاملة: `5000` تعني 5 ثوانٍ. والمدى من 1 إلى 2147483647. وأي صيغة أخرى، مثل `5s`، ترمي `ConfigException` من contracts.
+يحدد `lock_wait` كم تنتظر الجلسة القفل قبل أن تستسلم. اكتبه بالميلي ثانية كاملة: `5000` تعني 5 ثوانٍ. والمدى من 1 إلى 2147483647. وأي صيغة أخرى، مثل `5s`، ترمي `DiwanContractsConfigException` من contracts.
 
 ```properties
 database.connections.main.driver=pgsql

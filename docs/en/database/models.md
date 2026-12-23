@@ -1200,6 +1200,14 @@ ISO-8601 UTC with microseconds, whatever the model's [time zone](#time-zone). Lo
     val json = user.toJson()
     ```
 
+A `ModelCollection` has `toJson()` and `toPrettyJson()` too, and so do the other result lists. They leave hidden
+attributes out, because each model is written from its `toMap()`. They use the built-in JSON writer of the list, not
+the model's `JsonCodec`, so the text can differ from `Model.toJson()`: non-ASCII letters are written as they are, not
+as unicode escapes, and a value the writer cannot write throws `DiwanContractsJsonEncodingException`
+(`org.aristonis.diwan.contracts.support`), not `JsonException`.
+
+Rows and plucked values are written as the database driver returned them, so `toJson()` on them fails when a column holds a date, a time, a UUID or a `byte[]`. Turn such a column into text first, or read models: `toMap()` of a model gives moments as text.
+
 The built-in JSON codec is strict RFC 8259 and the library adds no JSON dependency. To use Jackson
 or Gson, implement `JsonCodec` and return it from `jsonCodec()`.
 

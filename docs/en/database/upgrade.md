@@ -7,7 +7,7 @@ Start from [Getting started](getting-started.md).
 
 This release changes the exception types (breaking). Every Diwan error now carries a stable code. Read [Errors](errors.md) and the [Error codes](reference/error-codes.md) page.
 
-- `diwan-database` 0.8.0 requires `diwan-contracts` 0.3.0, which holds `DiwanException`. Gradle and Maven bring it in with the database artifact.
+- `diwan-database` 0.8.0 requires `diwan-contracts` 0.4.0, which holds `DiwanException`, and `diwan-collections` 0.2.0. Gradle and Maven bring both in with the database artifact.
 - `DatabaseException` and `EloquentException` are removed. Catch `DiwanException` for every Diwan error, or one of the two roots: `DiwanDatabaseException` for package errors and `DiwanDatabaseDriverException` for driver failures (`QueryException` and its subclasses, `DriverException`).
 - `DatabaseConfigException`, `InvalidCastException`, `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` no longer extend `IllegalArgumentException` or `IllegalStateException`. A `catch` of those JDK types no longer catches them; catch the exception itself or a root.
 - Every message starts with its code, for example `diwan.database.MODEL_NOT_FOUND: ...`. Code that matches on the start of a message must change; read `errorCode().code()` instead.
@@ -185,7 +185,7 @@ Config now comes only through the `ConfigSource` of `diwan-contracts`, in `Datab
 - `DatabaseConfig.builder()` and `DatabaseConfig.Builder` are removed. `ConnectionConfig.builder(...)`, `ConnectionConfig.Builder` and `ReadSide.Builder` are no longer public, and `Builder.option(...)` is removed.
 - `ConnectionConfig.options()` is removed and `ConnectionConfig.source()` is added.
 - `ConnectionConfig.toString()` lists the option names, not the values.
-- A bad value throws the contracts `ConfigException` (`CONFIG_VALUE_INVALID`), which is not a `DiwanDatabaseException`. Range and cross-key rules still throw `DatabaseConfigException` (`INVALID_CONFIG`).
+- A bad value throws the contracts `DiwanContractsConfigException` (`CONFIG_VALUE_INVALID`), which is not a `DiwanDatabaseException`. Range and cross-key rules still throw `DatabaseConfigException` (`INVALID_CONFIG`).
 - `MISSING_CONFIG_KEY` and `CONFIG_READ_FAILED` are no longer thrown.
 - `busy_timeout` above 2147483647 is refused.
 - A PostgreSQL `host` that holds URL characters (`/ ? # & ; = @`), a space or a control character is refused.
@@ -206,10 +206,10 @@ Values are read exactly as written, with no trim. These forms are narrower than 
 To move:
 
 1. Replace the `database.config.*` imports with `org.aristonis.diwan.contracts.config.ConfigSource`. The core already brings `diwan-contracts` with it.
-2. Choose where the values come from: a source from `diwan-config`, or your own source. Reading files and the environment, layering and `${VAR}` are then done by that source or by your code.
+2. Choose where the values come from: a source from `diwan-config`, or your own source, which has `get`, `keys` and `snapshot` (see [Your own source](configuration.md#your-own-source)). Reading files and the environment, layering and `${VAR}` are then done by that source or by your code.
 3. Replace `DatabaseConfig.builder()...` with a source that holds the same keys. In tests, use a map-backed source.
 4. Change the values: `lock_wait=5s` becomes `lock_wait=5000`; `foreign_keys=on` or `1` becomes `true`; remove spaces and plus signs.
-5. Catch `ConfigException` next to `DatabaseConfigException` around `from(...)`.
+5. Catch `DiwanContractsConfigException` next to `DatabaseConfigException` around `from(...)`.
 6. A value that still holds `${VAR}` reaches the driver as text. Resolve it before it gets to the source.
 
 === "Java"
@@ -251,7 +251,7 @@ The catch changes the same way:
     // After
     try {
         DatabaseConfig.from(source);
-    } catch (ConfigException | DatabaseConfigException e) {
+    } catch (DiwanContractsConfigException | DatabaseConfigException e) {
         report(e);
     }
     ```
@@ -267,7 +267,7 @@ The catch changes the same way:
     // After
     try {
         DatabaseConfig.from(source)
-    } catch (e: ConfigException) {
+    } catch (e: DiwanContractsConfigException) {
         report(e)
     } catch (e: DatabaseConfigException) {
         report(e)
@@ -296,6 +296,26 @@ A custom connector reads its options from `source()`, with the full key:
         .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
         .orElse("10")
     ```
+
+### Collections (breaking)
+
+`diwan-collections` 0.2.0 moves some classes. Change the imports, and the class names where your code names them:
+
+| Before | After |
+|---|---|
+| `org.aristonis.diwan.collection.AbstractEnumerableList` | `org.aristonis.diwan.collection.list.AbstractEnumerableList` |
+| `org.aristonis.diwan.collection.ItemNotFoundException` | `org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException` |
+| `org.aristonis.diwan.collection.MultipleItemsFoundException` | `org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException` |
+
+- Both exceptions now extend `DiwanCollectionsException`, a `DiwanException`. They are still `RuntimeException`s, and their messages start with the code, for example `diwan.collections.ITEM_NOT_FOUND`.
+- `groupBy` returns an `EnumerableMap<K, EnumerableList<T>>` instead of a `Map<K, List<T>>`. In Java, declare the result as `EnumerableMap<K, EnumerableList<T>>` or `Map<K, ? extends List<T>>`. Kotlin code that assigns it to a `Map<K, List<T>>` still compiles. The map is read-only. Recompile code that was built against the earlier release.
+- Kotlin: on result lists, `map`, `filter`, `flatMap`, `zip`, `take`, `takeWhile` and `reverse` now call the methods of the list itself, not the Kotlin ones. `map`, `filter`, `flatMap`, `zip`, `take` and `takeWhile` return a read-only `EnumerableList`, so a change to the result throws `UnsupportedOperationException`.
+    - The lambdas of these methods are no longer inline. A `return` from the enclosing function, or a suspend call, inside one no longer compiles. Use a `for` loop, or call `toList()` first to get the Kotlin functions.
+    - `reverse()` returns a new list and leaves the list as it was. Use the returned value.
+    - `take(-n)` returns the last `n` items instead of throwing `IllegalArgumentException`.
+    - `zip(other) { a, b -> }` runs to the end of the longer side and passes `null` for the side that ran out.
+- Kotlin: `partition { }` on a result list returns the `Partition` of `diwan-collections`, not a `Pair`. `val (passed, failed) = rows.partition { ... }` still works; code that reads `.first` and `.second` or stores a `Pair` must change.
+- Result lists gain `toJson()` and `toPrettyJson()`. Hidden attributes of models stay out. The text can differ from `Model.toJson()`: the list uses the built-in JSON writer, not the model's `JsonCodec`, so non-ASCII letters are written as they are, not as unicode escapes, and a value it cannot write throws `DiwanContractsJsonEncodingException`, not `JsonException`. On rows and plucked values, a date, a time, a UUID or a `byte[]` is such a value.
 
 ## 0.6.0 to 0.7.0
 

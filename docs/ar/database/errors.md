@@ -231,7 +231,7 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 | `MultipleColumnsSelectedException` | قرأت `scalar` صفًا بأعمدة كثيرة. |
 | `ListenerFailedException` | رمى مستمع بعد نجاح العبارة. العبارة لا تُلغى. والسبب هو أول فشل في المستمعين. |
 | `DatabaseConfigException` | إعداد خاطئ: قيمة خارج المدى، أو اسم غير صالح، أو قاعدة تربط عدة مفاتيح. الرمز `INVALID_CONFIG`. |
-| `ConfigException` (`org.aristonis.diwan.contracts.config`) | قيمة بصيغة خاطئة، مثل المنفذ `abc` أو `lock_wait=5s` أو `foreign_keys=on`. الرمز `diwan.contracts.CONFIG_VALUE_INVALID`، والتصنيف `CONFIG`، والسياق `key` و`type`. وهي ليست `DiwanDatabaseException`، فالتقطها بجانب `DatabaseConfigException`. والمفتاح المشوّه يعطي `diwan.contracts.CONFIG_KEY_MALFORMED` (التصنيف `USAGE`). الرسالة لا تحمل القيمة أبدًا. |
+| `DiwanContractsConfigException` (`org.aristonis.diwan.contracts.config`) | قيمة بصيغة خاطئة، مثل المنفذ `abc` أو `lock_wait=5s` أو `foreign_keys=on`. الرمز `diwan.contracts.CONFIG_VALUE_INVALID`، والتصنيف `CONFIG`، والسياق `key` و`type`. وهي ليست `DiwanDatabaseException`، فالتقطها بجانب `DatabaseConfigException`. والمفتاح المشوّه يعطي `diwan.contracts.CONFIG_KEY_MALFORMED` (التصنيف `USAGE`). الرسالة لا تحمل القيمة أبدًا. |
 | `DiwanDatabaseException` | اسم اتصال غير معروف (`UNKNOWN_CONNECTION`)، أو driver بلا connector (`NO_CONNECTOR_REGISTERED`)، أو `attempts` أقل من 1 (`INVALID_ATTEMPTS`)، أو manager مغلق (`MANAGER_CLOSED`)، أو مستمع سأل عن الاتصال الذي يُبنى الآن (`CONNECTION_REQUESTED_WHILE_BUILDING`). |
 
 ### المخطط والـ migrations { #schema-and-migrations }

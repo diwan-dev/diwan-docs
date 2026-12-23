@@ -6,7 +6,7 @@
 
 يغيّر هذا الإصدار أنواع الاستثناءات (كسر). كل خطأ من Diwan يحمل الآن رمزًا ثابتًا. اقرأ [الأخطاء](errors.md) وصفحة [رموز الأخطاء](reference/error-codes.md).
 
-- يتطلب `diwan-database` 0.8.0 الوحدة `diwan-contracts` 0.3.0 التي فيها `DiwanException`. يجلبها Gradle وMaven مع وحدة قاعدة البيانات.
+- يتطلب `diwan-database` 0.8.0 الوحدة `diwan-contracts` 0.4.0 التي فيها `DiwanException`، والوحدة `diwan-collections` 0.2.0. يجلبهما Gradle وMaven مع وحدة قاعدة البيانات.
 - حُذف `DatabaseException` و`EloquentException`. التقط `DiwanException` لكل خطأ من Diwan، أو أحد الجذرين: `DiwanDatabaseException` لأخطاء الحزمة و`DiwanDatabaseDriverException` لأخطاء المشغّل (`QueryException` وفئاتها الفرعية و`DriverException`).
 - `DatabaseConfigException` و`InvalidCastException` و`MigrationChecksumException` و`MissingMigrationsException` و`ForeignKeysOffRequiredException` و`InvalidRelationException` و`UnregisteredModelException` لم تعد ترث `IllegalArgumentException` ولا `IllegalStateException`. فـ `catch` لنوعي JDK هذين لم يعد يلتقطها؛ التقط الاستثناء نفسه أو أحد الجذرين.
 - كل رسالة تبدأ برمزها، مثل `diwan.database.MODEL_NOT_FOUND: ...`. الشيفرة التي تطابق بداية الرسالة يجب أن تتغيّر؛ اقرأ `errorCode().code()` بدلًا منها.
@@ -184,7 +184,7 @@
 - حُذفتا `DatabaseConfig.builder()` و`DatabaseConfig.Builder`. و`ConnectionConfig.builder(...)` و`ConnectionConfig.Builder` و`ReadSide.Builder` لم تعد عامة، وحُذفت `Builder.option(...)`.
 - حُذفت `ConnectionConfig.options()` وأُضيفت `ConnectionConfig.source()`.
 - تسرد `ConnectionConfig.toString()` أسماء الخيارات لا قيمها.
-- القيمة السيئة ترمي `ConfigException` من contracts (`CONFIG_VALUE_INVALID`)، وهو ليس `DiwanDatabaseException`. وقواعد المدى والمفاتيح المتقاطعة ما زالت ترمي `DatabaseConfigException` (`INVALID_CONFIG`).
+- القيمة السيئة ترمي `DiwanContractsConfigException` من contracts (`CONFIG_VALUE_INVALID`)، وهو ليس `DiwanDatabaseException`. وقواعد المدى والمفاتيح المتقاطعة ما زالت ترمي `DatabaseConfigException` (`INVALID_CONFIG`).
 - لم يعد `MISSING_CONFIG_KEY` ولا `CONFIG_READ_FAILED` يُرميان.
 - `busy_timeout` الأكبر من 2147483647 يُرفض.
 - يُرفض `host` في PostgreSQL إذا حوى محارف عنوان (`/ ? # & ; = @`) أو مسافة أو محرف تحكّم.
@@ -205,10 +205,10 @@
 خطوات الانتقال:
 
 1. استبدل الاستيرادات `database.config.*` بـ `org.aristonis.diwan.contracts.config.ConfigSource`. النواة تجلب `diwan-contracts` معها أصلًا.
-2. اختر من أين تأتي القيم: مصدر من `diwan-config`، أو مصدرك الخاص. قراءة الملفات والبيئة والتطبيق الطبقي و`${VAR}` يقوم بها المصدر أو شيفرتك.
+2. اختر من أين تأتي القيم: مصدر من `diwan-config`، أو مصدرك الخاص، وفيه `get` و`keys` و`snapshot` (انظر [مصدرك الخاص](configuration.md#your-own-source)). قراءة الملفات والبيئة والتطبيق الطبقي و`${VAR}` يقوم بها المصدر أو شيفرتك.
 3. استبدل `DatabaseConfig.builder()...` بمصدر يحمل المفاتيح نفسها. في الاختبارات استعمل مصدرًا مبنيًا على Map.
 4. غيّر القيم: `lock_wait=5s` تصير `lock_wait=5000`؛ و`foreign_keys=on` أو `1` تصير `true`؛ واحذف المسافات وعلامات الزائد.
-5. التقط `ConfigException` بجانب `DatabaseConfigException` حول `from(...)`.
+5. التقط `DiwanContractsConfigException` بجانب `DatabaseConfigException` حول `from(...)`.
 6. القيمة التي ما زالت تحمل `${VAR}` تصل إلى المشغّل نصًا. حلّها قبل أن تصل إلى المصدر.
 
 === "Java"
@@ -250,7 +250,7 @@
     // After
     try {
         DatabaseConfig.from(source);
-    } catch (ConfigException | DatabaseConfigException e) {
+    } catch (DiwanContractsConfigException | DatabaseConfigException e) {
         report(e);
     }
     ```
@@ -266,7 +266,7 @@
     // After
     try {
         DatabaseConfig.from(source)
-    } catch (e: ConfigException) {
+    } catch (e: DiwanContractsConfigException) {
         report(e)
     } catch (e: DatabaseConfigException) {
         report(e)
@@ -295,6 +295,26 @@
         .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
         .orElse("10")
     ```
+
+### المجموعات (كسر) { #collections-breaking }
+
+ينقل `diwan-collections` 0.2.0 بعض الأصناف. غيّر الاستيرادات، وأسماء الأصناف حيث تذكرها شيفرتك:
+
+| قبل | بعد |
+|---|---|
+| `org.aristonis.diwan.collection.AbstractEnumerableList` | `org.aristonis.diwan.collection.list.AbstractEnumerableList` |
+| `org.aristonis.diwan.collection.ItemNotFoundException` | `org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException` |
+| `org.aristonis.diwan.collection.MultipleItemsFoundException` | `org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException` |
+
+- صار الاستثناءان يرثان `DiwanCollectionsException`، وهو `DiwanException`. وما زالا من `RuntimeException`، وتبدأ رسائلهما بالرمز، مثل `diwan.collections.ITEM_NOT_FOUND`.
+- تعيد `groupBy` كائن `EnumerableMap<K, EnumerableList<T>>` بدل `Map<K, List<T>>`. في Java صرّح بالنتيجة على أنها `EnumerableMap<K, EnumerableList<T>>` أو `Map<K, ? extends List<T>>`. شيفرة Kotlin التي تسندها إلى `Map<K, List<T>>` ما زالت تُترجم. والخريطة للقراءة فقط. أعد ترجمة الشيفرة المبنية على الإصدار السابق.
+- Kotlin: على قوائم النتائج، صارت `map` و`filter` و`flatMap` و`zip` و`take` و`takeWhile` و`reverse` تستدعي دوال القائمة نفسها، لا دوال Kotlin. تعيد `map` و`filter` و`flatMap` و`zip` و`take` و`takeWhile` كائن `EnumerableList` للقراءة فقط، فأي تعديل على النتيجة يرمي `UnsupportedOperationException`.
+    - لم تعد دوال lambda في هذه الدوال مضمّنة (inline). فلا تُترجَم `return` التي تخرج من الدالة المحيطة، ولا استدعاء suspend، داخل إحداها. استخدم حلقة `for`، أو استدعِ `toList()` أولاً لتعمل دوال Kotlin.
+    - تعيد `reverse()` قائمة جديدة وتترك القائمة كما كانت. استعمل القيمة المعادة.
+    - تعيد `take(-n)` آخر `n` عنصرًا بدل رمي `IllegalArgumentException`.
+    - تستمر `zip(other) { a, b -> }` حتى نهاية الطرف الأطول، وتمرر `null` للطرف الذي انتهى.
+- Kotlin: تعيد `partition { }` على قائمة نتائج كائن `Partition` من `diwan-collections`، لا `Pair`. ما زال `val (passed, failed) = rows.partition { ... }` يعمل؛ ويجب تغيير الشيفرة التي تقرأ `.first` و`.second` أو تخزّن `Pair`.
+- تكسب قوائم النتائج `toJson()` و`toPrettyJson()`. السمات المخفية في النماذج تبقى خارج النص. وقد يختلف النص عن `Model.toJson()`: تستعمل القائمة كاتب JSON المدمج، لا `JsonCodec` الخاص بالنموذج، فتُكتب الأحرف غير ASCII كما هي لا كتسلسلات هروب unicode، والقيمة التي لا يستطيع كتابتها ترمي `DiwanContractsJsonEncodingException` لا `JsonException`. وفي الصفوف وقيم `pluck` يكون التاريخ والوقت وUUID و`byte[]` من هذه القيم.
 
 ## من 0.6.0 إلى 0.7.0 { #060-to-070 }
 

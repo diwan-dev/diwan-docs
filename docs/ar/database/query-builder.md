@@ -153,7 +153,7 @@
     List<Object> names = rows.values("name");
 
     Map<Long, Row> byId = rows.toMap(r -> r.getLong("id"));
-    Map<Object, List<Row>> byRole = rows.groupBy(r -> r.get("role"));
+    EnumerableMap<Object, EnumerableList<Row>> byRole = rows.groupBy(r -> r.get("role"));
     ```
 
 === "Kotlin"
@@ -184,6 +184,8 @@
   `values(column)` (عمود واحد من كل الصفوف) و`keyed(keyColumn, valueColumn)` (خريطة من عمود إلى آخر)
   و`toMaps()` و`toList()` و`toSet()` و`toMap(key)` و`groupBy(key)` و`stream()` و`count()`. تعيد `pluck(column)` و`values(column)`
   كائن `EnumerableList<Object>`. النتائج غير قابلة للتعديل، وأي تغيير عبر القائمة يرمي `UnsupportedOperationException`.
+- تعيد `groupBy(key)` كائن `EnumerableMap` للقراءة فقط يربط كل مفتاح بـ `EnumerableList` من عناصره. تحتفظ المفاتيح
+  بترتيب ظهورها الأول.
 - `Row.of(map)` و`Rows.of(list)` تبنيانهما من خرائط عادية، وهذا يناسب الاختبارات.
 - تعيد `Enumerable.findFirst()` أول عنصر داخل `Optional`. وتكون فارغة حين لا يوجد عنصر، وكذلك حين يكون العنصر الأول `null`.
 - في Kotlin، لـ `Rows` و`ModelCollection` وقوائم `pluck` و`values` و`modelKeys` دالة `count()` خاصة بها تعيد `Long`

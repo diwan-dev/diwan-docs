@@ -13,7 +13,7 @@ The `diwan-config` package gives ready sources: a map, the environment, a proper
 
 ## Errors
 
-- A value with the wrong form (a port that is not a number, a `foreign_keys` that is not `true` or `false`) is the contracts `ConfigException` with code `CONFIG_VALUE_INVALID`. It is not a `DiwanDatabaseException`. Its message names the full key, for example `database.connections.main.port`, and never the value. It reaches the caller of `from(...)`, or of the call that opens the connection, as thrown.
+- A value with the wrong form (a port that is not a number, a `foreign_keys` that is not `true` or `false`) is the contracts `DiwanContractsConfigException` with code `CONFIG_VALUE_INVALID`. It is not a `DiwanDatabaseException`. Its message names the full key, for example `database.connections.main.port`, and never the value. It reaches the caller of `from(...)`, or of the call that opens the connection, as thrown.
 - A rule only Diwan knows (a range, two keys that must agree, a name that must exist) is a `DatabaseConfigException` with code `INVALID_CONFIG`. It names the connection and the key and never prints the value, so a mistyped secret does not reach a log.
 
 ## Building the manager from config
@@ -70,14 +70,14 @@ A connection is `database.connections.<name>.<key>`. The `<name>` is the segment
 | `driver` | `getString` | `sqlite`, `pgsql` or `android`: the name of a registered connector | none | none, required | Missing or blank: `DatabaseConfigException`, `needs a driver`. |
 | `url` | `getString` | A complete JDBC URL. When set, `host`, `port` and (for `pgsql`) `database` are not used. Masked wherever the config prints. | none | none | none |
 | `host` | `getString` | Server host: a name, an IPv4 address, a bracketed IPv6 address, or several hosts separated by commas. An IPv6 address is bracketed for you. Required for `pgsql` when there is no `url`. | none | none | `pgsql`: a host holding `/ ? # & ; = @ \` `[` `]`, `%` (outside brackets), a space or a control character throws `DatabaseConfigException` |
-| `port` | `getInt` | A whole number from 1 to 65535: digits with an optional leading minus, no plus sign, no space | none | `5432` for `pgsql` | Not a whole number: `ConfigException`. Outside 1 to 65535: `DatabaseConfigException`, `port must be between 1 and 65535`. |
+| `port` | `getInt` | A whole number from 1 to 65535: digits with an optional leading minus, no plus sign, no space | none | `5432` for `pgsql` | Not a whole number: `DiwanContractsConfigException`. Outside 1 to 65535: `DatabaseConfigException`, `port must be between 1 and 65535`. |
 | `database` | `getString` | For `pgsql`, the database name (required without `url`). For `sqlite`, a file path or `:memory:` (required without `url`). | none | none | `sqlite`: a value holding `?` throws `DatabaseConfigException`; put driver settings in `url` instead |
 | `username` | `getString` | Login name, passed to the JDBC driver | none | none | none |
 | `password` | `getString` | Password, passed to the JDBC driver. Masked as `***` wherever the config prints. | none | none | none |
 | `prefix` | `getString` | ASCII letters, digits and underscores only, added in front of every table name | none | empty | `DiwanDatabaseException` when the connection is built. |
 | `timezone` | `getString`, then the zone check | An IANA id (`Asia/Dubai`), a short id, `UTC` or a whole-minute offset (`+03:00`), as written. An empty value or one with a space fails. | none | none | `DatabaseConfigException`, `option timezone must name a time zone, a short id or a whole-minute offset` (or a message about characters that are not allowed). |
-| `strict_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `ConfigException`. |
-| `thread_bound_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `ConfigException`. |
+| `strict_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `DiwanContractsConfigException`. |
+| `thread_bound_transactions` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `DiwanContractsConfigException`. |
 
 - `timezone` is the zone the database's wall times are in. Models write and read date-times in it (see [Time zone](models.md#time-zone)). On `pgsql` it also sets the session zone of every connection.
 - `strict_transactions` refuses a call from a thread that is inside a transaction it opened but goes through the root connection, when `thread_bound_transactions` is off (with binding on, the thread's root calls join the transaction instead). Switch it off only for code that writes outside the transaction on purpose.
@@ -102,7 +102,7 @@ A connection can name a second database for plain reads, under `database.connect
 | Key | Getter | Accepted values | Unit | Default | Error when bad |
 |---|---|---|---|---|---|
 | `read.host` | `getString` | Host of the read database | none | the connection's `host` | none |
-| `read.port` | `getInt` | A whole number from 1 to 65535 | none | the connection's `port` | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException` that names `database.connections.<name>.read.port`. |
+| `read.port` | `getInt` | A whole number from 1 to 65535 | none | the connection's `port` | Not a whole number: `DiwanContractsConfigException`. Outside the range: `DatabaseConfigException` that names `database.connections.<name>.read.port`. |
 | `read.database` | `getString` | Database name, or the file path for `sqlite` | none | the connection's `database` | none |
 | `read.username` | `getString` | Login for the read database | none | the connection's `username` | none |
 | `read.password` | `getString` | Password for the read database. Masked as `***` wherever the config prints. | none | the connection's `password` | none |
@@ -128,10 +128,10 @@ On the JVM, the `sqlite` connector comes with `diwan-database-sqlite-jdbc`, whic
 | Key | Getter | Accepted values | Unit | Default | Error when bad |
 |---|---|---|---|---|---|
 | `database` | `getString` | A file path or `:memory:`. A file opens that database. `:memory:` (also an empty target, `file::memory:` or `mode=memory`) opens one private in-memory database that lives as long as the connection. | none | none | Without `url` and `database`: `DatabaseConfigException`, `needs a database path or :memory:`. |
-| `foreign_keys` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `ConfigException`. |
-| `busy_timeout` | `getLong` | A whole number from 0 to 2147483647 | milliseconds (`5000` = 5 seconds) | driver default (file); `30000` (in-memory) | Not a whole number: `ConfigException`. Below 0 or above 2147483647: `DatabaseConfigException`, `must be a number of milliseconds from 0 to 2147483647`. |
-| `lock_wait` | `getLong` | A whole number from 1 to 2147483647 | milliseconds (`5000` = 5 seconds) | none | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException`, `must be between 1 and 2147483647 milliseconds`. |
-| `transaction_mode` | `getEnum` | `deferred`, `immediate` or `exclusive`, any ASCII case | none | the SQLite driver default, `deferred` | `ConfigException`. |
+| `foreign_keys` | `getBoolean` | `true` or `false`, any ASCII case | none | `true` | `DiwanContractsConfigException`. |
+| `busy_timeout` | `getLong` | A whole number from 0 to 2147483647 | milliseconds (`5000` = 5 seconds) | driver default (file); `30000` (in-memory) | Not a whole number: `DiwanContractsConfigException`. Below 0 or above 2147483647: `DatabaseConfigException`, `must be a number of milliseconds from 0 to 2147483647`. |
+| `lock_wait` | `getLong` | A whole number from 1 to 2147483647 | milliseconds (`5000` = 5 seconds) | none | Not a whole number: `DiwanContractsConfigException`. Outside the range: `DatabaseConfigException`, `must be between 1 and 2147483647 milliseconds`. |
+| `transaction_mode` | `getEnum` | `deferred`, `immediate` or `exclusive`, any ASCII case | none | the SQLite driver default, `deferred` | `DiwanContractsConfigException`. |
 
 - `foreign_keys` turns on foreign key enforcement for every session.
 - `busy_timeout` is how long a session waits for a lock before it fails. `lock_wait` is the same wait under the name every driver shares. When both are set they must give the same number of milliseconds, or the connection throws a `DatabaseConfigException`, `name the same wait and must agree`. On a file database `lock_wait` also sets how long a migration waits for the migration file lock (60 seconds when unset).
@@ -154,7 +154,7 @@ Driver `pgsql`. See also [connection keys](#connection-keys-all-drivers) for `ho
 | `sslmode` | `getString` | `disable`, `require`, `verify-full` and so on, as the PostgreSQL JDBC driver defines them. Added to the URL as the `sslmode` parameter; skipped when the `url` already has it. | none | none | none; an empty value is passed on as an empty parameter. |
 | `search_path` | `getString` | The schema the session uses first. Added to the URL as `currentSchema`; skipped when the `url` already has `currentSchema`. | none | none | none |
 | `schema` | `getString` | The same as `search_path`; used only when `search_path` is not set | none | none | none |
-| `lock_wait` | `getLong` | A whole number from 1 to 2147483647. Adds `-c lock_timeout=<ms>` to the URL `options` parameter: how long a statement waits for a lock. | milliseconds (`5000` = 5 seconds) | none | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException`. |
+| `lock_wait` | `getLong` | A whole number from 1 to 2147483647. Adds `-c lock_timeout=<ms>` to the URL `options` parameter: how long a statement waits for a lock. | milliseconds (`5000` = 5 seconds) | none | Not a whole number: `DiwanContractsConfigException`. Outside the range: `DatabaseConfigException`. |
 | `migration_lock` | `getString` | Name of the migration lock, a session advisory lock. Connections that name the same lock wait for each other. | none | `diwan-migrations` | Blank: `DatabaseConfigException`, `must not be blank`. |
 
 The `timezone` key is shared by every driver (see [connection keys](#connection-keys-all-drivers)). On PostgreSQL Diwan also runs `SET TIME ZONE` on each connection it hands out, whether the data source is built from the settings or supplied. A pool that resets sessions with `DISCARD ALL` or `RESET ALL` undoes it: set the zone in the pool's init SQL or on the server instead. An offset such as `+03:00` means UTC+3. With no `timezone`, PostgreSQL converts a value with the session zone, which follows the JVM. Store an `Instant` in a `timestamptz` column, which keeps the moment whatever the zone.
@@ -176,8 +176,8 @@ Driver `android`. The database itself comes from the `SQLiteOpenHelper` you give
 
 | Key | Getter | Accepted values | Unit | Default | Error when bad |
 |---|---|---|---|---|---|
-| `lock_wait` | `getLong` | A whole number from 1 to 2147483647. It is how long a session waits for a lock. It also sets how long a migration waits for the migration file lock (60 seconds when unset). | milliseconds (`5000` = 5 seconds) | unset: the database keeps its own timeout | Not a whole number: `ConfigException`. Outside the range: `DatabaseConfigException`. |
-| `transaction_mode` | `getEnum` | `immediate` or `exclusive`, any ASCII case. `immediate` uses a non-exclusive transaction. | none | `exclusive` | Any other text: `ConfigException`. `deferred`: `DatabaseConfigException`, `Android cannot begin a deferred transaction; use immediate or exclusive`. |
+| `lock_wait` | `getLong` | A whole number from 1 to 2147483647. It is how long a session waits for a lock. It also sets how long a migration waits for the migration file lock (60 seconds when unset). | milliseconds (`5000` = 5 seconds) | unset: the database keeps its own timeout | Not a whole number: `DiwanContractsConfigException`. Outside the range: `DatabaseConfigException`. |
+| `transaction_mode` | `getEnum` | `immediate` or `exclusive`, any ASCII case. `immediate` uses a non-exclusive transaction. | none | `exclusive` | Any other text: `DiwanContractsConfigException`. `deferred`: `DatabaseConfigException`, `Android cannot begin a deferred transaction; use immediate or exclusive`. |
 
 ```properties
 database.connections.app.driver=android
@@ -204,7 +204,9 @@ Use the typed getters and no parser of your own, so your keys follow the same ru
 
 ## Your own source
 
-A source is a class with two methods, `get` and `keys`. This one reads a map. The key helpers in `ConfigKeys` check the keys and split them into segments the way the contract needs.
+A source is a class with `get`, `keys` and `snapshot`. `snapshot(prefix)` returns a read-only source for one branch: its keys are relative to the prefix, and its values are fixed at the call. `prefix()` says which branch a source was read at, and is empty for a whole source.
+
+This one reads a map. The key helpers in `ConfigKeys` join a key to the branch, check it and split it into segments the way the contract needs.
 
 === "Java"
     ```java
@@ -220,23 +222,34 @@ A source is a class with two methods, `get` and `keys`. This one reads a map. Th
 
     final class MapSource implements ConfigSource {
         private final Map<String, String> entries;
+        private final String branch;
 
         MapSource(Map<String, String> entries) {
-            this.entries = new HashMap<>(entries);
+            this(new HashMap<>(entries), "");
+        }
+
+        private MapSource(Map<String, String> entries, String branch) {
+            this.entries = entries;
+            this.branch = branch;
+        }
+
+        @Override
+        public String prefix() {
+            return branch;
         }
 
         @Override
         public Optional<String> get(String key) {
-            ConfigKeys.requireKey(key);
-            return Optional.ofNullable(entries.get(key));
+            String full = ConfigKeys.requireKey(ConfigKeys.join(branch, key));
+            return Optional.ofNullable(entries.get(full));
         }
 
         @Override
         public Set<String> keys(String prefix) {
-            ConfigKeys.requirePrefix(prefix);
-            List<String> head = prefix.isEmpty()
+            String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+            List<String> head = full.isEmpty()
                     ? Collections.<String>emptyList()
-                    : ConfigKeys.segments(prefix);
+                    : ConfigKeys.segments(full);
             Set<String> names = new TreeSet<>();
             for (String key : entries.keySet()) {
                 List<String> parts = ConfigKeys.segments(key);
@@ -245,6 +258,12 @@ A source is a class with two methods, `get` and `keys`. This one reads a map. Th
                 }
             }
             return Collections.unmodifiableSet(names);
+        }
+
+        @Override
+        public ConfigSource snapshot(String prefix) {
+            String full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix));
+            return new MapSource(entries, full);
         }
     }
     ```
@@ -256,18 +275,23 @@ A source is a class with two methods, `get` and `keys`. This one reads a map. Th
     import org.aristonis.diwan.contracts.config.ConfigKeys
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    class MapSource(entries: Map<String, String>) : ConfigSource {
-        private val entries: Map<String, String> = HashMap(entries)
+    class MapSource private constructor(
+        private val entries: Map<String, String>,
+        private val branch: String,
+    ) : ConfigSource {
+        constructor(entries: Map<String, String>) : this(HashMap(entries), "")
+
+        override fun prefix(): String = branch
 
         override fun get(key: String): Optional<String> {
-            ConfigKeys.requireKey(key)
-            return Optional.ofNullable(entries[key])
+            val full = ConfigKeys.requireKey(ConfigKeys.join(branch, key))
+            return Optional.ofNullable(entries[full])
         }
 
         override fun keys(prefix: String): Set<String> {
-            ConfigKeys.requirePrefix(prefix)
+            val full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix))
             val head: List<String> =
-                if (prefix.isEmpty()) emptyList() else ConfigKeys.segments(prefix)
+                if (full.isEmpty()) emptyList() else ConfigKeys.segments(full)
             val names = TreeSet<String>()
             for (key in entries.keys) {
                 val parts = ConfigKeys.segments(key)
@@ -277,6 +301,11 @@ A source is a class with two methods, `get` and `keys`. This one reads a map. Th
             }
             return Collections.unmodifiableSet(names)
         }
+
+        override fun snapshot(prefix: String): ConfigSource {
+            val full = ConfigKeys.requirePrefix(ConfigKeys.joinPrefix(branch, prefix))
+            return MapSource(entries, full)
+        }
     }
     ```
 
@@ -285,6 +314,8 @@ On Android API 28, write `new HashMap<>()` and `Collections.emptyList()` as abov
 Check the class with the contract kit from `org.aristonis:diwan-contracts-testing` (test scope):
 
 ```java
+import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
+
 new ConfigSourceContract(MapSource::new).verifyAll();
 ```
 

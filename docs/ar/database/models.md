@@ -1057,6 +1057,13 @@ SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتب�
     val json = user.toJson()
     ```
 
+لـ `ModelCollection` أيضًا `toJson()` و`toPrettyJson()`، وكذلك قوائم النتائج الأخرى. وهي تترك السمات المخفية خارج
+النص، لأن كل نموذج يُكتب من `toMap()` الخاصة به. وتستعمل كاتب JSON المدمج في القائمة، لا `JsonCodec` الخاص بالنموذج،
+فقد يختلف النص عن `Model.toJson()`: تُكتب الأحرف غير ASCII كما هي لا كتسلسلات هروب unicode، والقيمة التي لا يستطيع
+الكاتب كتابتها ترمي `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`)، لا `JsonException`.
+
+أما الصفوف والقيم التي تعيدها `pluck` فتُكتب كما أعادها مشغّل قاعدة البيانات، فتفشل `toJson()` عليها إذا كان في عمود تاريخ أو وقت أو UUID أو `byte[]`. حوّل هذا العمود إلى نص أولاً، أو اقرأ نماذج: `toMap()` في النموذج تعطي اللحظات نصًا.
+
 الـ codec (مُرمِّز JSON) المدمج صارم وفق RFC 8259، والمكتبة لا تضيف أي اعتماد JSON. لاستعمال Jackson أو Gson نفّذ `JsonCodec` وأعده من `jsonCodec()`.
 
 ## الـ chunks والقراءة الكسولة والـ cursors والصفحات { #chunks-lazy-reads-cursors-and-pages }

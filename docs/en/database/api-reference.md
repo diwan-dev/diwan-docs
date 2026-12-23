@@ -13,7 +13,7 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 | Module (artifact) | Add it when | Main entry classes |
 |---|---|---|
 | `diwan-database` | always | `Connection`, `TransactionScope`, `Migrator`, `Migration`, `Schema`, `Blueprint`, `QueryFactory`, `Builder`, `QueryCursor`, `DatabaseManager` |
-| `diwan-collections` | always, brought in by `diwan-database` | `Enumerable`, `EnumerableList`, `AbstractEnumerableList` |
+| `diwan-collections` | always, brought in by `diwan-database` | `Enumerable`, `EnumerableList`, `EnumerableMap`, `AbstractEnumerableList` |
 | `diwan-contracts` | always, brought in by `diwan-database` | `Arrayable` |
 | `diwan-database-sqlite` | you use SQLite on Android, or on the JVM with `diwan-database-sqlite-jdbc` | `SQLiteSchema.of(db)`, `SQLiteQuery.of(db)` |
 | `diwan-database-sqlite-jdbc` | you use SQLite on the JVM | `SQLiteConnector` |
@@ -27,7 +27,9 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 | Package | Contents |
 |---|---|
 | `org.aristonis.diwan.database` | `Connection`, `ConnectionBuilder`, `TransactionScope`, `LoggedQuery`, `Row`, `Rows` |
-| `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `AbstractEnumerableList` |
+| `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `EnumerableMap` |
+| `org.aristonis.diwan.collection.list` | `AbstractEnumerableList` |
+| `org.aristonis.diwan.collection.exception` | `DiwanCollectionsItemNotFoundException`, `DiwanCollectionsMultipleItemsFoundException` |
 | `org.aristonis.diwan.contracts.support` | `Arrayable` |
 | `...database.driver` and `...database.jdbc` | the driver interface and the JDBC adapter |
 | `...database.schema` | `Schema`, `Blueprint`, `ColumnDefinition`, `ForeignKeyDefinition` |
@@ -50,12 +52,13 @@ Classes in packages named `internal` are not part of the public API.
 |---|---|---|
 | `Row` | `org.aristonis.diwan.database` | One read-only result row: `get`, `get(column, Class)`, `getString`, `getInt`, `getLong`, `getDouble`, `getBigDecimal`, `getBoolean`, `has`, `columns`, `toMap`, and `Row.of(map)`. A missing column throws `DiwanDatabaseException`; SQL `NULL` reads as `null`. |
 | `Rows` | `org.aristonis.diwan.database` | A read-only `List<Row>` and an `Enumerable<Row>`: `values(column)`, `keyed(keyColumn, valueColumn)`, `toMaps()`, and `Rows.of(list)`. Returned by `get()`, `Connection.select` and the page `items()`. |
-| `Enumerable<T>` | `org.aristonis.diwan.collection` | A read-only sequence of results: `stream`, `toList`, `toSet`, `toMap(key)`, `toMap(key, value)`, `groupBy(key)`, `findFirst`, `count`, `isEmpty`. Only `iterator()` is abstract. |
+| `Enumerable<T>` | `org.aristonis.diwan.collection` | A read-only sequence of results: `stream`, `toList`, `toSet`, `toMap(key)`, `toMap(key, value)`, `groupBy(key)` (returns an `EnumerableMap`), `findFirst`, `count`, `isEmpty`. Only `iterator()` is abstract. |
 | `EnumerableList<T>` | `org.aristonis.diwan.collection` | A read-only `List<T>` that is also an `Enumerable<T>`; every change throws `UnsupportedOperationException`. `EnumerableList.of(list)` makes a read-only copy. Returned by `pluck(column)`, `Rows.values(column)` and `modelKeys()`. |
-| `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection` | The base class of read-only enumerable lists; its change methods are final, and a subclass supplies `get(int)` and `size()` (and declares `RandomAccess` itself when `get` is constant-time). `Rows` and `ModelCollection` build on it. |
+| `EnumerableMap<K, V>` | `org.aristonis.diwan.collection` | A read-only `Map` that keeps the order of its entries. `groupBy(key)` returns an `EnumerableMap<K, EnumerableList<T>>`. |
+| `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection.list` | The base class of read-only enumerable lists; its change methods are final, and a subclass supplies `get(int)` and `size()` (and declares `RandomAccess` itself when `get` is constant-time). `Rows` and `ModelCollection` build on it. |
 | `Arrayable<K, V>` | `org.aristonis.diwan.contracts.support` (module `org.aristonis.diwan.contracts`) | An object that can show itself as a map: one method, `toMap()`. `Row` and `Model` implement `Arrayable<String, Object>`. The map of a row is read-only and may be a view of the row; the map of a model is a new map on each call. |
 
-`Rows`, `ModelCollection` and the lists returned by `pluck`, `values` and `modelKeys` are `EnumerableList`s. They offer `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`. `firstOrFail` and `sole` throw `ItemNotFoundException` when nothing is found, and `sole` throws `MultipleItemsFoundException` when more than one item is found (both in `org.aristonis.diwan.collection`).
+`Rows`, `ModelCollection` and the lists returned by `pluck`, `values` and `modelKeys` are `EnumerableList`s. They offer `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`. `firstOrFail` and `sole` throw `DiwanCollectionsItemNotFoundException` when nothing is found, and `sole` throws `DiwanCollectionsMultipleItemsFoundException` when more than one item is found (both in `org.aristonis.diwan.collection.exception`). The lists also have `toJson()` and `toPrettyJson()`, see [Serialization](models.md#serialization).
 
 See [Result rows](query-builder.md#result-rows).
 
