@@ -6,9 +6,9 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 
 | Rule | Why | Read |
 |---|---|---|
-| Get the built-in rules from `Rules`. It is the only way to get them. | The six type rules are `string()`, `integer()`, `numeric()`, `array()`, `list()` and `arrayKeys(...)`. | [Type rules](../guides/type-rules.md) |
+| Get the built-in rules from `Rules`. It is the only way to get them. | They are the type rules `string()`, `integer()`, `numeric()`, `array()`, `list()` and `arrayKeys(...)`, and `nullable()` and `bail()`. | [Type rules](../guides/type-rules.md), [Allowing null](../guides/rules.md#allows-null), [Stopping a field](../guides/rules.md#stops-on-failure) |
 | Put at most one type rule in a list. `arrayKeys(...)` stands without `array()`. | A list with two type rules is refused, and `arrayKeys(...)` already checks for a map. | [Type rules](../guides/type-rules.md) |
-| Add your own rule when a field must be present, may be null, or has a maximum or minimum. | A missing field passes a type rule, and a present `null` fails it. No `required`, `nullable`, `max` or `min` rule is built in. | [Type rules](../guides/type-rules.md), [Writing rules](../guides/rules.md#writing-a-rule) |
+| Add your own rule when a field must be present or has a maximum or minimum. | A missing field passes a type rule, and a present `null` fails it unless the field has `Rules.nullable()`. No `required`, `max` or `min` rule is built in. | [Type rules](../guides/type-rules.md), [Writing rules](../guides/rules.md#writing-a-rule) |
 | Use `Rules.string()` for a code with leading zeros, such as `"007"`. | A number rule drops the zeros. | [Type rules](../guides/type-rules.md) |
 | Compare a `BigDecimal` with `compareTo`. | `equals` tells 5.50 from 5.5, and number text keeps its scale. | [Type rules](../guides/type-rules.md) |
 | Write every other rule as a class. Report a bad value with `fail.fail(message)`, a finished sentence. | There are no rule strings. A rule is an object that implements `ValidationRule` or `TypeRule<T>`. | [Writing rules](../guides/rules.md#writing-a-rule) |

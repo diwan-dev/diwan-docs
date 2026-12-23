@@ -6,10 +6,11 @@ validation contracts of `org.aristonis:diwan-contracts`. It runs on Java 17 or l
 Android 9 (API 28) or later. Gradle and Maven bring in `org.aristonis:diwan-contracts` and
 `org.aristonis:diwan-collections`.
 
-Six type rules are built in, all from `Rules`: `string()`, `integer()` (gives a `Long`),
-`numeric()` (gives a `BigDecimal`), `array()`, `list()` and `arrayKeys(...)` (these three give the
-map or list). There are no rule strings. Any other rule, `required`, `nullable`, `max` and `min`
-included, is a class you write, implementing `ValidationRule` or `TypeRule<T>`.
+The built-in rules all come from `Rules`. Six are type rules: `string()`, `integer()` (gives a
+`Long`), `numeric()` (gives a `BigDecimal`), `array()`, `list()` and `arrayKeys(...)` (these three
+give the map or list). `nullable()` accepts a present `null`, and `bail()` stops a field at its
+first failure. There are no rule strings. Any other rule, `required`, `max` and `min` included, is
+a class you write, implementing `ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
 
@@ -21,7 +22,7 @@ the same package gives the built-in rules. `Validator`,
 ```java
 Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();   // iteration order is run order
 rules.put("name", List.of(new Required(), Rules.string()));        // Required is your own class
-rules.put("price", List.of(Rules.numeric()));                      // a missing price passes
+rules.put("price", List.of(Rules.nullable(), Rules.numeric()));    // missing or null passes
 rules.put("tags.*", List.of(Rules.string()));                      // * is each item or map value
 
 Validator validator = new ValidatorFactory().make(input, rules);   // runs nothing
@@ -38,8 +39,8 @@ Always:
 
 - Get the built-in rules from `Rules`. It is the only way to get them.
 - Put at most one type rule in a list. `arrayKeys(...)` stands without `array()`.
-- Add your own rule when a field must be present, may be null, or has a maximum or minimum. A
-  missing field passes a type rule, and a present `null` fails it.
+- Add your own rule when a field must be present or has a maximum or minimum. A missing field
+  passes a type rule. A present `null` fails it unless the field has `Rules.nullable()`.
 - Use `Rules.string()` for a code with leading zeros, such as `"007"`; a number rule drops them.
 - Compare a `BigDecimal` with `compareTo`: `equals` tells 5.50 from 5.5.
 - Write every other rule as a class. Report a bad value with `fail.fail(message)`, a finished
@@ -74,6 +75,7 @@ Never:
 ## Docs
 
 The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validation/`; the
-built-in rules are in `guides/type-rules.md`. The Javadoc
-is the exact reference for every type. A skill that matches the task is in `skills/`:
-`diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.
+built-in type rules are in `guides/type-rules.md`, and `nullable()` and `bail()` in
+`guides/rules.md`. The Javadoc is the exact reference for every type. A skill that matches the task
+is in `skills/`: `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for
+reporting a bug.

@@ -1,6 +1,6 @@
 # القواعد { #rules }
 
-القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)؛ وتكتب الفحوص الأخرى بنفسك.
+القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)، و[`Rules.nullable()`](#allows-null) و[`Rules.bail()`](#stops-on-failure)؛ وتكتب الفحوص الأخرى بنفسك.
 
 ## كتابة قاعدة { #writing-a-rule }
 
@@ -99,70 +99,64 @@
 
 ## السماح بـ null { #allows-null }
 
-القاعدة التي تعيد `allowsNull()` فيها `true` تقبل `null` موجودة لحقلها كله. فلا تُستدعى حينئذ من قواعد ذلك الحقل إلا الضمنية، وتحتفظ البيانات المفحوصة بـ `null`:
+تُفحص `null` الموجودة افتراضيًا كأي قيمة أخرى، فتفشل عليها قاعدة النوع. أضف `Rules.nullable()` إلى قائمة قواعد الحقل لتقبلها. وعندئذ تبقى `null` في البيانات المفحوصة:
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import java.util.Collections;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
+    import org.aristonis.diwan.validation.ValidatorFactory;
 
-    public final class AllowNull implements ValidationRule {
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-        }
-
-        @Override
-        public String ruleName() {
-            return "allow_null";
-        }
-
-        @Override
-        public boolean allowsNull() {
-            return true;
-        }
-    }
+    Validator validator = new ValidatorFactory().make(
+            Collections.singletonMap("age", null),
+            Map.of("age", List.of(Rules.nullable(), Rules.integer())));
+    validator.validated(); // {age=null}
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.validation.Rules
+    import org.aristonis.diwan.validation.ValidatorFactory
 
-    class AllowNull : ValidationRule {
-        override fun validate(attribute: String, value: Any?, fail: Failures) {}
-
-        override fun ruleName(): String = "allow_null"
-
-        override fun allowsNull(): Boolean = true
-    }
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("age" to null),
+        mapOf("age" to listOf(Rules.nullable(), Rules.integer())),
+    )
+    validator.validated() // {age=null}
     ```
 
-لا يُحتسب إلا `null` حقيقية. أما النص الفارغ والصفر و`false` والقائمة أو الـ map الفارغة والحقل المفقود فليست `null`. وتُستدعى قاعدة النوع الضمنية مع `null` أيضًا، وقيمتها المحوّلة هي النتيجة.
+- موضع `nullable` في القائمة لا يهم.
+- مع `null` موجودة لا تعمل من قواعد الحقل إلا [القواعد الضمنية](#implicit). وقاعدة النوع الضمنية منها، وقيمتها المحوّلة هي النتيجة.
+- لا يُحتسب إلا `null` حقيقية. أما النص الفارغ والصفر و`false` والقائمة أو الـ map الفارغة فليست `null`. ولذلك تفشل `nullable` مع `integer()` على `""` أيضًا: حوّل `""` إلى `null` قبل استدعاء `make`.
+- لا تغيّر `nullable` شيئًا للحقل المفقود.
+
+اسم القاعدة `nullable`. وتستطيع قاعدة من كتابتك أن تسمح بـ `null` أيضًا: أعد `true` من `allowsNull()` فيها.
 
 ## إيقاف الحقل { #stops-on-failure }
 
-القاعدة الفاشلة لا تتخطى التالية افتراضيًا. وحين تعيد أي قاعدة للحقل `true` من `stopsOnFailure()`، يتخطى أول فشل في ذلك الحقل القواعد الباقية فيه. وتبقى الحقول الأخرى تعمل:
+القاعدة الفاشلة لا تتخطى التالية افتراضيًا. أضف `Rules.bail()` إلى قائمة قواعد الحقل، في أي موضع، فيتخطى أول فشل في ذلك الحقل القواعد الباقية فيه. وتبقى الحقول الأخرى تعمل.
+
+تفيد حين يمكن أن تفشل عدة قواعد للحقل. أما قاعدة النوع الفاشلة فتتخطى بقية قواعد قائمتها من قبل. يستعمل هذا المثال [`AtLeast`](#writing-a-rule) وقاعدة ثانية:
 
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
 
-    public final class Text implements ValidationRule {
+    public final class Even implements ValidationRule {
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            if (!(value instanceof String)) {
-                fail.fail("The " + attribute + " field must be text.");
+            if (!(value instanceof Integer number) || number % 2 != 0) {
+                fail.fail("The " + attribute + " field must be an even number.");
             }
         }
 
         @Override
         public String ruleName() {
-            return "text";
-        }
-
-        @Override
-        public boolean stopsOnFailure() {
-            return true;
+            return "even";
         }
     }
     ```
@@ -171,18 +165,38 @@
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.ValidationRule
 
-    class Text : ValidationRule {
+    class Even : ValidationRule {
         override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value !is String) {
-                fail.fail("The $attribute field must be text.")
+            if (value !is Int || value % 2 != 0) {
+                fail.fail("The $attribute field must be an even number.")
             }
         }
 
-        override fun ruleName(): String = "text"
-
-        override fun stopsOnFailure(): Boolean = true
+        override fun ruleName(): String = "even"
     }
     ```
+
+العدد 7 ليس 10 على الأقل وليس زوجيًا. ومع `bail` يُبلَّغ عن الفشل الأول فقط:
+
+=== "Java"
+    ```java
+    Validator validator = new ValidatorFactory().make(
+            Map.of("quantity", 7),
+            Map.of("quantity", List.of(Rules.bail(), new AtLeast(10), new Even())));
+    validator.errors().field("quantity").rules(); // [at_least]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("quantity" to 7),
+        mapOf("quantity" to listOf(Rules.bail(), AtLeast(10), Even())),
+    )
+    validator.errors().field("quantity").rules() // [at_least]
+    ```
+
+دون `bail` يبلّغ الحقل عن `at_least` و`even` كليهما.
+
+اسم القاعدة `bail`. وتستطيع قاعدة من كتابتك أن توقف حقلها أيضًا: أعد `true` من `stopsOnFailure()` فيها.
 
 لإيقاف التشغيل كله بدلًا من ذلك، استعمل [`stopOnFirstFailure()`](validator.md#stop-on-first-failure).
 

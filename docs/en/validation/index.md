@@ -9,14 +9,16 @@ write a rule as an object, give the rules for each field, and read the checked d
 - [`ValidatorFactory`](getting-started.md), which builds a validator from the input data and the rules.
 - Built-in [type rules](guides/type-rules.md): `string`, `integer`, `numeric`, `array`, `list` and
   `arrayKeys`.
+- [`Rules.nullable()`](guides/rules.md#allows-null), which allows a present `null`, and
+  [`Rules.bail()`](guides/rules.md#stops-on-failure), which stops a field at its first failure.
 - A [validator](guides/validator.md) that runs its rules once: `fails()`, `validated()`, `sometimes`,
   `after` and `stopOnFirstFailure`.
 - [Nested data](guides/nested-data.md): dot paths such as `address.city`, `*` for every item of a list
   or map, and checked data that keeps the shape of the input.
 - [Errors](errors.md) by field and by rule, and a message bag.
 
-The built-in rules check the type of a value. For any other check, you write a rule by
-implementing `ValidationRule`; see [Rules](guides/rules.md). There are no rule strings: a rule is
+The built-in type rules check the type of a value; `nullable` and `bail` only change how the rules of
+a field run. For any other check, you write a rule by implementing `ValidationRule`; see [Rules](guides/rules.md). There are no rule strings: a rule is
 always an object.
 
 ## A short example
@@ -94,7 +96,7 @@ path, the module is `org.aristonis.diwan.validation`; it exports `org.aristonis.
 
 - [Getting started](getting-started.md): check your first input.
 - [Validator](guides/validator.md): run the rules and read the result.
-- [Type rules](guides/type-rules.md): the built-in rules.
+- [Type rules](guides/type-rules.md): the built-in type rules.
 - [Rules](guides/rules.md): write your own rules.
 - [Nested data](guides/nested-data.md): paths, wildcards and the shape of the checked data.
 - [Errors](errors.md): read failures and handle exceptions.

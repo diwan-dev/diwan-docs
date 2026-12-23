@@ -392,9 +392,9 @@ characters fails as outside the supported range.
 ## Null and missing fields { #null-missing }
 
 A missing field is skipped: the built-in type rules are not implicit. A present `null` fails with
-the type message. It passes only when a rule of the field
-[allows null](rules.md#allows-null); then the type rule is not called and `validated()` keeps
-`null`.
+the type message. To allow it, add [`Rules.nullable()`](rules.md#allows-null) to the rule list; then
+the type rule is not called and `validated()` keeps `null`. Empty text is not `null`, so it is still
+checked.
 
 ## A parent and the rules below it { #parents }
 

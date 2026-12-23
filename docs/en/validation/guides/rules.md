@@ -2,7 +2,8 @@
 
 A rule is an object that checks one value. You write it as a class that implements the
 `ValidationRule` contract, and you give it to a [validator](validator.md) under a field name. Diwan
-Validation ships [type rules](type-rules.md); you write the other checks yourself.
+Validation ships [type rules](type-rules.md), [`Rules.nullable()`](#allows-null) and
+[`Rules.bail()`](#stops-on-failure); you write the other checks yourself.
 
 ## Writing a rule { #writing-a-rule }
 
@@ -108,74 +109,72 @@ input value, not the cast value. When it fails, the other rules of the field are
 
 ## Allowing null { #allows-null }
 
-A rule whose `allowsNull()` returns `true` accepts a present `null` for its whole field. Then only
-implicit rules of that field are called, and the validated data keeps `null`:
+By default a present `null` is checked like any other value, so a type rule fails on it. Add
+`Rules.nullable()` to the rule list of a field to accept it. The `null` then stays in the validated
+data:
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import java.util.Collections;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
+    import org.aristonis.diwan.validation.ValidatorFactory;
 
-    public final class AllowNull implements ValidationRule {
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-        }
-
-        @Override
-        public String ruleName() {
-            return "allow_null";
-        }
-
-        @Override
-        public boolean allowsNull() {
-            return true;
-        }
-    }
+    Validator validator = new ValidatorFactory().make(
+            Collections.singletonMap("age", null),
+            Map.of("age", List.of(Rules.nullable(), Rules.integer())));
+    validator.validated(); // {age=null}
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.validation.Rules
+    import org.aristonis.diwan.validation.ValidatorFactory
 
-    class AllowNull : ValidationRule {
-        override fun validate(attribute: String, value: Any?, fail: Failures) {}
-
-        override fun ruleName(): String = "allow_null"
-
-        override fun allowsNull(): Boolean = true
-    }
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("age" to null),
+        mapOf("age" to listOf(Rules.nullable(), Rules.integer())),
+    )
+    validator.validated() // {age=null}
     ```
 
-Only a real `null` counts. Empty text, zero, `false`, an empty list or map and a missing field are
-not `null`. An implicit type rule is still called for a `null`, and its cast value is the result.
+- The place of `nullable` in the list does not matter.
+- For a present `null`, only the [implicit rules](#implicit) of the field still run. An implicit type
+  rule is one of them, and its cast value is the result.
+- Only a real `null` counts. Empty text, zero, `false` and an empty list or map are not `null`. So
+  `nullable` with `integer()` still fails on `""`: turn `""` into `null` before you call `make`.
+- `nullable` changes nothing for a missing field.
+
+The rule name is `nullable`. A rule of your own can allow `null` too: return `true` from its
+`allowsNull()`.
 
 ## Stopping a field { #stops-on-failure }
 
-By default a failed rule does not skip the next one. When any rule of a field returns `true` from
-`stopsOnFailure()`, the first failure at that field skips the rules that remain there. Other fields
-still run:
+By default a failed rule does not skip the next one. Add `Rules.bail()` to the rule list of a field,
+at any place, and the first failure at that field skips the rules that remain there. Other fields
+still run.
+
+It helps when several rules of a field can fail. A failed type rule already skips the other rules of
+its list. This example uses [`AtLeast`](#writing-a-rule) and a second rule:
 
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
 
-    public final class Text implements ValidationRule {
+    public final class Even implements ValidationRule {
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            if (!(value instanceof String)) {
-                fail.fail("The " + attribute + " field must be text.");
+            if (!(value instanceof Integer number) || number % 2 != 0) {
+                fail.fail("The " + attribute + " field must be an even number.");
             }
         }
 
         @Override
         public String ruleName() {
-            return "text";
-        }
-
-        @Override
-        public boolean stopsOnFailure() {
-            return true;
+            return "even";
         }
     }
     ```
@@ -184,18 +183,39 @@ still run:
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.ValidationRule
 
-    class Text : ValidationRule {
+    class Even : ValidationRule {
         override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value !is String) {
-                fail.fail("The $attribute field must be text.")
+            if (value !is Int || value % 2 != 0) {
+                fail.fail("The $attribute field must be an even number.")
             }
         }
 
-        override fun ruleName(): String = "text"
-
-        override fun stopsOnFailure(): Boolean = true
+        override fun ruleName(): String = "even"
     }
     ```
+
+The number 7 is neither at least 10 nor even. With `bail`, only the first failure is reported:
+
+=== "Java"
+    ```java
+    Validator validator = new ValidatorFactory().make(
+            Map.of("quantity", 7),
+            Map.of("quantity", List.of(Rules.bail(), new AtLeast(10), new Even())));
+    validator.errors().field("quantity").rules(); // [at_least]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("quantity" to 7),
+        mapOf("quantity" to listOf(Rules.bail(), AtLeast(10), Even())),
+    )
+    validator.errors().field("quantity").rules() // [at_least]
+    ```
+
+Without `bail`, the field reports both `at_least` and `even`.
+
+The rule name is `bail`. A rule of your own can stop its field too: return `true` from its
+`stopsOnFailure()`.
 
 To stop the whole run instead, use [`stopOnFirstFailure()`](validator.md#stop-on-first-failure).
 

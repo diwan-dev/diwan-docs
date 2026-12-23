@@ -2,7 +2,8 @@
 
 A validator holds your input and your rules, runs the rules once and keeps the outcome. You make one
 for each set of input. A rule is an object that implements `ValidationRule`; Diwan Validation ships
-[type rules](type-rules.md). The examples on this page use the small rules that
+[type rules](type-rules.md), [`Rules.nullable()`](rules.md#allows-null) and
+[`Rules.bail()`](rules.md#stops-on-failure). The examples on this page use the small rules that
 [Rules](rules.md) writes: `Required`, `AtLeast` and `IntegerType`.
 
 ## Make a validator { #make }
@@ -254,12 +255,13 @@ The rules of a field are those of every rule list that reaches it. At one field:
 
 1. When the field is first reached, its implicit rules run, from every list, with the input value.
    The first one that fails ends the field. A type rule is not one of them.
-2. If the value is a present `null` and a rule of the field allows null, only implicit rules are
-   called for it.
+2. If the value is a present `null` and a rule of the field allows null, such as
+   [`Rules.nullable()`](rules.md#allows-null), only implicit rules are called for it.
 3. In each list the type rule runs first, wherever it is in the list. A failed cast skips the other
    rules of that list for the field.
 4. The other rules of the list that are not implicit run in list order, with the cast value.
-5. When a rule of the field stops on failure, the first failure there skips the rest.
+5. When a rule of the field stops on failure, such as [`Rules.bail()`](rules.md#stops-on-failure),
+   the first failure there skips the rest.
 
 A missing field reaches only implicit rules. One rule object listed twice in the same list is called
 once.
