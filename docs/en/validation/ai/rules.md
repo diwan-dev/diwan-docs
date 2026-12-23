@@ -6,7 +6,12 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 
 | Rule | Why | Read |
 |---|---|---|
-| Write each rule as a class. Report a bad value with `fail.fail(message)`, a finished sentence. | There are no built-in rules and no rule strings. A rule is an object that implements `ValidationRule` or `TypeRule<T>`. | [Writing rules](../guides/rules.md#writing-a-rule) |
+| Get the built-in rules from `Rules`. It is the only way to get them. | The six type rules are `string()`, `integer()`, `numeric()`, `array()`, `list()` and `arrayKeys(...)`. | [Type rules](../guides/type-rules.md) |
+| Put at most one type rule in a list. `arrayKeys(...)` stands without `array()`. | A list with two type rules is refused, and `arrayKeys(...)` already checks for a map. | [Type rules](../guides/type-rules.md) |
+| Add your own rule when a field must be present, may be null, or has a maximum or minimum. | A missing field passes a type rule, and a present `null` fails it. No `required`, `nullable`, `max` or `min` rule is built in. | [Type rules](../guides/type-rules.md), [Writing rules](../guides/rules.md#writing-a-rule) |
+| Use `Rules.string()` for a code with leading zeros, such as `"007"`. | A number rule drops the zeros. | [Type rules](../guides/type-rules.md) |
+| Compare a `BigDecimal` with `compareTo`. | `equals` tells 5.50 from 5.5, and number text keeps its scale. | [Type rules](../guides/type-rules.md) |
+| Write every other rule as a class. Report a bad value with `fail.fail(message)`, a finished sentence. | There are no rule strings. A rule is an object that implements `ValidationRule` or `TypeRule<T>`. | [Writing rules](../guides/rules.md#writing-a-rule) |
 | Pass the rules in an insertion-ordered map such as `LinkedHashMap`. | The rule lists run in the iteration order of the rule map. `Map.of` and `HashMap` give no defined order. | [Run order](../guides/validator.md#run-order) |
 | Make a new validator for each input, and use it from one thread at a time. | A validator runs its rules once, on the first result call. Later calls read the stored result. | [Run once](../guides/validator.md#run-once), [Threads](../guides/validator.md#threads) |
 | Override `implicit()` to return `true` in a rule that must run for a missing field. | A missing field skips every rule except the implicit ones. | [Implicit rules](../guides/rules.md#implicit) |
@@ -21,6 +26,8 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Rule | Why | Read |
 |---|---|---|
 | Write a rule string such as `"required|max:255"`. | A rule is an object. The library has no rule parser. | [Writing rules](../guides/rules.md#writing-a-rule) |
+| Implement `IntegerRule` or `NumericRule`. | Only `Rules` gives them, and they may get new methods. | [Type rules](../guides/type-rules.md) |
+| Use `withMaxLimit` to limit a value. | It protects from a huge number before one is built. Limit the value in your own rule. | [Type rules](../guides/type-rules.md) |
 | Throw from a rule for bad input. | A thrown exception ends the whole run, and the same exception is thrown again by every later result call. Report the failure with `fail` instead. | [A rule that throws](../errors.md#a-rule-that-throws) |
 | Put the value, or a part of it, in a message. | Messages can reach logs and users. The library's own messages hold no input data. | [Errors](../errors.md) |
 | Log or serialize `errors()` as a whole. | Each error holds the raw input value in `input()`, which is not masked. | [Errors](../errors.md) |

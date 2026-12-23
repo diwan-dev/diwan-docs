@@ -30,8 +30,8 @@ These cases throw a standard Java exception, so they carry no code.
 
 | Exception | When it is thrown |
 |---|---|
-| `NullPointerException` | A required argument is null, such as the data, the rules, a key or a rule given to `make`, or a message given to `fail`. |
-| `IllegalArgumentException` | `withMaxKeyLength` was given a value below 1. |
+| `NullPointerException` | A required argument is null, such as the data, the rules, a key or a rule given to `make`, a key name given to `arrayKeys`, or a message given to `fail`. |
+| `IllegalArgumentException` | `withMaxKeyLength` or `withMaxLimit` was given a value below 1, or `arrayKeys` was called without a key name. |
 | `IllegalStateException` | A rule kept its `Failures` or `CastValues` object and used it after its call ended. |
 | `UnsupportedOperationException` | Code changes an unmodifiable result, such as the checked data or a list of errors. |
 

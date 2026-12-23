@@ -1,12 +1,13 @@
 # Getting started
 
 This page takes a map of input to checked data: write a rule, give the rules for each field, make a
-validator and read the result. For the install lines, see [Diwan Validation](index.md#install).
+validator and read the result. It uses two built-in [type rules](guides/type-rules.md) and one rule
+of your own. For the install lines, see [Diwan Validation](index.md#install).
 
 ## Write a rule
 
-The package has no built-in rules yet, so you write your own. A rule is a class that implements
-`ValidationRule`. It reports a failure through `fail`; a call that never calls `fail` means the value
+The built-in rules check the type of a value, and they skip a missing field. For any other check,
+you write a rule: a class that implements `ValidationRule`. It reports a failure through `fail`; a call that never calls `fail` means the value
 passed. `ruleName()` is the name you later look errors up by.
 
 This rule fails when a value is missing, null or empty text. `implicit()` returns true so the rule
@@ -60,27 +61,29 @@ also runs for a field that is not in the input:
 
 Give the input as a map, and the rules as a map from field name to a list of rules. The rule lists
 run in the order of the rules map, so use a map that keeps insertion order, such as a
-`LinkedHashMap`:
+`LinkedHashMap`. `Rules.string()` checks that the name is text. `Rules.integer()` checks that the
+age is a whole number and turns it into a `Long`:
 
 === "Java"
     ```java
-    import java.util.Collections;
+    import java.util.Arrays;
     import java.util.LinkedHashMap;
     import java.util.List;
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
 
     Map<String, Object> input = new LinkedHashMap<>();
     input.put("name", "Ali");
-    input.put("email", "ali@example.com");
+    input.put("age", "30");
     input.put("role", "admin");
 
     ValidationRule required = new Required();
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("name", Collections.singletonList(required));
-    rules.put("email", Collections.singletonList(required));
+    rules.put("name", Arrays.asList(required, Rules.string()));
+    rules.put("age", Arrays.asList(required, Rules.integer()));
 
     Validator validator = new ValidatorFactory().make(input, rules);
     ```
@@ -88,18 +91,19 @@ run in the order of the rules map, so use a map that keeps insertion order, such
     ```kotlin
     import org.aristonis.diwan.contracts.validation.ValidationRule
     import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
 
     val input = mapOf<String, Any?>(
         "name" to "Ali",
-        "email" to "ali@example.com",
+        "age" to "30",
         "role" to "admin",
     )
 
     val required: ValidationRule = Required()
     val rules = mapOf(
-        "name" to listOf(required),
-        "email" to listOf(required),
+        "name" to listOf(required, Rules.string()),
+        "age" to listOf(required, Rules.integer()),
     )
 
     val validator: Validator = ValidatorFactory().make(input, rules)
@@ -120,7 +124,7 @@ The first result call, such as `fails()`, runs the rules. Later calls read the s
         }
     } else {
         Map<String, Object> checked = validator.validated();
-        System.out.println(checked); // {name=Ali, email=ali@example.com}
+        System.out.println(checked); // {name=Ali, age=30}
     }
     ```
 === "Kotlin"
@@ -131,11 +135,12 @@ The first result call, such as `fails()`, runs the rules. Later calls read the s
         }
     } else {
         val checked = validator.validated()
-        println(checked) // {name=Ali, email=ali@example.com}
+        println(checked) // {name=Ali, age=30}
     }
     ```
 
-The checked data holds only the fields that have rules: `role` is not in it. It is unmodifiable.
+The `age` in the result is the `Long` 30, not the text. The checked data holds only the fields that
+have rules: `role` is not in it. It is unmodifiable.
 
 A field name printed or shown from the errors can hold user text; see
 [Errors](errors.md#show-field-names-safely).
@@ -143,6 +148,7 @@ A field name printed or shown from the errors can hold user text; see
 ## Next steps
 
 - [Validator](guides/validator.md): conditional rules, after rules and stopping early.
+- [Type rules](guides/type-rules.md): every built-in rule.
 - [Rules](guides/rules.md): more about writing rules.
 - [Nested data](guides/nested-data.md): check nested maps and lists.
 - [Errors](errors.md): read and translate failures.

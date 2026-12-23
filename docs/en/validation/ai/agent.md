@@ -6,19 +6,23 @@ validation contracts of `org.aristonis:diwan-contracts`. It runs on Java 17 or l
 Android 9 (API 28) or later. Gradle and Maven bring in `org.aristonis:diwan-contracts` and
 `org.aristonis:diwan-collections`.
 
-There are no built-in rules and no rule strings. A rule such as `required` or `email` is a class
-you write, implementing `ValidationRule` or `TypeRule<T>`.
+Six type rules are built in, all from `Rules`: `string()`, `integer()` (gives a `Long`),
+`numeric()` (gives a `BigDecimal`), `array()`, `list()` and `arrayKeys(...)` (these three give the
+map or list). There are no rule strings. Any other rule, `required`, `nullable`, `max` and `min`
+included, is a class you write, implementing `ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
 
-`ValidatorFactory` (package `org.aristonis.diwan.validation`) is the entry point. `Validator`,
+`ValidatorFactory` (package `org.aristonis.diwan.validation`) is the entry point, and `Rules` in
+the same package gives the built-in rules. `Validator`,
 `ValidationRule`, `TypeRule`, `DataAwareRule`, `CastAwareRule` and the error types come from
 `org.aristonis.diwan.contracts.validation`.
 
 ```java
 Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();   // iteration order is run order
-rules.put("name", List.of(new Required()));                        // Required is your own class
-rules.put("tags.*", List.of(new Required()));                      // * is each item or map value
+rules.put("name", List.of(new Required(), Rules.string()));        // Required is your own class
+rules.put("price", List.of(Rules.numeric()));                      // a missing price passes
+rules.put("tags.*", List.of(Rules.string()));                      // * is each item or map value
 
 Validator validator = new ValidatorFactory().make(input, rules);   // runs nothing
 if (validator.fails()) {                                           // the first call runs the rules
@@ -32,7 +36,14 @@ if (validator.fails()) {                                           // the first 
 
 Always:
 
-- Write each rule as a class. Report a bad value with `fail.fail(message)`, a finished sentence.
+- Get the built-in rules from `Rules`. It is the only way to get them.
+- Put at most one type rule in a list. `arrayKeys(...)` stands without `array()`.
+- Add your own rule when a field must be present, may be null, or has a maximum or minimum. A
+  missing field passes a type rule, and a present `null` fails it.
+- Use `Rules.string()` for a code with leading zeros, such as `"007"`; a number rule drops them.
+- Compare a `BigDecimal` with `compareTo`: `equals` tells 5.50 from 5.5.
+- Write every other rule as a class. Report a bad value with `fail.fail(message)`, a finished
+  sentence.
 - Pass the rules in an insertion-ordered map such as `LinkedHashMap`. `Map.of` and `HashMap`
   give no defined run order.
 - Make a new validator for each input, and use it from one thread at a time.
@@ -50,6 +61,8 @@ Always:
 Never:
 
 - Never write a rule string such as `"required|max:255"`; a rule is an object.
+- Never implement `IntegerRule` or `NumericRule`.
+- Never use `withMaxLimit` to limit a value. It limits the size of a number the rule will read.
 - Never throw from a rule for bad input. A throw ends the whole run.
 - Never put the value, or a part of it, in a message.
 - Never log or serialize `errors()` as a whole: each error holds the raw input value.
@@ -60,6 +73,7 @@ Never:
 
 ## Docs
 
-The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validation/`. The Javadoc
+The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validation/`; the
+built-in rules are in `guides/type-rules.md`. The Javadoc
 is the exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.

@@ -2,8 +2,8 @@
 
 A validator holds your input and your rules, runs the rules once and keeps the outcome. You make one
 for each set of input. A rule is an object that implements `ValidationRule`; Diwan Validation ships
-no ready-made rules, so the examples on this page use the small rules from
-[Rules](rules.md): `Required`, `AtLeast` and `IntegerType`.
+[type rules](type-rules.md). The examples on this page use the small rules that
+[Rules](rules.md) writes: `Required`, `AtLeast` and `IntegerType`.
 
 ## Make a validator { #make }
 

@@ -5,7 +5,7 @@ valid: it is a normal result, which you read from the validator. An **exception*
 not be done, or `validated()` was asked for data that did not pass.
 
 The examples use the `validator` and the `Required` rule of [Getting started](getting-started.md).
-That input passes; leave `email` out of it to see an error.
+That input passes; leave `age` out of it to see an error.
 
 ## Read errors by field
 
@@ -21,10 +21,10 @@ first error:
     ValidationErrors errors = validator.errors();
     boolean isClean = errors.isEmpty();
     int total = errors.count();
-    boolean hasEmailError = errors.has("email");
+    boolean hasAgeError = errors.has("age");
 
-    FieldErrors email = errors.field("email");
-    String message = email.first().map(ValidationError::message).orElse("");
+    FieldErrors age = errors.field("age");
+    String message = age.first().map(ValidationError::message).orElse("");
     ```
 === "Kotlin"
     ```kotlin
@@ -34,10 +34,10 @@ first error:
     val errors: ValidationErrors = validator.errors()
     val isClean: Boolean = errors.isEmpty()
     val total: Int = errors.count()
-    val hasEmailError: Boolean = errors.has("email")
+    val hasAgeError: Boolean = errors.has("age")
 
-    val email: FieldErrors = errors.field("email")
-    val message: String = email.first().map { it.message() }.orElse("")
+    val age: FieldErrors = errors.field("age")
+    val message: String = age.first().map { it.message() }.orElse("")
     ```
 
 A field without errors gives an empty `FieldErrors`, never null. `errors.fields()` lists the fields
@@ -59,13 +59,13 @@ Ask a field for one rule by its name, or for the names of all rules that failed 
 
 === "Java"
     ```java
-    boolean isMissing = validator.errors().field("email").rule("required").isPresent();
-    List<String> failedNames = validator.errors().field("email").rules();
+    boolean isMissing = validator.errors().field("age").rule("required").isPresent();
+    List<String> failedNames = validator.errors().field("age").rules();
     ```
 === "Kotlin"
     ```kotlin
-    val isMissing: Boolean = validator.errors().field("email").rule("required").isPresent
-    val failedNames: List<String> = validator.errors().field("email").rules()
+    val isMissing: Boolean = validator.errors().field("age").rule("required").isPresent
+    val failedNames: List<String> = validator.errors().field("age").rules()
     ```
 
 `failed()` gives the rule objects instead, as a map from field to the rules that failed, with the
@@ -123,7 +123,7 @@ in the same way.
     import org.aristonis.diwan.contracts.support.MessageBag;
 
     MessageBag bag = validator.getMessageBag();
-    Optional<String> firstEmailMessage = bag.first("email");
+    Optional<String> firstAgeMessage = bag.first("age");
     List<String> allMessages = bag.all();
     Map<String, List<String>> byField = bag.toMap();
     ```
@@ -132,7 +132,7 @@ in the same way.
     import org.aristonis.diwan.contracts.support.MessageBag
 
     val bag: MessageBag = validator.getMessageBag()
-    val firstEmailMessage = bag.first("email")
+    val firstAgeMessage = bag.first("age")
     val allMessages: List<String> = bag.all()
     val byField = bag.toMap()
     ```
@@ -149,7 +149,7 @@ back to the rule's own message:
 === "Java"
     ```java
     Map<String, String> translations = new HashMap<>();
-    translations.put("required.email", "Please enter your email address.");
+    translations.put("required.age", "Please enter your age.");
 
     for (ValidationError error : validator.errors().all()) {
         String key = error.rule().ruleName() + "." + error.field();
@@ -158,7 +158,7 @@ back to the rule's own message:
     ```
 === "Kotlin"
     ```kotlin
-    val translations = mapOf("required.email" to "Please enter your email address.")
+    val translations = mapOf("required.age" to "Please enter your age.")
 
     for (error in validator.errors().all()) {
         val key = "${error.rule().ruleName()}.${error.field()}"

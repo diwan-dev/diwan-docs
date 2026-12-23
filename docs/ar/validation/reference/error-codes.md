@@ -25,8 +25,8 @@
 
 | الاستثناء | متى يُطلق |
 |---|---|
-| `NullPointerException` | وسيط مطلوب يساوي null، مثل البيانات أو القواعد أو مفتاح أو قاعدة أُعطيت لـ `make`، أو رسالة أُعطيت لـ `fail`. |
-| `IllegalArgumentException` | أُعطيت `withMaxKeyLength` قيمة أقل من 1. |
+| `NullPointerException` | وسيط مطلوب يساوي null، مثل البيانات أو القواعد أو مفتاح أو قاعدة أُعطيت لـ `make`، أو اسم مفتاح أُعطي لـ `arrayKeys`، أو رسالة أُعطيت لـ `fail`. |
+| `IllegalArgumentException` | أُعطيت `withMaxKeyLength` أو `withMaxLimit` قيمة أقل من 1، أو استُدعيت `arrayKeys` دون اسم مفتاح. |
 | `IllegalStateException` | احتفظت قاعدة بكائن `Failures` أو `CastValues` واستعملته بعد انتهاء استدعائه. |
 | `UnsupportedOperationException` | يعدّل الكود نتيجة غير قابلة للتعديل، مثل البيانات المفحوصة أو قائمة أخطاء. |
 

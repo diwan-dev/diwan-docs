@@ -102,6 +102,7 @@ nav:
       - Guides:
           - Validator: validation/guides/validator.md
           - Writing rules: validation/guides/rules.md
+          - Type rules: validation/guides/type-rules.md
           - Nested data: validation/guides/nested-data.md
       - Errors: validation/errors.md
       - Reference:
@@ -145,6 +146,7 @@ plugins:
             Validation: "التحقق (Validation)"
             Validator: "المدقق (Validator)"
             Writing rules: "كتابة القواعد"
+            Type rules: "قواعد النوع"
             Nested data: "البيانات المتداخلة"
             Lists: "القوائم (Lists)"
             Custom lists: "قوائم مخصّصة"

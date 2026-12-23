@@ -2,7 +2,7 @@
 
 هنا أمران مختلفان. **فشل التحقق** (validation failure) هو قول قاعدة إن قيمة غير صالحة: وهو نتيجة عادية تقرؤها من المدقق. أما **الاستثناء** (exception) فيعني أن استدعاءً لم يمكن تنفيذه، أو أن `validated()` طُلبت منها بيانات لم تنجح.
 
-تستعمل الأمثلة `validator` وقاعدة `Required` من [البدء](getting-started.md). ذلك الإدخال ينجح؛ احذف منه `email` لترى خطأ.
+تستعمل الأمثلة `validator` وقاعدة `Required` من [البدء](getting-started.md). ذلك الإدخال ينجح؛ احذف منه `age` لترى خطأ.
 
 ## اقرأ الأخطاء بحسب الحقل { #read-errors-by-field }
 
@@ -17,10 +17,10 @@
     ValidationErrors errors = validator.errors();
     boolean isClean = errors.isEmpty();
     int total = errors.count();
-    boolean hasEmailError = errors.has("email");
+    boolean hasAgeError = errors.has("age");
 
-    FieldErrors email = errors.field("email");
-    String message = email.first().map(ValidationError::message).orElse("");
+    FieldErrors age = errors.field("age");
+    String message = age.first().map(ValidationError::message).orElse("");
     ```
 === "Kotlin"
     ```kotlin
@@ -30,10 +30,10 @@
     val errors: ValidationErrors = validator.errors()
     val isClean: Boolean = errors.isEmpty()
     val total: Int = errors.count()
-    val hasEmailError: Boolean = errors.has("email")
+    val hasAgeError: Boolean = errors.has("age")
 
-    val email: FieldErrors = errors.field("email")
-    val message: String = email.first().map { it.message() }.orElse("")
+    val age: FieldErrors = errors.field("age")
+    val message: String = age.first().map { it.message() }.orElse("")
     ```
 
 الحقل الذي لا أخطاء له يعطي `FieldErrors` فارغًا، ولا يعطي null أبدًا. تسرد `errors.fields()` الحقول التي لها أخطاء، وتسرد `errors.all()` كل الأخطاء، وتعطي `errors.toMap()` أخطاء كل حقل. تبلّغ قاعدة الـ wildcard تحت المسار الفعلي، مثل `tags.1`؛ راجع [البيانات المتداخلة](guides/nested-data.md).
@@ -53,13 +53,13 @@
 
 === "Java"
     ```java
-    boolean isMissing = validator.errors().field("email").rule("required").isPresent();
-    List<String> failedNames = validator.errors().field("email").rules();
+    boolean isMissing = validator.errors().field("age").rule("required").isPresent();
+    List<String> failedNames = validator.errors().field("age").rules();
     ```
 === "Kotlin"
     ```kotlin
-    val isMissing: Boolean = validator.errors().field("email").rule("required").isPresent
-    val failedNames: List<String> = validator.errors().field("email").rules()
+    val isMissing: Boolean = validator.errors().field("age").rule("required").isPresent
+    val failedNames: List<String> = validator.errors().field("age").rules()
     ```
 
 تعطي `failed()` كائنات القواعد بدلًا من ذلك، في map من الحقل إلى القواعد التي فشلت، والحقول بترتيب أول فشل لها:
@@ -111,7 +111,7 @@
     import org.aristonis.diwan.contracts.support.MessageBag;
 
     MessageBag bag = validator.getMessageBag();
-    Optional<String> firstEmailMessage = bag.first("email");
+    Optional<String> firstAgeMessage = bag.first("age");
     List<String> allMessages = bag.all();
     Map<String, List<String>> byField = bag.toMap();
     ```
@@ -120,7 +120,7 @@
     import org.aristonis.diwan.contracts.support.MessageBag
 
     val bag: MessageBag = validator.getMessageBag()
-    val firstEmailMessage = bag.first("email")
+    val firstAgeMessage = bag.first("age")
     val allMessages: List<String> = bag.all()
     val byField = bag.toMap()
     ```
@@ -134,7 +134,7 @@
 === "Java"
     ```java
     Map<String, String> translations = new HashMap<>();
-    translations.put("required.email", "Please enter your email address.");
+    translations.put("required.age", "Please enter your age.");
 
     for (ValidationError error : validator.errors().all()) {
         String key = error.rule().ruleName() + "." + error.field();
@@ -143,7 +143,7 @@
     ```
 === "Kotlin"
     ```kotlin
-    val translations = mapOf("required.email" to "Please enter your email address.")
+    val translations = mapOf("required.age" to "Please enter your age.")
 
     for (error in validator.errors().all()) {
         val key = "${error.rule().ruleName()}.${error.field()}"

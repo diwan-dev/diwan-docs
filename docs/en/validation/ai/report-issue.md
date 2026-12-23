@@ -8,7 +8,7 @@ A security problem is not filed as a public issue, a public discussion or a pull
 
 ## Before you file
 
-1. Check the [Errors](../errors.md) page and the guides on [the validator](../guides/validator.md), [writing rules](../guides/rules.md) and [nested data](../guides/nested-data.md). Some behavior that looks wrong is a documented rule, such as a missing field skipping every rule that is not implicit, `validated()` leaving out data that has no rule, or a parent with rules under it returning only its ruled children.
+1. Check the [Errors](../errors.md) page and the guides on [the validator](../guides/validator.md), [writing rules](../guides/rules.md), [type rules](../guides/type-rules.md) and [nested data](../guides/nested-data.md). Some behavior that looks wrong is a documented rule, such as a missing field skipping every rule that is not implicit, `validated()` leaving out data that has no rule, or a parent with rules under it returning only its ruled children.
 2. Check the rule keys: a key is a path with dots, and an empty key or an empty segment is refused by `make` and `sometimes`.
 3. Reduce the failure to the smallest code that still fails: one input map and one rule class.
 

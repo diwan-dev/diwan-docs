@@ -2,7 +2,7 @@
 
 A rule is an object that checks one value. You write it as a class that implements the
 `ValidationRule` contract, and you give it to a [validator](validator.md) under a field name. Diwan
-Validation ships no ready-made rules.
+Validation ships [type rules](type-rules.md); you write the other checks yourself.
 
 ## Writing a rule { #writing-a-rule }
 
@@ -202,7 +202,9 @@ To stop the whole run instead, use [`stopOnFirstFailure()`](validator.md#stop-on
 ## Type rules and cast values { #type-rules }
 
 A type rule implements `TypeRule<T>`. Its `cast` method turns the input value into the type that the
-other rules of the field check. The validator calls `cast`, never `validate`, on a type rule:
+other rules of the field check. The validator calls `cast`, never `validate`, on a type rule. For
+text, numbers, maps and lists, use the [built-in type rules](type-rules.md). The example shows how
+to write one:
 
 === "Java"
     ```java

@@ -1,10 +1,10 @@
 # البدء
 
-تأخذ هذه الصفحة map من المدخلات إلى بيانات مفحوصة: اكتب قاعدة، وأعط قواعد كل حقل، وأنشئ مدققًا (validator)، واقرأ النتيجة. لأسطر التثبيت راجع [Diwan Validation](index.md#install).
+تأخذ هذه الصفحة map من المدخلات إلى بيانات مفحوصة: اكتب قاعدة، وأعط قواعد كل حقل، وأنشئ مدققًا (validator)، واقرأ النتيجة. تستعمل [قاعدتي نوع](guides/type-rules.md) جاهزتين وقاعدة واحدة من كتابتك. لأسطر التثبيت راجع [Diwan Validation](index.md#install).
 
 ## اكتب قاعدة { #write-a-rule }
 
-ليس في الحزمة قواعد جاهزة بعد، فتكتب قواعدك بنفسك. القاعدة صنف يطبّق `ValidationRule`. تبلّغ عن الفشل عبر `fail`؛ والاستدعاء الذي لا يستدعي `fail` أبدًا يعني أن القيمة نجحت. و`ruleName()` هو الاسم الذي تبحث به لاحقًا عن الأخطاء.
+تفحص القواعد الجاهزة نوع القيمة، وتتخطى الحقل المفقود. ولأي فحص آخر تكتب قاعدة: صنفًا يطبّق `ValidationRule`. تبلّغ عن الفشل عبر `fail`؛ والاستدعاء الذي لا يستدعي `fail` أبدًا يعني أن القيمة نجحت. و`ruleName()` هو الاسم الذي تبحث به لاحقًا عن الأخطاء.
 
 تفشل هذه القاعدة حين تكون القيمة مفقودة أو null أو نصًا فارغًا. تعيد `implicit()` القيمة true فتعمل القاعدة أيضًا على حقل غير موجود في الإدخال:
 
@@ -54,27 +54,28 @@
 
 ## أنشئ مدققًا { #make-a-validator }
 
-أعط الإدخال في map، والقواعد في map من اسم الحقل إلى قائمة قواعد. تعمل قوائم القواعد بترتيب map القواعد، فاستعمل map تحفظ ترتيب الإدراج، مثل `LinkedHashMap`:
+أعط الإدخال في map، والقواعد في map من اسم الحقل إلى قائمة قواعد. تعمل قوائم القواعد بترتيب map القواعد، فاستعمل map تحفظ ترتيب الإدراج، مثل `LinkedHashMap`. تفحص `Rules.string()` أن الاسم نص. وتفحص `Rules.integer()` أن العمر عدد صحيح وتحوّله إلى `Long`:
 
 === "Java"
     ```java
-    import java.util.Collections;
+    import java.util.Arrays;
     import java.util.LinkedHashMap;
     import java.util.List;
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
 
     Map<String, Object> input = new LinkedHashMap<>();
     input.put("name", "Ali");
-    input.put("email", "ali@example.com");
+    input.put("age", "30");
     input.put("role", "admin");
 
     ValidationRule required = new Required();
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("name", Collections.singletonList(required));
-    rules.put("email", Collections.singletonList(required));
+    rules.put("name", Arrays.asList(required, Rules.string()));
+    rules.put("age", Arrays.asList(required, Rules.integer()));
 
     Validator validator = new ValidatorFactory().make(input, rules);
     ```
@@ -82,18 +83,19 @@
     ```kotlin
     import org.aristonis.diwan.contracts.validation.ValidationRule
     import org.aristonis.diwan.contracts.validation.Validator
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
 
     val input = mapOf<String, Any?>(
         "name" to "Ali",
-        "email" to "ali@example.com",
+        "age" to "30",
         "role" to "admin",
     )
 
     val required: ValidationRule = Required()
     val rules = mapOf(
-        "name" to listOf(required),
-        "email" to listOf(required),
+        "name" to listOf(required, Rules.string()),
+        "age" to listOf(required, Rules.integer()),
     )
 
     val validator: Validator = ValidatorFactory().make(input, rules)
@@ -113,7 +115,7 @@
         }
     } else {
         Map<String, Object> checked = validator.validated();
-        System.out.println(checked); // {name=Ali, email=ali@example.com}
+        System.out.println(checked); // {name=Ali, age=30}
     }
     ```
 === "Kotlin"
@@ -124,17 +126,18 @@
         }
     } else {
         val checked = validator.validated()
-        println(checked) // {name=Ali, email=ali@example.com}
+        println(checked) // {name=Ali, age=30}
     }
     ```
 
-لا تحتوي البيانات المفحوصة إلا الحقول التي لها قواعد: `role` ليس فيها. وهي غير قابلة للتعديل.
+‏`age` في النتيجة هو `Long` بقيمة 30، لا النص. ولا تحتوي البيانات المفحوصة إلا الحقول التي لها قواعد: `role` ليس فيها. وهي غير قابلة للتعديل.
 
 قد يحمل اسم الحقل المطبوع أو المعروض من الأخطاء نصًا كتبه المستخدم؛ راجع [الأخطاء](errors.md#show-field-names-safely).
 
 ## الخطوات التالية { #next-steps }
 
 - [المدقق](guides/validator.md): القواعد المشروطة، وقواعد after، والإيقاف المبكر.
+- [قواعد النوع](guides/type-rules.md): كل القواعد الجاهزة.
 - [القواعد](guides/rules.md): المزيد عن كتابة القواعد.
 - [البيانات المتداخلة](guides/nested-data.md): افحص maps وقوائم متداخلة.
 - [الأخطاء](errors.md): اقرأ حالات الفشل وترجمها.
