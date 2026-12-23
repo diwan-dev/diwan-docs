@@ -86,7 +86,7 @@
 
 - الحقل موجود وله قيمة: تأخذ القاعدة القيمة.
 - الحقل موجود وقيمته `null`: تأخذ القاعدة `null`، إلا إذا كانت قاعدة في المسار [تقبل null](#accept-a-null-value).
-- الحقل مفقود: لا تعمل إلا القواعد التي `implicit()` فيها `true`. تُتخطى باقي القواعد.
+- الحقل مفقود: لا تعمل إلا القواعد التي `implicit()` فيها `true`. تُتخطى باقي القواعد. ويستدعي المدقِّق على تلك القواعد [`validateMissing(attribute, fail)`](#tell-a-missing-field-from-a-null-value) بدل `validate`، ويستدعي `cast` بالقيمة `null` على قاعدة النوع.
 
 ‏تجاوز `implicit()` في قاعدة يجب أن تفشل عند فقدان الحقل، مثل قاعدة "required". والقاعدة الضمنية التي ليست قاعدة نوع تعمل أيضًا قبل القواعد الأخرى في مسارها، بقيمة الإدخال، وحين تفشل يُتخطى باقي المسار. انظر [ترتيب التشغيل](#run-order).
 
@@ -132,11 +132,71 @@
     }
     ```
 
+## ميّز الحقل المفقود من القيمة null { #tell-a-missing-field-from-a-null-value }
+
+‏تأخذ `validate` القيمة `null` لحقل موجود وقيمته `null`. أما الحقل المفقود فيستدعي المدقِّق له `validateMissing(attribute, fail)` على القاعدة الضمنية. وتنفيذها الافتراضي يستدعي `validate(attribute, null, fail)`، فقاعدة مثل `Required` تعامل الحالتين بالطريقة نفسها. تجاوزها لتعامل كل حالة على حدة. `Present` أدناه قاعدة من عندك. تقبل `null` ولا تفشل إلا حين يكون الحقل مفقودًا:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class Present implements ValidationRule {
+        @Override
+        public String ruleName() {
+            return "present";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // The field is there, so there is nothing to check.
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            fail.fail("The " + attribute + " field must be present.");
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Present : ValidationRule {
+        override fun ruleName(): String = "present"
+
+        override fun implicit(): Boolean = true
+
+        // The field is there, so there is nothing to check.
+        override fun validate(attribute: String, value: Any?, fail: Failures) = Unit
+
+        override fun validateMissing(attribute: String, fail: Failures) {
+            fail.fail("The $attribute field must be present.")
+        }
+    }
+    ```
+
+| الإدخال | الدالة التي يستدعيها المدقِّق | نتيجة `present` |
+|---|---|---|
+| الحقل مفقود | `validateMissing` | تفشل |
+| الحقل موجود وقيمته `null` | `validate` | تنجح |
+| الحقل موجود وله قيمة | `validate` | تنجح |
+
+- ‏لا أثر لتجاوز `validateMissing` ما لم تُعِد `implicit()` القيمة `true`.
+- ‏يستدعي المدقِّق `setData` و`setCasts` قبل `validateMissing`، كما يفعل قبل `validate`.
+- ‏لا تُستدعى أبدًا على قاعدة `after` ولا على [قاعدة نوع](#type-rules). وقاعدة النوع الضمنية تأخذ `cast(attribute, null, fail)` للحقل المفقود.
+
 ## قواعد تحتاج حقولًا أخرى { #rules-that-need-other-fields }
 
 ‏القاعدة التي تقارن حقلًا بحقل آخر تطبّق `DataAwareRule`. تأخذ الإدخال عبر `setData(Map<String, Object> data)`. وتحمل هذه الـ map دائمًا قيم الإدخال. للمقارنة بالقيمة المحوَّلة لحقل آخر، انظر [قارن بالقيمة المحوَّلة لحقل آخر](#compare-with-another-fields-cast-value).
 
-‏يستدعي المدقِّق `setData` قبل أن يستدعي `validate` على القاعدة. يبني المدقِّق نسخة واحدة للقراءة فقط من الإدخال ويعطي العرض نفسه لكل قاعدة واعية بالبيانات. تُبقي القاعدة الـ map كما أُعطيت ولا تنسخها أبدًا، فلا تستطيع القاعدة تغيير بيانات التشغيل. أنشئ القاعدة الواعية بالبيانات لكل مدقِّق: نسخة واحدة مشتركة بين مدقِّقين تحمل عرض آخر مدقِّق.
+‏يستدعي المدقِّق `setData` قبل أن يستدعي `validate` أو `validateMissing` على القاعدة. يبني المدقِّق نسخة واحدة للقراءة فقط من الإدخال ويعطي العرض نفسه لكل قاعدة واعية بالبيانات. تُبقي القاعدة الـ map كما أُعطيت ولا تنسخها أبدًا، فلا تستطيع القاعدة تغيير بيانات التشغيل. أنشئ القاعدة الواعية بالبيانات لكل مدقِّق: نسخة واحدة مشتركة بين مدقِّقين تحمل عرض آخر مدقِّق.
 
 === "Java"
     ```java
@@ -472,7 +532,7 @@
 - **الأخطاء.** حالات فشل التحويل الذي جرى عند الطلب تُحتجز ويُبلَّغ بها تحت قاعدة النوع عند دور الحقل نفسه. وتُسقَط حين لا يأتي ذلك الدور، لأن التشغيل توقف قبله أو لأن المسار تُخطِّي.
 - **تحويل يرمي.** قاعدة النوع التي ترمي أثناء تحويلها عند الطلب تنهي التشغيل بذلك الكائن نفسه، حتى حين تلتقطه القاعدة الطالبة.
 
-‏يستدعي المدقِّق `setCasts` قبل كل استدعاء لـ `validate`. استعمل العرض أثناء ذلك الاستدعاء فقط، وافحص نوع كل قيمة تأخذها: بلّغ عن القيمة غير المتوقعة بوصفها فشلًا، لا استثناءً أبدًا. أنشئ القاعدة الواعية بالتحويل لكل مدقِّق. ويجوز أن تكون قاعدة `after` واعية بالتحويل. ولا يستدعي المدقِّق `setCasts` على قاعدة نوع أبدًا، فلا يستطيع تحويلٌ أن يطلب تحويلًا آخر. في Kotlin تتعارض الخاصية العامة المسماة `casts` مع `setCasts`، فأبقِها خاصة (private).
+‏يستدعي المدقِّق `setCasts` قبل كل استدعاء لـ `validate` أو `validateMissing`. استعمل العرض أثناء ذلك الاستدعاء فقط، وافحص نوع كل قيمة تأخذها: بلّغ عن القيمة غير المتوقعة بوصفها فشلًا، لا استثناءً أبدًا. أنشئ القاعدة الواعية بالتحويل لكل مدقِّق. ويجوز أن تكون قاعدة `after` واعية بالتحويل. ولا يستدعي المدقِّق `setCasts` على قاعدة نوع أبدًا، فلا يستطيع تحويلٌ أن يطلب تحويلًا آخر. في Kotlin تتعارض الخاصية العامة المسماة `casts` مع `setCasts`، فأبقِها خاصة (private).
 
 ## ابنِ مدقِّقًا وشغّله { #build-and-run-a-validator }
 
@@ -729,7 +789,7 @@
 
 ‏الرمي لا يُعامَل أبدًا كنجاح.
 
-‏يجب أن يمرّر الغلاف `implicit()` و`allowsNull()` و`stopsOnFailure()`، وإلا فقد المدقِّق تلك الإعلانات. الغلاف أدناه يلف قاعدة عادية. أما غلاف `TypeRule` أو `DataAwareRule` أو `CastAwareRule` فيجب أن يطبّق الواجهة نفسها ويمرّر الاستدعاءات.
+‏يجب أن يمرّر الغلاف `implicit()` و`allowsNull()` و`stopsOnFailure()` و`validateMissing`. من دون الثلاثة الأولى يفقد المدقِّق تلك الإعلانات. ومن دون `validateMissing` يصل الحقل المفقود إلى `validate` الداخلية بقيمة `null`، فتقبل قاعدة [`present`](#tell-a-missing-field-from-a-null-value) الملفوفة حقلًا مفقودًا. الغلاف أدناه يلف قاعدة عادية. أما غلاف `TypeRule` أو `DataAwareRule` أو `CastAwareRule` فيجب أن يطبّق الواجهة نفسها ويمرّر الاستدعاءات.
 
 ‏لا يستطيع الغلاف إبقاء التشغيل جاريًا بعد رمي من تحويل جرى عند الطلب. حين تقرأ القاعدة الداخلية `CastValues` ويرمي ذلك التحويل، ينتهي التشغيل مع ذلك بالكائن الذي رماه التحويل، ولو التقطه الغلاف.
 
@@ -770,8 +830,17 @@
 
         @Override
         public void validate(String attribute, Object value, Failures fail) {
+            guard(attribute, fail, () -> inner.validate(attribute, value, fail));
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            guard(attribute, fail, () -> inner.validateMissing(attribute, fail));
+        }
+
+        private void guard(String attribute, Failures fail, Runnable call) {
             try {
-                inner.validate(attribute, value, fail);
+                call.run();
             } catch (VirtualMachineError fatal) {
                 throw fatal;
             } catch (Throwable thrown) {
@@ -808,8 +877,16 @@
         override fun stopsOnFailure(): Boolean = inner.stopsOnFailure()
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
+            guard(attribute, fail) { inner.validate(attribute, value, fail) }
+        }
+
+        override fun validateMissing(attribute: String, fail: Failures) {
+            guard(attribute, fail) { inner.validateMissing(attribute, fail) }
+        }
+
+        private fun guard(attribute: String, fail: Failures, call: () -> Unit) {
             try {
-                inner.validate(attribute, value, fail)
+                call()
             } catch (fatal: VirtualMachineError) {
                 throw fatal
             } catch (thrown: Throwable) {
@@ -1203,7 +1280,7 @@ Kotest، اختبار واحد لكل فحص:
     })
     ```
 
-تحتوي المجموعة على 98 فحصًا. لكل اسم الشكل `validator.<group>.<rule>`.
+تحتوي المجموعة على 100 فحصًا. لكل اسم الشكل `validator.<group>.<rule>`.
 
 | المجموعة | ما تفحصه |
 |---|---|
@@ -1214,7 +1291,7 @@ Kotest، اختبار واحد لكل فحص:
 | `validator.after.*` | قواعد after تعمل مرة واحدة، بعد قواعد الحقول، بسمة فارغة ومدخل للقراءة فقط |
 | `validator.report.*` | القاعدة الناجحة لا تترك خطأ، وكل فشل يذهب إلى حقله المسمّى |
 | `validator.errors.*` | تُوجد الأخطاء بالحقل واسم القاعدة، وتُعدّ لكل خطأ، والمدخل المفقود هو null |
-| `validator.input.*` | القواعد الضمنية تعمل مع المدخل المفقود، والقيم الحاضرة الزائفة تصل إلى كل قاعدة |
+| `validator.input.*` | القواعد الضمنية تعمل مع المدخل المفقود عبر `validateMissing` بعد ضبط عرضَي البيانات والتحويل، وقيمة null الحاضرة تذهب إلى `validate`، والقيم الحاضرة الزائفة تصل إلى كل قاعدة |
 | `validator.make.*` | `make` ينسخ البيانات والقواعد، فلا تصل تغييرات المستدعي اللاحقة إلى المدقِّق |
 | `validator.wildcard.*` | النجمة تتوسع إلى مسار لكل عنصر، ويُنهى المسار قبل أن يبدأ التالي، وتُعالج العناصر الفارغة وغير الحاويات |
 | `validator.path.*` | فهارس القوائم أرقام عادية فقط |

@@ -27,7 +27,7 @@
 | أعطِ `ruleName()` النص نفسه في كل مرة، مطابقًا لـ `[a-z][a-z0-9_]*`. | يُقسَّم مفتاح الرسالة `<field>.<ruleName>` عند آخر نقطة، فنقطة أو نقطتان رأسيتان في الاسم تكسران البحث. | [التحقق (Validation)](../validation.md) |
 | امنح `TypeRule` دالة `cast` واحدة تستدعي `fail` للفشل وتعيد `null` دون `fail` لقيمة فارغة صحيحة؛ واحدة لكل قائمة قواعد. | يجري المدقّق التحويل قبل القواعد الأخرى غير الضمنية ويمرّر إليها القيمة المحوَّلة، فاثنان في قائمة غامضان ويُرفضان بـ `VALIDATION_TYPE_RULE_DUPLICATE`. | [التحقق (Validation)](../validation.md) |
 | أبقِ الـ map التي تصل `DataAwareRule` كما هي، وابنِ قاعدة واحدة لكل مدقّق (validator). | يشارك المدقّق كل قاعدة واعية بالبيانات عرضًا واحدًا للقراءة فقط، فالنسخ هدر، والقاعدة المشتركة تحمل العرض الخطأ. | [التحقق (Validation)](../validation.md) |
-| مرّر `implicit()` و`allowsNull()` و`stopsOnFailure()` في القاعدة التي تلف قاعدة أخرى. | يقرأ المدقّق الإعلانات من القاعدة التي تُعطى له، فالغلاف الذي يُسقط إعلانًا يُفقده. | [التحقق (Validation)](../validation.md#handle-a-throwing-rule) |
+| مرّر `implicit()` و`allowsNull()` و`stopsOnFailure()` و`validateMissing` في القاعدة التي تلف قاعدة أخرى. | يستدعي المدقّق القاعدة التي تُعطى له، فالغلاف الذي يُسقط أحدها يُفقده؛ ودون `validateMissing` يصل الحقل الغائب إلى القاعدة الملفوفة على أنه `null`. | [التحقق (Validation)](../validation.md#handle-a-throwing-rule) |
 | رمِّز مسارات الحقول ومفاتيح الحقيبة قبل أن تسجّلها. | لا تُنقّى، وقد تحوي نصًّا من المستخدم. | [التحقق (Validation)](../validation.md) |
 | أغلِق على الفشل في `UncompromisedVerifier`: ارمِ `new DiwanContractsValidationVerifierUnavailableException()` حين لا تصلك إجابة. | إعادة `true` تقبل قيمة لم تُفحص قط. | [التحقق (Validation)](../validation.md) |
 

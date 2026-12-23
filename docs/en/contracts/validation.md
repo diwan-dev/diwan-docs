@@ -105,6 +105,8 @@ A rule sees three cases.
 - The attribute is present and `null`: the rule gets `null`, unless a rule of the path
   [accepts null](#accept-a-null-value).
 - The attribute is missing: only rules whose `implicit()` is `true` run. Other rules are skipped.
+  The validator calls [`validateMissing(attribute, fail)`](#tell-a-missing-field-from-a-null-value)
+  on those rules instead of `validate`, and `cast` with `null` on a type rule.
 
 Override `implicit()` for a rule that must fail on a missing field, such as a "required" rule. An
 implicit rule that is not a type rule also runs before the other rules of its path, with the input
@@ -152,6 +154,71 @@ value, and when it fails the rest of the path is skipped. See [Run order](#run-o
     }
     ```
 
+## Tell a missing field from a null value
+
+`validate` gets `null` for a field that is present and `null`. For a field that is missing, the
+validator calls `validateMissing(attribute, fail)` on an implicit rule. Its default calls
+`validate(attribute, null, fail)`, so a rule such as `Required` treats both cases the same. Override
+it to treat them differently. `Present` below is your own rule. It accepts a `null` and fails only
+when the field is missing:
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class Present implements ValidationRule {
+        @Override
+        public String ruleName() {
+            return "present";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            // The field is there, so there is nothing to check.
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            fail.fail("The " + attribute + " field must be present.");
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Present : ValidationRule {
+        override fun ruleName(): String = "present"
+
+        override fun implicit(): Boolean = true
+
+        // The field is there, so there is nothing to check.
+        override fun validate(attribute: String, value: Any?, fail: Failures) = Unit
+
+        override fun validateMissing(attribute: String, fail: Failures) {
+            fail.fail("The $attribute field must be present.")
+        }
+    }
+    ```
+
+| Input | Method the validator calls | Result of `present` |
+|---|---|---|
+| The field is missing | `validateMissing` | fails |
+| The field is present and `null` | `validate` | passes |
+| The field is present with a value | `validate` | passes |
+
+- Overriding `validateMissing` has no effect unless `implicit()` returns `true`.
+- The validator calls `setData` and `setCasts` before `validateMissing`, as before `validate`.
+- It is never called on an `after` rule or on a [type rule](#type-rules). An implicit type rule gets
+  `cast(attribute, null, fail)` for a missing field.
+
 ## Rules that need other fields
 
 A rule that compares a field with another field implements `DataAwareRule`. It gets the input
@@ -159,10 +226,11 @@ through `setData(Map<String, Object> data)`. That map always holds the input val
 the cast value of another field, see
 [Compare with another field's cast value](#compare-with-another-fields-cast-value).
 
-The validator calls `setData` before it calls `validate` on the rule. The validator builds one
-read-only copy of the input and gives that same view to every data-aware rule. A rule keeps the map
-as given and never copies it, so a rule cannot change the data of the run. Create a data-aware rule
-for each validator: one instance shared between validators would hold the view of the last one.
+The validator calls `setData` before it calls `validate` or `validateMissing` on the rule. The
+validator builds one read-only copy of the input and gives that same view to every data-aware rule.
+A rule keeps the map as given and never copies it, so a rule cannot change the data of the run.
+Create a data-aware rule for each validator: one instance shared between validators would hold the
+view of the last one.
 
 === "Java"
     ```java
@@ -545,8 +613,8 @@ and `end` must be a later date than `start`:
 - **A throwing cast.** A type rule that throws while it is cast on demand ends the run with that same
   object, even when the asking rule catches it.
 
-The validator calls `setCasts` before each `validate` call. Use the view only during that call, and
-check the type of each value you get: report an unexpected one as a failure, never as an exception.
+The validator calls `setCasts` before each `validate` or `validateMissing` call. Use the view only
+during that call, and check the type of each value you get: report an unexpected one as a failure, never as an exception.
 Create a cast-aware rule for each validator. An `after` rule may be cast-aware. The validator never
 calls `setCasts` on a type rule, so a cast cannot ask for another cast. In Kotlin, a public property
 named `casts` clashes with `setCasts`, so keep it private.
@@ -616,8 +684,8 @@ are those of every rule list that reaches it.
 At each path the validator works in this order:
 
 1. When the path is first reached, the implicit rules that are not type rules run, from every list
-   that reaches the path, with the input value. The first one that fails ends the path: the other
-   rules there, implicit ones and type rules included, are skipped in every list.
+   that reaches the path, with the input value, or through `validateMissing` when the field is
+   missing. The first one that fails ends the path: the other rules there, implicit ones and type rules included, are skipped in every list.
 2. When the input value is present and `null` and a rule of the path
    [allows it](#accept-a-null-value), only an implicit type rule is still called.
 3. In each list the [type rule](#type-rules) runs first, whatever its place. The other rules of the
@@ -852,8 +920,10 @@ a rule of your own. The wrapper catches the `Throwable` and decides what to do w
 
 A throw is never treated as a pass.
 
-The wrapper must forward `implicit()`, `allowsNull()` and `stopsOnFailure()`, or the validator loses
-those declarations. The one below wraps a plain rule. A wrapper of a `TypeRule`, `DataAwareRule` or
+The wrapper must forward `implicit()`, `allowsNull()`, `stopsOnFailure()` and `validateMissing`.
+Without the first three, the validator loses those declarations. Without `validateMissing`, a missing
+field reaches the inner `validate` as `null`, so a wrapped
+[`present`](#tell-a-missing-field-from-a-null-value) rule accepts a missing field. The one below wraps a plain rule. A wrapper of a `TypeRule`, `DataAwareRule` or
 `CastAwareRule` must implement the same interface and pass the calls on.
 
 A wrapper cannot keep the run going after a throw from a cast made on demand. When the inner rule
@@ -897,8 +967,17 @@ though the wrapper catches it.
 
         @Override
         public void validate(String attribute, Object value, Failures fail) {
+            guard(attribute, fail, () -> inner.validate(attribute, value, fail));
+        }
+
+        @Override
+        public void validateMissing(String attribute, Failures fail) {
+            guard(attribute, fail, () -> inner.validateMissing(attribute, fail));
+        }
+
+        private void guard(String attribute, Failures fail, Runnable call) {
             try {
-                inner.validate(attribute, value, fail);
+                call.run();
             } catch (VirtualMachineError fatal) {
                 throw fatal;
             } catch (Throwable thrown) {
@@ -935,8 +1014,16 @@ though the wrapper catches it.
         override fun stopsOnFailure(): Boolean = inner.stopsOnFailure()
 
         override fun validate(attribute: String, value: Any?, fail: Failures) {
+            guard(attribute, fail) { inner.validate(attribute, value, fail) }
+        }
+
+        override fun validateMissing(attribute: String, fail: Failures) {
+            guard(attribute, fail) { inner.validateMissing(attribute, fail) }
+        }
+
+        private fun guard(attribute: String, fail: Failures, call: () -> Unit) {
             try {
-                inner.validate(attribute, value, fail)
+                call()
             } catch (fatal: VirtualMachineError) {
                 throw fatal
             } catch (thrown: Throwable) {
@@ -1376,7 +1463,7 @@ Kotest, one test per check:
     })
     ```
 
-The kit has 98 checks. Each name has the shape `validator.<group>.<rule>`.
+The kit has 100 checks. Each name has the shape `validator.<group>.<rule>`.
 
 | Group | What it checks |
 |---|---|
@@ -1387,7 +1474,7 @@ The kit has 98 checks. Each name has the shape `validator.<group>.<rule>`.
 | `validator.after.*` | after rules run once, after the field rules, with an empty attribute and a read-only input |
 | `validator.report.*` | a passing rule leaves no error, and each failure goes to its named field |
 | `validator.errors.*` | errors are found by field and rule name, counted per error, and missing input is null |
-| `validator.input.*` | implicit rules run for missing input, and present falsy values reach every rule |
+| `validator.input.*` | implicit rules run for missing input through `validateMissing`, with the data and cast views set first, a present null goes to `validate`, and present falsy values reach every rule |
 | `validator.make.*` | `make` copies the data and the rules, so later changes by the caller do not reach the validator |
 | `validator.wildcard.*` | a star expands to one path per item, a path is finished before the next starts, and empty or non-container items are handled |
 | `validator.path.*` | list indexes are plain digits only |
