@@ -244,7 +244,7 @@
 | `diwan.database.EMPTY_FACTORY_INPUT` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. تلقّت دالة مساعدة في factory قائمة أو تسلسلًا فارغًا. | مرّر مدخلًا واحدًا على الأقل. |
 | `diwan.database.SEQUENCE_TOO_LARGE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. نتيجة crossJoin تتجاوز أكبر تسلسل. | استعمل قوائم أصغر. |
 | `diwan.database.MODEL_KEY_MISSING` | `USAGE` | `model` | — | يرميها `DiwanDatabaseException`. نموذج مطلوب كمصدر مفتاح بلا قيمة مفتاح. | احفظه أو اضبط المفتاح أولًا. |
-| `diwan.database.MODEL_CLASS_MISMATCH` | `USAGE` | `expectedModel`, `actualModel` | — | يرميها `DiwanDatabaseException`. مُرّرت نماذج من صنف خاطئ إلى علاقة أو محمِّل. | مرّر الصنف المتوقع. |
+| `diwan.database.MODEL_CLASS_MISMATCH` | `USAGE` | `expectedModel`, `actualModel` | — | يرميها `DiwanDatabaseException`. مُرّرت نماذج من صنف خاطئ إلى علاقة أو محمِّل، أو استُدعيت `load` أو `fresh` على قائمة من صنفي نماذج. | مرّر الصنف المتوقع، أو استدعها على صنف واحد في كل مرة. |
 | `diwan.database.RELATION_QUERY_ALREADY_BUILT` | `USAGE` | `model` | — | يرميها `DiwanDatabaseException`. ضُبط خيار علاقة بعد بناء استعلامها. | اضبطه قبل أول قراءة. |
 | `diwan.database.INVALID_OFMANY_ALIAS` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. الاسم المستعار لـ ofMany فارغ. | أعطِ اسمًا مستعارًا. |
 | `diwan.database.INVALID_OFMANY_COLUMNS` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. ofMany بلا عمود أو بعمود غير بسيط. | أعطِ أسماء أعمدة بسيطة. |

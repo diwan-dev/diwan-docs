@@ -519,6 +519,57 @@
 
 لبناء نماذج للاختبارات وتعبئة البيانات راجع [المصانع](factories.md): يبني `Factory` النماذج أو ينشئها أو يدرجها من تعريف تكتبه أنت.
 
+## مقارنة النماذج { #comparing-models }
+
+`a.is(b)` تسأل هل النموذجان صف واحد: المفتاح والجدول والاتصال نفسه. و`equals` تسأل هل هما الكائن
+نفسه.
+
+=== "Java"
+    ```java
+    User first = users.findOrFail(1);
+    User again = users.findOrFail(1);
+    first.is(again);          // true: the same row
+    first.equals(again);      // false: two objects
+
+    ModelCollection<User> all = users.all();
+    all.contains(again);      // true: the same row
+    all.filter(user -> user.getKey() != null).contains("1");   // true: a key
+    ```
+=== "Kotlin"
+    ```kotlin
+    val first = users.findOrFail(1)
+    val again = users.findOrFail(1)
+    first.`is`(again)          // true: the same row
+    first.equals(again)        // false: two objects
+
+    val all: ModelCollection<User> = users.all()
+    all.contains(again)        // true: the same row
+    (all.filter { it.key != null } as List<Any>).contains("1")   // true: a key
+    ```
+
+في Kotlin يكون نوع معامل `contains` في قائمة النماذج هو صنف النموذج، فللسؤال بالمفتاح تعامل مع القائمة
+على أنها `List<Any>` كما في المثال.
+
+كيف تقرر `is`:
+
+- النموذج هو نفسه دائمًا، محفوظًا كان أو لا. ولا يتطابق نموذجان بلا مفتاح. ويتطابق نموذجان غير محفوظين ضُبط لهما المفتاح نفسه يدويًا.
+- لا تُحسب بقية الخصائص. الأعداد الصحيحة تُقارن بقيمتها، فتتطابق `1` و`1L`. أما `1` و`"1"` فمختلفتان، وكذلك قيمتا `BigDecimal` `1.0` و`1.00`. ومفاتيح `byte[]` لا تتطابق أبدًا.
+- الاتصال هو الذي يستخدمه النموذج فعلًا (انظر [النموذج يبقى على اتصاله](connections.md#a-model-stays-on-its-connection)). اتصالان أُعطيا الاسم نفسه يُعدّان اتصالًا واحدًا، فأعطهما اسمين مختلفين. و`is` لا تنفذ SQL ولا تفتح اتصالًا.
+
+`equals` و`hashCode` تقارنان الكائنات عن قصد: النموذج بلا مفتاح قبل إدراجه، فلو حُسب الـ hash من المفتاح
+لتغير والنموذج داخل `HashSet`. لذلك تعدّ `HashSet` و`HashMap` و`toSet()` و`stream().distinct()`
+و`List.equals` تحميلين لصف واحد عنصرين. وللبحث عن النماذج بالمفتاح استخدم
+`users.toMap(User::getKey)` على قائمة نماذج.
+
+في `ModelCollection`:
+
+- `unique()` و`duplicates()` و`diff` و`intersection` و`mode()` و`contains` و`indexOf` و`lastIndexOf` تقارن الصفوف بقاعدة `is`. تُبقي `unique()` النسخة الأولى وترتيب القائمة، ولا تحذف نموذجًا بلا مفتاح.
+- تقبل `contains` و`indexOf` و`lastIndexOf` مفتاحًا أيضًا، ويُطابَق كما تطابقه `find`: ‏`1` و`1L` و`"1"` مفتاح واحد.
+- تأخذ `diff` و`intersection` نماذج لا مفاتيح. للمفاتيح استخدم `reject(user -> ids.contains(user.getKey()))`.
+- تعيد `filter` و`reject` و`sortBy` و`take` و`skip` ودوال `where` و`concat` و`partition` و`chunk` ومجموعات `groupBy` و`subList` قائمة نماذج أيضًا. ويبقى النوع المعلن `EnumerableList`. و`concat` مع `null` تعطي قائمة عادية.
+- تعيد `map` و`flatMap` و`pluck` قوائم عادية تقارن بـ `equals`.
+- تعمل `fresh` و`load` و`loadMissing` و`loadMorph` ودوال التجميع مثل `loadCount` مرة لكل اتصال، فيأخذ كل نموذج صفوف قاعدة بياناته في قائمة فيها نماذج من قاعدتي بيانات. والـ callback الممرَّر إليها يعمل مرة لكل اتصال أيضًا. وعلى قائمة فيها صنفان من النماذج ترمي الاثنتان `DiwanDatabaseException` بالرمز `MODEL_CLASS_MISMATCH` قبل أي استعلام.
+
 ## المفاتيح المركبة { #composite-keys }
 
 استعمل مفتاحًا مركّبًا حين يُعرَّف الجدول بعمودين أو أكثر معًا، مثل صف سعر مفتاحه المنتج والمستوى. تجاوز `compositeKey()` وأعد الأعمدة:
@@ -1260,8 +1311,8 @@ SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتب�
 | `freshTimestamp` `freshTimestampValue` `fromDateTime` `updateTimestamps` | `Model` | دوال مساعدة للطوابع: اللحظة الحالية من ساعة النموذج بالصيغة التي يخزّنها، وتحويل لحظة إلى هذه الصيغة، وضبط `updated_at` (و`created_at` للنموذج الجديد) ما لم يكونا معدّلين. | `post.updateTimestamps()` |
 | `withoutTimestamps` `withoutTouchingOn` `touch` `touchQuietly` `touchOwners` | `Model` | التحديث بالـ touch: `touch` تحدّث الطوابع وتحفظ، و`touchQuietly` تفعل ذلك بإسكات المستمعين، و`touchOwners` تضبط `updated_at` على العلاقات المذكورة في `touches()`، و`withoutTimestamps` و`withoutTouchingOn` تشغّلان callback بإيقاف الطوابع أو touch المالكين في هذا الـ thread. | `post.touch()` |
 | `decrement` | `Model`, `EloquentBuilder` | تطرح مقدارًا (1 افتراضيًا) من عمود في صف هذا النموذج، مثل `increment` للإضافة؛ وتعيد عدد الصفوف المتأثرة. | `post.decrement("stock")` |
-| `is` `isNot` | `Model` | تخبران هل نموذج آخر هو نفس الصف (نفس المفتاح والجدول واسم الاتصال)، أو لا. | `a.is(b)` |
-| `fresh` | `Model`, `ModelCollection` | تعيد نسخة جديدة محمّلة من قاعدة البيانات بحسب المفتاح كما قُرئ آخر مرة (وللـ collection تعيد القائمة المحدّثة). | `post.fresh()` |
+| `is` `isNot` | `Model` | تخبرك هل النموذج الآخر هو الصف نفسه (المفتاح والجدول والاتصال المستخدم نفسه) أو لا. النموذج هو نفسه دائمًا، ولا يتطابق نموذجان بلا مفتاح. انظر [مقارنة النماذج](#comparing-models). | `a.is(b)` |
+| `fresh` | `Model`, `ModelCollection` | تعيد نسخة جديدة محمَّلة من قاعدة البيانات بالمفتاح كما قُرئ آخر مرة. وتعيد المجموعة القائمة الحديثة، مقروءة باستعلام واحد لكل اتصال، وترفض قائمة فيها صنفان من النماذج (`MODEL_CLASS_MISMATCH`). | `post.fresh()` |
 | `newInstance` `withoutRelations` `replicate` `replicateQuietly` | `Model` | نسخ: `newInstance` تنشئ نسخة فارغة بنفس الاتصال والساعة، و`withoutRelations` تنسخ النموذج بلا علاقات محمّلة، و`replicate` تنشئ نسخة غير محفوظة بلا المفتاح والطوابع، و`replicateQuietly` تنسخ مع إسكات المستمعين المسجّلين. | `post.replicate()` |
 | `forceDeleteQuietly` `restoreQuietly` `updateQuietly` | `Model` | حذف نهائي أو استرجاع أو تحديث لنموذج مع إسكات المستمعين المسجّلين. | `post.updateQuietly(Map.of("title", "x"))` |
 | `isForceDeleting` `isSoftDeletable` `wasRecentlyCreated` | `Model` | فحوص حالة: هل يجري `forceDelete()` الآن، وهل يستخدم النموذج الحذف الناعم، وهل أدرج آخر حفظ الصف. | `post.wasRecentlyCreated()` |
@@ -1292,7 +1343,7 @@ SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتب�
 | `whereBetween` `whereNotBetween` `orWhereBetween` `whereColumn` `orWhereColumn` `whereDate` `whereDay` `whereMonth` `whereYear` `whereTime` `whereExists` `whereNotExists` `whereIn` `whereNotIn` `orWhereIn` `orWhereNotIn` `whereLike` `whereNotLike` `orWhereLike` `whereNot` `orWhereNot` `whereNull` `orWhereNull` `whereNotNull` `orWhereNotNull` `whereRaw` `orWhereRaw` | `EloquentBuilder` | عائلة `where` من الـ query builder، متاحة أيضًا على `EloquentBuilder` بنفس المعنى (صيغ `or...` تربط بـ OR). | انظر [Query builder](query-builder.md) |
 | `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | شروط وجود العلاقة مع `OR` والنفي: لا نموذج مرتبط يطابق قيدًا (`whereDoesntHave`)، وصيغ `or`، وشرط or على عمود نموذج مرتبط (`orWhereRelation`). | `Post.query.on(db).query().whereDoesntHave("comments")` |
 | `whereDoesntHaveMorph` `doesntHaveMorph` `orDoesntHaveMorph` `orHasMorph` `orWhereDoesntHaveMorph` `orWhereHasMorph` `whereMorphRelation` `whereMorphDoesntHaveRelation` `orWhereMorphRelation` `orWhereMorphDoesntHaveRelation` `whereNotMorphedTo` `orWhereMorphedTo` `orWhereNotMorphedTo` | `EloquentBuilder` | استعلامات وجود morph-to: مالك من أحد الأنواع المعطاة (أو بلا مالك)، بقيد أو بمقارنة عمود، وهل تشير morph-to إلى هدف. صيغ `or` تربط بـ OR. | `q.orHasMorph("imageable", Post.class)` |
-| `contains` `modelKeys` `size` | `ModelCollection` | أساسيات الـ collection: هل تحوي القائمة نموذجًا (نفس الصف، أو نموذجًا بمفتاح أساسي)، والمفاتيح الأساسية بترتيب القائمة، وعدد النماذج. | `posts.modelKeys()` |
+| `contains` `modelKeys` `size` | `ModelCollection` | أساسيات المجموعة: هل تحوي القائمة نموذجًا (الصف نفسه، كما في `is`) أو مفتاحًا (يُطابَق كما تفعل `find`)، والمفاتيح الأساسية بترتيب القائمة، وعدد النماذج. انظر [مقارنة النماذج](#comparing-models). | `posts.modelKeys()` |
 | `toMap` `groupBy` `toSet` `findFirst` `stream` | `ModelCollection` | الـ `ModelCollection` هي `EnumerableList`: قائمة `List` للقراءة فقط وهي أيضًا `Enumerable`، فتوفّر `toMap` و`groupBy` و`toSet` و`findFirst` و`stream`. وترفض كل تعديل حتى لو لم يغيّر شيئًا، وتعيد `modelKeys()` كائن `EnumerableList<Object>`. دالتا `lazy` و`cursor` في النموذج تتبعان قواعد منشئ الاستعلام نفسها، انظر [صفوف النتيجة](query-builder.md#result-rows). | `posts.toMap(Model::getKey)` |
 | `hasMorePages` | `ModelPage`, `SimpleModelPage` | تعيد هل تليها صفحة. | `page.hasMorePages()` |
 | `currentPage` `lastPage` | `ModelPage`, `SimpleModelPage` | أرقام الصفحات في كائن الصفحة: الصفحة الحالية بدءًا من 1، والصفحة الأخيرة. | `page.lastPage()` |

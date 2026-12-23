@@ -468,6 +468,22 @@ A custom connector reads an option with `option(name, type)`. `pool` is the sett
     ```
 
 
+### Which row a model is, and its connection (breaking)
+
+The connection rules in the first row are also in 0.7.1. How they work: [Comparing models](models.md#comparing-models) and [A model stays on its connection](connections.md#a-model-stays-on-its-connection).
+
+| Before, in 0.7.0 | Now | What to do |
+|---|---|---|
+| A model loaded inside `usingConnection("tenantB", ...)` and saved after it was written to the default database. All releases since 0.1.0 did this. | It stays on the connection it was loaded on or first inserted on, also after the block ends or `setDefaultConnection` changes the default. | To move it, call `setConnection`. Check the default database for rows written there by mistake. |
+| `parent.posts().save(new Post())` on a parent bound with `on(...)` wrote the child to the default connection. | The child is written to the parent's connection and stays bound to it, as with `create()`. | Bind the child yourself to write it elsewhere. After a transaction ends, load a child saved inside it again before you save it. |
+| `is` compared the connection name the class declares, so loads of one key from two databases could match. | It compares the connection the model really uses. | Name different connections differently. |
+| `is` on a model without a key answered `false` even for the model itself. | A model is always itself. | Nothing, unless you relied on `isNot` for it. |
+| `indexOf` and `lastIndexOf` on a model list compared objects. | They compare rows as `is` does, and also take a key. | Compare with `==` (`===` in Kotlin) where you mean the object. |
+| `load`, the aggregates and `fresh()` on a model list ran on one connection for the whole list. | They run once per connection, so each model gets the rows of its own database. | Nothing. A list of one database runs the same queries as before. |
+| `fresh()` on a list of two model classes ran a query. | It throws `MODEL_CLASS_MISMATCH` before any query. | Call it on one class at a time. |
+
+New in this release, on model lists: `filter` and the other methods that return a part of the list give a model list, so `contains(key)` works on the result and `setRelation` accepts it. A query's `create` and `fillAndInsert` convert dates in the [time zone](models.md#time-zone) of the query's connection.
+
 ## 0.6.0 to 0.7.0
 
 There is nothing to change in your code.

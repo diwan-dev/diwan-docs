@@ -52,6 +52,30 @@ This example has its own connection names, so it uses a copy of the config file,
 
 Other accessors: `connection(name)`, `usingConnection(name, work)`, `getConnections()`, `hasConnection(name)`, `setDefaultConnection(name)`. An unknown name or a driver with no connector throws `DiwanDatabaseException` that lists the known names.
 
+### A model stays on its connection
+
+Since 0.7.1, a [model](models.md) that gets its connection from a `ConnectionResolver` stays on the connection it was loaded on, or first inserted on. With `ConnectionResolver.of(db)` as the default resolver, a model loaded inside `usingConnection` is still saved there after the block ends:
+
+=== "Java"
+    ```java
+    User ada = db.usingConnection("tenantB", () -> User.query.findOrFail(1));
+    ada.setAttribute("name", "Ada Lovelace");
+    ada.save();      // written to tenantB, not to the default connection
+    ```
+=== "Kotlin"
+    ```kotlin
+    val ada = db.usingConnection("tenantB", Supplier { User.query.findOrFail(1) })
+    ada.setAttribute("name", "Ada Lovelace")
+    ada.save()       // written to tenantB, not to the default connection
+    ```
+
+- `delete`, `refresh`, `fresh`, relations, and children created or saved through a relation use the same connection.
+- A new model that is not saved yet follows the default of the moment it is saved. A query keeps the connection it was built on, also when it runs later. `replicate()` keeps the connection of its source.
+- `setDefaultConnection(name)` moves no model that is already loaded; new models and queries follow it.
+- `setConnection` and `on(...)` win over all of this. Otherwise a class with `connectionName()` always uses that name.
+- A new child saved through a relation of a parent bound with `on(...)` is written to the parent's connection and stays bound to it. If that is a transaction's connection, load the child again to save it after the transaction ends. A parent with its own resolver (`using(resolver)`) gives the resolver to such a child too. A parent whose class has `connectionName()` passes nothing on: give the related class the same `connectionName()`.
+- If a resolver installed later does not know the name, the model throws `DiwanDatabaseException` with `UNKNOWN_CONNECTION`.
+
 ### Configuration keys
 
 All keys start with `database.`. A connection is `database.connections.<name>.<key>`. `DatabaseConfigFile` has the connections `sqlite`, `pgsql` and `android` and reads env names such as `DB_HOST`.

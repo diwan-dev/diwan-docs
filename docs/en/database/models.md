@@ -569,6 +569,57 @@ limit (999 on SQLite before 3.32).
 To build models for tests and seeding, see [factories](factories.md): `Factory` makes, creates or inserts
 models from a definition you write.
 
+## Comparing models
+
+`a.is(b)` asks whether two models are the same row: the same key, table and connection. `equals`
+asks whether they are the same object.
+
+=== "Java"
+    ```java
+    User first = users.findOrFail(1);
+    User again = users.findOrFail(1);
+    first.is(again);          // true: the same row
+    first.equals(again);      // false: two objects
+
+    ModelCollection<User> all = users.all();
+    all.contains(again);      // true: the same row
+    all.filter(user -> user.getKey() != null).contains("1");   // true: a key
+    ```
+=== "Kotlin"
+    ```kotlin
+    val first = users.findOrFail(1)
+    val again = users.findOrFail(1)
+    first.`is`(again)          // true: the same row
+    first.equals(again)        // false: two objects
+
+    val all: ModelCollection<User> = users.all()
+    all.contains(again)        // true: the same row
+    (all.filter { it.key != null } as List<Any>).contains("1")   // true: a key
+    ```
+
+Kotlin types `contains` on a model list to the model class, so to ask by key, view the list as
+`List<Any>`, as above.
+
+How `is` decides:
+
+- A model is always itself, saved or not. Two models without a key never match. Two unsaved models with the same key set by hand match.
+- Other attributes do not count. Whole numbers compare by value, so `1` and `1L` match. `1` and `"1"` differ, as do the `BigDecimal` values `1.0` and `1.00`. `byte[]` keys never match.
+- The connection is the one the model really uses (see [A model stays on its connection](connections.md#a-model-stays-on-its-connection)). Two connections given the same name count as one, so name them differently. `is` runs no SQL and opens no connection.
+
+`equals` and `hashCode` compare objects on purpose: a model has no key before its insert, so a hash
+made from the key would change while the model sits in a `HashSet`. So `HashSet`, `HashMap`,
+`toSet()`, `stream().distinct()` and `List.equals` treat two loads of one row as two. To look models
+up by key, use `users.toMap(User::getKey)` on a model list.
+
+On a `ModelCollection`:
+
+- `unique()`, `duplicates()`, `diff`, `intersection`, `mode()`, `contains`, `indexOf` and `lastIndexOf` compare rows with the rule of `is`. `unique()` keeps the first copy and the order of the list, and never drops a model without a key.
+- `contains`, `indexOf` and `lastIndexOf` also take a key, matched as `find` matches it: `1`, `1L` and `"1"` are the same key.
+- `diff` and `intersection` take models, not keys. For keys, use `reject(user -> ids.contains(user.getKey()))`.
+- `filter`, `reject`, `sortBy`, `take`, `skip`, the `where` methods, `concat`, `partition`, `chunk`, the groups of `groupBy` and `subList` return a model list too. The declared type stays `EnumerableList`. A `concat` with a `null` gives a plain list.
+- `map`, `flatMap` and `pluck` return plain lists, which compare with `equals`.
+- `fresh`, `load`, `loadMissing`, `loadMorph` and the aggregates such as `loadCount` run once per connection, so in a list with models of two databases each model gets the rows of its own. A callback given to them runs once per connection too. On a list of two model classes, both throw `DiwanDatabaseException` with `MODEL_CLASS_MISMATCH` before any query.
+
 ## Composite keys
 
 Use a composite key when the table is keyed by two or more columns together, such as a price row
@@ -1412,8 +1463,8 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `freshTimestamp` `freshTimestampValue` `fromDateTime` `updateTimestamps` | `Model` | Timestamp helpers: the current moment from the model's clock, in the form the model stores, converting a moment to that form, and setting `updated_at` (and `created_at` on a new model) unless already dirty. | `post.updateTimestamps()` |
 | `withoutTimestamps` `withoutTouchingOn` `touch` `touchQuietly` `touchOwners` | `Model` | Touching: `touch` updates the timestamps and saves, `touchQuietly` does it with listeners silenced, `touchOwners` sets `updated_at` on the relations named in `touches()`, `withoutTimestamps` and `withoutTouchingOn` run a callback with timestamps or owner touches off on this thread. | `post.touch()` |
 | `decrement` | `Model`, `EloquentBuilder` | Subtracts an amount (1 by default) from a column of this model's row, as `increment` does for adding; returns the affected rows. | `post.decrement("stock")` |
-| `is` `isNot` | `Model` | Tell whether another model is the same row (same key, table and connection name), or not. | `a.is(b)` |
-| `fresh` | `Model`, `ModelCollection` | Returns a new instance loaded from the database by the key as last read (a collection returns the fresh list). | `post.fresh()` |
+| `is` `isNot` | `Model` | Tell whether another model is the same row (same key, table and connection in use), or not. A model is always itself, and two models without a key never match. See [Comparing models](#comparing-models). | `a.is(b)` |
+| `fresh` | `Model`, `ModelCollection` | Returns a new instance loaded from the database by the key as last read. A collection returns the fresh list, read with one query per connection, and refuses a list of two model classes (`MODEL_CLASS_MISMATCH`). | `post.fresh()` |
 | `newInstance` `withoutRelations` `replicate` `replicateQuietly` | `Model` | Copies: `newInstance` makes an empty instance bound to the same connection and clock, `withoutRelations` copies the model without loaded relations, `replicate` makes an unsaved copy without the key and timestamps, and `replicateQuietly` copies with the registered listeners silenced. | `post.replicate()` |
 | `forceDeleteQuietly` `restoreQuietly` `updateQuietly` | `Model` | Delete for good, restore or update a model with the registered listeners silenced. | `post.updateQuietly(Map.of("title", "x"))` |
 | `isForceDeleting` `isSoftDeletable` `wasRecentlyCreated` | `Model` | State checks: a `forceDelete()` is running, the model opts in to soft deletes, the last save inserted the row. | `post.wasRecentlyCreated()` |
@@ -1444,7 +1495,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `whereBetween` `whereNotBetween` `orWhereBetween` `whereColumn` `orWhereColumn` `whereDate` `whereDay` `whereMonth` `whereYear` `whereTime` `whereExists` `whereNotExists` `whereIn` `whereNotIn` `orWhereIn` `orWhereNotIn` `whereLike` `whereNotLike` `orWhereLike` `whereNot` `orWhereNot` `whereNull` `orWhereNull` `whereNotNull` `orWhereNotNull` `whereRaw` `orWhereRaw` | `EloquentBuilder` | The query builder's `where` family, also available on `EloquentBuilder` with the same meaning (`or...` forms join with OR). | See [Query builder](query-builder.md) |
 | `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | Relation existence with `OR` and negation: no related model matching a constraint (`whereDoesntHave`), the `or` forms, and an or condition on a related model's column (`orWhereRelation`). | `Post.query.on(db).query().whereDoesntHave("comments")` |
 | `whereDoesntHaveMorph` `doesntHaveMorph` `orDoesntHaveMorph` `orHasMorph` `orWhereDoesntHaveMorph` `orWhereHasMorph` `whereMorphRelation` `whereMorphDoesntHaveRelation` `orWhereMorphRelation` `orWhereMorphDoesntHaveRelation` `whereNotMorphedTo` `orWhereMorphedTo` `orWhereNotMorphedTo` | `EloquentBuilder` | Morph-to existence queries: an owner of one of the given types (or none), with a constraint or a column comparison, and whether a morph-to points at a target. The `or` forms join with OR. | `q.orHasMorph("imageable", Post.class)` |
-| `contains` `modelKeys` `size` | `ModelCollection` | Collection basics: whether the list holds a model (the same row, or a model with a primary key), the primary keys in list order, and the number of models. | `posts.modelKeys()` |
+| `contains` `modelKeys` `size` | `ModelCollection` | Collection basics: whether the list holds a model (the same row, as `is`) or a key (matched as `find` does), the primary keys in list order, and the number of models. See [Comparing models](#comparing-models). | `posts.modelKeys()` |
 | `toMap` `groupBy` `toSet` `findFirst` `stream` | `ModelCollection` | `ModelCollection` is an `EnumerableList`: a read-only `List` that is also an `Enumerable`, so it offers `toMap`, `groupBy`, `toSet`, `findFirst` and `stream`. It refuses every change, even one that would change nothing, and `modelKeys()` returns an `EnumerableList<Object>`. Model `lazy` and `cursor` follow the same rules as the query builder, see [Result rows](query-builder.md#result-rows). | `posts.toMap(Model::getKey)` |
 | `hasMorePages` | `ModelPage`, `SimpleModelPage` | Returns whether a page follows this one. | `page.hasMorePages()` |
 | `currentPage` `lastPage` | `ModelPage`, `SimpleModelPage` | Page numbers on a page object: the current page from 1, and the last page. | `page.lastPage()` |

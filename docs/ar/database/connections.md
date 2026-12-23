@@ -52,6 +52,30 @@
 
 دوال وصول أخرى: `connection(name)` و`usingConnection(name, work)` و`getConnections()` و`hasConnection(name)` و`setDefaultConnection(name)`. اسم غير معروف أو driver (مشغّل) بلا connector (موصّل) يرمي `DiwanDatabaseException` يسرد الأسماء المعروفة.
 
+### النموذج يبقى على اتصاله { #a-model-stays-on-its-connection }
+
+منذ 0.7.1 يبقى [النموذج](models.md) الذي يأخذ اتصاله من `ConnectionResolver` على الاتصال الذي حُمّل منه، أو أُدرج عليه أول مرة. مع `ConnectionResolver.of(db)` كمحلّل افتراضي، يظل النموذج المحمَّل داخل `usingConnection` يُحفظ هناك بعد انتهاء الكتلة:
+
+=== "Java"
+    ```java
+    User ada = db.usingConnection("tenantB", () -> User.query.findOrFail(1));
+    ada.setAttribute("name", "Ada Lovelace");
+    ada.save();      // written to tenantB, not to the default connection
+    ```
+=== "Kotlin"
+    ```kotlin
+    val ada = db.usingConnection("tenantB", Supplier { User.query.findOrFail(1) })
+    ada.setAttribute("name", "Ada Lovelace")
+    ada.save()       // written to tenantB, not to the default connection
+    ```
+
+- تستخدم `delete` و`refresh` و`fresh` والعلاقات، والأبناء المُنشَؤون أو المحفوظون عبر علاقة، الاتصال نفسه.
+- النموذج الجديد الذي لم يُحفظ بعد يتبع الاتصال الافتراضي لحظة حفظه. ويحتفظ الاستعلام بالاتصال الذي بُني عليه، حتى لو نُفذ لاحقًا. وتحتفظ `replicate()` باتصال مصدرها.
+- `setDefaultConnection(name)` لا تنقل أي نموذج محمَّل مسبقًا؛ النماذج والاستعلامات الجديدة تتبعها.
+- `setConnection` و`on(...)` تتقدمان على ما سبق. وفيما عدا ذلك يستخدم الصنف الذي يعرّف `connectionName()` ذلك الاسم دائمًا.
+- الابن الجديد المحفوظ عبر علاقة لأب مربوط بـ `on(...)` يُكتب على اتصال الأب ويبقى مربوطًا به. إن كان اتصال معاملة، فحمّل الابن من جديد لتحفظه بعد انتهاء المعاملة. والأب الذي له محلّل خاص (`using(resolver)`) يعطي المحلّل لهذا الابن أيضًا. أما الأب الذي يحدد صنفه `connectionName()` فلا يمرر شيئًا: أعط الصنف المرتبط `connectionName()` نفسه.
+- إن لم يعرف محلّل ثُبّت لاحقًا هذا الاسم، رمى النموذج `DiwanDatabaseException` بالرمز `UNKNOWN_CONNECTION`.
+
 ### مفاتيح الإعداد { #configuration-keys }
 
 كل المفاتيح تبدأ بـ `database.`. والاتصال هو `database.connections.<name>.<key>`. وفي `DatabaseConfigFile` الاتصالات `sqlite` و`pgsql` و`android`، وهو يقرأ أسماء بيئة مثل `DB_HOST`.

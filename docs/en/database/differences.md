@@ -49,6 +49,9 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 | `forceDelete()` on a builder | Skips only the soft-delete scope |
 | Morph map | Required unless you call `requireMorphMap(false)` |
 | `oldestOfMany` among ties | Returns the lowest key |
+| `is` between two models without a key | `false`: such a model matches only itself |
+| `unique()` on a model list | Keeps the first copy of each row, and never drops a model without a key |
+| `unique`, `diff` and `intersection` on a model list | Compare key, table and connection, not the key alone |
 
 ## Schema inspection
 

@@ -250,7 +250,7 @@ JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE
 | `diwan.database.EMPTY_FACTORY_INPUT` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A factory helper got an empty list or sequence. | Pass at least one entry. |
 | `diwan.database.SEQUENCE_TOO_LARGE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A crossJoin result exceeds the largest sequence. | Use smaller lists. |
 | `diwan.database.MODEL_KEY_MISSING` | `USAGE` | `model` | — | Thrown as `DiwanDatabaseException`. A model needed as a key source has no key value. | Save it or set the key first. |
-| `diwan.database.MODEL_CLASS_MISMATCH` | `USAGE` | `expectedModel`, `actualModel` | — | Thrown as `DiwanDatabaseException`. Models of the wrong class were given to a relation or loader. | Pass the expected class. |
+| `diwan.database.MODEL_CLASS_MISMATCH` | `USAGE` | `expectedModel`, `actualModel` | — | Thrown as `DiwanDatabaseException`. Models of the wrong class were given to a relation or loader, or `load` or `fresh` ran on a list of two model classes. | Pass the expected class, or call it on one class at a time. |
 | `diwan.database.RELATION_QUERY_ALREADY_BUILT` | `USAGE` | `model` | — | Thrown as `DiwanDatabaseException`. A relation option was set after its query was built. | Set it before the first read. |
 | `diwan.database.INVALID_OFMANY_ALIAS` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. The ofMany alias is blank. | Give an alias. |
 | `diwan.database.INVALID_OFMANY_COLUMNS` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. ofMany has no column or a non-plain column. | Give plain column names. |
