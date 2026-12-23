@@ -14,9 +14,11 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 `DiwanDatabaseException` or one of its subclasses; a driver failure is thrown as `QueryException` or
 `DriverException`, both `DiwanDatabaseDriverException`.
 
-The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 137 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 87 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 4), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
+The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 137 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 86 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 4), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
 
 Config value errors are the contracts codes `diwan.contracts.CONFIG_VALUE_INVALID` and `diwan.contracts.CONFIG_KEY_MALFORMED` (see the diwan-contracts error codes).
+
+JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE`, `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` and `JSON_INVALID_TEXT`, see [JSON write errors](../errors.md#json-write-errors).
 
 | Code | Kind | Context keys | DWN | Meaning | What to do |
 |---|---|---|---|---|---|
@@ -36,9 +38,8 @@ Config value errors are the contracts codes `diwan.contracts.CONFIG_VALUE_INVALI
 | `diwan.database.LAZY_LOADING_VIOLATION` | `USAGE` | `model`, `relation` | — | Thrown as `LazyLoadingViolationException`. A relation was lazy loaded while `preventLazyLoading(true)` is set. | Load the relation up front. |
 | `diwan.database.MASS_ASSIGNMENT` | `USAGE` | `model`, `attributes` | — | Thrown as `MassAssignmentException`. `fill` named keys the model does not allow. `attributes` holds the key names, never their values. At most ten names are listed, each cut to 64 characters, then "and N more". | Allow the keys on the model, or stop passing them. |
 | `diwan.database.MORPH_NOT_MAPPED` | `CONFIG` | `model` | — | Thrown as `ClassMorphViolationException`. A polymorphic relation met a class with no alias, or a stored type that names no alias, while the morph map is required. | Add the class to the morph map. |
-| `diwan.database.JSON_ENCODE_FAILED` | `USAGE` | none | — | Thrown as `JsonException`. A value could not be written as JSON. | Check the value you pass in. |
-| `diwan.database.JSON_DECODE_FAILED` | `DATA` | none | — | Thrown as `JsonException`. A JSON text could not be read. | Treat the stored or received text as bad data. |
-| `diwan.database.CAST_FAILED` | `USAGE` | `key`, `cast` | — | Thrown as `InvalidCastException`. A cast could not be applied because of the caller's input. `key` and `cast` name the attribute and the cast. | Change the value you set. |
+| `diwan.database.JSON_DECODE_FAILED` | `DATA` | none | — | Thrown as `JsonException`, which is only for reading. A JSON text could not be read. | Treat the stored or received text as bad data. |
+| `diwan.database.CAST_FAILED` | `USAGE` | `key`, `cast` | — | Thrown as `InvalidCastException`. A cast could not be applied because of the caller's input. `key` and `cast` name the attribute and the cast. When a JSON cast cannot write the value, the cause is the contracts JSON error. | Change the value you set. |
 | `diwan.database.CAST_DATA_UNREADABLE` | `DATA` | `key`, `cast` | — | Thrown as `InvalidCastException`. Stored data could not be read by its cast. | Fix the stored value. |
 | `diwan.database.UNEXPECTED_DRIVER_RESULT` | `INTERNAL` | none | — | Thrown as `DiwanDatabaseException`. The driver returned a result Diwan cannot use (wrong shape or type). | Report it; check the driver and database version. |
 | `diwan.database.INVALID_COLUMN_LIST` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A column list is empty, has a blank or null name, or repeats a name. | Fix the list. |

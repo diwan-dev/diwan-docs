@@ -10,11 +10,12 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - `diwan-database` 0.8.0 requires `diwan-contracts` 0.4.0, which holds `DiwanException`, and `diwan-collections` 0.2.0. Gradle and Maven bring both in with the database artifact.
 - `DatabaseException` and `EloquentException` are removed. Catch `DiwanException` for every Diwan error, or one of the two roots: `DiwanDatabaseException` for package errors and `DiwanDatabaseDriverException` for driver failures (`QueryException` and its subclasses, `DriverException`).
 - `DatabaseConfigException`, `InvalidCastException`, `MigrationChecksumException`, `MissingMigrationsException`, `ForeignKeysOffRequiredException`, `InvalidRelationException` and `UnregisteredModelException` no longer extend `IllegalArgumentException` or `IllegalStateException`. A `catch` of those JDK types no longer catches them; catch the exception itself or a root.
+- BREAKING: models and JSON casts write JSON with a new writer, and stored text changes. Read [JSON text](#json-text-breaking).
 - Every message starts with its code, for example `diwan.database.MODEL_NOT_FOUND: ...`. Code that matches on the start of a message must change; read `errorCode().code()` instead.
 - The message of `ModelNotFoundException` no longer lists the ids. It gives their count. Read the ids with `getIds()`.
 - The constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed. The first takes the table and the message. The second takes the model class and the list of attribute names.
 - `QueryException.error()` returns the `DiwanError` directly, so `((DriverException) e.getCause()).error()` becomes `e.error()`.
-- Error codes were added: 289 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
+- Error codes were added: 288 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
 - Every error Diwan raised as a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException` for misuse, configuration, state or environment is now a `DiwanDatabaseException` with a code. `catch (IllegalArgumentException | IllegalStateException e)` no longer sees them. Catch `DiwanException` or `DiwanDatabaseException` and read `errorCode()`. The JDK types that stay are listed under [Native Java exceptions](reference/error-codes.md#native-java-exceptions).
 - A `Row` read that does not fit the asked type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`.
 - A SQLite database file that cannot be created or deleted throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`.
@@ -44,7 +45,7 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - BREAKING: `RefreshDatabase.directory(Path)` no longer throws on PostgreSQL; it is ignored there. Template mode now finds the template engine of each database on the class path.
 - BREAKING: `RefreshDatabase.truncate` on PostgreSQL with an empty `search_path` now throws `SEARCH_PATH_EMPTY`. It assumed `public` before. The default schema is read from the database.
 - BREAKING: `RefreshDatabase.truncate` with a custom `SchemaGrammar` that does not override `defaultSchemaName(Connection)` fails with `UNSUPPORTED_BY_DRIVER`. Override it to return the default schema of your database.
-- BREAKING: the package error codes that only one module can raise moved out of `DiwanDatabaseErrorCode` into that module's own public enum: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`, 87 codes), `TestingErrorCode` (`org.aristonis.diwan.database.testing`, 21), `AndroidErrorCode` (`org.aristonis.diwan.database.android`, 4), `SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`, 4) and `PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`, 1: `SEARCH_PATH_EMPTY`). `DiwanDatabaseErrorCode` keeps the 137 codes any database or module can raise. The code strings (`diwan.database.<NAME>`), kinds, context keys and messages are unchanged, so `errorCode().code()` and the message text still match.
+- BREAKING: the package error codes that only one module can raise moved out of `DiwanDatabaseErrorCode` into that module's own public enum: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`, 86 codes), `TestingErrorCode` (`org.aristonis.diwan.database.testing`, 21), `AndroidErrorCode` (`org.aristonis.diwan.database.android`, 4), `SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`, 4) and `PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`, 1: `SEARCH_PATH_EMPTY`). `DiwanDatabaseErrorCode` keeps the 137 codes any database or module can raise. The code strings (`diwan.database.<NAME>`), kinds, context keys and messages are unchanged, so `errorCode().code()` and the message text still match.
 - BREAKING: code that compares the Java constant, such as `e.errorCode() == DiwanDatabaseErrorCode.MODEL_NOT_FOUND`, must compare with the constant of the module enum, such as `EloquentErrorCode.MODEL_NOT_FOUND`.
 - BREAKING: an exception serialized by an older version that carries a moved code cannot be read back.
 - BREAKING: `manager.migrator(name)` is removed. Use `Migrator.of(manager, name)` (`org.aristonis.diwan.database.migrations.Migrator`), which returns the same `Migrator.Builder` with the connection's lock.
@@ -315,7 +316,117 @@ A custom connector reads its options from `source()`, with the full key:
     - `take(-n)` returns the last `n` items instead of throwing `IllegalArgumentException`.
     - `zip(other) { a, b -> }` runs to the end of the longer side and passes `null` for the side that ran out.
 - Kotlin: `partition { }` on a result list returns the `Partition` of `diwan-collections`, not a `Pair`. `val (passed, failed) = rows.partition { ... }` still works; code that reads `.first` and `.second` or stores a `Pair` must change.
-- Result lists gain `toJson()` and `toPrettyJson()`. Hidden attributes of models stay out. The text can differ from `Model.toJson()`: the list uses the built-in JSON writer, not the model's `JsonCodec`, so non-ASCII letters are written as they are, not as unicode escapes, and a value it cannot write throws `DiwanContractsJsonEncodingException`, not `JsonException`. On rows and plucked values, a date, a time, a UUID or a `byte[]` is such a value.
+- Result lists gain `toJson()` and `toPrettyJson()`. Hidden attributes of models stay out. With the built-in codec, an item of a model list is the same text as `Model.toJson()`. A value the writer cannot write throws `DiwanContractsJsonEncodingException`. On rows and plucked values, a date, a time, a UUID or a `byte[]` is such a value.
+
+### JSON text (breaking)
+
+`Model` is now a `Jsonable`, and models, JSON casts and result lists write JSON the same way. There is no migration to run: old rows stay as they are and still read.
+
+**Stored text is raw.** The `json`, `array`, `collection` and `object` casts, and their `encrypted:` forms, wrote non-ASCII letters and emoji as unicode escapes. They now store the characters as UTF-8 text, as `json:unicode` does. `json:unicode` stays and now behaves as `json`; U+2028 and U+2029 are no longer escaped. `toJson()` changes the same way, so a test or a client that compares the text exactly must change.
+
+**Old and new rows are mixed.** An old row is rewritten only when its value changes. A read and a dirty check compare by structure, so with the built-in JSON casts an old row stays clean. A cast class of your own that writes JSON needs `equals()` on its value or a `CastComparator`; without one, reading an old row marks it as changed and the next save rewrites it. Where the database compares the text itself, the two spellings of one value are different:
+
+- On SQLite, and in a PostgreSQL text column: `=` in a `where`, a unique index, `group by`, `distinct` and `order by` on the whole column. The same holds for text search on it (`like`, `whereContains`) and for a lookup by its text, such as `firstOrCreate` or the conflict column of `upsert`.
+- A PostgreSQL `jsonb` column treats both spellings as equal, so it needs no rewrite.
+- A PostgreSQL `json` column keeps the exact text.
+
+**PostgreSQL databases that are not UTF8** cannot hold characters outside their encoding, so a write of such a character fails where the escaped text was accepted. Check `show server_encoding` and move to a UTF8 database before you upgrade.
+
+**Rewrite old rows** when you compare the stored text. Loading a model, setting the same value and saving does not rewrite it, because the model stays clean. Update each row with the query builder instead, one column at a time. The recipe touches only rows that hold an escape; in those rows a number can get another spelling of the same value (`1.0E10` becomes `1.0E+10`):
+
+=== "Java"
+    ```java
+    JsonCodec codec = JsonCodec.standard();
+
+    db.table("users").chunkById(500, rows -> {
+        for (Row row : rows) {
+            String stored = row.getString("options");
+            if (stored == null || !stored.contains("\\u")) {
+                continue;
+            }
+            String raw = codec.encoder().encode(codec.decode(stored));
+            if (!raw.equals(stored)) {
+                db.table("users")
+                        .where("id", row.getLong("id"))
+                        .where("options", stored)   // leaves a row that changed since it was read
+                        .update(Map.of("options", raw));
+            }
+        }
+        return true;
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    val codec = JsonCodec.standard()
+
+    db.table("users").chunkById(500) { rows ->
+        for (row in rows) {
+            val stored = row.getString("options")
+            if (stored == null || !stored.contains("\\u")) {
+                continue
+            }
+            val raw = codec.encoder().encode(codec.decode(stored))
+            if (raw != stored) {
+                db.table("users")
+                    .where("id", row.getLong("id"))
+                    .where("options", stored)   // leaves a row that changed since it was read
+                    .update(mapOf("options" to raw))
+            }
+        }
+        true
+    }
+    ```
+
+`where("options", stored)` needs a column type that has `=`. For a PostgreSQL `json` column, remove that line and run the rewrite while nothing else writes the column. A unique column that already holds both spellings of one value throws `UniqueConstraintViolationException` on the rewrite; merge those rows first. Text that the codec cannot read or write throws, and stops the run.
+
+**Model lists in pretty form** put each model on one compact line. One model's `toPrettyJson()` is fully indented.
+
+**The text is not HTML-safe.** Escape it before you put it in an HTML page or a script block.
+
+**Custom codecs.** `JsonCodec` no longer writes by itself. It returns an `org.aristonis.diwan.contracts.support.JsonEncoder`:
+
+1. Move `encode` into a class that implements `JsonEncoder`, add `encodePretty(Object)` there, and return it from `encoder()`. A codec without `encoder()` no longer compiles. Where you called `codec.encode(value)`, call `codec.encoder().encode(value)`.
+2. Remove `encodeUnescaped`. It is gone from the interface. A Java method left without `@Override` still compiles but is never called; a Kotlin `override` no longer compiles.
+3. Follow the `JsonEncoder` rules: write `Jsonable` and `Arrayable` values, keep the depth limit, never return `null`, and fail with the contracts JSON errors.
+4. Check the encoder with `JsonEncoderContract` from `org.aristonis:diwan-contracts-testing`, see [JSON codec](models.md#json-codec).
+
+**Refused on write.** A string with a lone surrogate is now refused with `diwan.contracts.JSON_INVALID_TEXT`, where it was written before and then could not be read.
+
+**Errors to catch.** `JsonException` is now for reading only. `toJson()` throws the contracts errors, which `catch (JsonException e)` and `catch (DiwanDatabaseException e)` do not catch. A failed cast write still throws `InvalidCastException` (`CAST_FAILED`), with the contracts error as its cause.
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        respond(user.toJson());
+    } catch (JsonException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        respond(user.toJson());
+    } catch (DiwanContractsJsonEncodingException e) {
+        report(e.errorCode().code());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        respond(user.toJson())
+    } catch (e: JsonException) {
+        report(e)
+    }
+
+    // After
+    try {
+        respond(user.toJson())
+    } catch (e: DiwanContractsJsonEncodingException) {
+        report(e.errorCode().code())
+    }
+    ```
+
 
 ## 0.6.0 to 0.7.0
 

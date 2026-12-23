@@ -280,9 +280,26 @@ unchanged.
 | `LazyLoadingViolationException` | A relation was lazy loaded while `preventLazyLoading(true)` is set. |
 | `ClassMorphViolationException` | A polymorphic relation met a class with no alias, or a stored type string that names no alias, a missing class or a class that is not a `Model`, while the morph map is required. Add it to the map. |
 | `UnregisteredModelException` | A relation names a model class with no `ModelQuery.of(...)` entry. |
-| `InvalidCastException`, `InvalidRelationException`, `JsonException` | A cast, a relation definition or JSON handling failed. |
+| `InvalidCastException`, `InvalidRelationException`, `JsonException` | A cast or a relation definition failed, or JSON text could not be read. |
 
 The messages of the model exceptions name the class and the relation, never an attribute value.
+
+## JSON write errors
+
+Writing JSON fails with the errors of diwan-contracts, not with a Diwan Database exception. They extend `DiwanException`, so catch that, or `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`) for JSON writes only. A `catch` of `DiwanDatabaseException` does not see them.
+
+| Code | When |
+|---|---|
+| `diwan.contracts.JSON_UNSUPPORTED_TYPE` | A value of a type that has no JSON form, such as a `byte[]`. |
+| `diwan.contracts.JSON_NOT_FINITE` | A `NaN` or infinite number. |
+| `diwan.contracts.JSON_KEY_NOT_STRING` | A map key that is `null` or not a `String`. |
+| `diwan.contracts.JSON_TOO_DEEP` | Nesting past 512 levels, which is also how a map or list that holds itself fails. |
+| `diwan.contracts.JSON_INVALID_TEXT` | A string or key with a lone surrogate. |
+
+- `toJson()` and `toPrettyJson()` throw them as they are. The message does not name the model.
+- A failed cast write throws `InvalidCastException` with `diwan.database.CAST_FAILED`, `key` and `cast`. The contracts error is its cause.
+- `toMap()` and `toJson()` of a model throw `JSON_TOO_DEEP` for a map or list that holds itself.
+- `JsonException` is only for reading JSON text.
 
 ## Native Java exceptions
 

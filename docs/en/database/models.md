@@ -183,6 +183,12 @@ value. A null column, an empty string and the JSON text `null` read as `null`, a
 stores SQL NULL. Both results can be changed in place like a `json` result, and writes encode as
 `json` does. For typed elements, a typed map or a DTO, implement `Cast<T>` yourself, as described above.
 
+The `json`, `array`, `json:unicode`, `collection` and `object` casts store their value as JSON text, and so do their `encrypted:` forms before encryption:
+
+- Non-ASCII letters and emoji are stored as they are, as UTF-8 text. `json:unicode` behaves the same as `json`.
+- A value can hold a `Model` or any other `Jsonable`. A model is stored as a copy of its `toMap()` at that moment and reads back as a `Map`, not as a model. The copy leaves hidden attributes out, but it holds `encrypted` attributes as decrypted text, and appended values and loaded relations too. Hide what must not be stored, or use an `encrypted:json` cast. The text of a `Jsonable` of your own is stored unchecked, so a `toJson()` that returns bad text makes a row that cannot be read.
+- A value that cannot be written throws `InvalidCastException` with the code `diwan.database.CAST_FAILED`, the attribute in `key` and the cast in `cast`. Its cause is the `DiwanContractsJsonEncodingException` that says why.
+
 An `encrypted` cast stores its value as text that an encrypter produces. The cast strings are
 `encrypted` (a `String`), `encrypted:array` and `encrypted:json` (a `Map` or `List`),
 `encrypted:collection` (a `List`) and `encrypted:object` (a `Map`); `Casts.encrypted()` and
@@ -1183,33 +1189,141 @@ model fill the timestamps instead of using `useCurrent()`.
 
 ## Serialization
 
-`toMap()` and `toJson()` apply `visible()`, then `hidden()`, then `appends()`. Moments come out as
+`toMap()`, `toJson()` and `toPrettyJson()` apply `visible()`, then `hidden()`, then `appends()`. Moments come out as
 ISO-8601 UTC with microseconds, whatever the model's [time zone](#time-zone). Loaded relations follow the attributes, and a cycle ends.
+A `Model` is a `Jsonable` (`org.aristonis.diwan.contracts.support`), so it also has `toJson(JsonEncoder)`, which writes `toMap()` with the encoder you pass.
 
 === "Java"
     ```java
     @Override
     protected List<String> hidden() { return List.of("password"); }
 
-    String json = user.toJson();
+    String json = user.toJson();              // compact
+    String pretty = user.toPrettyJson();      // indented, relations included
     ```
 === "Kotlin"
     ```kotlin
     override fun hidden(): List<String> = listOf("password")
 
-    val json = user.toJson()
+    val json = user.toJson()              // compact
+    val pretty = user.toPrettyJson()      // indented, relations included
     ```
 
-A `ModelCollection` has `toJson()` and `toPrettyJson()` too, and so do the other result lists. They leave hidden
-attributes out, because each model is written from its `toMap()`. They use the built-in JSON writer of the list, not
-the model's `JsonCodec`, so the text can differ from `Model.toJson()`: non-ASCII letters are written as they are, not
-as unicode escapes, and a value the writer cannot write throws `DiwanContractsJsonEncodingException`
-(`org.aristonis.diwan.contracts.support`), not `JsonException`.
+`toJson()` and `toPrettyJson()` use the model's [JSON codec](#json-codec). The built-in codec and the result lists use the same writer, so
+with it `user.toJson()` equals the item of that user in `users.toJson()`. A `ModelCollection` and the other result lists have `toJson()` and
+`toPrettyJson()` too. They leave hidden attributes out. In the pretty form of a list, each model is one compact line, with its relations inside that line.
+For a fully indented text of one model, call its own `toPrettyJson()`.
+
+=== "Java"
+    ```java
+    ModelCollection<User> all = users.all();
+    String json = all.toJson();             // each item is the text of that model
+    String pretty = all.toPrettyJson();     // one compact line per model
+    ```
+=== "Kotlin"
+    ```kotlin
+    val all = users.all()
+    val json = all.toJson()             // each item is the text of that model
+    val pretty = all.toPrettyJson()     // one compact line per model
+    ```
+
+What the built-in writer does with a value:
+
+- Non-ASCII letters and emoji are written as they are. So are `/`, `<`, `>`, `&`, U+2028 and U+2029: the text is not HTML-safe, so escape it before you put it in an HTML page or a script block.
+- A value it cannot write, such as a `NaN` or infinite number, a `byte[]`, or a string with a lone surrogate, throws `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`), with a `diwan.contracts.JSON_*` code. The message does not name the model. See [JSON write errors](errors.md#json-write-errors).
+- A map or list that holds itself, and nesting past 512 levels, throws `DiwanContractsJsonTooDeepException` from both `toMap()` and `toJson()`.
 
 Rows and plucked values are written as the database driver returned them, so `toJson()` on them fails when a column holds a date, a time, a UUID or a `byte[]`. Turn such a column into text first, or read models: `toMap()` of a model gives moments as text.
 
-The built-in JSON codec is strict RFC 8259 and the library adds no JSON dependency. To use Jackson
-or Gson, implement `JsonCodec` and return it from `jsonCodec()`.
+### JSON codec
+
+A `JsonCodec` is the model's JSON writer and reader: `encoder()` returns the `JsonEncoder` of diwan-contracts that writes, and `decode` reads.
+The model uses it for `toJson()`, `toPrettyJson()`, the JSON casts and the dirty check. The built-in one, `JsonCodec.standard()`, is strict RFC 8259 and
+adds no JSON dependency. To use Jackson or Gson, implement `JsonCodec` and return it from `jsonCodec()`:
+
+=== "Java"
+    ```java
+    public final class MyEncoder implements JsonEncoder {
+        @Override
+        public String encode(Object value) { return yourJson.compact(value); }
+
+        @Override
+        public String encodePretty(Object value) { return yourJson.pretty(value); }
+    }
+
+    public final class MyCodec implements JsonCodec {
+        private static final JsonEncoder ENCODER = new MyEncoder();
+
+        @Override
+        public JsonEncoder encoder() { return ENCODER; }
+
+        @Override
+        public Object decode(String text) { return yourJson.read(text); }
+    }
+
+    // in the model
+    private static final JsonCodec CODEC = new MyCodec();
+
+    @Override
+    protected JsonCodec jsonCodec() { return CODEC; }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoder : JsonEncoder {
+        override fun encode(value: Any?): String = yourJson.compact(value)
+
+        override fun encodePretty(value: Any?): String = yourJson.pretty(value)
+    }
+
+    class MyCodec : JsonCodec {
+        private val encoder = MyEncoder()
+
+        override fun encoder(): JsonEncoder = encoder
+
+        override fun decode(text: String): Any? = yourJson.read(text)
+    }
+
+    private val CODEC = MyCodec()  // one shared instance
+
+    // in the model
+    override fun jsonCodec(): JsonCodec = CODEC
+    ```
+
+Your encoder follows every rule of `JsonEncoder`: it writes a `Jsonable` and an `Arrayable`, keeps the depth limit, never returns `null`, and fails with
+the contracts JSON errors. `decode` throws `JsonException`. A JSON library used on its own does not do all of this, so check the encoder with
+`JsonEncoderContract` from `org.aristonis:diwan-contracts-testing`, in the same version as diwan-contracts, added in test scope:
+
+=== "Java"
+    ```java
+    class MyEncoderContractTest {
+
+        @Test
+        void followsTheEncoderContract() {
+            new JsonEncoderContract(MyEncoder::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoderContractTest {
+
+        @Test
+        fun followsTheEncoderContract() {
+            JsonEncoderContract { MyEncoder() }.verifyAll()
+        }
+    }
+    ```
+
+A result list does not use the model's codec: `users.all().toJson()` uses the built-in writer. Pass your encoder to write a list with it:
+
+=== "Java"
+    ```java
+    String json = users.all().toJson(new MyEncoder());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val json = users.all().toJson(MyEncoder())
+    ```
 
 ## Chunks, lazy reads, cursors and pages
 

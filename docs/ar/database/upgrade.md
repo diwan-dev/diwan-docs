@@ -9,11 +9,12 @@
 - يتطلب `diwan-database` 0.8.0 الوحدة `diwan-contracts` 0.4.0 التي فيها `DiwanException`، والوحدة `diwan-collections` 0.2.0. يجلبهما Gradle وMaven مع وحدة قاعدة البيانات.
 - حُذف `DatabaseException` و`EloquentException`. التقط `DiwanException` لكل خطأ من Diwan، أو أحد الجذرين: `DiwanDatabaseException` لأخطاء الحزمة و`DiwanDatabaseDriverException` لأخطاء المشغّل (`QueryException` وفئاتها الفرعية و`DriverException`).
 - `DatabaseConfigException` و`InvalidCastException` و`MigrationChecksumException` و`MissingMigrationsException` و`ForeignKeysOffRequiredException` و`InvalidRelationException` و`UnregisteredModelException` لم تعد ترث `IllegalArgumentException` ولا `IllegalStateException`. فـ `catch` لنوعي JDK هذين لم يعد يلتقطها؛ التقط الاستثناء نفسه أو أحد الجذرين.
+- كسر: النماذج وcasts الـ JSON تكتب JSON بكاتب جديد، والنص المخزَّن يتغيّر. اقرأ [نص JSON](#json-text-breaking).
 - كل رسالة تبدأ برمزها، مثل `diwan.database.MODEL_NOT_FOUND: ...`. الشيفرة التي تطابق بداية الرسالة يجب أن تتغيّر؛ اقرأ `errorCode().code()` بدلًا منها.
 - رسالة `ModelNotFoundException` لم تعد تسرد المعرّفات. صارت تعطي عددها. اقرأ المعرّفات بـ `getIds()`.
 - تغيّرت دوال البناء (constructors) في `ForeignKeysOffRequiredException` و`MassAssignmentException`. الأولى تأخذ الجدول والرسالة. والثانية تأخذ صنف النموذج وقائمة أسماء السمات.
 - تعيد `QueryException.error()` الـ `DiwanError` مباشرة، فيصير `((DriverException) e.getCause()).error()` هو `e.error()`.
-- أُضيفت رموز أخطاء: 289 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
+- أُضيفت رموز أخطاء: 288 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
 - كل خطأ كان Diwan يرميه كـ `IllegalArgumentException` أو `IllegalStateException` أو `UnsupportedOperationException` عادية بسبب سوء استعمال أو إعداد أو حالة أو بيئة صار الآن `DiwanDatabaseException` برمز. و`catch (IllegalArgumentException | IllegalStateException e)` لم يعد يراها. التقط `DiwanException` أو `DiwanDatabaseException` واقرأ `errorCode()`. أنواع JDK التي تبقى مسرودة في [استثناءات Java الأصلية](reference/error-codes.md#native-java-exceptions).
 - قراءة `Row` لا تتسع في النوع المطلوب ترمي `ROW_VALUE_OUT_OF_RANGE` بدل `ArithmeticException`.
 - ملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
@@ -43,7 +44,7 @@
 - كسر: لم يعد `RefreshDatabase.directory(Path)` يرمي خطأ على PostgreSQL؛ يُتجاهل هناك. ويجد وضع template الآن محرّك القوالب (template) الخاص بكل قاعدة بيانات على class path.
 - كسر: صار `RefreshDatabase.truncate` على PostgreSQL مع `search_path` فارغ يرمي `SEARCH_PATH_EMPTY`. وكان يفترض `public`. ويُقرأ الـ schema الافتراضي الآن من قاعدة البيانات.
 - كسر: يفشل `RefreshDatabase.truncate` مع `SchemaGrammar` مخصّص لا يعيد تعريف `defaultSchemaName(Connection)` بالخطأ `UNSUPPORTED_BY_DRIVER`. أعد تعريفها لتعيد الـ schema الافتراضي لقاعدة بياناتك.
-- كسر: رموز أخطاء الحزمة التي لا تستطيع رفعها إلا وحدة واحدة انتقلت من `DiwanDatabaseErrorCode` إلى enum عام خاص بتلك الوحدة: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`، 87 رمزًا)، و`TestingErrorCode` (`org.aristonis.diwan.database.testing`، 21)، و`AndroidErrorCode` (`org.aristonis.diwan.database.android`، 4)، و`SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`، 4)، و`PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`، 1: `SEARCH_PATH_EMPTY`). ويبقى في `DiwanDatabaseErrorCode` 137 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. نصوص الرموز (`diwan.database.<NAME>`) وتصنيفاتها ومفاتيح سياقها ورسائلها لم تتغير، فيبقى `errorCode().code()` ونص الرسالة مطابقين.
+- كسر: رموز أخطاء الحزمة التي لا تستطيع رفعها إلا وحدة واحدة انتقلت من `DiwanDatabaseErrorCode` إلى enum عام خاص بتلك الوحدة: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`، 86 رمزًا)، و`TestingErrorCode` (`org.aristonis.diwan.database.testing`، 21)، و`AndroidErrorCode` (`org.aristonis.diwan.database.android`، 4)، و`SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`، 4)، و`PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`، 1: `SEARCH_PATH_EMPTY`). ويبقى في `DiwanDatabaseErrorCode` 137 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. نصوص الرموز (`diwan.database.<NAME>`) وتصنيفاتها ومفاتيح سياقها ورسائلها لم تتغير، فيبقى `errorCode().code()` ونص الرسالة مطابقين.
 - كسر: الشيفرة التي تقارن ثابت Java، مثل `e.errorCode() == DiwanDatabaseErrorCode.MODEL_NOT_FOUND`، يجب أن تقارن بثابت enum الوحدة، مثل `EloquentErrorCode.MODEL_NOT_FOUND`.
 - كسر: الاستثناء الذي سلسله إصدار أقدم ويحمل رمزًا منقولًا لا يمكن قراءته من جديد.
 - كسر: حُذفت `manager.migrator(name)`. استعمل `Migrator.of(manager, name)` (`org.aristonis.diwan.database.migrations.Migrator`) التي تعيد `Migrator.Builder` نفسه مع قفل الاتصال.
@@ -314,7 +315,117 @@
     - تعيد `take(-n)` آخر `n` عنصرًا بدل رمي `IllegalArgumentException`.
     - تستمر `zip(other) { a, b -> }` حتى نهاية الطرف الأطول، وتمرر `null` للطرف الذي انتهى.
 - Kotlin: تعيد `partition { }` على قائمة نتائج كائن `Partition` من `diwan-collections`، لا `Pair`. ما زال `val (passed, failed) = rows.partition { ... }` يعمل؛ ويجب تغيير الشيفرة التي تقرأ `.first` و`.second` أو تخزّن `Pair`.
-- تكسب قوائم النتائج `toJson()` و`toPrettyJson()`. السمات المخفية في النماذج تبقى خارج النص. وقد يختلف النص عن `Model.toJson()`: تستعمل القائمة كاتب JSON المدمج، لا `JsonCodec` الخاص بالنموذج، فتُكتب الأحرف غير ASCII كما هي لا كتسلسلات هروب unicode، والقيمة التي لا يستطيع كتابتها ترمي `DiwanContractsJsonEncodingException` لا `JsonException`. وفي الصفوف وقيم `pluck` يكون التاريخ والوقت وUUID و`byte[]` من هذه القيم.
+- تكسب قوائم النتائج `toJson()` و`toPrettyJson()`. السمات المخفية في النماذج تبقى خارج النص. ومع الـ codec المدمج يكون عنصر قائمة النماذج هو نص `Model.toJson()` نفسه. والقيمة التي لا يستطيع الكاتب كتابتها ترمي `DiwanContractsJsonEncodingException`. وفي الصفوف وقيم `pluck` يكون التاريخ والوقت وUUID و`byte[]` من هذه القيم.
+
+### نص JSON (كسر) { #json-text-breaking }
+
+صار `Model` من نوع `Jsonable`، وصارت النماذج وcasts الـ JSON وقوائم النتائج تكتب JSON بالطريقة نفسها. ولا يوجد migration لتشغيله: تبقى الصفوف القديمة كما هي وتُقرأ.
+
+**النص المخزَّن خام.** كانت casts من نوع `json` و`array` و`collection` و`object`، وصيغها `encrypted:`، تكتب الأحرف غير ASCII والرموز التعبيرية كتسلسلات هروب unicode. وهي الآن تخزّن الأحرف نفسها كنص UTF-8، كما يفعل `json:unicode`. ويبقى `json:unicode` ويتصرف الآن مثل `json`؛ ولم تعد U+2028 وU+2029 تُكتب كتسلسلات هروب. وتتغيّر `toJson()` بالطريقة نفسها، فيجب تغيير أي اختبار أو عميل يقارن النص حرفيًا.
+
+**الصفوف القديمة والجديدة مختلطة.** لا يُعاد كتابة صف قديم إلا عندما تتغيّر قيمته. والقراءة وفحص التغيّر (dirty check) يقارنان بالبنية، فيبقى الصف القديم clean مع casts الـ JSON المدمجة. أما صنف cast من عندك يكتب JSON فيحتاج إلى `equals()` على قيمته أو إلى `CastComparator`؛ وإلا فإن قراءة صف قديم تعدّه متغيّرًا ويعيد الحفظ التالي كتابته. أما حيث تقارن قاعدة البيانات النص نفسه، فصيغتا القيمة الواحدة مختلفتان:
+
+- في SQLite، وفي عمود نصي في PostgreSQL: `=` في `where`، والفهرس الفريد (unique index)، و`group by` و`distinct` و`order by` على العمود كاملًا. وينطبق ذلك على البحث النصي فيه (`like` و`whereContains`) وعلى البحث عن صف بنصه، مثل `firstOrCreate` أو عمود التعارض في `upsert`.
+- عمود `jsonb` في PostgreSQL يعدّ الصيغتين متساويتين، فلا يحتاج إلى إعادة كتابة.
+- عمود `json` في PostgreSQL يحتفظ بالنص كما هو.
+
+**قواعد بيانات PostgreSQL غير UTF8** لا تستطيع حمل أحرف خارج ترميزها، فتفشل كتابة مثل هذا الحرف حيث كان النص المهرَّب مقبولًا. افحص `show server_encoding` وانتقل إلى قاعدة بيانات UTF8 قبل الترقية.
+
+**أعد كتابة الصفوف القديمة** حين تقارن النص المخزَّن. تحميل النموذج ثم ضبط القيمة نفسها ثم الحفظ لا يعيد كتابتها، لأن النموذج يبقى clean. حدّث كل صف بالـ query builder بدلًا من ذلك، عمودًا واحدًا في كل مرة. لا تمس الوصفة إلا الصفوف التي تحوي تسلسل هروب؛ وقد يتغيّر في هذه الصفوف شكل كتابة عدد دون قيمته (`1.0E10` يصير `1.0E+10`):
+
+=== "Java"
+    ```java
+    JsonCodec codec = JsonCodec.standard();
+
+    db.table("users").chunkById(500, rows -> {
+        for (Row row : rows) {
+            String stored = row.getString("options");
+            if (stored == null || !stored.contains("\\u")) {
+                continue;
+            }
+            String raw = codec.encoder().encode(codec.decode(stored));
+            if (!raw.equals(stored)) {
+                db.table("users")
+                        .where("id", row.getLong("id"))
+                        .where("options", stored)   // leaves a row that changed since it was read
+                        .update(Map.of("options", raw));
+            }
+        }
+        return true;
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    val codec = JsonCodec.standard()
+
+    db.table("users").chunkById(500) { rows ->
+        for (row in rows) {
+            val stored = row.getString("options")
+            if (stored == null || !stored.contains("\\u")) {
+                continue
+            }
+            val raw = codec.encoder().encode(codec.decode(stored))
+            if (raw != stored) {
+                db.table("users")
+                    .where("id", row.getLong("id"))
+                    .where("options", stored)   // leaves a row that changed since it was read
+                    .update(mapOf("options" to raw))
+            }
+        }
+        true
+    }
+    ```
+
+يتطلب `where("options", stored)` نوع عمود له `=`. في عمود `json` في PostgreSQL احذف ذلك السطر وشغّل إعادة الكتابة بينما لا يكتب أحد غيرها في العمود. والعمود الفريد الذي يحمل أصلًا صيغتي قيمة واحدة يرمي `UniqueConstraintViolationException` عند إعادة الكتابة؛ ادمج تلك الصفوف أولًا. والنص الذي لا يستطيع الـ codec قراءته أو كتابته يرمي استثناءً ويوقف التشغيل.
+
+**قوائم النماذج في الصيغة المنسّقة (pretty)** تضع كل نموذج في سطر واحد مضغوط. أما `toPrettyJson()` لنموذج واحد فمنسّقة بالكامل.
+
+**النص ليس آمنًا لـ HTML.** اعمل له escape قبل وضعه في صفحة HTML أو كتلة script.
+
+**الـ codecs المخصصة.** لم يعد `JsonCodec` يكتب بنفسه، بل يعيد `org.aristonis.diwan.contracts.support.JsonEncoder`:
+
+1. انقل `encode` إلى صنف ينفّذ `JsonEncoder`، وأضف إليه `encodePretty(Object)`، وأعده من `encoder()`. الـ codec الذي لا يملك `encoder()` لم يعد يُترجَم. وحيث كنت تستدعي `codec.encode(value)` استدعِ `codec.encoder().encode(value)`.
+2. احذف `encodeUnescaped`. فقد أُزيلت من الواجهة. دالة Java الباقية بلا `@Override` ما زالت تُترجَم لكنها لا تُستدعى أبدًا؛ أما `override` في Kotlin فلم يعد يُترجَم.
+3. اتبع قواعد `JsonEncoder`: اكتب قيم `Jsonable` و`Arrayable`، والتزم بحد العمق، ولا تعِد `null` أبدًا، وافشل بأخطاء JSON الخاصة بـ contracts.
+4. افحص الـ encoder بـ `JsonEncoderContract` من `org.aristonis:diwan-contracts-testing`، انظر [الـ JSON codec](models.md#json-codec).
+
+**المرفوض عند الكتابة.** صار النص الذي فيه surrogate منفرد مرفوضًا برمز `diwan.contracts.JSON_INVALID_TEXT`، وكان يُكتب قبلًا ثم تتعذّر قراءته.
+
+**الأخطاء التي تلتقطها.** صار `JsonException` للقراءة فقط. ترمي `toJson()` أخطاء contracts، التي لا يلتقطها `catch (JsonException e)` ولا `catch (DiwanDatabaseException e)`. وكتابة cast الفاشلة ما زالت ترمي `InvalidCastException` (`CAST_FAILED`)، وسببها خطأ contracts.
+
+=== "Java"
+    ```java
+    // Before
+    try {
+        respond(user.toJson());
+    } catch (JsonException e) {
+        report(e);
+    }
+
+    // After
+    try {
+        respond(user.toJson());
+    } catch (DiwanContractsJsonEncodingException e) {
+        report(e.errorCode().code());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // Before
+    try {
+        respond(user.toJson())
+    } catch (e: JsonException) {
+        report(e)
+    }
+
+    // After
+    try {
+        respond(user.toJson())
+    } catch (e: DiwanContractsJsonEncodingException) {
+        report(e.errorCode().code())
+    }
+    ```
+
 
 ## من 0.6.0 إلى 0.7.0 { #060-to-070 }
 

@@ -179,6 +179,12 @@
 يمكن تعديل النتيجتين في مكانهما كما في نتيجة `json`، وتُرمَّز الكتابة كما يفعل `json`.
 للعناصر المنمَّطة أو map منمَّط أو DTO، نفّذ `Cast<T>` بنفسك كما ورد أعلاه.
 
+تخزّن casts من نوع `json` و`array` و`json:unicode` و`collection` و`object` قيمتها كنص JSON، وكذلك صيغها `encrypted:` قبل التشفير:
+
+- الأحرف غير ASCII والرموز التعبيرية تُخزَّن كما هي، كنص UTF-8. ويتصرف `json:unicode` مثل `json` تمامًا.
+- يمكن أن تحمل القيمة `Model` أو أي `Jsonable` آخر. يُخزَّن النموذج كنسخة من `toMap()` الخاصة به في تلك اللحظة ويُقرأ بعدها على أنه `Map`، لا على أنه نموذج. تترك النسخة السمات المخفية، لكنها تحمل السمات `encrypted` كنص بعد فك التشفير، وكذلك القيم المضافة بـ `appends()` والعلاقات المحمّلة. أخفِ ما لا يجوز تخزينه، أو استعمل cast من نوع `encrypted:json`. ونص `Jsonable` الخاص بك يُخزَّن بلا فحص، فإذا أعادت `toJson()` نصًّا تالفًا نتج صف لا يمكن قراءته.
+- القيمة التي لا يمكن كتابتها ترمي `InvalidCastException` برمز `diwan.database.CAST_FAILED`، مع اسم الـ attribute في `key` واسم الـ cast في `cast`. وسببها (cause) هو `DiwanContractsJsonEncodingException` الذي يبيّن السبب.
+
 يخزّن cast من نوع `encrypted` قيمته نصًّا ينتجه encrypter (المشفِّر). صيغ الـ cast هي
 `encrypted` (قيمة `String`) و`encrypted:array` و`encrypted:json` (قيمة `Map` أو `List`)
 و`encrypted:collection` (قيمة `List`) و`encrypted:object` (قيمة `Map`)؛ و`Casts.encrypted()` و
@@ -1040,31 +1046,141 @@ SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتب�
 
 ## التسلسل (Serialization) { #serialization }
 
-تطبّق `toMap()` و`toJson()` الدالة `visible()` ثم `hidden()` ثم `appends()`. تخرج اللحظات بصيغة ISO-8601 UTC بدقة الميكروثانية، أيًا كانت [المنطقة الزمنية](#time-zone) للنموذج.
-وتأتي العلاقات المحمّلة بعد الخصائص، وتنتهي الدورة (cycle) عند تكرارها.
+تطبّق `toMap()` و`toJson()` و`toPrettyJson()` كلًّا من `visible()` ثم `hidden()` ثم `appends()`. وتخرج اللحظات
+بصيغة ISO-8601 UTC بالميكروثانية، مهما كانت [المنطقة الزمنية](#time-zone) للنموذج. تأتي العلاقات المحمَّلة بعد السمات، وتنتهي الحلقة (cycle).
+و`Model` هو `Jsonable` (`org.aristonis.diwan.contracts.support`)، فله أيضًا `toJson(JsonEncoder)`، التي تكتب `toMap()` بالـ encoder الذي تمرّره.
 
 === "Java"
     ```java
     @Override
     protected List<String> hidden() { return List.of("password"); }
 
-    String json = user.toJson();
+    String json = user.toJson();              // compact
+    String pretty = user.toPrettyJson();      // indented, relations included
     ```
 === "Kotlin"
     ```kotlin
     override fun hidden(): List<String> = listOf("password")
 
-    val json = user.toJson()
+    val json = user.toJson()              // compact
+    val pretty = user.toPrettyJson()      // indented, relations included
     ```
 
-لـ `ModelCollection` أيضًا `toJson()` و`toPrettyJson()`، وكذلك قوائم النتائج الأخرى. وهي تترك السمات المخفية خارج
-النص، لأن كل نموذج يُكتب من `toMap()` الخاصة به. وتستعمل كاتب JSON المدمج في القائمة، لا `JsonCodec` الخاص بالنموذج،
-فقد يختلف النص عن `Model.toJson()`: تُكتب الأحرف غير ASCII كما هي لا كتسلسلات هروب unicode، والقيمة التي لا يستطيع
-الكاتب كتابتها ترمي `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`)، لا `JsonException`.
+تستعمل `toJson()` و`toPrettyJson()` [الـ JSON codec](#json-codec) الخاص بالنموذج. والـ codec المدمج وقوائم النتائج يستعملون الكاتب نفسه، فمعه
+تساوي `user.toJson()` عنصر ذلك المستخدم في `users.toJson()`. ولـ `ModelCollection` وقوائم النتائج الأخرى أيضًا `toJson()`
+و`toPrettyJson()`. وهي تترك السمات المخفية خارج النص. وفي الصيغة المنسّقة (pretty) للقائمة يكون كل نموذج سطرًا واحدًا مضغوطًا، وعلاقاته داخل ذلك السطر.
+وللحصول على نص منسّق بالكامل لنموذج واحد استدعِ `toPrettyJson()` الخاصة به.
+
+=== "Java"
+    ```java
+    ModelCollection<User> all = users.all();
+    String json = all.toJson();             // each item is the text of that model
+    String pretty = all.toPrettyJson();     // one compact line per model
+    ```
+=== "Kotlin"
+    ```kotlin
+    val all = users.all()
+    val json = all.toJson()             // each item is the text of that model
+    val pretty = all.toPrettyJson()     // one compact line per model
+    ```
+
+ما يفعله الكاتب المدمج بالقيمة:
+
+- تُكتب الأحرف غير ASCII والرموز التعبيرية كما هي. وكذلك `/` و`<` و`>` و`&` وU+2028 وU+2029: فالنص ليس آمنًا لـ HTML، لذا اعمل له escape قبل وضعه في صفحة HTML أو كتلة script.
+- القيمة التي لا يستطيع كتابتها، مثل عدد `NaN` أو لانهائي، أو `byte[]`، أو نص فيه surrogate منفرد، ترمي `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`) برمز `diwan.contracts.JSON_*`. ولا تذكر الرسالة اسم النموذج. انظر [أخطاء كتابة JSON](errors.md#json-write-errors).
+- map أو list تحتوي نفسها، وكذلك التداخل الذي يتجاوز 512 مستوى، ترمي `DiwanContractsJsonTooDeepException` من `toMap()` ومن `toJson()` كلتيهما.
 
 أما الصفوف والقيم التي تعيدها `pluck` فتُكتب كما أعادها مشغّل قاعدة البيانات، فتفشل `toJson()` عليها إذا كان في عمود تاريخ أو وقت أو UUID أو `byte[]`. حوّل هذا العمود إلى نص أولاً، أو اقرأ نماذج: `toMap()` في النموذج تعطي اللحظات نصًا.
 
-الـ codec (مُرمِّز JSON) المدمج صارم وفق RFC 8259، والمكتبة لا تضيف أي اعتماد JSON. لاستعمال Jackson أو Gson نفّذ `JsonCodec` وأعده من `jsonCodec()`.
+### الـ JSON codec { #json-codec }
+
+الـ `JsonCodec` هو كاتب JSON وقارئه في النموذج. تعيد `encoder()` الـ `JsonEncoder` من diwan-contracts الذي يكتب، وتقرأ `decode`.
+يستعمله النموذج في `toJson()` و`toPrettyJson()` وcasts الـ JSON وفحص التغيّر (dirty check). والمدمج منه، `JsonCodec.standard()`، صارم وفق RFC 8259
+ولا يضيف أي اعتماد JSON. لاستعمال Jackson أو Gson نفّذ `JsonCodec` وأعده من `jsonCodec()`:
+
+=== "Java"
+    ```java
+    public final class MyEncoder implements JsonEncoder {
+        @Override
+        public String encode(Object value) { return yourJson.compact(value); }
+
+        @Override
+        public String encodePretty(Object value) { return yourJson.pretty(value); }
+    }
+
+    public final class MyCodec implements JsonCodec {
+        private static final JsonEncoder ENCODER = new MyEncoder();
+
+        @Override
+        public JsonEncoder encoder() { return ENCODER; }
+
+        @Override
+        public Object decode(String text) { return yourJson.read(text); }
+    }
+
+    // in the model
+    private static final JsonCodec CODEC = new MyCodec();
+
+    @Override
+    protected JsonCodec jsonCodec() { return CODEC; }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoder : JsonEncoder {
+        override fun encode(value: Any?): String = yourJson.compact(value)
+
+        override fun encodePretty(value: Any?): String = yourJson.pretty(value)
+    }
+
+    class MyCodec : JsonCodec {
+        private val encoder = MyEncoder()
+
+        override fun encoder(): JsonEncoder = encoder
+
+        override fun decode(text: String): Any? = yourJson.read(text)
+    }
+
+    private val CODEC = MyCodec()  // one shared instance
+
+    // in the model
+    override fun jsonCodec(): JsonCodec = CODEC
+    ```
+
+يتبع الـ encoder الخاص بك كل قواعد `JsonEncoder`: يكتب `Jsonable` و`Arrayable`، ويلتزم بحد العمق، ولا يعيد `null` أبدًا، ويفشل
+بأخطاء JSON الخاصة بـ contracts. وترمي `decode` الاستثناء `JsonException`. ومكتبة JSON وحدها لا تفعل كل ذلك، لذا افحص الـ encoder بـ
+`JsonEncoderContract` من `org.aristonis:diwan-contracts-testing`، بإصدار diwan-contracts نفسه، مضافةً في نطاق الاختبار:
+
+=== "Java"
+    ```java
+    class MyEncoderContractTest {
+
+        @Test
+        void followsTheEncoderContract() {
+            new JsonEncoderContract(MyEncoder::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoderContractTest {
+
+        @Test
+        fun followsTheEncoderContract() {
+            JsonEncoderContract { MyEncoder() }.verifyAll()
+        }
+    }
+    ```
+
+قائمة النتائج لا تستعمل codec النموذج: `users.all().toJson()` تستعمل الكاتب المدمج. مرّر الـ encoder الخاص بك لتكتب القائمة به:
+
+=== "Java"
+    ```java
+    String json = users.all().toJson(new MyEncoder());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val json = users.all().toJson(MyEncoder())
+    ```
 
 ## الـ chunks والقراءة الكسولة والـ cursors والصفحات { #chunks-lazy-reads-cursors-and-pages }
 

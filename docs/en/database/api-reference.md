@@ -14,7 +14,7 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 |---|---|---|
 | `diwan-database` | always | `Connection`, `TransactionScope`, `Migrator`, `Migration`, `Schema`, `Blueprint`, `QueryFactory`, `Builder`, `QueryCursor`, `DatabaseManager` |
 | `diwan-collections` | always, brought in by `diwan-database` | `Enumerable`, `EnumerableList`, `EnumerableMap`, `AbstractEnumerableList` |
-| `diwan-contracts` | always, brought in by `diwan-database` | `Arrayable` |
+| `diwan-contracts` | always, brought in by `diwan-database` | `Arrayable`, `Jsonable`, `JsonEncoder`, `DiwanContractsJsonEncodingException` |
 | `diwan-database-sqlite` | you use SQLite on Android, or on the JVM with `diwan-database-sqlite-jdbc` | `SQLiteSchema.of(db)`, `SQLiteQuery.of(db)` |
 | `diwan-database-sqlite-jdbc` | you use SQLite on the JVM | `SQLiteConnector` |
 | `diwan-database-pgsql` | you use PostgreSQL | `PostgresSchema.of(db)`, `PostgresQuery.of(db)`, `PostgresMigrationLock` |
@@ -30,7 +30,7 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 | `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `EnumerableMap` |
 | `org.aristonis.diwan.collection.list` | `AbstractEnumerableList` |
 | `org.aristonis.diwan.collection.exception` | `DiwanCollectionsItemNotFoundException`, `DiwanCollectionsMultipleItemsFoundException` |
-| `org.aristonis.diwan.contracts.support` | `Arrayable` |
+| `org.aristonis.diwan.contracts.support` | `Arrayable`, `Jsonable`, `JsonEncoder`, `DiwanContractsJsonEncodingException` |
 | `...database.driver` and `...database.jdbc` | the driver interface and the JDBC adapter |
 | `...database.schema` | `Schema`, `Blueprint`, `ColumnDefinition`, `ForeignKeyDefinition` |
 | `...database.migrations` | `Migration`, `Migrator`, `MigrationChecksum`, `MigrationResult` |
@@ -57,8 +57,10 @@ Classes in packages named `internal` are not part of the public API.
 | `EnumerableMap<K, V>` | `org.aristonis.diwan.collection` | A read-only `Map` that keeps the order of its entries. `groupBy(key)` returns an `EnumerableMap<K, EnumerableList<T>>`. |
 | `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection.list` | The base class of read-only enumerable lists; its change methods are final, and a subclass supplies `get(int)` and `size()` (and declares `RandomAccess` itself when `get` is constant-time). `Rows` and `ModelCollection` build on it. |
 | `Arrayable<K, V>` | `org.aristonis.diwan.contracts.support` (module `org.aristonis.diwan.contracts`) | An object that can show itself as a map: one method, `toMap()`. `Row` and `Model` implement `Arrayable<String, Object>`. The map of a row is read-only and may be a view of the row; the map of a model is a new map on each call. |
+| `Jsonable` | `org.aristonis.diwan.contracts.support` | An object that writes itself as JSON: `toJson()` and `toJson(JsonEncoder)`. `Model` implements it and adds `toPrettyJson()`. |
+| `JsonCodec` | `org.aristonis.diwan.database.eloquent.json` | The model's JSON writer and reader: `encoder()` returns the `JsonEncoder` that writes, `decode` reads. `JsonCodec.standard()` is the built-in one. See [JSON codec](models.md#json-codec). |
 
-`Rows`, `ModelCollection` and the lists returned by `pluck`, `values` and `modelKeys` are `EnumerableList`s. They offer `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`. `firstOrFail` and `sole` throw `DiwanCollectionsItemNotFoundException` when nothing is found, and `sole` throws `DiwanCollectionsMultipleItemsFoundException` when more than one item is found (both in `org.aristonis.diwan.collection.exception`). The lists also have `toJson()` and `toPrettyJson()`, see [Serialization](models.md#serialization).
+`Rows`, `ModelCollection` and the lists returned by `pluck`, `values` and `modelKeys` are `EnumerableList`s. They offer `findFirst(Predicate)`, `findLast()`, `lastWhere(Predicate)`, `firstOrFail()`, `sole()`, `containsWhere(Predicate)`, `doesntContainWhere(Predicate)`, `isNotEmpty()` and `search(Predicate)`. `firstOrFail` and `sole` throw `DiwanCollectionsItemNotFoundException` when nothing is found, and `sole` throws `DiwanCollectionsMultipleItemsFoundException` when more than one item is found (both in `org.aristonis.diwan.collection.exception`). The lists also have `toJson()` and `toPrettyJson()`, and both take a `JsonEncoder` too, see [Serialization](models.md#serialization).
 
 See [Result rows](query-builder.md#result-rows).
 

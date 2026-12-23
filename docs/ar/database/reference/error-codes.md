@@ -8,9 +8,11 @@
 
 كل خطأ يرفعه Diwan Database بنفسه يحمل واحدًا من هذه الرموز أو واحدًا من رموز المشغّل أدناه. خطأ الحزمة يُرمى كـ `DiwanDatabaseException` أو إحدى فئاته الفرعية؛ وفشل المشغّل يُرمى كـ `QueryException` أو `DriverException`، وكلاهما `DiwanDatabaseDriverException`.
 
-تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 137 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 87 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 4)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
+تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 137 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 86 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 4)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
 
 أخطاء قيم الإعداد هي رموز contracts: `diwan.contracts.CONFIG_VALUE_INVALID` و`diwan.contracts.CONFIG_KEY_MALFORMED` (انظر رموز الأخطاء في diwan-contracts).
+
+أخطاء كتابة JSON هي رموز contracts: `diwan.contracts.JSON_UNSUPPORTED_TYPE` و`JSON_NOT_FINITE` و`JSON_KEY_NOT_STRING` و`JSON_TOO_DEEP` و`JSON_INVALID_TEXT`، انظر [أخطاء كتابة JSON](../errors.md#json-write-errors).
 
 | الرمز | التصنيف | مفاتيح السياق | DWN | المعنى | ماذا تفعل |
 |---|---|---|---|---|---|
@@ -30,9 +32,8 @@
 | `diwan.database.LAZY_LOADING_VIOLATION` | `USAGE` | `model`, `relation` | — | يرميها `LazyLoadingViolationException`. حُمّلت علاقة كسولًا (lazy) بينما `preventLazyLoading(true)` مفعّلة. | حمّل العلاقة مسبقًا. |
 | `diwan.database.MASS_ASSIGNMENT` | `USAGE` | `model`, `attributes` | — | يرميها `MassAssignmentException`. سمّت `fill` مفاتيح لا يسمح بها النموذج. تحمل `attributes` أسماء المفاتيح ولا تحمل قيمها أبدًا. تُذكر عشرة أسماء على الأكثر، يُقصّ كل منها إلى 64 حرفًا، ثم "and N more". | اسمح بالمفاتيح في النموذج، أو لا تمرّرها. |
 | `diwan.database.MORPH_NOT_MAPPED` | `CONFIG` | `model` | — | يرميها `ClassMorphViolationException`. التقت علاقة متعددة الأشكال (polymorphic) بصنف بلا اسم مستعار (alias)، أو بنوع مخزّن لا يطابق أي اسم، بينما خريطة الـ morph مطلوبة. | أضف الصنف إلى خريطة الـ morph. |
-| `diwan.database.JSON_ENCODE_FAILED` | `USAGE` | لا يوجد | — | يرميها `JsonException`. تعذّرت كتابة قيمة كـ JSON. | تحقق من القيمة التي تمرّرها. |
-| `diwan.database.JSON_DECODE_FAILED` | `DATA` | لا يوجد | — | يرميها `JsonException`. تعذّرت قراءة نص JSON. | تعامل مع النص المخزّن أو المستلَم كبيانات تالفة. |
-| `diwan.database.CAST_FAILED` | `USAGE` | `key`, `cast` | — | يرميها `InvalidCastException`. تعذّر تطبيق cast بسبب مدخل المستدعي. يسمّي `key` و`cast` السمة والـ cast. | غيّر القيمة التي تضبطها. |
+| `diwan.database.JSON_DECODE_FAILED` | `DATA` | لا يوجد | — | يرميها `JsonException`، وهو للقراءة فقط. تعذّرت قراءة نص JSON. | تعامل مع النص المخزّن أو المستلَم كبيانات تالفة. |
+| `diwan.database.CAST_FAILED` | `USAGE` | `key`, `cast` | — | يرميها `InvalidCastException`. تعذّر تطبيق cast بسبب مدخل المستدعي. يسمّي `key` و`cast` السمة والـ cast. وحين يتعذّر على cast من نوع JSON كتابة القيمة يكون السبب (cause) خطأ JSON من contracts. | غيّر القيمة التي تضبطها. |
 | `diwan.database.CAST_DATA_UNREADABLE` | `DATA` | `key`, `cast` | — | يرميها `InvalidCastException`. تعذّرت قراءة بيانات مخزّنة بواسطة الـ cast الخاص بها. | أصلح القيمة المخزّنة. |
 | `diwan.database.UNEXPECTED_DRIVER_RESULT` | `INTERNAL` | لا يوجد | — | يرميها `DiwanDatabaseException`. أعاد المشغّل نتيجة لا يستطيع Diwan استعمالها (شكل أو نوع خاطئ). | أبلغ عنها، وتحقق من المشغّل وإصدار قاعدة البيانات. |
 | `diwan.database.INVALID_COLUMN_LIST` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. قائمة أعمدة فارغة، أو فيها اسم فارغ أو null، أو تكرر اسمًا. | صحّح القائمة. |

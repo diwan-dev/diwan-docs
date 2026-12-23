@@ -255,9 +255,26 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 | `LazyLoadingViolationException` | حُمّلت علاقة بكسل (lazy loading) بينما `preventLazyLoading(true)` مفعّلة. |
 | `ClassMorphViolationException` | قابلت علاقة polymorphic صنفًا بلا اسم مستعار، أو نص نوع مخزّنًا لا يسمّي اسمًا مستعارًا أو صنفًا مفقودًا أو صنفًا ليس `Model`، بينما خريطة الـ morph مطلوبة. أضفه إلى الخريطة. |
 | `UnregisteredModelException` | علاقة تسمّي صنف نموذج بلا مدخل `ModelQuery.of(...)`. |
-| `InvalidCastException` و`InvalidRelationException` و`JsonException` | فشل cast (تحويل نوع قيمة الـ attribute عند القراءة والكتابة) أو تعريف علاقة أو معالجة JSON. |
+| `InvalidCastException` و`InvalidRelationException` و`JsonException` | فشل cast (تحويل نوع قيمة الـ attribute عند القراءة والكتابة) أو تعريف علاقة، أو تعذّرت قراءة نص JSON. |
 
 رسائل استثناءات النماذج تسمّي الصنف والعلاقة ولا تذكر قيمة أي attribute (خاصية).
+
+## أخطاء كتابة JSON { #json-write-errors }
+
+تفشل كتابة JSON بأخطاء diwan-contracts، لا باستثناء من Diwan Database. وهي ترث `DiwanException`، فالتقطه، أو `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`) لكتابة JSON وحدها. ولا يراها `catch` لـ `DiwanDatabaseException`.
+
+| الرمز | متى |
+|---|---|
+| `diwan.contracts.JSON_UNSUPPORTED_TYPE` | قيمة من نوع ليس له صيغة JSON، مثل `byte[]`. |
+| `diwan.contracts.JSON_NOT_FINITE` | عدد `NaN` أو لانهائي. |
+| `diwan.contracts.JSON_KEY_NOT_STRING` | مفتاح map قيمته `null` أو ليس `String`. |
+| `diwan.contracts.JSON_TOO_DEEP` | تداخل يتجاوز 512 مستوى، وبهذا أيضًا تفشل map أو list تحتوي نفسها. |
+| `diwan.contracts.JSON_INVALID_TEXT` | نص أو مفتاح فيه surrogate منفرد. |
+
+- ترميها `toJson()` و`toPrettyJson()` كما هي. ولا تذكر الرسالة اسم النموذج.
+- كتابة cast الفاشلة ترمي `InvalidCastException` برمز `diwan.database.CAST_FAILED` مع `key` و`cast`. وخطأ contracts هو سببها.
+- ترمي `toMap()` و`toJson()` في النموذج `JSON_TOO_DEEP` عند map أو list تحتوي نفسها.
+- `JsonException` لقراءة نص JSON فقط.
 
 ## استثناءات Java الأصلية { #native-java-exceptions }
 

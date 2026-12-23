@@ -12,7 +12,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 |---|---|---|
 | `diwan-database` | دائمًا | `Connection` و`TransactionScope` و`Migrator` و`Migration` و`Schema` و`Blueprint` و`QueryFactory` و`Builder` و`QueryCursor` و`DatabaseManager` |
 | `diwan-collections` | دائمًا، يجلبه `diwan-database` | `Enumerable` و`EnumerableList` و`EnumerableMap` و`AbstractEnumerableList` |
-| `diwan-contracts` | دائمًا، يجلبه `diwan-database` | `Arrayable` |
+| `diwan-contracts` | دائمًا، يجلبه `diwan-database` | `Arrayable` و`Jsonable` و`JsonEncoder` و`DiwanContractsJsonEncodingException` |
 | `diwan-database-sqlite` | تستعمل SQLite على Android، أو على JVM مع `diwan-database-sqlite-jdbc` | `SQLiteSchema.of(db)` و`SQLiteQuery.of(db)` |
 | `diwan-database-sqlite-jdbc` | تستعمل SQLite على JVM | `SQLiteConnector` |
 | `diwan-database-pgsql` | تستعمل PostgreSQL | `PostgresSchema.of(db)` و`PostgresQuery.of(db)` و`PostgresMigrationLock` |
@@ -28,7 +28,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `org.aristonis.diwan.collection` | `Enumerable` و`EnumerableList` و`EnumerableMap` |
 | `org.aristonis.diwan.collection.list` | `AbstractEnumerableList` |
 | `org.aristonis.diwan.collection.exception` | `DiwanCollectionsItemNotFoundException` و`DiwanCollectionsMultipleItemsFoundException` |
-| `org.aristonis.diwan.contracts.support` | `Arrayable` |
+| `org.aristonis.diwan.contracts.support` | `Arrayable` و`Jsonable` و`JsonEncoder` و`DiwanContractsJsonEncodingException` |
 | `...database.driver` و`...database.jdbc` | واجهة الـ driver (مشغّل) ومحوّل JDBC (واجهة Java للاتصال بقواعد البيانات) |
 | `...database.schema` | `Schema` و`Blueprint` و`ColumnDefinition` و`ForeignKeyDefinition` |
 | `...database.migrations` | `Migration` و`Migrator` و`MigrationChecksum` و`MigrationResult` |
@@ -55,8 +55,10 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `EnumerableMap<K, V>` | `org.aristonis.diwan.collection` | خريطة `Map` للقراءة فقط تحتفظ بترتيب مدخلاتها. تعيد `groupBy(key)` كائن `EnumerableMap<K, EnumerableList<T>>`. |
 | `AbstractEnumerableList<T>` | `org.aristonis.diwan.collection.list` | الصنف الأساس للقوائم القابلة للتعداد للقراءة فقط؛ دوال التعديل فيه `final`، ويوفّر الصنف الفرعي `get(int)` و`size()` (ويعلن `RandomAccess` بنفسه حين تكون `get` ثابتة الزمن). يبني عليه `Rows` و`ModelCollection`. |
 | `Arrayable<K, V>` | `org.aristonis.diwan.contracts.support` (الوحدة `org.aristonis.diwan.contracts`) | كائن يستطيع عرض نفسه خريطة: دالة واحدة هي `toMap()`. يطبّق `Row` و`Model` الواجهة `Arrayable<String, Object>`. خريطة الصف للقراءة فقط وقد تكون عرضًا (view) على الصف، وخريطة النموذج خريطة جديدة في كل استدعاء. |
+| `Jsonable` | `org.aristonis.diwan.contracts.support` | كائن يكتب نفسه كـ JSON: `toJson()` و`toJson(JsonEncoder)`. يطبّقه `Model` ويضيف `toPrettyJson()`. |
+| `JsonCodec` | `org.aristonis.diwan.database.eloquent.json` | كاتب JSON وقارئه في النموذج: تعيد `encoder()` الـ `JsonEncoder` الذي يكتب، وتقرأ `decode`. و`JsonCodec.standard()` هو المدمج. انظر [الـ JSON codec](models.md#json-codec). |
 
-`Rows` و`ModelCollection` والقوائم التي تعيدها `pluck` و`values` و`modelKeys` هي `EnumerableList`. وتوفّر `findFirst(Predicate)` و`findLast()` و`lastWhere(Predicate)` و`firstOrFail()` و`sole()` و`containsWhere(Predicate)` و`doesntContainWhere(Predicate)` و`isNotEmpty()` و`search(Predicate)`. ترمي `firstOrFail` و`sole` الاستثناء `DiwanCollectionsItemNotFoundException` حين لا يوجد عنصر، وترمي `sole` الاستثناء `DiwanCollectionsMultipleItemsFoundException` حين يوجد أكثر من عنصر (كلاهما في `org.aristonis.diwan.collection.exception`). وللقوائم أيضًا `toJson()` و`toPrettyJson()`، انظر [التسلسل](models.md#serialization).
+`Rows` و`ModelCollection` والقوائم التي تعيدها `pluck` و`values` و`modelKeys` هي `EnumerableList`. وتوفّر `findFirst(Predicate)` و`findLast()` و`lastWhere(Predicate)` و`firstOrFail()` و`sole()` و`containsWhere(Predicate)` و`doesntContainWhere(Predicate)` و`isNotEmpty()` و`search(Predicate)`. ترمي `firstOrFail` و`sole` الاستثناء `DiwanCollectionsItemNotFoundException` حين لا يوجد عنصر، وترمي `sole` الاستثناء `DiwanCollectionsMultipleItemsFoundException` حين يوجد أكثر من عنصر (كلاهما في `org.aristonis.diwan.collection.exception`). وللقوائم أيضًا `toJson()` و`toPrettyJson()`، وكلتاهما تقبل `JsonEncoder` كذلك، انظر [التسلسل](models.md#serialization).
 
 انظر [صفوف النتيجة](query-builder.md#result-rows).
 
