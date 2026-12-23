@@ -16,7 +16,7 @@
 
 التقط `DiwanException` لتعالج كل أخطاء Diwan في مكان واحد، أو أحد الجذرين لمجموعة واحدة. واقرأ منه `errorCode().code()` والتصنيف (kind) و`context()`. يحمل السياق أسماء وأعدادًا فقط، ولا يحمل قيم الصفوف أبدًا. وكل رسالة تبدأ برمزها، مثل `diwan.database.MODEL_NOT_FOUND: ...`. الرموز مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
 
-سوء الاستعمال والإعداد الخاطئ والحالة الخاطئة وغياب البيئة المطلوبة كلها أخطاء لها رموز: يرمي Diwan `DiwanDatabaseException` برمز، ولا يرمي `IllegalArgumentException` ولا `IllegalStateException` ولا `UnsupportedOperationException` العادية. يكفي التقاط `DiwanException`، و`errorCode()` تقول أي حالة هي. لا يبقى إلا قليل من أنواع JDK، وهي مسرودة في [استثناءات Java الأصلية](#native-java-exceptions).
+سوء الاستعمال والإعداد الخاطئ والحالة الخاطئة وغياب البيئة المطلوبة كلها أخطاء لها رموز: يرمي Diwan `DiwanDatabaseException` برمز، ولا يرمي `IllegalArgumentException` ولا `IllegalStateException` ولا `UnsupportedOperationException` العادية. يكفي التقاط `DiwanException`، و`errorCode()` تقول أي حالة هي. أما قيمة الإعداد الغائبة أو ذات الصيغة الخاطئة فخطؤها من diwan-contracts، وليست `DiwanDatabaseException`؛ و`DiwanException` تشملها أيضًا، انظر [أخطاء الإعدادات](#configuration-errors). لا يبقى إلا قليل من أنواع JDK، وهي مسرودة في [استثناءات Java الأصلية](#native-java-exceptions).
 
 ## QueryException { #queryexception }
 
@@ -230,9 +230,26 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 | `DiwanDatabaseException` (المعاملات الصارمة) | استُعمل الاتصال الجذر من داخل معاملته، وذلك لا يحدث إلا مع `threadBoundTransactions(false)` أو داخل نطاق `beginTransaction()`. أما مع ربط الخيط (وهو الافتراضي) فتنضم استدعاءات الجذر داخل `transaction(...)` إليها. استعمل `tx`، أو ابنِ بـ `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | قرأت `scalar` صفًا بأعمدة كثيرة. |
 | `ListenerFailedException` | رمى مستمع بعد نجاح العبارة. العبارة لا تُلغى. والسبب هو أول فشل في المستمعين. |
-| `DatabaseConfigException` | إعداد خاطئ: قيمة خارج المدى، أو اسم غير صالح، أو قاعدة تربط عدة مفاتيح. الرمز `INVALID_CONFIG`. |
-| `DiwanContractsConfigException` (`org.aristonis.diwan.contracts.config`) | قيمة بصيغة خاطئة، مثل المنفذ `abc` أو `lock_wait=5s` أو `foreign_keys=on`. الرمز `diwan.contracts.CONFIG_VALUE_INVALID`، والتصنيف `CONFIG`، والسياق `key` و`type`. وهي ليست `DiwanDatabaseException`، فالتقطها بجانب `DatabaseConfigException`. والمفتاح المشوّه يعطي `diwan.contracts.CONFIG_KEY_MALFORMED` (التصنيف `USAGE`). الرسالة لا تحمل القيمة أبدًا. |
+| `DatabaseConfigException` | إعداد يخالف قاعدة من قواعد Diwan. الرمز `INVALID_CONFIG`. انظر [أخطاء الإعدادات](#configuration-errors). |
+| `DiwanContractsConfigException` (`org.aristonis.diwan.contracts.config`) | قيمة إعداد غائبة أو بصيغة خاطئة. وهي ليست `DiwanDatabaseException`. انظر [أخطاء الإعدادات](#configuration-errors). |
 | `DiwanDatabaseException` | اسم اتصال غير معروف (`UNKNOWN_CONNECTION`)، أو driver بلا connector (`NO_CONNECTOR_REGISTERED`)، أو `attempts` أقل من 1 (`INVALID_ATTEMPTS`)، أو manager مغلق (`MANAGER_CLOSED`)، أو مستمع سأل عن الاتصال الذي يُبنى الآن (`CONNECTION_REQUESTED_WHILE_BUILDING`). |
+
+### أخطاء الإعدادات { #configuration-errors }
+
+تظهر أخطاء الإعدادات في لحظتين:
+
+- تفحص `DatabaseConfig.from(file, env)` الملف. يجب أن يكون مفتاحه `database`، وأن يكون `database.default` مضبوطًا ويسمّي اتصالًا. ولا يجوز أن تحمل الخريطة إلا المفاتيح وأنواع القيم المسموحة.
+- القيمة التي داخل اتصال تُفحص حين تُقرأ، أي حين يفتح الـ connector الاتصال. والإعداد الذي لا يقرؤه الـ connector لا يُفحص. فـ `DB_PORT` السيئ لا يوقف أبدًا تطبيقًا يستعمل SQLite وحده، ويمكن أن ترمي `manager.connection(name)`.
+
+| المشكلة | الخطأ |
+|---|---|
+| مفتاح مطلوب غائب أو قيمته `null`: `database.default`، أو `driver` لأحد الاتصالات. والاتصال الذي هو قيمة مفردة ليس فيه `driver`. | `diwan.contracts.CONFIG_KEY_MISSING` |
+| قيمة بصيغة خاطئة، مثل المنفذ `abc` أو `lock_wait=5s` أو `foreign_keys=0`. وكذلك قائمة أو مجموعة غير فارغة حيث يأخذ الإعداد قيمة واحدة. | `diwan.contracts.CONFIG_VALUE_INVALID` |
+| مخالفة قاعدة من قواعد Diwan: عدد خارج المدى، أو driver فارغ، أو اتصال افتراضي غير معروف، أو مفتاح غير معروف تحت `read`، أو `open_mode` على جانب قراءة SQLite، أو جانب `read` قيمة مفردة لا مجموعة، أو منطقة زمنية لا تسمّي منطقة، أو url فارغ، أو url لـ SQLite لا يبدأ بـ `jdbc:sqlite:`، أو `busy_timeout` و`lock_wait` مختلفتان، أو غياب مسار قاعدة البيانات، أو غياب الـ host، أو ملف إعدادات بمفتاح آخر. | `DatabaseConfigException`، الرمز `INVALID_CONFIG` |
+
+أخطاء contracts فئات فرعية من `DiwanContractsConfigException`. وهي ليست `DiwanDatabaseException`، فالتقطها بجانب `DatabaseConfigException`، أو التقط `DiwanException`. ومفتاح في الخريطة يحوي نقطة، أو قيمة من نوع لا يجوز أن يحمله الإعداد، يفشلان أيضًا في `from` بخطأ من contracts، مثل `diwan.contracts.CONFIG_KEY_MALFORMED`.
+
+كل خطأ من هذه يسمّي المفتاح الكامل، مثل `database.connections.pgsql.port`. يحمله خطأ contracts في `context()` تحت `key`، وترجعه `DatabaseConfigException.key()`. ولا تعرض أي رسالة قيمة، إلا أنها قد تسمّي اتصالًا أو driver.
 
 ### المخطط والـ migrations { #schema-and-migrations }
 

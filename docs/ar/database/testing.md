@@ -169,16 +169,15 @@ PostgreSQL:
         .strategy(StandardCopyStrategy.FILE_COPY);
 
     static DatabaseManager postgresManager(String database) {
-        Map<String, String> entries = new HashMap<>();
-        entries.put("database.default", "main");
-        entries.put("database.connections.main.driver", "pgsql");
-        entries.put("database.connections.main.host", "localhost");
-        entries.put("database.connections.main.port", "5432");
-        entries.put("database.connections.main.database", database);
-        entries.put("database.connections.main.username", "test_admin");
-        entries.put("database.connections.main.password", System.getenv("TEST_DB_PASSWORD"));
+        Map<String, String> env = new HashMap<>();
+        env.put("DB_CONNECTION", "pgsql");
+        env.put("DB_HOST", "localhost");
+        env.put("DB_PORT", "5432");
+        env.put("DB_DATABASE", database);
+        env.put("DB_USERNAME", "test_admin");
+        env.put("DB_PASSWORD", System.getenv("TEST_DB_PASSWORD"));
         return DatabaseManager.builder()
-                .config(DatabaseConfig.from(new MapSource(entries)))
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env)))
                 .connector(new PostgresConnector())
                 .build();
     }
@@ -202,24 +201,23 @@ PostgreSQL:
             .strategy(StandardCopyStrategy.FILE_COPY)
 
         fun postgresManager(database: String): DatabaseManager {
-            val entries = mapOf(
-                "database.default" to "main",
-                "database.connections.main.driver" to "pgsql",
-                "database.connections.main.host" to "localhost",
-                "database.connections.main.port" to "5432",
-                "database.connections.main.database" to database,
-                "database.connections.main.username" to "test_admin",
-                "database.connections.main.password" to System.getenv("TEST_DB_PASSWORD"),
+            val env = mapOf(
+                "DB_CONNECTION" to "pgsql",
+                "DB_HOST" to "localhost",
+                "DB_PORT" to "5432",
+                "DB_DATABASE" to database,
+                "DB_USERNAME" to "test_admin",
+                "DB_PASSWORD" to System.getenv("TEST_DB_PASSWORD"),
             )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.from(MapSource(entries)))
+                .config(DatabaseConfig.from(DatabaseConfigFile(), MapSource(env)))
                 .connector(PostgresConnector())
                 .build()
         }
     }
     ```
 
-`MapSource` هو المصدر الذي تكتبه بنفسك، انظر [مصدرك الخاص](configuration.md#your-own-source). الإعدادات أعلاه خرائط مفاتيح عادية تُقرأ عبر `DatabaseConfig.from(...)`.
+يحمل `DatabaseConfigFile` كل مفتاح وقيمته الافتراضية، وهذه الـ managers تمرّر له أسماء env. و`MapSource` هو `ConfigSource` الذي تكتبه بنفسك، انظر [الإعدادات](configuration.md). وهو يعطي كل قاعدة اختبار قيمها من الكود، لا من بيئة العملية.
 
 يحتاج SQLite إلى مجلد. يبني الـ extension القالب فيه، ثم ينسخه لكل اختبار:
 
@@ -237,12 +235,11 @@ PostgreSQL:
         .directory(DIRECTORY);
 
     static DatabaseManager sqliteManager(String file) {
-        Map<String, String> entries = new HashMap<>();
-        entries.put("database.default", "main");
-        entries.put("database.connections.main.driver", "sqlite");
-        entries.put("database.connections.main.database", file);
+        Map<String, String> env = new HashMap<>();
+        env.put("DB_CONNECTION", "sqlite");
+        env.put("DB_DATABASE", file);
         return DatabaseManager.builder()
-                .config(DatabaseConfig.from(new MapSource(entries)))
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env)))
                 .connector(new SQLiteConnector())
                 .build();
     }
@@ -264,13 +261,12 @@ PostgreSQL:
             .directory(DIRECTORY)
 
         fun sqliteManager(file: String): DatabaseManager {
-            val entries = mapOf(
-                "database.default" to "main",
-                "database.connections.main.driver" to "sqlite",
-                "database.connections.main.database" to file,
+            val env = mapOf(
+                "DB_CONNECTION" to "sqlite",
+                "DB_DATABASE" to file,
             )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.from(MapSource(entries)))
+                .config(DatabaseConfig.from(DatabaseConfigFile(), MapSource(env)))
                 .connector(SQLiteConnector())
                 .build()
         }

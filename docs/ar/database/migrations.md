@@ -77,7 +77,7 @@
     ```java
     import org.aristonis.diwan.database.migrations.Migrator;
 
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .add(new AddBioToUsers())
             .build();
@@ -95,7 +95,7 @@
     ```kotlin
     import org.aristonis.diwan.database.migrations.Migrator
 
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .add(AddBioToUsers())
         .build()
@@ -191,7 +191,7 @@
 === "Java"
 
     ```java
-    Migrator billing = Migrator.of(manager, "main")
+    Migrator billing = Migrator.of(manager, manager.getDefaultConnection())
             .group("billing")                 // Migrator.Builder.group(String)
             .add(new CreateInvoicesTable())
             .build();
@@ -203,7 +203,7 @@
 === "Kotlin"
 
     ```kotlin
-    val billing = Migrator.of(manager, "main")
+    val billing = Migrator.of(manager, manager.getDefaultConnection())
         .group("billing")                 // Migrator.Builder.group(String)
         .add(CreateInvoicesTable())
         .build()
@@ -229,7 +229,7 @@
 === "Java"
 
     ```java
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .listener(new MigrationListener() {
                 @Override
@@ -248,7 +248,7 @@
 === "Kotlin"
 
     ```kotlin
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .listener(object : MigrationListener {
             override fun migrationStarted(event: MigrationEvent) {
@@ -283,12 +283,12 @@
 | SQLite أو Android مع ملف قاعدة بيانات | `FileMigrationLock` (في `diwan-database-sqlite`) | ملف بجانب قاعدة البيانات اسمه `<database>.migrate.lock`. يحرره نظام التشغيل إذا مات التطبيق. يبقى الملف في مكانه بعد كل تشغيل. |
 | SQLite أو Android في الذاكرة | لا قفل | لا شيء يُشارَك مع عملية أخرى، فلا يوجد ما يُقفل. |
 
-يمنح الـ manager كل اتصال قفله، كما في الأمثلة أدناه. مدة الانتظار 60 ثانية افتراضيًا. على SQLite وAndroid يحددها الخيار `lock_wait`، بالميلي ثانية كاملة، مثل `5000`. على PostgreSQL يضبط `lock_wait` الـ `lock_timeout` للجلسات، ويبقى للقفل مدة انتظاره الخاصة وهي 60 ثانية، ويمكن تغييرها بـ `PostgresMigrationLock(dataSource, name, wait, unit)`.
+يمنح الـ manager كل اتصال قفله، كما في الأمثلة أدناه. مدة الانتظار 60 ثانية افتراضيًا. على SQLite وAndroid يحددها الخيار `lock_wait` (وهو `DB_LOCK_WAIT` في `DatabaseConfigFile`)، بالميلي ثانية كاملة، مثل `5000`. على PostgreSQL يضبط `lock_wait` الـ `lock_timeout` للجلسات، ويبقى للقفل مدة انتظاره الخاصة وهي 60 ثانية، ويمكن تغييرها بـ `PostgresMigrationLock(dataSource, name, wait, unit)`.
 
 === "Java"
 
     ```java
-    Migrator migrator = Migrator.of(manager, "main")     // carries the PostgreSQL lock by itself
+    Migrator migrator = Migrator.of(manager, "pgsql")     // carries the PostgreSQL lock by itself
             .add(new CreateUsersTable())
             .build();
     ```
@@ -296,7 +296,7 @@
 === "Kotlin"
 
     ```kotlin
-    val migrator = Migrator.of(manager, "main")     // carries the PostgreSQL lock by itself
+    val migrator = Migrator.of(manager, "pgsql")     // carries the PostgreSQL lock by itself
         .add(CreateUsersTable())
         .build()
     ```
@@ -330,7 +330,7 @@
 - على Android، يفتح القفل قاعدة البيانات أولًا، فيعمل `onCreate` أو `onUpgrade` الخاص بالـ helper قبل أن يُؤخذ القفل. ضع تغييرات المخطط في الـ migrations، لا في الـ helper.
 - الـ `DataSource` الذي تزوّده يأخذ قفل الملف فقط إذا ذكر الإعداد `database` أو `url` الملف. من دون أيّ منهما لا يكون لذلك الاتصال قفل.
 - يمسك قفل PostgreSQL جلسة واحدة من الـ pool طوال التشغيل، والـ migrator يحتاج جلسة أخرى، لذلك يجب أن يسمح الـ pool بجلستين على الأقل. مع pool من جلسة واحدة ينتظر الـ migrator مهلة الـ pool نفسها ثم يفشل، ويحمل الخطأ ملاحظة (suppressed exception) تقول إن الـ pool يحتاج جلستين.
-- على PostgreSQL استخدم اسم قفل واحدًا لكل جدول migrations. الـ migrators على الجدول نفسه تشترك في الاسم، والجداول المختلفة يُفضَّل أن تختلف أسماؤها، وإلا انتظرت بعضها. عبر الـ manager يستخدم كل اتصال الاسم الافتراضي `diwan-migrations` ما لم يسمِّه خيار `migration_lock` بغيره، كما في `database.connections.main.migration_lock=billing`. والاسم الفارغ مرفوض. وبدون manager ابنِ القفل بنفسك بـ `new PostgresMigrationLock(dataSource, name)` لإعطاء جدول اسمه الخاص.
+- على PostgreSQL استخدم اسم قفل واحدًا لكل جدول migrations. الـ migrators على الجدول نفسه تشترك في الاسم، والجداول المختلفة يُفضَّل أن تختلف أسماؤها، وإلا انتظرت بعضها. عبر الـ manager يستخدم كل اتصال الاسم الافتراضي `diwan-migrations` ما لم يسمِّه خيار `migration_lock` بغيره. لضبطه غيّر `migration_lock` في نسختك من `DatabaseConfigFile`، إلى `billing` مثلًا. والاسم الفارغ مرفوض. وبدون manager ابنِ القفل بنفسك بـ `new PostgresMigrationLock(dataSource, name)` لإعطاء جدول اسمه الخاص.
 
 لقاعدة أخرى، نفّذ الواجهة `MigrationLock` (الدالتان `acquire()` و`release()`). وأضف `explain(RuntimeException)` إذا كان القفل قادرًا على تفسير سبب فشل التشغيل؛ والافتراضي لا يفعل شيئًا.
 
@@ -432,7 +432,7 @@
         }
     }
 
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateCountriesTable())                    // name sorts before the seed
             .add(new SeedCountries(manager.query(), countries))
             .build();
@@ -457,7 +457,7 @@
         }
     }
 
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateCountriesTable())                    // name sorts before the seed
         .add(SeedCountries(manager.query(), countries))
         .build()

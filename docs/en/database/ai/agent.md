@@ -26,7 +26,7 @@ configuration change.
 ```java
 QueryFactory db = manager.query();                 // default connection; manager.query("name") for another
 Schema schema = manager.schema();
-Migrator migrator = Migrator.of(manager, "main").add(new CreateUsersTable()).build();
+Migrator migrator = Migrator.of(manager, manager.getDefaultConnection()).add(new CreateUsersTable()).build();
 db.table("users").where("id", 1).first();
 ```
 

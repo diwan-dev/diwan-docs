@@ -13,7 +13,7 @@ Ask the `DatabaseManager` for a `QueryFactory`. It is built from the connection'
     import org.aristonis.diwan.database.query.QueryFactory;
 
     QueryFactory query = manager.query();            // the default connection
-    QueryFactory cache = manager.query("cache");     // a named connection
+    QueryFactory cache = manager.query("cache");     // a connection from your own copy of the config file
     ```
 
 === "Kotlin"
@@ -22,7 +22,7 @@ Ask the `DatabaseManager` for a `QueryFactory`. It is built from the connection'
     import org.aristonis.diwan.database.query.QueryFactory
 
     val query = manager.query()            // the default connection
-    val cache = manager.query("cache")     // a named connection
+    val cache = manager.query("cache")     // a connection from your own copy of the config file
     ```
 
 `manager` is the `DatabaseManager` from [Connections and transactions](connections.md). A builder is not thread-safe. `clone()` gives an independent copy. The examples on this page call the factory `query`.

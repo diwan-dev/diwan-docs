@@ -44,7 +44,7 @@
 - كسر: لم يعد `RefreshDatabase.directory(Path)` يرمي خطأ على PostgreSQL؛ يُتجاهل هناك. ويجد وضع template الآن محرّك القوالب (template) الخاص بكل قاعدة بيانات على class path.
 - كسر: صار `RefreshDatabase.truncate` على PostgreSQL مع `search_path` فارغ يرمي `SEARCH_PATH_EMPTY`. وكان يفترض `public`. ويُقرأ الـ schema الافتراضي الآن من قاعدة البيانات.
 - كسر: يفشل `RefreshDatabase.truncate` مع `SchemaGrammar` مخصّص لا يعيد تعريف `defaultSchemaName(Connection)` بالخطأ `UNSUPPORTED_BY_DRIVER`. أعد تعريفها لتعيد الـ schema الافتراضي لقاعدة بياناتك.
-- كسر: رموز أخطاء الحزمة التي لا تستطيع رفعها إلا وحدة واحدة انتقلت من `DiwanDatabaseErrorCode` إلى enum عام خاص بتلك الوحدة: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`، 86 رمزًا)، و`TestingErrorCode` (`org.aristonis.diwan.database.testing`، 21)، و`AndroidErrorCode` (`org.aristonis.diwan.database.android`، 4)، و`SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`، 4)، و`PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`، 1: `SEARCH_PATH_EMPTY`). ويبقى في `DiwanDatabaseErrorCode` 137 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. نصوص الرموز (`diwan.database.<NAME>`) وتصنيفاتها ومفاتيح سياقها ورسائلها لم تتغير، فيبقى `errorCode().code()` ونص الرسالة مطابقين.
+- كسر: رموز أخطاء الحزمة التي لا تستطيع رفعها إلا وحدة واحدة انتقلت من `DiwanDatabaseErrorCode` إلى enum عام خاص بتلك الوحدة: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`، 86 رمزًا)، و`TestingErrorCode` (`org.aristonis.diwan.database.testing`، 21)، و`AndroidErrorCode` (`org.aristonis.diwan.database.android`، 4)، و`SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`، 4)، و`PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`، 1: `SEARCH_PATH_EMPTY`). ويبقى في `DiwanDatabaseErrorCode` 135 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. نصوص الرموز (`diwan.database.<NAME>`) وتصنيفاتها ومفاتيح سياقها ورسائلها لم تتغير، فيبقى `errorCode().code()` ونص الرسالة مطابقين.
 - كسر: الشيفرة التي تقارن ثابت Java، مثل `e.errorCode() == DiwanDatabaseErrorCode.MODEL_NOT_FOUND`، يجب أن تقارن بثابت enum الوحدة، مثل `EloquentErrorCode.MODEL_NOT_FOUND`.
 - كسر: الاستثناء الذي سلسله إصدار أقدم ويحمل رمزًا منقولًا لا يمكن قراءته من جديد.
 - كسر: حُذفت `manager.migrator(name)`. استعمل `Migrator.of(manager, name)` (`org.aristonis.diwan.database.migrations.Migrator`) التي تعيد `Migrator.Builder` نفسه مع قفل الاتصال.
@@ -178,18 +178,81 @@
 
 ### الإعداد (كسر) { #configuration-breaking }
 
-صار الإعداد يأتي فقط عبر `ConfigSource` من `diwan-contracts`، في `DatabaseConfig.from(source)`. ما الذي ينكسر:
+صار الإعداد ملف إعداد ومصدرًا. تأخذ `DatabaseConfig.from(file, env)` الملف `DatabaseConfigFile`، الذي يحمل كل مفتاح وقيمة افتراضية، و`ConfigSource` من `diwan-contracts` يجيب عن أسماء البيئة مثل `DB_HOST`. وفي 0.7.0 كان المصدر يحمل المفاتيح نفسها، مثل `database.connections.main.driver`.
 
-- حُذفت الحزمة `org.aristonis.diwan.database.config`: `ConfigSource` و`MapConfigSource` و`EnvConfigSource` و`PropertiesConfigSource` و`LayeredConfigSource` و`ConfigInterpolator` و`LockWaitOption`. المصادر الجاهزة من نصيب `diwan-config`؛ وإلا فاكتب مصدرك كما في [مصدرك الخاص](configuration.md#your-own-source).
-- حُذفت `DatabaseConfig.from(source, vars)`. لم يعد `${VAR}` يُستبدل ولا تُقرأ بيئة التشغيل: يصل هذا النص إلى المشغّل كما كُتب.
-- حُذفتا `DatabaseConfig.builder()` و`DatabaseConfig.Builder`. و`ConnectionConfig.builder(...)` و`ConnectionConfig.Builder` و`ReadSide.Builder` لم تعد عامة، وحُذفت `Builder.option(...)`.
-- حُذفت `ConnectionConfig.options()` وأُضيفت `ConnectionConfig.source()`.
-- تسرد `ConnectionConfig.toString()` أسماء الخيارات لا قيمها.
+قبل، في 0.7.0:
+
+```properties
+# 0.7.0: database.properties
+database.default=main
+database.connections.main.driver=pgsql
+database.connections.main.host=db.internal
+database.connections.main.database=shop
+database.connections.main.username=shop
+database.connections.main.password=secret
+```
+
+بعد، في 0.8.0، على صورة متغيرات بيئة. وهذا ليس ملفًا: فالكود أدناه يقرأ بيئة العملية، ولم يعد Diwan يقرأ أي ملف properties. استعمل مصدرًا من `diwan-config`، أو حمّل الملف بنفسك.
+
+```bash
+# 0.8.0: environment variables, not a properties file
+DB_CONNECTION=pgsql
+DB_HOST=db.internal
+DB_DATABASE=shop
+DB_USERNAME=shop
+DB_PASSWORD=secret
+```
+
+=== "Java"
+    ```java
+    // 0.7.0
+    DatabaseConfig config = DatabaseConfig.from(
+            LayeredConfigSource.of(
+                    EnvConfigSource.system(),
+                    PropertiesConfigSource.of(Path.of("database.properties"))));
+
+    // 0.8.0: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    DatabaseConfig config = DatabaseConfig.from(
+            new DatabaseConfigFile(), new MapSource(System.getenv()));
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.7.0
+    val config = DatabaseConfig.from(
+        LayeredConfigSource.of(
+            EnvConfigSource.system(),
+            PropertiesConfigSource.of(Path.of("database.properties"))))
+
+    // 0.8.0: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    val config = DatabaseConfig.from(DatabaseConfigFile(), MapSource(System.getenv()))
+    ```
+
+يسمّي الملف المشحون اتصالاته `sqlite` و`pgsql` و`android`. فالكود الذي يطلب `connection("main")` يجب أن يطلب الاسم الجديد، أو تحتفظ بأسمائك بنسخ الملف، انظر [تغيير الإعداد](configuration.md#changing-the-config).
+
+ما الذي ينكسر:
+
+- تأخذ `DatabaseConfig.from` القيمتين `(ConfigFile, ConfigSource)`، أو، لتطبيق لديه مستودع `diwan-config`، [المستودع وحده](configuration.md#with-diwan-config). وفي الصيغة الأولى لم تعد المفاتيح التي في مصدرك تُقرأ، ولا صيغة البيئة القديمة مثل `DATABASE_CONNECTIONS_MAIN_HOST`. لا تُقرأ إلا أسماء البيئة التي في ملف الإعداد.
+- حُذفت من `org.aristonis.diwan.database.config` الأصناف `ConfigSource` و`MapConfigSource` و`EnvConfigSource` و`PropertiesConfigSource` و`LayeredConfigSource` و`ConfigInterpolator` و`LockWaitOption`. وتحمل الحزمة الآن `DatabaseConfigFile`. المصادر الجاهزة من نصيب `diwan-config`؛ وإلا فاكتب مصدرك كما في [مصدرك الخاص](configuration.md#your-own-source).
+- حُذفت `DatabaseConfig.from(source, vars)`. لم يعد `${VAR}` يُستبدل، ولا يقرأ Diwan ملفًا ولا بيئة من تلقاء نفسه: يصل هذا النص إلى الـ driver كما كُتب.
+- حُذفت `DatabaseConfig.builder()` و`DatabaseConfig.Builder` و`ConnectionConfig.builder(...)` و`ConnectionConfig.Builder`.
+- حُذف `ReadSide` و`ConnectionConfig.read()`. استعمل `ConnectionConfig.readConfig()`، وهي تعيد الإعداد الذي ينتهي إليه جانب القراءة.
+- حُذفت `ConnectionConfig.options()`. تقرأ `option(name, type)` خيارًا واحدًا، وتعطي `key(name)` مفتاحه الكامل.
+- تعيد `ConnectionConfig.prefix()` و`strictTransactions()` و`threadBoundTransactions()` قيمة `Optional`.
+- تسرد `ConnectionConfig.toString()` أسماء الخيارات لا قيمها، ولم تعد تعرض جانب القراءة.
+- حُذف `PostgresConnector.DEFAULT_PORT`. والاتصال الذي بلا منفذ لا يضع منفذًا في الـ URL، ويستعمل driver الخاص بـ PostgreSQL المنفذ 5432.
+- غياب `database.default` أو `driver` يرمي `DiwanContractsConfigException` من contracts بالرمز `CONFIG_KEY_MISSING`، لا `DatabaseConfigException`.
 - القيمة السيئة ترمي `DiwanContractsConfigException` من contracts (`CONFIG_VALUE_INVALID`)، وهو ليس `DiwanDatabaseException`. وقواعد المدى والمفاتيح المتقاطعة ما زالت ترمي `DatabaseConfigException` (`INVALID_CONFIG`).
-- لم يعد `MISSING_CONFIG_KEY` ولا `CONFIG_READ_FAILED` يُرميان.
+- القائمة أو المجموعة (map) حيث يأخذ الإعداد قيمة واحدة تُرفض بـ `CONFIG_VALUE_INVALID` مع المفتاح الكامل. والقائمة أو المجموعة الفارغة تعني غير معيّن. ومدخل الاتصال الذي هو قيمة مفردة يفشل على أنه بلا `driver`. اكتب `search_path` نصًا، مثل `tenant,public`.
+- `DatabaseConfigException.key()` هو المفتاح الكامل، والرسائل تغيّرت.
+- القيمة التي داخل اتصال تُفحص حين تُقرأ، لا في `from`. و`DatabaseConfig.connection(name)` لا تقرأ شيئًا، فيأتي الخطأ حين يفتح الـ manager الاتصال. والإعداد الذي لا يقرؤه الـ connector لا يُفحص.
+- الإعداد الذي بلا `foreign_keys` يشغّل SQLite والمفاتيح الأجنبية مطفأة. وفي 0.7.0 كانت مشغّلة. يشغّلها `DatabaseConfigFile`؛ ونسخته يجب أن تحتفظ بالمفتاح.
+- لم تعد قيمة `database` في SQLite تُقصّ. ويُرفض `url` الفارغ، ويرفض اتصال SQLite كل `url` لا يبدأ بـ `jdbc:sqlite:`، إلا حين تقدّم data source.
+- تُرفض قيمة `database` في SQLite إذا حوت `?`؛ ضع إعدادات الـ driver في `url`.
+- جانب القراءة في SQLite للقراءة فقط دائمًا. ووجود `open_mode` في `read.url`، أو في `url` يرثه جانب القراءة، يُرفض بـ `DatabaseConfigException`. احذفه من `read.url`. وإن احتاج `url` الكتابة إلى `open_mode`، فأعط جانب القراءة `read.url` أو `read.database` خاصًا به.
 - `busy_timeout` الأكبر من 2147483647 يُرفض.
 - يُرفض `host` في PostgreSQL إذا حوى محارف عنوان (`/ ? # & ; = @`) أو مسافة أو محرف تحكّم.
-- تُرفض قيمة `database` في SQLite إذا حوت `?`؛ ضع إعدادات المشغّل في `url`.
 
 تُقرأ القيم كما كُتبت تمامًا، بلا قصّ للمسافات. هذه الصيغ أضيق مما كانت:
 
@@ -205,68 +268,49 @@
 
 خطوات الانتقال:
 
-1. استبدل الاستيرادات `database.config.*` بـ `org.aristonis.diwan.contracts.config.ConfigSource`. النواة تجلب `diwan-contracts` معها أصلًا.
+1. استبدل استيرادات `org.aristonis.diwan.database.config.ConfigSource` بـ `org.aristonis.diwan.contracts.config.ConfigSource`. النواة تجلب `diwan-contracts` معها أصلًا.
 2. اختر من أين تأتي القيم: مصدر من `diwan-config`، أو مصدرك الخاص، وفيه `get` و`keys` و`snapshot` (انظر [مصدرك الخاص](configuration.md#your-own-source)). قراءة الملفات والبيئة والتطبيق الطبقي و`${VAR}` يقوم بها المصدر أو شيفرتك.
-3. استبدل `DatabaseConfig.builder()...` بمصدر يحمل المفاتيح نفسها. في الاختبارات استعمل مصدرًا مبنيًا على Map.
-4. غيّر القيم: `lock_wait=5s` تصير `lock_wait=5000`؛ و`foreign_keys=on` أو `1` تصير `true`؛ واحذف المسافات وعلامات الزائد.
-5. التقط `DiwanContractsConfigException` بجانب `DatabaseConfigException` حول `from(...)`.
-6. القيمة التي ما زالت تحمل `${VAR}` تصل إلى المشغّل نصًا. حلّها قبل أن تصل إلى المصدر.
+3. غيّر أسماء مفاتيحك إلى أسماء البيئة في `DatabaseConfigFile`. وإن احتجت أسماء أخرى، أو اتصالات أكثر، أو مفتاحًا بلا اسم بيئة (`prefix` و`busy_timeout` و`transaction_mode` و`search_path` و`migration_lock` و`read.*` وخياراتك الخاصة)، فانسخ الصنف ومرّر نسختك.
+4. استبدل `DatabaseConfig.builder()...` بنسخة من ملف الإعداد. في الاختبارات استعمل مصدرًا مبنيًا على Map.
+5. غيّر القيم: `lock_wait=5s` تصير `DB_LOCK_WAIT=5000`؛ و`foreign_keys=on` أو `1` تصير `true`؛ واحذف المسافات وعلامات الزائد. واحذف الأسطر الفارغة مثل `DB_PORT=`.
+6. التقط `DiwanContractsConfigException` بجانب `DatabaseConfigException`، حول `from(...)` وحول أول استعمال للاتصال.
 
 === "Java"
     ```java
-    // Before
-    DatabaseConfig config = DatabaseConfig.from(
-            LayeredConfigSource.of(
-                    EnvConfigSource.system(),
-                    PropertiesConfigSource.of(Path.of("database.properties"))));
-
-    // After: MapSource is the class from "Your own source"
-    // (or take a source from diwan-config)
-    DatabaseConfig config = DatabaseConfig.from(new MapSource(map));
-    ```
-=== "Kotlin"
-    ```kotlin
-    // Before
-    val config = DatabaseConfig.from(
-        LayeredConfigSource.of(
-            EnvConfigSource.system(),
-            PropertiesConfigSource.of(Path.of("database.properties"))))
-
-    // After: MapSource is the class from "Your own source"
-    // (or take a source from diwan-config)
-    val config = DatabaseConfig.from(MapSource(map))
-    ```
-
-وتتغير جملة الالتقاط بالطريقة نفسها:
-
-=== "Java"
-    ```java
-    // Before
+    // 0.7.0
     try {
         DatabaseConfig.from(source);
     } catch (DatabaseConfigException e) {
         report(e);
     }
 
-    // After
+    // 0.8.0
     try {
-        DatabaseConfig.from(source);
+        DatabaseManager db = DatabaseManager.builder()
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
+                .connector(new SQLiteConnector(), new PostgresConnector())
+                .build();
+        db.connection();   // reads the default connection's settings; PostgreSQL is not contacted
     } catch (DiwanContractsConfigException | DatabaseConfigException e) {
         report(e);
     }
     ```
 === "Kotlin"
     ```kotlin
-    // Before
+    // 0.7.0
     try {
         DatabaseConfig.from(source)
     } catch (e: DatabaseConfigException) {
         report(e)
     }
 
-    // After
+    // 0.8.0
     try {
-        DatabaseConfig.from(source)
+        val db = DatabaseManager.builder()
+            .config(DatabaseConfig.from(DatabaseConfigFile(), env))
+            .connector(SQLiteConnector(), PostgresConnector())
+            .build()
+        db.connection()   // reads the default connection's settings; PostgreSQL is not contacted
     } catch (e: DiwanContractsConfigException) {
         report(e)
     } catch (e: DatabaseConfigException) {
@@ -274,27 +318,23 @@
     }
     ```
 
-يقرأ الموصّل المخصص خياراته من `source()` بالمفتاح الكامل:
+يقرأ الـ connector المخصص خيارًا بـ `option(name, type)`. و`pool` هو كائن إعدادات الـ connection pool عندك. اجعل القيمة الافتراضية في نسختك من ملف الإعداد، لا في الـ connector:
 
 === "Java"
     ```java
-    // Before
+    // 0.7.0
     String size = config.options().get("pool_size");
 
-    // After
-    String size = config.source()
-            .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
-            .orElse("10");
+    // 0.8.0
+    config.option("pool_size", Integer.class).ifPresent(pool::setMaximumPoolSize);   // applied only when set
     ```
 === "Kotlin"
     ```kotlin
-    // Before
+    // 0.7.0
     val size = config.options()["pool_size"]
 
-    // After
-    val size = config.source()
-        .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
-        .orElse("10")
+    // 0.8.0
+    config.option("pool_size", Int::class.java).ifPresent { pool.maximumPoolSize = it }   // applied only when set
     ```
 
 ### المجموعات (كسر) { #collections-breaking }

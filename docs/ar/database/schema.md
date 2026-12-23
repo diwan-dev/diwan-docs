@@ -5,13 +5,13 @@
 === "Java"
 
     ```java
-    Schema schema = manager.schema();      // the default connection; manager.schema("cache") for another
+    Schema schema = manager.schema();      // the default connection; manager.schema("cache") if your copy of the config file has it
     ```
 
 === "Kotlin"
 
     ```kotlin
-    val schema = manager.schema()      // the default connection; manager.schema("cache") for another
+    val schema = manager.schema()      // the default connection; manager.schema("cache") if your copy of the config file has it
     ```
 
 المتغير `manager` هو الـ `DatabaseManager` من صفحة [الاتصالات والمعاملات](connections.md). تُبنى الـ `Schema` من إعداد الاتصال، فلا يذكر كودك أي صنف driver. بدون manager استعمل وحدة الـ grammar: `SQLiteSchema.of(connection)`، أو `PostgresSchema.of(connection)` مع PostgreSQL.
@@ -573,7 +573,7 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 === "Java"
 
     ```java
-    Schema server = manager.schema("server");   // a connection to the maintenance database
+    Schema server = manager.schema("server");   // in your copy of the config file: a maintenance database
 
     server.createDatabase("shop_test");
     server.createDatabase("shop_copy", "shop_template");
@@ -586,7 +586,7 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 === "Kotlin"
 
     ```kotlin
-    val server = manager.schema("server")   // a connection to the maintenance database
+    val server = manager.schema("server")   // in your copy of the config file: a maintenance database
 
     server.createDatabase("shop_test")
     server.createDatabase("shop_copy", "shop_template")

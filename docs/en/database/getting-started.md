@@ -52,22 +52,24 @@ For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` inste
 
 ## Open a connection
 
-Describe the database in configuration and let `DatabaseManager` build the connection on first use. Your code never names a driver class, so moving to PostgreSQL later is a configuration change (`driver` is `pgsql`, plus a host) and the code below stays the same.
+`DatabaseConfigFile` holds every configuration key and default. You give it values under env names such as `DB_DATABASE`, and `DatabaseManager` builds the connection on first use. Moving to PostgreSQL later is a configuration change (`DB_CONNECTION=pgsql`, plus `DB_HOST`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`) once `PostgresConnector` is registered, and the code below stays the same.
 
-The example reads its settings from `MapSource`, the small source class in [Your own source](configuration.md#your-own-source).
+The example reads its values from `MapSource`, the small source class in [Your own source](configuration.md#your-own-source). The [configuration reference](configuration.md) lists every env name.
 
 === "Java"
 
     ```java
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.database.config.DatabaseConfigFile;
+    import org.aristonis.diwan.database.manager.DatabaseConfig;
     import org.aristonis.diwan.database.manager.DatabaseManager;
 
-    DatabaseConfig config = DatabaseConfig.from(new MapSource(Map.of(
-            "database.default", "main",
-            "database.connections.main.driver", "sqlite",
-            "database.connections.main.database", "app.db")));
+    ConfigSource env = new MapSource(Map.of(
+            "DB_CONNECTION", "sqlite",
+            "DB_DATABASE", "app.db"));
 
     DatabaseManager manager = DatabaseManager.builder()
-            .config(config)
+            .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
             .connector(new SQLiteConnector())
             .build();
 
@@ -78,15 +80,17 @@ The example reads its settings from `MapSource`, the small source class in [Your
 === "Kotlin"
 
     ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.database.config.DatabaseConfigFile
+    import org.aristonis.diwan.database.manager.DatabaseConfig
     import org.aristonis.diwan.database.manager.DatabaseManager
 
-    val config = DatabaseConfig.from(MapSource(mapOf(
-        "database.default" to "main",
-        "database.connections.main.driver" to "sqlite",
-        "database.connections.main.database" to "app.db")))
+    val env: ConfigSource = MapSource(mapOf(
+        "DB_CONNECTION" to "sqlite",
+        "DB_DATABASE" to "app.db"))
 
     val manager = DatabaseManager.builder()
-        .config(config)
+        .config(DatabaseConfig.from(DatabaseConfigFile(), env))
         .connector(SQLiteConnector())
         .build()
 
@@ -204,7 +208,7 @@ Run it with a `Migrator`:
 === "Java"
 
     ```java
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .build();
 
@@ -215,7 +219,7 @@ Run it with a `Migrator`:
 === "Kotlin"
 
     ```kotlin
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .build()
 

@@ -89,7 +89,7 @@ first. There is no option to run in the order of the list.
     ```java
     import org.aristonis.diwan.database.migrations.Migrator;
 
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .add(new AddBioToUsers())
             .build();
@@ -107,7 +107,7 @@ first. There is no option to run in the order of the list.
     ```kotlin
     import org.aristonis.diwan.database.migrations.Migrator
 
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .add(AddBioToUsers())
         .build()
@@ -214,7 +214,7 @@ that group.
 === "Java"
 
     ```java
-    Migrator billing = Migrator.of(manager, "main")
+    Migrator billing = Migrator.of(manager, manager.getDefaultConnection())
             .group("billing")                 // Migrator.Builder.group(String)
             .add(new CreateInvoicesTable())
             .build();
@@ -226,7 +226,7 @@ that group.
 === "Kotlin"
 
     ```kotlin
-    val billing = Migrator.of(manager, "main")
+    val billing = Migrator.of(manager, manager.getDefaultConnection())
         .group("billing")                 // Migrator.Builder.group(String)
         .add(CreateInvoicesTable())
         .build()
@@ -261,7 +261,7 @@ A `MigrationListener` watches a migrator work. Every method is optional.
 === "Java"
 
     ```java
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .listener(new MigrationListener() {
                 @Override
@@ -280,7 +280,7 @@ A `MigrationListener` watches a migrator work. Every method is optional.
 === "Kotlin"
 
     ```kotlin
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .listener(object : MigrationListener {
             override fun migrationStarted(event: MigrationEvent) {
@@ -323,14 +323,14 @@ Status and pretend calls take no lock. The lock depends on the database:
 | SQLite or Android, in-memory database | None | Nothing is shared with another process, so there is nothing to lock. |
 
 The manager gives each connection its lock, as in the examples below. The default wait is 60 seconds.
-On SQLite and Android, the `lock_wait` option sets it in whole milliseconds, such as `5000`. On PostgreSQL,
+On SQLite and Android, the `lock_wait` option (`DB_LOCK_WAIT` in `DatabaseConfigFile`) sets it in whole milliseconds, such as `5000`. On PostgreSQL,
 `lock_wait` sets the `lock_timeout` of the sessions instead, and the lock keeps its own 60-second
 wait, which you can change with `PostgresMigrationLock(dataSource, name, wait, unit)`.
 
 === "Java"
 
     ```java
-    Migrator migrator = Migrator.of(manager, "main")     // carries the PostgreSQL lock by itself
+    Migrator migrator = Migrator.of(manager, "pgsql")     // carries the PostgreSQL lock by itself
             .add(new CreateUsersTable())
             .build();
     ```
@@ -338,7 +338,7 @@ wait, which you can change with `PostgresMigrationLock(dataSource, name, wait, u
 === "Kotlin"
 
     ```kotlin
-    val migrator = Migrator.of(manager, "main")     // carries the PostgreSQL lock by itself
+    val migrator = Migrator.of(manager, "pgsql")     // carries the PostgreSQL lock by itself
         .add(CreateUsersTable())
         .build()
     ```
@@ -381,7 +381,7 @@ Some details that apply to the locks above:
 - On PostgreSQL, use one lock name per migrations table. Migrators on the same table share the name.
   Migrators on different tables should use different names, or they wait for each other. Through
   the manager, every connection uses the default name `diwan-migrations` unless its `migration_lock`
-  option names another, as in `database.connections.main.migration_lock=billing`. A blank name is
+  option names another. To set it, change `migration_lock` in your own copy of `DatabaseConfigFile`, for example to `billing`. A blank name is
   refused. Without a manager, build the lock yourself with `new PostgresMigrationLock(dataSource, name)`
   to give a table its own name.
 
@@ -504,7 +504,7 @@ the writes join the migration's transaction.
         }
     }
 
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateCountriesTable())                    // name sorts before the seed
             .add(new SeedCountries(manager.query(), countries))
             .build();
@@ -529,7 +529,7 @@ the writes join the migration's transaction.
         }
     }
 
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateCountriesTable())                    // name sorts before the seed
         .add(SeedCountries(manager.query(), countries))
         .build()

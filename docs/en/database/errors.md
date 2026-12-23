@@ -16,7 +16,7 @@ Two roots, both under `DiwanException` from diwan-contracts:
 
 Catch `DiwanException` to handle every Diwan error in one place, or one of the two roots for one group. Read `errorCode().code()`, the kind and `context()` from it. The context holds names and counts only, never row values. Every message starts with its code, for example `diwan.database.MODEL_NOT_FOUND: ...`. The codes are listed on the [Error codes](reference/error-codes.md) page.
 
-Misuse, bad configuration, a wrong state and a missing environment are all coded errors: Diwan throws `DiwanDatabaseException` with a code, never a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException`. Catching `DiwanException` is enough, and `errorCode()` says which case it is. Only a few JDK types remain, listed in [Native Java exceptions](#native-java-exceptions).
+Misuse, bad configuration, a wrong state and a missing environment are all coded errors: Diwan throws `DiwanDatabaseException` with a code, never a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException`. Catching `DiwanException` is enough, and `errorCode()` says which case it is. A configuration value that is missing or has the wrong form is an error of diwan-contracts, not a `DiwanDatabaseException`; `DiwanException` covers it too, see [Configuration errors](#configuration-errors). Only a few JDK types remain, listed in [Native Java exceptions](#native-java-exceptions).
 
 ## QueryException
 
@@ -255,9 +255,26 @@ unchanged.
 | `DiwanDatabaseException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
 | `MultipleColumnsSelectedException` | `scalar` read a row with several columns. |
 | `ListenerFailedException` | A listener threw after the statement succeeded. The statement is not undone. The cause is the first listener failure. |
-| `DatabaseConfigException` | A bad configuration: a value out of range, a bad name or a rule across keys. Code `INVALID_CONFIG`. |
-| `DiwanContractsConfigException` (`org.aristonis.diwan.contracts.config`) | A value in the wrong form, such as port `abc`, `lock_wait=5s` or `foreign_keys=on`. Code `diwan.contracts.CONFIG_VALUE_INVALID`, kind `CONFIG`, context `key` and `type`. It is not a `DiwanDatabaseException`, so catch it next to `DatabaseConfigException`. A malformed key gives `diwan.contracts.CONFIG_KEY_MALFORMED` (kind `USAGE`). The message never holds the value. |
+| `DatabaseConfigException` | A configuration breaks a rule of Diwan. Code `INVALID_CONFIG`. See [Configuration errors](#configuration-errors). |
+| `DiwanContractsConfigException` (`org.aristonis.diwan.contracts.config`) | A configuration value is missing or has the wrong form. It is not a `DiwanDatabaseException`. See [Configuration errors](#configuration-errors). |
 | `DiwanDatabaseException` | An unknown connection name (`UNKNOWN_CONNECTION`), a driver with no connector (`NO_CONNECTOR_REGISTERED`), `attempts` below 1 (`INVALID_ATTEMPTS`), a closed manager (`MANAGER_CLOSED`), or a listener that asked for the connection being built (`CONNECTION_REQUESTED_WHILE_BUILDING`). |
+
+### Configuration errors
+
+The errors of a configuration come at two moments:
+
+- `DatabaseConfig.from(file, env)` checks the file. Its key must be `database`, and `database.default` must be set and name a connection. The map may hold only allowed keys and value types.
+- A value inside a connection is checked when it is read, as the connector opens the connection. A setting the connector does not read is not checked. So a bad `DB_PORT` never stops an application that uses only SQLite, and `manager.connection(name)` can throw.
+
+| Problem | Error |
+|---|---|
+| A required key is missing or `null`: `database.default`, or the `driver` of a connection. A connection that is a plain value has no `driver`. | `diwan.contracts.CONFIG_KEY_MISSING` |
+| A value has the wrong form, such as a port `abc`, `lock_wait=5s` or `foreign_keys=0`. Also a list or group that is not empty where a setting takes one value. | `diwan.contracts.CONFIG_VALUE_INVALID` |
+| A rule of Diwan is broken: a number out of range, a blank driver, an unknown default connection, an unknown key under `read`, an `open_mode` on a SQLite read side, a `read` side that is a value and not a group, a time zone that names no zone, an empty url, a SQLite url that does not start with `jdbc:sqlite:`, `busy_timeout` and `lock_wait` that differ, no database path, no host, or a config file with another key. | `DatabaseConfigException`, code `INVALID_CONFIG` |
+
+The contracts errors are `DiwanContractsConfigException` subclasses. They are not `DiwanDatabaseException`, so catch them next to `DatabaseConfigException`, or catch `DiwanException`. A map key that holds a dot, or a value of a type a config may not hold, also fails in `from` with a contracts error, such as `diwan.contracts.CONFIG_KEY_MALFORMED`.
+
+Each of these errors names the full key, for example `database.connections.pgsql.port`. A contracts error holds it in `context()` under `key`, and `DatabaseConfigException.key()` returns it. No message shows a value, except that it may name a connection or a driver.
 
 ### Schema and migrations
 

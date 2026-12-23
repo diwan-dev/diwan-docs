@@ -845,13 +845,13 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 يجد النموذج منطقته بهذا الترتيب:
 
 1. دالة النموذج `timeZone()`؛
-2. خيار `timezone` في الاتصال (انظر [الإعدادات](configuration.md#connection-keys-all-drivers))؛
+2. خيار `timezone` في الاتصال (انظر [الإعدادات](configuration.md))؛
 3. UTC.
 
-النموذج بلا اتصال يستعمل UTC. اضبط الخيار على الاتصال، ثم تجاوز الدالة فقط لجدول يحتفظ بمنطقة أخرى:
+النموذج بلا اتصال يستعمل UTC. اضبط الخيار على الاتصال، ثم تجاوز الدالة فقط لجدول يحتفظ بمنطقة أخرى. يقرأ `DatabaseConfigFile` هذا الخيار من `DB_TIMEZONE`:
 
 ```properties
-database.connections.main.timezone=Asia/Dubai
+DB_TIMEZONE=Asia/Dubai
 ```
 
 === "Java"

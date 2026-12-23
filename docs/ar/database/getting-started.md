@@ -52,22 +52,24 @@
 
 ## افتح اتصالًا { #open-a-connection }
 
-صِف قاعدة البيانات في الإعداد ودع `DatabaseManager` يبني الاتصال عند أول استعمال. لا يذكر كودك أي صنف driver، فالانتقال إلى PostgreSQL لاحقًا تغيير في الإعداد فقط (`driver` يصبح `pgsql` مع host)، ويبقى الكود أدناه كما هو.
+يحمل `DatabaseConfigFile` كل مفتاح إعداد وقيمة افتراضية. تعطيه القيم تحت أسماء بيئة مثل `DB_DATABASE`، ويبني `DatabaseManager` الاتصال عند أول استعمال. والانتقال إلى PostgreSQL لاحقًا تغيير في الإعداد (`DB_CONNECTION=pgsql` مع `DB_HOST` و`DB_DATABASE` و`DB_USERNAME` و`DB_PASSWORD`) بعد تسجيل `PostgresConnector`، والكود أدناه يبقى كما هو.
 
-المثال يقرأ إعداداته من `MapSource`، وهو صنف المصدر الصغير في [مصدرك الخاص](configuration.md#your-own-source).
+يقرأ المثال قيمه من `MapSource`، وهو صنف المصدر الصغير في [مصدرك الخاص](configuration.md#your-own-source). ويسرد [مرجع الإعدادات](configuration.md) كل أسماء البيئة.
 
 === "Java"
 
     ```java
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.database.config.DatabaseConfigFile;
+    import org.aristonis.diwan.database.manager.DatabaseConfig;
     import org.aristonis.diwan.database.manager.DatabaseManager;
 
-    DatabaseConfig config = DatabaseConfig.from(new MapSource(Map.of(
-            "database.default", "main",
-            "database.connections.main.driver", "sqlite",
-            "database.connections.main.database", "app.db")));
+    ConfigSource env = new MapSource(Map.of(
+            "DB_CONNECTION", "sqlite",
+            "DB_DATABASE", "app.db"));
 
     DatabaseManager manager = DatabaseManager.builder()
-            .config(config)
+            .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
             .connector(new SQLiteConnector())
             .build();
 
@@ -78,15 +80,17 @@
 === "Kotlin"
 
     ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.database.config.DatabaseConfigFile
+    import org.aristonis.diwan.database.manager.DatabaseConfig
     import org.aristonis.diwan.database.manager.DatabaseManager
 
-    val config = DatabaseConfig.from(MapSource(mapOf(
-        "database.default" to "main",
-        "database.connections.main.driver" to "sqlite",
-        "database.connections.main.database" to "app.db")))
+    val env: ConfigSource = MapSource(mapOf(
+        "DB_CONNECTION" to "sqlite",
+        "DB_DATABASE" to "app.db"))
 
     val manager = DatabaseManager.builder()
-        .config(config)
+        .config(DatabaseConfig.from(DatabaseConfigFile(), env))
         .connector(SQLiteConnector())
         .build()
 
@@ -204,7 +208,7 @@
 === "Java"
 
     ```java
-    Migrator migrator = Migrator.of(manager, "main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .build();
 
@@ -215,7 +219,7 @@
 === "Kotlin"
 
     ```kotlin
-    val migrator = Migrator.of(manager, "main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .build()
 

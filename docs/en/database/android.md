@@ -63,20 +63,18 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
         @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
     }
 
-    Map<String, String> entries = new HashMap<>();
-    entries.put("database.default", "app");
-    entries.put("database.connections.app.driver", "android");
-    entries.put("database.connections.app.transaction_mode", "immediate");
-    entries.put("database.connections.app.lock_wait", "5000");
+    Map<String, String> env = new HashMap<>();
+    env.put("DB_CONNECTION", "android");
+    env.put("DB_LOCK_WAIT", "5000");
 
-    DatabaseConfig config = DatabaseConfig.from(new MapSource(entries));
+    DatabaseConfig config = DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env));
 
     DatabaseManager manager = DatabaseManager.builder()
             .config(config)
             .connector(AndroidConnector.of(() -> new AppDb(context), SQLiteQuery::of, SQLiteSchema::of))
             .build();
 
-    Migrator.of(manager, "app").migrations(migrations).build().run();
+    Migrator.of(manager, "android").migrations(migrations).build().run();
     QueryFactory db = manager.query();
     ```
 === "Kotlin"
@@ -90,25 +88,27 @@ Pass a `SQLiteOpenHelper` and let the driver open the database on first use, or 
         override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { }
     }
 
-    val entries = mapOf(
-        "database.default" to "app",
-        "database.connections.app.driver" to "android",
-        "database.connections.app.transaction_mode" to "immediate",
-        "database.connections.app.lock_wait" to "5000",
+    val env = mapOf(
+        "DB_CONNECTION" to "android",
+        "DB_LOCK_WAIT" to "5000",
     )
 
-    val config = DatabaseConfig.from(MapSource(entries))
+    val config = DatabaseConfig.from(DatabaseConfigFile(), MapSource(env))
 
     val manager = DatabaseManager.builder()
         .config(config)
         .connector(AndroidConnector.of({ AppDb(context) }, SQLiteQuery::of, SQLiteSchema::of))
         .build()
 
-    Migrator.of(manager, "app").migrations(migrations).build().run()
+    Migrator.of(manager, "android").migrations(migrations).build().run()
     val db = manager.query()
     ```
 
-`MapSource` is your own source, see [Your own source](configuration.md#your-own-source). `transaction_mode` is `immediate` or `exclusive` on Android; `deferred` is refused. `lock_wait` is whole milliseconds.
+`DatabaseConfigFile` holds every key and default. `DB_CONNECTION=android` is enough to connect. The database path comes from your `SQLiteOpenHelper`, so no path or url is set.
+
+An Android app sets these values in code, not in a process environment. So `MapSource` here is your own `ConfigSource`, see [Configuration](configuration.md).
+
+`DB_LOCK_WAIT` is whole milliseconds and may be left out. `transaction_mode` has no env name. To set it, copy `DatabaseConfigFile` into your app, change the `android` connection and pass your copy to `from`. On Android the value is `immediate` or `exclusive`; `deferred` is refused.
 
 `of(SQLiteOpenHelper)` opens the database on the first call that needs it, and that call runs the
 helper's `onCreate` or `onUpgrade`. Make the first call off the main thread. The driver never

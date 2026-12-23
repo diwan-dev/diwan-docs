@@ -12,7 +12,7 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 
 | Module (artifact) | Add it when | Main entry classes |
 |---|---|---|
-| `diwan-database` | always | `Connection`, `TransactionScope`, `Migrator`, `Migration`, `Schema`, `Blueprint`, `QueryFactory`, `Builder`, `QueryCursor`, `DatabaseManager` |
+| `diwan-database` | always | `Connection`, `TransactionScope`, `Migrator`, `Migration`, `Schema`, `Blueprint`, `QueryFactory`, `Builder`, `QueryCursor`, `DatabaseManager`, `DatabaseConfig`, `DatabaseConfigFile` |
 | `diwan-collections` | always, brought in by `diwan-database` | `Enumerable`, `EnumerableList`, `EnumerableMap`, `AbstractEnumerableList` |
 | `diwan-contracts` | always, brought in by `diwan-database` | `Arrayable`, `Jsonable`, `JsonEncoder`, `DiwanContractsJsonEncodingException` |
 | `diwan-database-sqlite` | you use SQLite on Android, or on the JVM with `diwan-database-sqlite-jdbc` | `SQLiteSchema.of(db)`, `SQLiteQuery.of(db)` |
@@ -35,7 +35,8 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 | `...database.schema` | `Schema`, `Blueprint`, `ColumnDefinition`, `ForeignKeyDefinition` |
 | `...database.migrations` | `Migration`, `Migrator`, `MigrationChecksum`, `MigrationResult` |
 | `...database.query` | `QueryFactory`, `Builder`, `JoinClause`, `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` |
-| `...database.manager` | `DatabaseManager`, `DatabaseConfig`. Configuration comes through the contracts `ConfigSource` (`org.aristonis.diwan.contracts.config`). |
+| `...database.config` | `DatabaseConfigFile`: every configuration key of the package and its default, as a contracts `ConfigFile`. |
+| `...database.manager` | `DatabaseManager`, `DatabaseConfig`, `ConnectionConfig`, `Connector`. |
 | `...database.eloquent` | `Model`, `ModelQuery`, `EloquentBuilder`, `ModelCollection` |
 | `...database.exception` | `QueryException` |
 | `...database.eloquent.page` | `ModelPage` |
@@ -45,6 +46,17 @@ All modules use the group `org.aristonis` and the version `0.7.0`. The packages 
 | `...database.eloquent.relations` | `HasOne`, `HasMany`, `BelongsTo`, `BelongsToMany`, `HasManyThrough`, `MorphTo`, `Pivot`, `MorphMap` |
 
 Classes in packages named `internal` are not part of the public API.
+
+## Configuration types
+
+- `DatabaseConfig.from(ConfigFile file, ConfigSource env)` reads the config. `ConfigFile` and `ConfigSource` come from `org.aristonis.diwan.contracts.config`. Pass `new DatabaseConfigFile()` or your own copy of it.
+- `DatabaseConfig.from(ConfigSource config)` reads the values under `database` in the application's config repository, a `MapConfigRepository` of `diwan-config` built with the config file. See [With diwan-config](configuration.md#with-diwan-config).
+- `DatabaseConfigFile` is the definition, every key with its default. `DatabaseConfig` is the loaded result that the manager works with.
+- `ConnectionConfig.prefix()` returns `Optional<String>`. `strictTransactions()` and `threadBoundTransactions()` return `Optional<Boolean>`. Each is empty when the value is not set.
+- `ConnectionConfig.option(name, type)` reads one option of the connection and refuses a list or group. `key(name)` returns its full key. A custom connector uses both, see [Custom connectors](configuration.md#custom-connectors).
+- `ConnectionConfig.readConfig()` returns the config of the read side, empty when there is none. In it, `option` and `key` use the `read` group for a setting that group sets.
+
+All keys: [Configuration](configuration.md).
 
 ## Result types
 

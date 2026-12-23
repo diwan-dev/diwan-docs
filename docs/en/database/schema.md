@@ -6,13 +6,13 @@ grammar of your database turns it into SQL.
 === "Java"
 
     ```java
-    Schema schema = manager.schema();      // the default connection; manager.schema("cache") for another
+    Schema schema = manager.schema();      // the default connection; manager.schema("cache") if your copy of the config file has it
     ```
 
 === "Kotlin"
 
     ```kotlin
-    val schema = manager.schema()      // the default connection; manager.schema("cache") for another
+    val schema = manager.schema()      // the default connection; manager.schema("cache") if your copy of the config file has it
     ```
 
 `manager` is the `DatabaseManager` from [Connections and transactions](connections.md). The schema is built from the connection's configuration, so your code never names a driver class. Without a manager, use the grammar module: `SQLiteSchema.of(connection)`, or `PostgresSchema.of(connection)` on PostgreSQL.
@@ -615,7 +615,7 @@ a name is never joined into the SQL as raw text.
 === "Java"
 
     ```java
-    Schema server = manager.schema("server");   // a connection to the maintenance database
+    Schema server = manager.schema("server");   // in your copy of the config file: a maintenance database
 
     server.createDatabase("shop_test");
     server.createDatabase("shop_copy", "shop_template");
@@ -628,7 +628,7 @@ a name is never joined into the SQL as raw text.
 === "Kotlin"
 
     ```kotlin
-    val server = manager.schema("server")   // a connection to the maintenance database
+    val server = manager.schema("server")   // in your copy of the config file: a maintenance database
 
     server.createDatabase("shop_test")
     server.createDatabase("shop_copy", "shop_template")

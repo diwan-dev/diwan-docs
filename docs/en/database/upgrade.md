@@ -45,7 +45,7 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - BREAKING: `RefreshDatabase.directory(Path)` no longer throws on PostgreSQL; it is ignored there. Template mode now finds the template engine of each database on the class path.
 - BREAKING: `RefreshDatabase.truncate` on PostgreSQL with an empty `search_path` now throws `SEARCH_PATH_EMPTY`. It assumed `public` before. The default schema is read from the database.
 - BREAKING: `RefreshDatabase.truncate` with a custom `SchemaGrammar` that does not override `defaultSchemaName(Connection)` fails with `UNSUPPORTED_BY_DRIVER`. Override it to return the default schema of your database.
-- BREAKING: the package error codes that only one module can raise moved out of `DiwanDatabaseErrorCode` into that module's own public enum: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`, 86 codes), `TestingErrorCode` (`org.aristonis.diwan.database.testing`, 21), `AndroidErrorCode` (`org.aristonis.diwan.database.android`, 4), `SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`, 4) and `PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`, 1: `SEARCH_PATH_EMPTY`). `DiwanDatabaseErrorCode` keeps the 137 codes any database or module can raise. The code strings (`diwan.database.<NAME>`), kinds, context keys and messages are unchanged, so `errorCode().code()` and the message text still match.
+- BREAKING: the package error codes that only one module can raise moved out of `DiwanDatabaseErrorCode` into that module's own public enum: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`, 86 codes), `TestingErrorCode` (`org.aristonis.diwan.database.testing`, 21), `AndroidErrorCode` (`org.aristonis.diwan.database.android`, 4), `SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`, 4) and `PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`, 1: `SEARCH_PATH_EMPTY`). `DiwanDatabaseErrorCode` keeps the 135 codes any database or module can raise. The code strings (`diwan.database.<NAME>`), kinds, context keys and messages are unchanged, so `errorCode().code()` and the message text still match.
 - BREAKING: code that compares the Java constant, such as `e.errorCode() == DiwanDatabaseErrorCode.MODEL_NOT_FOUND`, must compare with the constant of the module enum, such as `EloquentErrorCode.MODEL_NOT_FOUND`.
 - BREAKING: an exception serialized by an older version that carries a moved code cannot be read back.
 - BREAKING: `manager.migrator(name)` is removed. Use `Migrator.of(manager, name)` (`org.aristonis.diwan.database.migrations.Migrator`), which returns the same `Migrator.Builder` with the connection's lock.
@@ -179,18 +179,81 @@ Code that compared the old code for a busy database changes to the new one:
 
 ### Configuration (breaking)
 
-Config now comes only through the `ConfigSource` of `diwan-contracts`, in `DatabaseConfig.from(source)`. What breaks:
+Configuration is now a config file and a source. `DatabaseConfig.from(file, env)` takes `DatabaseConfigFile`, which holds every key and default, and a `ConfigSource` of `diwan-contracts`, which answers env names such as `DB_HOST`. In 0.7.0 the source held the keys themselves, such as `database.connections.main.driver`.
 
-- The package `org.aristonis.diwan.database.config` is removed: `ConfigSource`, `MapConfigSource`, `EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource`, `ConfigInterpolator` and `LockWaitOption`. Ready-made sources belong to `diwan-config`; otherwise write your own, as shown in [Your own source](configuration.md#your-own-source).
-- `DatabaseConfig.from(source, vars)` is removed. `${VAR}` is no longer replaced and the environment is not read: such text reaches the driver as written.
-- `DatabaseConfig.builder()` and `DatabaseConfig.Builder` are removed. `ConnectionConfig.builder(...)`, `ConnectionConfig.Builder` and `ReadSide.Builder` are no longer public, and `Builder.option(...)` is removed.
-- `ConnectionConfig.options()` is removed and `ConnectionConfig.source()` is added.
-- `ConnectionConfig.toString()` lists the option names, not the values.
+Before, in 0.7.0:
+
+```properties
+# 0.7.0: database.properties
+database.default=main
+database.connections.main.driver=pgsql
+database.connections.main.host=db.internal
+database.connections.main.database=shop
+database.connections.main.username=shop
+database.connections.main.password=secret
+```
+
+After, in 0.8.0, as environment variables. This is not a file: the code below reads the environment of the process, and Diwan reads no properties file any more. Use a `diwan-config` source, or load the file yourself.
+
+```bash
+# 0.8.0: environment variables, not a properties file
+DB_CONNECTION=pgsql
+DB_HOST=db.internal
+DB_DATABASE=shop
+DB_USERNAME=shop
+DB_PASSWORD=secret
+```
+
+=== "Java"
+    ```java
+    // 0.7.0
+    DatabaseConfig config = DatabaseConfig.from(
+            LayeredConfigSource.of(
+                    EnvConfigSource.system(),
+                    PropertiesConfigSource.of(Path.of("database.properties"))));
+
+    // 0.8.0: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    DatabaseConfig config = DatabaseConfig.from(
+            new DatabaseConfigFile(), new MapSource(System.getenv()));
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.7.0
+    val config = DatabaseConfig.from(
+        LayeredConfigSource.of(
+            EnvConfigSource.system(),
+            PropertiesConfigSource.of(Path.of("database.properties"))))
+
+    // 0.8.0: MapSource is the class from "Your own source"
+    // (or take a source from diwan-config)
+    val config = DatabaseConfig.from(DatabaseConfigFile(), MapSource(System.getenv()))
+    ```
+
+The shipped file names its connections `sqlite`, `pgsql` and `android`. Code that asks for `connection("main")` must ask for the new name, or you keep your names by copying the file, see [Changing the config](configuration.md#changing-the-config).
+
+What breaks:
+
+- `DatabaseConfig.from` takes `(ConfigFile, ConfigSource)`, or, for an application with a `diwan-config` repository, [the repository alone](configuration.md#with-diwan-config). In the first form the keys in your source are no longer read, and neither is the old environment form such as `DATABASE_CONNECTIONS_MAIN_HOST`. Only the env names of the config file are read.
+- The classes `ConfigSource`, `MapConfigSource`, `EnvConfigSource`, `PropertiesConfigSource`, `LayeredConfigSource`, `ConfigInterpolator` and `LockWaitOption` of `org.aristonis.diwan.database.config` are removed. The package now holds `DatabaseConfigFile`. Ready-made sources belong to `diwan-config`; otherwise write your own, as shown in [Your own source](configuration.md#your-own-source).
+- `DatabaseConfig.from(source, vars)` is removed. `${VAR}` is no longer replaced, and Diwan reads no file and no environment by itself: such text reaches the driver as written.
+- `DatabaseConfig.builder()`, `DatabaseConfig.Builder`, `ConnectionConfig.builder(...)` and `ConnectionConfig.Builder` are removed.
+- `ReadSide` and `ConnectionConfig.read()` are removed. Use `ConnectionConfig.readConfig()`, which returns the settings the read side ends up with.
+- `ConnectionConfig.options()` is removed. `option(name, type)` reads one option and `key(name)` gives its full key.
+- `ConnectionConfig.prefix()`, `strictTransactions()` and `threadBoundTransactions()` return an `Optional`.
+- `ConnectionConfig.toString()` lists the option names, not the values, and no longer shows a read side.
+- `PostgresConnector.DEFAULT_PORT` is removed. A connection with no port gives the URL no port, and the PostgreSQL driver uses 5432.
+- A missing `database.default` or `driver` throws the contracts `DiwanContractsConfigException` with `CONFIG_KEY_MISSING`, not `DatabaseConfigException`.
 - A bad value throws the contracts `DiwanContractsConfigException` (`CONFIG_VALUE_INVALID`), which is not a `DiwanDatabaseException`. Range and cross-key rules still throw `DatabaseConfigException` (`INVALID_CONFIG`).
-- `MISSING_CONFIG_KEY` and `CONFIG_READ_FAILED` are no longer thrown.
+- A list or a group (map) where a setting takes one value is refused with `CONFIG_VALUE_INVALID` and the full key. An empty list or group means not set. A connection entry that is a plain value fails as a missing `driver`. Write `search_path` as text, such as `tenant,public`.
+- `DatabaseConfigException.key()` is the full key, and the messages changed.
+- A value inside a connection is checked when it is read, not in `from`. `DatabaseConfig.connection(name)` reads nothing, so the error comes when the manager opens the connection. A setting the connector does not read is not checked.
+- A config without `foreign_keys` runs SQLite with foreign keys off. In 0.7.0 they were on. `DatabaseConfigFile` turns them on; a copy of it must keep the key.
+- A SQLite `database` value is no longer trimmed. A `url` that is empty is refused, and a SQLite connection refuses a `url` that does not start with `jdbc:sqlite:`, unless you supply a data source.
+- A SQLite `database` value that holds `?` is refused; put driver settings in `url`.
+- A SQLite read side is always read-only. An `open_mode` in `read.url`, or in a `url` that the read side inherits, is refused with `DatabaseConfigException`. Remove it from `read.url`. If the write `url` needs `open_mode`, give the read side its own `read.url` or `read.database`.
 - `busy_timeout` above 2147483647 is refused.
 - A PostgreSQL `host` that holds URL characters (`/ ? # & ; = @`), a space or a control character is refused.
-- A SQLite `database` value that holds `?` is refused; put driver settings in `url`.
 
 Values are read exactly as written, with no trim. These forms are narrower than before:
 
@@ -206,68 +269,49 @@ Values are read exactly as written, with no trim. These forms are narrower than 
 
 To move:
 
-1. Replace the `database.config.*` imports with `org.aristonis.diwan.contracts.config.ConfigSource`. The core already brings `diwan-contracts` with it.
+1. Replace the `org.aristonis.diwan.database.config.ConfigSource` imports with `org.aristonis.diwan.contracts.config.ConfigSource`. The core already brings `diwan-contracts` with it.
 2. Choose where the values come from: a source from `diwan-config`, or your own source, which has `get`, `keys` and `snapshot` (see [Your own source](configuration.md#your-own-source)). Reading files and the environment, layering and `${VAR}` are then done by that source or by your code.
-3. Replace `DatabaseConfig.builder()...` with a source that holds the same keys. In tests, use a map-backed source.
-4. Change the values: `lock_wait=5s` becomes `lock_wait=5000`; `foreign_keys=on` or `1` becomes `true`; remove spaces and plus signs.
-5. Catch `DiwanContractsConfigException` next to `DatabaseConfigException` around `from(...)`.
-6. A value that still holds `${VAR}` reaches the driver as text. Resolve it before it gets to the source.
+3. Rename your keys to the env names of `DatabaseConfigFile`. If you need other names, more connections or a key with no env name (`prefix`, `busy_timeout`, `transaction_mode`, `search_path`, `migration_lock`, `read.*`, your own options), copy the class and pass your copy.
+4. Replace `DatabaseConfig.builder()...` with a copy of the config file. In tests, use a map-backed source.
+5. Change the values: `lock_wait=5s` becomes `DB_LOCK_WAIT=5000`; `foreign_keys=on` or `1` becomes `true`; remove spaces and plus signs. Delete empty lines such as `DB_PORT=`.
+6. Catch `DiwanContractsConfigException` next to `DatabaseConfigException`, around `from(...)` and around the first use of a connection.
 
 === "Java"
     ```java
-    // Before
-    DatabaseConfig config = DatabaseConfig.from(
-            LayeredConfigSource.of(
-                    EnvConfigSource.system(),
-                    PropertiesConfigSource.of(Path.of("database.properties"))));
-
-    // After: MapSource is the class from "Your own source"
-    // (or take a source from diwan-config)
-    DatabaseConfig config = DatabaseConfig.from(new MapSource(map));
-    ```
-=== "Kotlin"
-    ```kotlin
-    // Before
-    val config = DatabaseConfig.from(
-        LayeredConfigSource.of(
-            EnvConfigSource.system(),
-            PropertiesConfigSource.of(Path.of("database.properties"))))
-
-    // After: MapSource is the class from "Your own source"
-    // (or take a source from diwan-config)
-    val config = DatabaseConfig.from(MapSource(map))
-    ```
-
-The catch changes the same way:
-
-=== "Java"
-    ```java
-    // Before
+    // 0.7.0
     try {
         DatabaseConfig.from(source);
     } catch (DatabaseConfigException e) {
         report(e);
     }
 
-    // After
+    // 0.8.0
     try {
-        DatabaseConfig.from(source);
+        DatabaseManager db = DatabaseManager.builder()
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
+                .connector(new SQLiteConnector(), new PostgresConnector())
+                .build();
+        db.connection();   // reads the default connection's settings; PostgreSQL is not contacted
     } catch (DiwanContractsConfigException | DatabaseConfigException e) {
         report(e);
     }
     ```
 === "Kotlin"
     ```kotlin
-    // Before
+    // 0.7.0
     try {
         DatabaseConfig.from(source)
     } catch (e: DatabaseConfigException) {
         report(e)
     }
 
-    // After
+    // 0.8.0
     try {
-        DatabaseConfig.from(source)
+        val db = DatabaseManager.builder()
+            .config(DatabaseConfig.from(DatabaseConfigFile(), env))
+            .connector(SQLiteConnector(), PostgresConnector())
+            .build()
+        db.connection()   // reads the default connection's settings; PostgreSQL is not contacted
     } catch (e: DiwanContractsConfigException) {
         report(e)
     } catch (e: DatabaseConfigException) {
@@ -275,27 +319,23 @@ The catch changes the same way:
     }
     ```
 
-A custom connector reads its options from `source()`, with the full key:
+A custom connector reads an option with `option(name, type)`. `pool` is the settings object of your connection pool. Keep a default in your copy of the config file, not in the connector:
 
 === "Java"
     ```java
-    // Before
+    // 0.7.0
     String size = config.options().get("pool_size");
 
-    // After
-    String size = config.source()
-            .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
-            .orElse("10");
+    // 0.8.0
+    config.option("pool_size", Integer.class).ifPresent(pool::setMaximumPoolSize);   // applied only when set
     ```
 === "Kotlin"
     ```kotlin
-    // Before
+    // 0.7.0
     val size = config.options()["pool_size"]
 
-    // After
-    val size = config.source()
-        .getString(DatabaseConfig.CONNECTIONS + "." + config.name() + ".pool_size")
-        .orElse("10")
+    // 0.8.0
+    config.option("pool_size", Int::class.java).ifPresent { pool.maximumPoolSize = it }   // applied only when set
     ```
 
 ### Collections (breaking)

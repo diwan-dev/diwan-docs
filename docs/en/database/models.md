@@ -950,14 +950,14 @@ affected.
 A model finds its zone in this order:
 
 1. the model's `timeZone()` hook;
-2. the connection's `timezone` option (see [Configuration](configuration.md#connection-keys-all-drivers));
+2. the connection's `timezone` option (see [Configuration](configuration.md));
 3. UTC.
 
 A model with no connection uses UTC. Set the option on the connection, then override the hook only
-for a table that keeps another zone:
+for a table that keeps another zone. `DatabaseConfigFile` reads the option from `DB_TIMEZONE`:
 
 ```properties
-database.connections.main.timezone=Asia/Dubai
+DB_TIMEZONE=Asia/Dubai
 ```
 
 === "Java"

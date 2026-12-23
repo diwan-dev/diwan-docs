@@ -12,7 +12,7 @@
     import org.aristonis.diwan.database.query.QueryFactory;
 
     QueryFactory query = manager.query();            // the default connection
-    QueryFactory cache = manager.query("cache");     // a named connection
+    QueryFactory cache = manager.query("cache");     // a connection from your own copy of the config file
     ```
 
 === "Kotlin"
@@ -21,7 +21,7 @@
     import org.aristonis.diwan.database.query.QueryFactory
 
     val query = manager.query()            // the default connection
-    val cache = manager.query("cache")     // a named connection
+    val cache = manager.query("cache")     // a connection from your own copy of the config file
     ```
 
 المتغير `manager` هو الـ `DatabaseManager` من صفحة [الاتصالات والمعاملات](connections.md). الـ builder غير آمن للاستخدام من عدة threads. الدالة `clone()` تعطيك نسخة مستقلة. تسمّي أمثلة هذه الصفحة الـ factory باسم `query`.

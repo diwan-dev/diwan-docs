@@ -10,7 +10,7 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 
 | الوحدة (artifact) | أضفها حين | أهم الأصناف |
 |---|---|---|
-| `diwan-database` | دائمًا | `Connection` و`TransactionScope` و`Migrator` و`Migration` و`Schema` و`Blueprint` و`QueryFactory` و`Builder` و`QueryCursor` و`DatabaseManager` |
+| `diwan-database` | دائمًا | `Connection` و`TransactionScope` و`Migrator` و`Migration` و`Schema` و`Blueprint` و`QueryFactory` و`Builder` و`QueryCursor` و`DatabaseManager` و`DatabaseConfig` و`DatabaseConfigFile` |
 | `diwan-collections` | دائمًا، يجلبه `diwan-database` | `Enumerable` و`EnumerableList` و`EnumerableMap` و`AbstractEnumerableList` |
 | `diwan-contracts` | دائمًا، يجلبه `diwan-database` | `Arrayable` و`Jsonable` و`JsonEncoder` و`DiwanContractsJsonEncodingException` |
 | `diwan-database-sqlite` | تستعمل SQLite على Android، أو على JVM مع `diwan-database-sqlite-jdbc` | `SQLiteSchema.of(db)` و`SQLiteQuery.of(db)` |
@@ -33,7 +33,8 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `...database.schema` | `Schema` و`Blueprint` و`ColumnDefinition` و`ForeignKeyDefinition` |
 | `...database.migrations` | `Migration` و`Migrator` و`MigrationChecksum` و`MigrationResult` |
 | `...database.query` | `QueryFactory` و`Builder` و`JoinClause` و`LengthAwarePage` و`SimplePage` و`CursorPage` و`Cursor` |
-| `...database.manager` | `DatabaseManager` و`DatabaseConfig`. تأتي الإعدادات عبر `ConfigSource` من contracts (`org.aristonis.diwan.contracts.config`). |
+| `...database.config` | `DatabaseConfigFile`: كل مفاتيح إعدادات الحزمة وقيمها الافتراضية، بوصفه `ConfigFile` من contracts. |
+| `...database.manager` | `DatabaseManager` و`DatabaseConfig` و`ConnectionConfig` و`Connector`. |
 | `...database.eloquent` | `Model` و`ModelQuery` و`EloquentBuilder` و`ModelCollection` |
 | `...database.exception` | `QueryException` |
 | `...database.eloquent.page` | `ModelPage` |
@@ -43,6 +44,17 @@ Javadoc (توثيق الواجهة المولَّد من تعليقات Java) ل
 | `...database.eloquent.relations` | `HasOne` و`HasMany` و`BelongsTo` و`BelongsToMany` و`HasManyThrough` و`MorphTo` و`Pivot` و`MorphMap` |
 
 الأصناف في الحزم المسمّاة `internal` ليست جزءًا من الـ API العام.
+
+## أنواع الإعدادات { #configuration-types }
+
+- تقرأ `DatabaseConfig.from(ConfigFile file, ConfigSource env)` الإعدادات. يأتي `ConfigFile` و`ConfigSource` من `org.aristonis.diwan.contracts.config`. مرّر `new DatabaseConfigFile()` أو نسختك منه.
+- تقرأ `DatabaseConfig.from(ConfigSource config)` القيم التي تحت `database` في مستودع إعدادات التطبيق، وهو `MapConfigRepository` من `diwan-config` مبني بملف الإعداد. انظر [مع diwan-config](configuration.md#with-diwan-config).
+- `DatabaseConfigFile` هو التعريف: كل مفتاح مع قيمته الافتراضية. و`DatabaseConfig` هو النتيجة المحمَّلة التي يعمل بها الـ manager.
+- ترجع `ConnectionConfig.prefix()` قيمة `Optional<String>`. وترجع `strictTransactions()` و`threadBoundTransactions()` قيمة `Optional<Boolean>`. وتكون كل منها فارغة حين لا تُضبط القيمة.
+- تقرأ `ConnectionConfig.option(name, type)` خيارًا واحدًا من الاتصال وترفض القائمة أو المجموعة. وترجع `key(name)` مفتاحه الكامل. ويستعملهما الـ connector المخصص، انظر [الـ connectors المخصصة](configuration.md#custom-connectors).
+- ترجع `ConnectionConfig.readConfig()` إعداد جانب القراءة، فارغًا إن لم يوجد. وفيه تستعمل `option` و`key` مجموعة `read` للإعداد الذي تعيّنه تلك المجموعة.
+
+كل المفاتيح: [الإعدادات](configuration.md).
 
 ## أنواع النتائج { #result-types }
 

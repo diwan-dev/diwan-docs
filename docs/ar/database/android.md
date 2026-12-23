@@ -61,20 +61,18 @@
         @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
     }
 
-    Map<String, String> entries = new HashMap<>();
-    entries.put("database.default", "app");
-    entries.put("database.connections.app.driver", "android");
-    entries.put("database.connections.app.transaction_mode", "immediate");
-    entries.put("database.connections.app.lock_wait", "5000");
+    Map<String, String> env = new HashMap<>();
+    env.put("DB_CONNECTION", "android");
+    env.put("DB_LOCK_WAIT", "5000");
 
-    DatabaseConfig config = DatabaseConfig.from(new MapSource(entries));
+    DatabaseConfig config = DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env));
 
     DatabaseManager manager = DatabaseManager.builder()
             .config(config)
             .connector(AndroidConnector.of(() -> new AppDb(context), SQLiteQuery::of, SQLiteSchema::of))
             .build();
 
-    Migrator.of(manager, "app").migrations(migrations).build().run();
+    Migrator.of(manager, "android").migrations(migrations).build().run();
     QueryFactory db = manager.query();
     ```
 === "Kotlin"
@@ -88,25 +86,27 @@
         override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { }
     }
 
-    val entries = mapOf(
-        "database.default" to "app",
-        "database.connections.app.driver" to "android",
-        "database.connections.app.transaction_mode" to "immediate",
-        "database.connections.app.lock_wait" to "5000",
+    val env = mapOf(
+        "DB_CONNECTION" to "android",
+        "DB_LOCK_WAIT" to "5000",
     )
 
-    val config = DatabaseConfig.from(MapSource(entries))
+    val config = DatabaseConfig.from(DatabaseConfigFile(), MapSource(env))
 
     val manager = DatabaseManager.builder()
         .config(config)
         .connector(AndroidConnector.of({ AppDb(context) }, SQLiteQuery::of, SQLiteSchema::of))
         .build()
 
-    Migrator.of(manager, "app").migrations(migrations).build().run()
+    Migrator.of(manager, "android").migrations(migrations).build().run()
     val db = manager.query()
     ```
 
-`MapSource` هو المصدر الذي تكتبه بنفسك، انظر [مصدرك الخاص](configuration.md#your-own-source). قيمة `transaction_mode` على Android هي `immediate` أو `exclusive`، و`deferred` مرفوضة. و`lock_wait` بالميلي ثانية كاملة.
+يحمل `DatabaseConfigFile` كل مفتاح وقيمته الافتراضية. تكفي `DB_CONNECTION=android` للاتصال. ويأتي مسار قاعدة البيانات من `SQLiteOpenHelper` الخاص بك، فلا يُضبط مسار ولا url.
+
+تطبيق Android يضبط هذه القيم في الكود، لا في بيئة العملية (process environment). لذلك `MapSource` هنا هو `ConfigSource` الذي تكتبه بنفسك، انظر [الإعدادات](configuration.md).
+
+قيمة `DB_LOCK_WAIT` بالميلي ثانية كاملة، ويمكن تركها. وليس لـ `transaction_mode` اسم env. لضبطها انسخ `DatabaseConfigFile` إلى تطبيقك، وغيّر اتصال `android`، ومرّر نسختك إلى `from`. القيمة على Android هي `immediate` أو `exclusive`، و`deferred` مرفوضة.
 
 تفتح `of(SQLiteOpenHelper)` قاعدة البيانات عند أول استدعاء يحتاجها، وهذا الاستدعاء يشغّل `onCreate` أو `onUpgrade` في الـ helper.
 اجعل الاستدعاء الأول خارج الـ main thread (خيط تنفيذ). لا يغلق الـ driver قاعدة البيانات أبدًا؛ تطبيقك يملكها.

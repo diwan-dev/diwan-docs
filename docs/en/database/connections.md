@@ -4,36 +4,25 @@ A `Connection` sends SQL to one database. A `DatabaseManager` builds named conne
 
 ## DatabaseManager
 
-The manager reads configuration through a `ConfigSource` and builds each connection the first time you ask for it, once per name even under concurrent calls.
+The manager reads a [configuration](configuration.md) made from a config file and a `ConfigSource`, and builds each connection the first time you ask for it, once per name even under concurrent calls.
 
 Your code asks the manager for what it needs and never names a driver class: `manager.query()` returns the `QueryFactory`, `manager.schema()` the `Schema` and `Migrator.of(manager, name)` a `Migrator.Builder`, all built from the connection's `driver` setting. Switching from SQLite to PostgreSQL is a configuration change.
 
-```properties
-# the keys, as a properties file
-database.default=main
-database.connections.main.driver=pgsql
-database.connections.main.host=db.internal
-database.connections.main.database=shop
-database.connections.main.username=shop
-database.connections.main.password=secret
-database.connections.main.sslmode=require
-database.connections.cache.driver=sqlite
-database.connections.cache.database=/var/lib/shop/cache.db
-```
+This example has its own connection names, so it uses a copy of the config file, the `ShopConfigFile` of [Two connections](configuration.md#two-connections): a PostgreSQL connection `main` and a SQLite connection `cache`.
 
 === "Java"
 
     ```java
-    ConfigSource source = new MapSource(Map.of(      // your own source
-            "database.default", "main",
-            "database.connections.main.driver", "pgsql",
-            "database.connections.main.host", "db.internal",
-            "database.connections.main.database", "shop",
-            "database.connections.main.username", "shop",
-            "database.connections.main.password", "secret"));
+    ConfigSource env = new MapSource(Map.of(      // your own source
+            "DB_HOST", "db.internal",
+            "DB_DATABASE", "shop",
+            "DB_USERNAME", "shop",
+            "DB_PASSWORD", System.getenv("DB_PASSWORD"),   // never in the source
+            "DB_SSLMODE", "verify-full",
+            "CACHE_DATABASE", "/var/lib/shop/cache.db"));
 
     DatabaseManager db = DatabaseManager.builder()
-            .config(DatabaseConfig.from(source))
+            .config(DatabaseConfig.from(new ShopConfigFile(), env))
             .connector(new PostgresConnector(), new SQLiteConnector())
             .build();
 
@@ -44,16 +33,16 @@ database.connections.cache.database=/var/lib/shop/cache.db
 === "Kotlin"
 
     ```kotlin
-    val source: ConfigSource = MapSource(mapOf(      // your own source
-        "database.default" to "main",
-        "database.connections.main.driver" to "pgsql",
-        "database.connections.main.host" to "db.internal",
-        "database.connections.main.database" to "shop",
-        "database.connections.main.username" to "shop",
-        "database.connections.main.password" to "secret"))
+    val env: ConfigSource = MapSource(mapOf(      // your own source
+        "DB_HOST" to "db.internal",
+        "DB_DATABASE" to "shop",
+        "DB_USERNAME" to "shop",
+        "DB_PASSWORD" to System.getenv("DB_PASSWORD"),   // never in the source
+        "DB_SSLMODE" to "verify-full",
+        "CACHE_DATABASE" to "/var/lib/shop/cache.db"))
 
     val db = DatabaseManager.builder()
-        .config(DatabaseConfig.from(source))
+        .config(DatabaseConfig.from(ShopConfigFile(), env))
         .connector(PostgresConnector(), SQLiteConnector())
         .build()
 
@@ -65,45 +54,129 @@ Other accessors: `connection(name)`, `usingConnection(name, work)`, `getConnecti
 
 ### Configuration keys
 
-All keys start with `database.`. A connection is `database.connections.<name>.<key>`.
+All keys start with `database.`. A connection is `database.connections.<name>.<key>`. `DatabaseConfigFile` has the connections `sqlite`, `pgsql` and `android` and reads env names such as `DB_HOST`.
 
 All keys: [Configuration](configuration.md)
 
 | Key | Meaning |
 |---|---|
-| `database.default` | Name of the default connection. Required. |
+| `database.default` | Name of the default connection. Required. The shipped file reads `DB_CONNECTION`, `sqlite` when not set. |
 | `driver` | `sqlite`, `pgsql` or `android`: a registered connector. |
 | `url` | A complete JDBC URL. Replaces `host`, `port` and `database`. |
-| `host`, `port`, `database` | `port` defaults to 5432 for `pgsql`. For `sqlite`, `database` is a file path or `:memory:`. |
+| `host`, `port`, `database` | In the shipped file `host` defaults to `127.0.0.1` and `port` to 5432 for `pgsql`. For `sqlite`, `database` is a file path or `:memory:`. |
 | `username`, `password` | The password is masked wherever the configuration prints. |
 | `prefix` | Table prefix, empty by default. |
 | `thread_bound_transactions` | `true` by default. `false` stops root calls from joining a thread's transaction. See [Threads](#threads). |
 | `strict_transactions` | `true` by default. Matters only when `thread_bound_transactions` is `false`. |
-| `sqlite`: `foreign_keys`, `busy_timeout`, `transaction_mode` | Foreign keys on by default. `busy_timeout` is how long a session waits for a lock, in milliseconds. `transaction_mode` is `deferred` (the default), `immediate` or `exclusive`. See [SQLite options](#sqlite-options). |
+| `sqlite`: `foreign_keys`, `busy_timeout`, `transaction_mode` | The shipped file turns foreign keys on; a copy without `foreign_keys` runs with them off. `busy_timeout` is how long a session waits for a lock, in milliseconds. `transaction_mode` is `deferred` (the default), `immediate` or `exclusive`. See [SQLite options](#sqlite-options). |
 | `lock_wait` | How long a statement waits for a lock, in whole milliseconds (`5000` is 5 seconds). See [Lock wait](#lock-wait). |
 | `pgsql`: `sslmode`, `search_path` (or `schema`) | Passed to the URL as `sslmode` and `currentSchema`. |
 | `timezone` | Optional time zone of the database's wall times, such as `Asia/Dubai`, for every driver. On `pgsql` it also sets the session zone. Off by default. See [Configuration](configuration.md#connection-keys-all-drivers). |
 
-Any other key is kept as a string option for the connector. Values are used exactly as written, with no trimming and no `${VAR}` expansion. A bad configuration throws `DatabaseConfigException`, which names the connection and key but never the value.
+Any other key is an option for the connector, see [Custom connectors](configuration.md#custom-connectors). Values are used exactly as written, with no trimming and no `${VAR}` expansion. A bad value throws `DatabaseConfigException` or the contracts `DiwanContractsConfigException`; both name the key and never the value. A value inside a connection is checked when the connector reads it, as the connection opens. See [When a value is checked](configuration.md#when-a-value-is-checked).
 
-The configuration comes from a `ConfigSource` you supply to `DatabaseConfig.from(source)`. Write your own, see [Your own source](configuration.md#your-own-source); the `diwan-config` package gives ready sources.
+The values come from a config file and a `ConfigSource` you pass to `DatabaseConfig.from(file, env)`. See [The config file](configuration.md#the-config-file); write your own source as in [Your own source](configuration.md#your-own-source), or take one from the `diwan-config` package. An application that keeps all its config in one `diwan-config` repository passes it alone, see [With diwan-config](configuration.md#with-diwan-config).
 
 ### Read and write hosts
 
-A connection can send plain reads to a second database, such as a replica, while every write goes to the main one. Name the read side under `read.`:
+A connection can send plain reads to a second database, such as a replica, while every write goes to the main one. Name the read side under `read.`. `DatabaseConfigFile` gives these keys no value, so this example uses a copy that reads the replica host from `DB_READ_HOST`:
 
-```properties
-database.connections.main.driver=pgsql
-database.connections.main.host=primary.internal
-database.connections.main.database=shop
-database.connections.main.username=shop
-database.connections.main.password=secret
-database.connections.main.read.host=replica.internal
-```
+=== "Java"
+
+    ```java
+    public class ReplicaConfigFile implements ConfigFile {
+
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            Map<String, Object> read = new LinkedHashMap<>();
+            read.put("host", env.getString("DB_READ_HOST").orElse(null));   // not set: no read side
+
+            Map<String, Object> pgsql = new LinkedHashMap<>();
+            pgsql.put("driver", "pgsql");
+            pgsql.put("host", env.getString("DB_HOST").orElse("127.0.0.1"));
+            pgsql.put("port", env.getString("DB_PORT").orElse("5432"));
+            pgsql.put("database", env.getString("DB_DATABASE").orElse(null));
+            pgsql.put("username", env.getString("DB_USERNAME").orElse(null));
+            pgsql.put("password", env.getString("DB_PASSWORD").orElse(null));
+            pgsql.put("read", read);
+
+            Map<String, Object> connections = new LinkedHashMap<>();
+            connections.put("pgsql", pgsql);
+
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("default", env.getString("DB_CONNECTION").orElse("pgsql"));
+            values.put("connections", connections);
+            return values;
+        }
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    class ReplicaConfigFile : ConfigFile {
+
+        override fun key(): String = "database"
+
+        override fun values(env: ConfigSource): MutableMap<String, Any?> {
+            val read = linkedMapOf<String, Any?>(
+                "host" to env.getString("DB_READ_HOST").orElse(null),   // not set: no read side
+            )
+
+            val pgsql = linkedMapOf<String, Any?>(
+                "driver" to "pgsql",
+                "host" to env.getString("DB_HOST").orElse("127.0.0.1"),
+                "port" to env.getString("DB_PORT").orElse("5432"),
+                "database" to env.getString("DB_DATABASE").orElse(null),
+                "username" to env.getString("DB_USERNAME").orElse(null),
+                "password" to env.getString("DB_PASSWORD").orElse(null),
+                "read" to read,
+            )
+
+            return linkedMapOf(
+                "default" to env.getString("DB_CONNECTION").orElse("pgsql"),
+                "connections" to linkedMapOf("pgsql" to pgsql),
+            )
+        }
+    }
+    ```
+
+Then give it the values:
+
+=== "Java"
+
+    ```java
+    ConfigSource env = new MapSource(Map.of(
+            "DB_HOST", "primary.internal",
+            "DB_DATABASE", "shop",
+            "DB_USERNAME", "shop",
+            "DB_PASSWORD", System.getenv("DB_PASSWORD"),   // never in the source
+            "DB_READ_HOST", "replica.internal"));
+
+    DatabaseConfig config = DatabaseConfig.from(new ReplicaConfigFile(), env);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    val env: ConfigSource = MapSource(mapOf(
+        "DB_HOST" to "primary.internal",
+        "DB_DATABASE" to "shop",
+        "DB_USERNAME" to "shop",
+        "DB_PASSWORD" to System.getenv("DB_PASSWORD"),   // never in the source
+        "DB_READ_HOST" to "replica.internal"))
+
+    val config = DatabaseConfig.from(ReplicaConfigFile(), env)
+    ```
 
 The keys are `read.host`, `read.port`, `read.database`, `read.username`, `read.password` and `read.url`. Any other key under `read.` is refused with a `DatabaseConfigException` that names the connection and the key. `read.password` is masked wherever the configuration prints. See [Configuration](configuration.md#read-side-keys).
 
-Each value you leave out is taken from the connection itself, so the example above reads with the same database, user and password. The base `url` is kept only when the read side sets none of `url`, `host`, `port` and `database`; if it sets any of them, the read side builds its own URL. `ConnectionConfig.read()` returns an `Optional<ReadSide>` holding only what was set under `read.`, and `ConnectionConfig.readConfig()` returns the settings the read side ends up with, as an `Optional<ConnectionConfig>` (empty when there is no read side).
+Each value you leave out is taken from the connection itself, so the example above reads with the same database, user and password. The base `url` is kept only when the read side sets none of `url`, `host`, `port` and `database`; if it sets any of them, the read side builds its own URL. `ConnectionConfig.readConfig()` returns the settings the read side ends up with, as an `Optional<ConnectionConfig>` (empty when there is no read side).
 
 
 A statement runs on the read side only when all of these hold:
@@ -177,14 +250,14 @@ Set only one read source. A second call to `readDriver` or `readDataSource` thro
 
 Driver notes:
 
-- SQLite: the read side is a second file. An in-memory read side is refused with a `DiwanDatabaseException` that names the connection. An in-memory write side cannot have a read side.
-- SQLite: the read side opens read-only, so a missing file fails instead of being created. A read `url` must be a `jdbc:sqlite:` url.
-- Android: a read side is refused with a `DiwanDatabaseException` that names the connection.
+- SQLite: the read side is a second file. An in-memory read side is refused with a `DatabaseConfigException` that names the key. An in-memory write side cannot have a read side.
+- SQLite: the read side always opens read-only, so a missing file fails instead of being created. An `open_mode` in `read.url`, or in a `url` the read side inherits, is refused with a `DatabaseConfigException` that names the full key. On the write side an `open_mode` in `url` is used as given. A read `url` must be a `jdbc:sqlite:` url.
+- Android: a read side is refused with a `DatabaseConfigException` that names the key.
 
 ### SQLite options
 
 `transaction_mode` sets how a transaction begins: `deferred`, `immediate` or `exclusive`, in any
-case. Unset, the driver's default applies, which is `deferred`. Diwan passes the value to the
+case. It has no env name: set it in your [copy of the config file](configuration.md#changing-the-config). Unset, the driver's default applies, which is `deferred`. Diwan passes the value to the
 driver in the URL, unless the URL already names it.
 
 Both SQLite drivers, the JVM one and the Android one, read the option through the shared type `SqliteTransactionMode`.
@@ -198,8 +271,8 @@ Use `immediate` when transactions read a row and then update it. Two such transa
 `busy_timeout` is passed to file databases too, when it is set. Unset, a file database keeps the
 driver's own timeout, and an in-memory database waits 30000 ms.
 
-A `DataSource` you supply is used as it is. Diwan builds no URL for it, so neither
-`transaction_mode` nor `busy_timeout` applies.
+A `DataSource` you supply is used as it is. Diwan builds no URL for it, so `foreign_keys`,
+`transaction_mode` and `busy_timeout` do not apply.
 
 On Android, the same option chooses the call that begins the transaction. Unset or `exclusive`
 uses `beginTransaction()`. `immediate` uses `beginTransactionNonExclusive()`. `deferred` is
@@ -207,15 +280,13 @@ refused when the connection opens, because Android cannot begin a deferred trans
 mode, `immediate` and `exclusive` behave alike. Android already queues writers inside one app, so
 `immediate` there mostly matches the JDBC behaviour.
 
-On Android, add `diwan-database-android` and `diwan-database-sqlite` (see [Android](android.md)), then read the configuration from your own source (see [Your own source](configuration.md#your-own-source)):
+On Android, add `diwan-database-android` and `diwan-database-sqlite` (see [Android](android.md)), then use the shipped `android` connection with `DB_CONNECTION=android` (see [Your own source](configuration.md#your-own-source) for `MapSource`):
 
 === "Java"
 
     ```java
-    ConfigSource source = new MapSource(Map.of(      // your own source
-            "database.default", "app",
-            "database.connections.app.driver", "android"));
-    DatabaseConfig config = DatabaseConfig.from(source);
+    ConfigSource env = new MapSource(Collections.singletonMap("DB_CONNECTION", "android"));
+    DatabaseConfig config = DatabaseConfig.from(new DatabaseConfigFile(), env);
 
     DatabaseManager db = DatabaseManager.builder()
             .config(config)
@@ -226,10 +297,8 @@ On Android, add `diwan-database-android` and `diwan-database-sqlite` (see [Andro
 === "Kotlin"
 
     ```kotlin
-    val source: ConfigSource = MapSource(mapOf(      // your own source
-        "database.default" to "app",
-        "database.connections.app.driver" to "android"))
-    val config = DatabaseConfig.from(source)
+    val env: ConfigSource = MapSource(mapOf("DB_CONNECTION" to "android"))
+    val config = DatabaseConfig.from(DatabaseConfigFile(), env)
 
     val db = DatabaseManager.builder()
         .config(config)
@@ -243,9 +312,10 @@ On Android, add `diwan-database-android` and `diwan-database-sqlite` (see [Andro
 `5000` is 5 seconds. The range is 1 to 2147483647. A value in any other form, such as `5s`, throws the
 contracts `DiwanContractsConfigException`.
 
+The shipped connections read it from `DB_LOCK_WAIT`:
+
 ```properties
-database.connections.main.driver=pgsql
-database.connections.main.lock_wait=5000
+DB_LOCK_WAIT=5000
 ```
 
 - PostgreSQL: applied when the session connects, as the pgjdbc startup option `-c lock_timeout`.
@@ -877,7 +947,7 @@ Thread-bound transactions are on by default, so a root call from a thread inside
         .build()
     ```
 
-In a configuration file, the key is `database.connections.<name>.thread_bound_transactions=false`.
+In the configuration, the key is `database.connections.<name>.thread_bound_transactions`. It has no env name: set it to `false` in your [copy of the config file](configuration.md#changing-the-config).
 
 With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is a `DiwanDatabaseException` that tells you to use the connection passed to the transaction callback, or the transaction scope, instead of the root connection, or to build the connection with `strictTransactions(false)`. Inside the transaction, use `tx`; to run a query factory or a schema on it, bind it with `queryFactory.on(tx)` or `schema.on(tx)`. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
 
@@ -1043,7 +1113,7 @@ Nothing reaches the database. Reads return no rows, counts are 0, and `statement
 
 ## Pooling
 
-The manager's own connections use `DriverManager` and open a new JDBC connection per checkout. That suits tests and small tools. A server should hand the manager a pooled `DataSource`, as in this HikariCP recipe:
+The manager's own connections use `DriverManager` and open a new JDBC connection per checkout. That suits tests and small tools. A server should hand the manager a pooled `DataSource`, as in this HikariCP recipe for the shipped `pgsql` connection (`DB_CONNECTION=pgsql`):
 
 === "Java"
 
@@ -1057,7 +1127,7 @@ The manager's own connections use `DriverManager` and open a new JDBC connection
     DatabaseManager db = DatabaseManager.builder()
             .config(config)
             .connector(new PostgresConnector())
-            .dataSource("main", () -> new HikariDataSource(hikari))
+            .dataSource("pgsql", () -> new HikariDataSource(hikari))
             .build();
     ```
 
@@ -1074,11 +1144,13 @@ The manager's own connections use `DriverManager` and open a new JDBC connection
     val db = DatabaseManager.builder()
         .config(config)
         .connector(PostgresConnector())
-        .dataSource("main") { HikariDataSource(hikari) }
+        .dataSource("pgsql") { HikariDataSource(hikari) }
         .build()
     ```
 
 The supplier runs when the connection is first built. Diwan closes a data source that is `AutoCloseable` on `purge` or `close`, and `HikariDataSource` is. A name that is not configured is refused when the manager is built. With a direct connection, pass the pool to `Connection.builder().dataSource(pool)` and close it yourself.
+
+The connection's `url`, `host`, `port`, `database`, `username`, `password`, `sslmode`, `search_path`, `schema` and `lock_wait` are not applied to a data source you supply; set them on the pool. `timezone` still applies.
 
 Size the pool for at least the threads that run transactions at once. A cursor holds its connection until it is closed, so a pool of one deadlocks if you write inside the loop.
 
