@@ -51,24 +51,27 @@
 
 ## القواعد الضمنية { #implicit }
 
-الحقل المفقود من الإدخال تتخطاه أغلب القواعد. أما القاعدة التي تعيد `implicit()` فيها `true` فتعمل أيضًا على الحقل المفقود، بقيمة `null`:
+الحقل المفقود من الإدخال تتخطاه أغلب القواعد. أما القاعدة التي تعيد `implicit()` فيها `true` فتعمل أيضًا على الحقل المفقود، بقيمة `null`. تفشل `KnownTenant` ما لم تكن القيمة أحد مستأجري التطبيق (tenants)، فهي تفشل أيضًا حين لا يُرسَل الحقل:
 
 === "Java"
     ```java
+    import java.util.Set;
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
 
-    public final class Required implements ValidationRule {
+    public final class KnownTenant implements ValidationRule {
+        private static final Set<String> TENANTS = Set.of("acme", "globex");
+
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            if (value == null || "".equals(value)) {
-                fail.fail("The " + attribute + " field is required.");
+            if (!(value instanceof String tenant) || !TENANTS.contains(tenant)) {
+                fail.fail("The " + attribute + " field must name a known tenant.");
             }
         }
 
         @Override
         public String ruleName() {
-            return "required";
+            return "known_tenant";
         }
 
         @Override
@@ -82,14 +85,16 @@
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.ValidationRule
 
-    class Required : ValidationRule {
+    class KnownTenant : ValidationRule {
+        private val tenants = setOf("acme", "globex")
+
         override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value == null || value == "") {
-                fail.fail("The $attribute field is required.")
+            if (value !is String || value !in tenants) {
+                fail.fail("The $attribute field must name a known tenant.")
             }
         }
 
-        override fun ruleName(): String = "required"
+        override fun ruleName(): String = "known_tenant"
 
         override fun implicit(): Boolean = true
     }

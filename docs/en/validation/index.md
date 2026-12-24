@@ -11,8 +11,8 @@ write a rule as an object, give the rules for each field, and read the checked d
   `arrayKeys`.
 - [`Rules.nullable()`](guides/rules.md#allows-null), which allows a present `null`, and
   [`Rules.bail()`](guides/rules.md#stops-on-failure), which stops a field at its first failure.
-- [Presence rules](guides/presence-rules.md): `present`, `missing`, `filled`, and the forms of
-  `present` and `missing` that depend on another field.
+- [Presence rules](guides/presence-rules.md): `present`, `missing`, `filled`, `required`, the forms
+  of `present`, `missing` and `required` that depend on another field, and `requiredArrayKeys`.
 - A [validator](guides/validator.md) that runs its rules once: `fails()`, `validated()`, `sometimes`,
   `after` and `stopOnFirstFailure`.
 - [Nested data](guides/nested-data.md): dot paths such as `address.city`, `*` for every item of a list

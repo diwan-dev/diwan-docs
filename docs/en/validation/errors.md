@@ -4,7 +4,7 @@ There are two different things here. A **validation failure** is a rule saying t
 valid: it is a normal result, which you read from the validator. An **exception** means a call could
 not be done, or `validated()` was asked for data that did not pass.
 
-The examples use the `validator` and the `Required` rule of [Getting started](getting-started.md).
+The examples use the `validator` of [Getting started](getting-started.md).
 That input passes; leave `age` out of it to see an error.
 
 ## Read errors by field
@@ -69,13 +69,14 @@ Ask a field for one rule by its name, or for the names of all rules that failed 
     ```
 
 `failed()` gives the rule objects instead, as a map from field to the rules that failed, with the
-fields in the order of their first failure:
+fields in the order of their first failure. The classes of the built-in rules are not public, so
+tell a built-in rule by its name:
 
 === "Java"
     ```java
     for (Map.Entry<String, List<ValidationRule>> entry : validator.failed().entrySet()) {
         for (ValidationRule rule : entry.getValue()) {
-            boolean isRequired = rule instanceof Required;
+            boolean isRequired = rule.ruleName().equals("required");
         }
     }
     ```
@@ -83,7 +84,7 @@ fields in the order of their first failure:
     ```kotlin
     for ((field, failedRules) in validator.failed()) {
         for (rule in failedRules) {
-            val isRequired: Boolean = rule is Required
+            val isRequired: Boolean = rule.ruleName() == "required"
         }
     }
     ```
@@ -359,11 +360,13 @@ code. `make` and `sometimes` throw `DiwanValidationRuleKeyMalformedException`
 === "Java"
     ```java
     import org.aristonis.diwan.validation.exception.DiwanValidationRuleKeyMalformedException;
+    import org.aristonis.diwan.validation.Rules;
 
     try {
         new ValidatorFactory().make(
                 Collections.emptyMap(),
-                Collections.singletonMap("address..city", Collections.singletonList(new Required())));
+                Collections.singletonMap(
+                        "address..city", Collections.singletonList(Rules.required())));
     } catch (DiwanValidationRuleKeyMalformedException e) {
         Object key = e.context().get("key"); // address..city
     }
@@ -371,11 +374,12 @@ code. `make` and `sometimes` throw `DiwanValidationRuleKeyMalformedException`
 === "Kotlin"
     ```kotlin
     import org.aristonis.diwan.validation.exception.DiwanValidationRuleKeyMalformedException
+    import org.aristonis.diwan.validation.Rules
 
     try {
         ValidatorFactory().make(
             emptyMap(),
-            mapOf("address..city" to listOf<ValidationRule>(Required())),
+            mapOf("address..city" to listOf<ValidationRule>(Rules.required())),
         )
     } catch (e: DiwanValidationRuleKeyMalformedException) {
         val key = e.context()["key"] // address..city

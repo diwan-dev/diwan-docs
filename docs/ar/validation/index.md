@@ -7,7 +7,7 @@
 - ‏[`ValidatorFactory`](getting-started.md)، ويبني مدققًا (validator) من بيانات الإدخال والقواعد.
 - [قواعد النوع](guides/type-rules.md) الجاهزة: `string` و`integer` و`numeric` و`array` و`list` و`arrayKeys`.
 - ‏[`Rules.nullable()`](guides/rules.md#allows-null) وتسمح بـ `null` موجودة، و[`Rules.bail()`](guides/rules.md#stops-on-failure) وتوقف الحقل عند أول فشل فيه.
-- [قواعد الوجود](guides/presence-rules.md): `present` و`missing` و`filled`، وصيغ `present` و`missing` التي تعتمد على حقل آخر.
+- [قواعد الوجود](guides/presence-rules.md): `present` و`missing` و`filled` و`required`، وصيغ `present` و`missing` و`required` التي تعتمد على حقل آخر، و`requiredArrayKeys`.
 - [مدقق](guides/validator.md) يشغّل قواعده مرة واحدة: `fails()` و`validated()` و`sometimes` و`after` و`stopOnFirstFailure`.
 - [البيانات المتداخلة](guides/nested-data.md): مسارات منقّطة مثل `address.city`، و`*` لكل عنصر في قائمة أو map، وبيانات مفحوصة تحتفظ بشكل الإدخال.
 - [الأخطاء](errors.md) بحسب الحقل وبحسب القاعدة، وحقيبة رسائل (message bag).

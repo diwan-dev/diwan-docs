@@ -2,8 +2,8 @@
 
 Input is a tree of maps and lists. A rule key is a path into that tree, with dots between the
 levels. The rule is called with the path of the value it checks, and errors use the same path. The
-examples use the `Required` rule from [Rules](rules.md#implicit). An empty rule list names a field
-without checking it.
+examples use the built-in `Rules.required()`; see [Presence rules](presence-rules.md). An empty rule
+list names a field without checking it.
 
 ## Dotted keys { #dotted-keys }
 
@@ -14,21 +14,23 @@ without checking it.
     import java.util.List;
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
 
     Validator validator = new ValidatorFactory().make(
             Map.of("address", Map.of("city", "Homs", "zip", "1000")),
-            Map.of("address.city", List.of(new Required())));
+            Map.of("address.city", List.of(Rules.required())));
 
     validator.validated(); // {address={city=Homs}}
     ```
 === "Kotlin"
     ```kotlin
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
 
     val validator = ValidatorFactory().make(
         mapOf("address" to mapOf("city" to "Homs", "zip" to "1000")),
-        mapOf("address.city" to listOf(Required())),
+        mapOf("address.city" to listOf(Rules.required())),
     )
 
     validator.validated() // {address={city=Homs}}
@@ -46,7 +48,7 @@ A number names one item of a list, counted from 0:
     ```java
     Validator validator = new ValidatorFactory().make(
             Map.of("tags", List.of("new", "sale")),
-            Map.of("tags.1", List.of(new Required())));
+            Map.of("tags.1", List.of(Rules.required())));
 
     validator.validated(); // {tags=[sale]}
     ```
@@ -54,7 +56,7 @@ A number names one item of a list, counted from 0:
     ```kotlin
     val validator = ValidatorFactory().make(
         mapOf("tags" to listOf("new", "sale")),
-        mapOf("tags.1" to listOf(Required())),
+        mapOf("tags.1" to listOf(Rules.required())),
     )
 
     validator.validated() // {tags=[sale]}
@@ -72,7 +74,7 @@ A `*` that is a whole segment stands for each item of a list, or each value of a
     ```java
     Validator validator = new ValidatorFactory().make(
             Map.of("items", List.of(Map.of("name", "Pen"), Map.of("price", 2))),
-            Map.of("items.*.name", List.of(new Required())));
+            Map.of("items.*.name", List.of(Rules.required())));
 
     validator.errors().fields(); // [items.1.name]
     ```
@@ -80,7 +82,7 @@ A `*` that is a whole segment stands for each item of a list, or each value of a
     ```kotlin
     val validator = ValidatorFactory().make(
         mapOf("items" to listOf(mapOf("name" to "Pen"), mapOf("price" to 2))),
-        mapOf("items.*.name" to listOf(Required())),
+        mapOf("items.*.name" to listOf(Rules.required())),
     )
 
     validator.errors().fields() // [items.1.name]
@@ -166,9 +168,9 @@ back empty when none of them was sent, so you still see that the field was sent:
 === "Java"
     ```java
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("address", List.of(new Required()));
+    rules.put("address", List.of(Rules.required()));
     rules.put("address.city", List.of());
-    rules.put("items", List.of(new Required()));
+    rules.put("items", List.of(Rules.required()));
     rules.put("items.*.name", List.of());
 
     Validator validator = new ValidatorFactory().make(
@@ -182,9 +184,9 @@ back empty when none of them was sent, so you still see that the field was sent:
     val validator = ValidatorFactory().make(
         mapOf("address" to mapOf("zip" to "1000"), "items" to listOf(mapOf("evil" to 1))),
         mapOf(
-            "address" to listOf(Required()),
+            "address" to listOf(Rules.required()),
             "address.city" to emptyList(),
-            "items" to listOf(Required()),
+            "items" to listOf(Rules.required()),
             "items.*.name" to emptyList(),
         ),
     )

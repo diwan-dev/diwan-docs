@@ -1,6 +1,6 @@
 # المدقق (Validator) { #validator }
 
-يحمل المدقق (validator) إدخالك وقواعدك، ويشغّل القواعد مرة واحدة ويحتفظ بالنتيجة. تنشئ واحدًا لكل مجموعة إدخال. القاعدة كائن يطبّق `ValidationRule`؛ وتشحن Diwan Validation [قواعد النوع](type-rules.md) و[قواعد الوجود](presence-rules.md) و[`Rules.nullable()`](rules.md#allows-null) و[`Rules.bail()`](rules.md#stops-on-failure). تستعمل أمثلة هذه الصفحة القواعد الصغيرة التي تكتبها صفحة [القواعد](rules.md): `Required` و`AtLeast` و`IntegerType`.
+يحمل المدقق (validator) إدخالك وقواعدك، ويشغّل القواعد مرة واحدة ويحتفظ بالنتيجة. تنشئ واحدًا لكل مجموعة إدخال. القاعدة كائن يطبّق `ValidationRule`؛ وتشحن Diwan Validation [قواعد النوع](type-rules.md) و[قواعد الوجود](presence-rules.md) و[`Rules.nullable()`](rules.md#allows-null) و[`Rules.bail()`](rules.md#stops-on-failure). تستعمل أمثلة هذه الصفحة `Rules.required()` والقواعد الصغيرة التي تكتبها صفحة [القواعد](rules.md): `AtLeast` و`IntegerType`.
 
 ## أنشئ مدققًا { #make }
 
@@ -13,25 +13,27 @@
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
 
     Map<String, Object> input = Map.of("name", "Ann", "age", "30", "role", "admin");
 
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("name", List.of(new Required()));
-    rules.put("age", List.of(new Required(), new IntegerType(), new AtLeast(18)));
+    rules.put("name", List.of(Rules.required()));
+    rules.put("age", List.of(Rules.required(), new IntegerType(), new AtLeast(18)));
 
     Validator validator = new ValidatorFactory().make(input, rules);
     ```
 === "Kotlin"
     ```kotlin
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
 
     val input = mapOf("name" to "Ann", "age" to "30", "role" to "admin")
 
     val rules = mapOf(
-        "name" to listOf(Required()),
-        "age" to listOf(Required(), IntegerType(), AtLeast(18)),
+        "name" to listOf(Rules.required()),
+        "age" to listOf(Rules.required(), IntegerType(), AtLeast(18)),
     )
 
     val validator = ValidatorFactory().make(input, rules)
@@ -158,24 +160,24 @@
     ```java
     import java.util.List;
 
-    validator.sometimes("company", List.of(new Required()),
+    validator.sometimes("company", List.of(Rules.required()),
             data -> "business".equals(data.get("type")));
 
-    validator.sometimes(List.of("street", "city"), List.of(new Required()),
+    validator.sometimes(List.of("street", "city"), List.of(Rules.required()),
             data -> data.containsKey("street") || data.containsKey("city"));
     ```
 === "Kotlin"
     ```kotlin
-    validator.sometimes("company", listOf(Required())) { data -> data["type"] == "business" }
+    validator.sometimes("company", listOf(Rules.required())) { data -> data["type"] == "business" }
 
-    validator.sometimes(listOf("street", "city"), listOf(Required())) { data ->
+    validator.sometimes(listOf("street", "city"), listOf(Rules.required())) { data ->
         data.containsKey("street") || data.containsKey("city")
     }
     ```
 
 يُستدعى الشرط فورًا، لا وقت التشغيل، مع عرض للقراءة فقط للإدخال. وحين يعيد `true`، تُضاف القواعد بعد كل القواعد الموجودة أصلًا. تُنسخ قائمة القواعد ومجموعة الأسماء عند الاستدعاء. وإن رمى الشرط استثناءً، تأخذ ذلك الاستثناء من `sometimes`، ولا يُضاف شيء، ويبقى المدقق صالحًا للاستعمال.
 
-لتطلب حقلًا أو ترفضه بسبب حقل آخر، لا تحتاج [قواعد الوجود](presence-rules.md#other-field) إلى شرط من كتابتك.
+لتطلب حقلًا أو ترفضه بسبب حقل آخر، لا تحتاج [قواعد الوجود](presence-rules.md#other-field)، ومنها [`requiredIf`](presence-rules.md#required-if) وأخواتها، إلى شرط من كتابتك.
 
 ## الفحص بعد كل الحقول { #after }
 
@@ -259,6 +261,7 @@
     import java.util.List;
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
     import org.aristonis.diwan.validation.exception.DiwanValidationInputKeyTooLongException;
 
@@ -267,7 +270,7 @@
 
     Validator validator = factory.make(
             Map.of("prices", Map.of("united-states-dollar", 10)),
-            Map.of("prices.*", List.of(new Required())));
+            Map.of("prices.*", List.of(Rules.required())));
 
     try {
         validator.fails();
@@ -279,6 +282,7 @@
     ```
 === "Kotlin"
     ```kotlin
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
     import org.aristonis.diwan.validation.exception.DiwanValidationInputKeyTooLongException
 
@@ -287,7 +291,7 @@
 
     val validator = factory.make(
         mapOf("prices" to mapOf("united-states-dollar" to 10)),
-        mapOf("prices.*" to listOf(Required())),
+        mapOf("prices.*" to listOf(Rules.required())),
     )
 
     try {

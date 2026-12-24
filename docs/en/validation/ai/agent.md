@@ -9,10 +9,12 @@ Android 9 (API 28) or later. Gradle and Maven bring in `org.aristonis:diwan-cont
 The built-in rules all come from `Rules`. Six are type rules: `string()`, `integer()` (gives a
 `Long`), `numeric()` (gives a `BigDecimal`), `array()`, `list()` and `arrayKeys(...)` (these three
 give the map or list). `nullable()` accepts a present `null`, and `bail()` stops a field at its
-first failure. `present()`, `missing()` and `filled()` check whether the input holds a field and
-has a value; `presentIf`, `presentUnless`, `presentWith`, `presentWithAll`, `missingIf`,
-`missingUnless`, `missingWith` and `missingWithAll` do so while another field meets a condition.
-There are no rule strings. Any other rule, `required`, `email`, `max` and `min` included, is a
+first failure. `present()`, `missing()`, `filled()` and `required()` check whether the input holds a
+field and has a value. While another field meets a condition, `presentIf`, `presentUnless`,
+`presentWith`, `presentWithAll`, `missingIf`, `missingUnless`, `missingWith`, `missingWithAll`,
+`requiredIf`, `requiredUnless`, `requiredIfAccepted`, `requiredIfDeclined`, `requiredWith`,
+`requiredWithAll`, `requiredWithout` and `requiredWithoutAll` do so. `requiredArrayKeys(...)` asks a
+map for its keys. There are no rule strings. Any other rule, `email`, `max` and `min` included, is a
 class you write, implementing `ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
@@ -25,7 +27,7 @@ types come from
 
 ```java
 Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();   // iteration order is run order
-rules.put("name", List.of(Rules.present(), Rules.filled(), Rules.string()));
+rules.put("name", List.of(Rules.required(), Rules.string()));          // sent, with a value
 rules.put("price", List.of(Rules.nullable(), Rules.numeric()));    // missing or null passes
 rules.put("tags.*", List.of(Rules.string()));                      // * is each item or map value
 
@@ -43,12 +45,14 @@ Always:
 
 - Get the built-in rules from `Rules`. It is the only way to get them.
 - Put at most one type rule in a list. `arrayKeys(...)` stands without `array()`.
-- Require a field with `Rules.present()`, with `Rules.filled()` when it also needs a value. A
-  missing field passes a type rule. A present `null` fails it unless the field has
-  `Rules.nullable()`, which does not switch off the presence rules.
+- Require a field with a value with `Rules.required()`. `present()` asks only for the key,
+  `filled()` lets the field be left out but not empty, and `requiredArrayKeys(...)` asks a map for
+  its keys and does not check a missing field. A missing field passes a type rule. A present `null`
+  fails it unless the field has `Rules.nullable()`, which does not switch off `required()` or the
+  presence rules.
 - Write your own rule for a maximum or minimum of a value.
-- On the field that a presence rule's condition reads, such as `type` in
-  `presentIf("type", "card")`, accept only the values you expect with your own rule. A type rule
+- On the field that a condition reads, such as `type` in `requiredIf("type", "card")`, accept only
+  the values you expect with your own rule. A type rule
   alone lets `"Card"` through, and the condition is then off. For a number field give a number.
 - Use `Rules.string()` for a code with leading zeros, such as `"007"`; a number rule drops them.
 - Compare a `BigDecimal` with `compareTo`: `equals` tells 5.50 from 5.5.
@@ -66,7 +70,8 @@ Always:
   input from the sender.
 - Escape `field()` and the keys of the error maps and the message bag before you log or show
   them: a `*` path holds keys the sender chose.
-- Give a parent that has rules under it a rule of its own when it must be a map or a list.
+- Give a parent that has rules under it a rule of its own when it must be sent or must be a map
+  or a list: `required()` on `items.*.name` checks nothing when `items` is missing.
 - Keep the data returned by `validate()` or `validated()`, not the raw input.
 
 Never:
@@ -76,7 +81,9 @@ Never:
 - Never use `withMaxLimit` to limit a value. It limits the size of a number the rule will read.
 - Never throw from a rule for bad input. A throw ends the whole run.
 - Never put the value, or a part of it, in a message.
-- Never give a presence rule a secret as a field name or value: its failure message shows them.
+- Never give a conditional rule or `requiredArrayKeys` a secret as a field name, value or key: its
+  failure message shows them.
+- Never write an own rule named `required`; use `Rules.required()`.
 - Never log or serialize `errors()` as a whole: each error holds the raw input value.
 - Never keep `Failures`, `CastValues` or `InputValues` after the call that gave them.
 - Never call the validator from inside one of its own rules.
@@ -87,7 +94,7 @@ Never:
 ## Docs
 
 The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validation/`; the
-built-in type rules are in `guides/type-rules.md`, the presence rules in
-`guides/presence-rules.md`, and `nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the exact reference for every type. A skill that matches the task
-is in `skills/`: `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for
-reporting a bug.
+built-in type rules are in `guides/type-rules.md`, the presence and required rules in
+`guides/presence-rules.md`, and `nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
+exact reference for every type. A skill that matches the task is in `skills/`:
+`diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.

@@ -61,24 +61,28 @@ can report under another field with `fail(attribute, message)`.
 ## Implicit rules { #implicit }
 
 A field that is missing from the input is skipped by most rules. A rule whose `implicit()` returns
-`true` also runs for a missing field, with a `null` value:
+`true` also runs for a missing field, with a `null` value. `KnownTenant` fails unless the value is
+one of the tenants of the app, so it also fails a field that was not sent:
 
 === "Java"
     ```java
+    import java.util.Set;
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
 
-    public final class Required implements ValidationRule {
+    public final class KnownTenant implements ValidationRule {
+        private static final Set<String> TENANTS = Set.of("acme", "globex");
+
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            if (value == null || "".equals(value)) {
-                fail.fail("The " + attribute + " field is required.");
+            if (!(value instanceof String tenant) || !TENANTS.contains(tenant)) {
+                fail.fail("The " + attribute + " field must name a known tenant.");
             }
         }
 
         @Override
         public String ruleName() {
-            return "required";
+            return "known_tenant";
         }
 
         @Override
@@ -92,14 +96,16 @@ A field that is missing from the input is skipped by most rules. A rule whose `i
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.ValidationRule
 
-    class Required : ValidationRule {
+    class KnownTenant : ValidationRule {
+        private val tenants = setOf("acme", "globex")
+
         override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value == null || value == "") {
-                fail.fail("The $attribute field is required.")
+            if (value !is String || value !in tenants) {
+                fail.fail("The $attribute field must name a known tenant.")
             }
         }
 
-        override fun ruleName(): String = "required"
+        override fun ruleName(): String = "known_tenant"
 
         override fun implicit(): Boolean = true
     }

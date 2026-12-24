@@ -1,34 +1,29 @@
 # البدء
 
-تأخذ هذه الصفحة map من المدخلات إلى بيانات مفحوصة: اكتب قاعدة، وأعط قواعد كل حقل، وأنشئ مدققًا (validator)، واقرأ النتيجة. تستعمل [قاعدتي نوع](guides/type-rules.md) جاهزتين وقاعدة واحدة من كتابتك. لأسطر التثبيت راجع [Diwan Validation](index.md#install).
+تأخذ هذه الصفحة map من المدخلات إلى بيانات مفحوصة: اكتب قاعدة، وأعط قواعد كل حقل، وأنشئ مدققًا (validator)، واقرأ النتيجة. تستعمل قاعدة `required` الجاهزة، و[قاعدتي نوع](guides/type-rules.md) جاهزتين، وقاعدة واحدة من كتابتك. لأسطر التثبيت راجع [Diwan Validation](index.md#install).
 
 ## اكتب قاعدة { #write-a-rule }
 
-تفحص قواعد النوع الجاهزة نوع القيمة، وتتخطى الحقل المفقود. ولتطلب حقلًا أو قيمة، عند Diwan [قواعد وجود](guides/presence-rules.md) جاهزة. ولأي فحص آخر تكتب قاعدة: صنفًا يطبّق `ValidationRule`. تبلّغ عن الفشل عبر `fail`؛ والاستدعاء الذي لا يستدعي `fail` أبدًا يعني أن القيمة نجحت. و`ruleName()` هو الاسم الذي تبحث به لاحقًا عن الأخطاء.
+تفحص قواعد النوع الجاهزة نوع القيمة، وتتخطى الحقل المفقود. ولتطلب حقلًا أو قيمة، عند Diwan [قواعد وجود](guides/presence-rules.md) جاهزة، مثل `Rules.required()`. ولفحص لا تقوم به أي قاعدة جاهزة تكتب قاعدة: صنفًا يطبّق `ValidationRule`. تبلّغ عن الفشل عبر `fail`؛ والاستدعاء الذي لا يستدعي `fail` أبدًا يعني أن القيمة نجحت. و`ruleName()` هو الاسم الذي تبحث به لاحقًا عن الأخطاء.
 
-تفشل هذه القاعدة حين تكون القيمة مفقودة أو null أو نصًا فارغًا. تعيد `implicit()` القيمة true فتعمل القاعدة أيضًا على حقل غير موجود في الإدخال:
+تُفشل هذه القاعدة النص `"admin"` وتُنجح كل ما عداه. وهي ليست ضمنية، فلا تعمل للحقل المفقود؛ راجع [القواعد الضمنية](guides/rules.md#implicit):
 
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
 
-    public final class Required implements ValidationRule {
+    public final class NotReserved implements ValidationRule {
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            if (value == null || "".equals(value)) {
-                fail.fail("The " + attribute + " field is required.");
+            if ("admin".equals(value)) {
+                fail.fail("The " + attribute + " field is a reserved name.");
             }
         }
 
         @Override
         public String ruleName() {
-            return "required";
-        }
-
-        @Override
-        public boolean implicit() {
-            return true;
+            return "not_reserved";
         }
     }
     ```
@@ -37,16 +32,14 @@
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.ValidationRule
 
-    class Required : ValidationRule {
+    class NotReserved : ValidationRule {
         override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value == null || value == "") {
-                fail.fail("The $attribute field is required.")
+            if (value == "admin") {
+                fail.fail("The $attribute field is a reserved name.")
             }
         }
 
-        override fun ruleName(): String = "required"
-
-        override fun implicit(): Boolean = true
+        override fun ruleName(): String = "not_reserved"
     }
     ```
 
@@ -54,7 +47,7 @@
 
 ## أنشئ مدققًا { #make-a-validator }
 
-أعط الإدخال في map، والقواعد في map من اسم الحقل إلى قائمة قواعد. تعمل قوائم القواعد بترتيب map القواعد، فاستعمل map تحفظ ترتيب الإدراج، مثل `LinkedHashMap`. تفحص `Rules.string()` أن الاسم نص. وتفحص `Rules.integer()` أن العمر عدد صحيح وتحوّله إلى `Long`:
+أعط الإدخال في map، والقواعد في map من اسم الحقل إلى قائمة قواعد. تعمل قوائم القواعد بترتيب map القواعد، فاستعمل map تحفظ ترتيب الإدراج، مثل `LinkedHashMap`. تطلب `Rules.required()` قيمة. وتفحص `Rules.string()` أن الاسم نص، وترفض `NotReserved` الاسم `admin`. وتفحص `Rules.integer()` أن العمر عدد صحيح وتحوّله إلى `Long`:
 
 === "Java"
     ```java
@@ -72,16 +65,14 @@
     input.put("age", "30");
     input.put("role", "admin");
 
-    ValidationRule required = new Required();
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("name", Arrays.asList(required, Rules.string()));
-    rules.put("age", Arrays.asList(required, Rules.integer()));
+    rules.put("name", Arrays.asList(Rules.required(), Rules.string(), new NotReserved()));
+    rules.put("age", Arrays.asList(Rules.required(), Rules.integer()));
 
     Validator validator = new ValidatorFactory().make(input, rules);
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.validation.ValidationRule
     import org.aristonis.diwan.contracts.validation.Validator
     import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
@@ -92,10 +83,9 @@
         "role" to "admin",
     )
 
-    val required: ValidationRule = Required()
     val rules = mapOf(
-        "name" to listOf(required, Rules.string()),
-        "age" to listOf(required, Rules.integer()),
+        "name" to listOf(Rules.required(), Rules.string(), NotReserved()),
+        "age" to listOf(Rules.required(), Rules.integer()),
     )
 
     val validator: Validator = ValidatorFactory().make(input, rules)

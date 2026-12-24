@@ -4,8 +4,8 @@ A validator holds your input and your rules, runs the rules once and keeps the o
 for each set of input. A rule is an object that implements `ValidationRule`; Diwan Validation ships
 [type rules](type-rules.md), [presence rules](presence-rules.md),
 [`Rules.nullable()`](rules.md#allows-null) and
-[`Rules.bail()`](rules.md#stops-on-failure). The examples on this page use the small rules that
-[Rules](rules.md) writes: `Required`, `AtLeast` and `IntegerType`.
+[`Rules.bail()`](rules.md#stops-on-failure). The examples on this page use `Rules.required()` and
+the small rules that [Rules](rules.md) writes: `AtLeast` and `IntegerType`.
 
 ## Make a validator { #make }
 
@@ -19,25 +19,27 @@ field. It runs nothing. The rule map's iteration order is the run order, so pass
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
 
     Map<String, Object> input = Map.of("name", "Ann", "age", "30", "role", "admin");
 
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("name", List.of(new Required()));
-    rules.put("age", List.of(new Required(), new IntegerType(), new AtLeast(18)));
+    rules.put("name", List.of(Rules.required()));
+    rules.put("age", List.of(Rules.required(), new IntegerType(), new AtLeast(18)));
 
     Validator validator = new ValidatorFactory().make(input, rules);
     ```
 === "Kotlin"
     ```kotlin
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
 
     val input = mapOf("name" to "Ann", "age" to "30", "role" to "admin")
 
     val rules = mapOf(
-        "name" to listOf(Required()),
-        "age" to listOf(Required(), IntegerType(), AtLeast(18)),
+        "name" to listOf(Rules.required()),
+        "age" to listOf(Rules.required(), IntegerType(), AtLeast(18)),
     )
 
     val validator = ValidatorFactory().make(input, rules)
@@ -174,17 +176,17 @@ name or a collection of names:
     ```java
     import java.util.List;
 
-    validator.sometimes("company", List.of(new Required()),
+    validator.sometimes("company", List.of(Rules.required()),
             data -> "business".equals(data.get("type")));
 
-    validator.sometimes(List.of("street", "city"), List.of(new Required()),
+    validator.sometimes(List.of("street", "city"), List.of(Rules.required()),
             data -> data.containsKey("street") || data.containsKey("city"));
     ```
 === "Kotlin"
     ```kotlin
-    validator.sometimes("company", listOf(Required())) { data -> data["type"] == "business" }
+    validator.sometimes("company", listOf(Rules.required())) { data -> data["type"] == "business" }
 
-    validator.sometimes(listOf("street", "city"), listOf(Required())) { data ->
+    validator.sometimes(listOf("street", "city"), listOf(Rules.required())) { data ->
         data.containsKey("street") || data.containsKey("city")
     }
     ```
@@ -195,7 +197,8 @@ names are copied at the call. If the condition throws, you get that exception fr
 nothing is added and the validator stays usable.
 
 To require or refuse a field because of another field, the
-[presence rules](presence-rules.md#other-field) need no condition of your own.
+[presence rules](presence-rules.md#other-field), [`requiredIf`](presence-rules.md#required-if) and
+its family among them, need no condition of your own.
 
 ## Check after all fields { #after }
 
@@ -305,6 +308,7 @@ shown. This example sets a small limit to show the error:
     import java.util.List;
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
     import org.aristonis.diwan.validation.exception.DiwanValidationInputKeyTooLongException;
 
@@ -313,7 +317,7 @@ shown. This example sets a small limit to show the error:
 
     Validator validator = factory.make(
             Map.of("prices", Map.of("united-states-dollar", 10)),
-            Map.of("prices.*", List.of(new Required())));
+            Map.of("prices.*", List.of(Rules.required())));
 
     try {
         validator.fails();
@@ -325,6 +329,7 @@ shown. This example sets a small limit to show the error:
     ```
 === "Kotlin"
     ```kotlin
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
     import org.aristonis.diwan.validation.exception.DiwanValidationInputKeyTooLongException
 
@@ -333,7 +338,7 @@ shown. This example sets a small limit to show the error:
 
     val validator = factory.make(
         mapOf("prices" to mapOf("united-states-dollar" to 10)),
-        mapOf("prices.*" to listOf(Required())),
+        mapOf("prices.*" to listOf(Rules.required())),
     )
 
     try {

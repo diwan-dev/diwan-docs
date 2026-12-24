@@ -395,7 +395,7 @@ A missing field is skipped: the built-in type rules are not implicit. A present 
 the type message. To allow it, add [`Rules.nullable()`](rules.md#allows-null) to the rule list; then
 the type rule is not called and `validated()` keeps `null`. Empty text is not `null`, so it is still
 checked. To require the
-field or a value for it, add a [presence rule](presence-rules.md).
+field or a value for it, add a [presence rule](presence-rules.md), such as `Rules.required()`.
 
 ## A parent and the rules below it { #parents }
 

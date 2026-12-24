@@ -30,8 +30,8 @@ These cases throw a standard Java exception, so they carry no code.
 
 | Exception | When it is thrown |
 |---|---|
-| `NullPointerException` | A required argument is null, such as the data, the rules, a key or a rule given to `make`, a key name given to `arrayKeys`, a field name given to a presence rule, or a message given to `fail`. |
-| `IllegalArgumentException` | `withMaxKeyLength` or `withMaxLimit` was given a value below 1; `arrayKeys` was called without a key name; a presence rule was given an empty field name, a name with an empty segment or a value it cannot compare with, was put on a rule key with fewer `*` than its field name, or was given to `after`; or `InputValues` was asked for an empty path, a path with an empty segment or one with more `*` than the rule key. |
+| `NullPointerException` | A required argument is null, such as the data, the rules, a key or a rule given to `make`, a key name given to `arrayKeys` or `requiredArrayKeys`, a field name given to a presence rule, or a message given to `fail`. |
+| `IllegalArgumentException` | `withMaxKeyLength` or `withMaxLimit` was given a value below 1; `arrayKeys` or `requiredArrayKeys` was called without a key name; a presence rule was given an empty field name, a name with an empty segment or a value it cannot compare with, was put on a rule key with fewer `*` than its field name, or was given to `after`; or `InputValues` was asked for an empty path, a path with an empty segment or one with more `*` than the rule key. |
 | `IllegalStateException` | A rule kept its `Failures`, `CastValues` or `InputValues` object and used it after its call ended. |
 | `UnsupportedOperationException` | Code changes an unmodifiable result, such as the checked data or a list of errors, or calls a `FieldAwareRule` without the view of the input. |
 

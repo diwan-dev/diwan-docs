@@ -2,7 +2,7 @@
 
 هنا أمران مختلفان. **فشل التحقق** (validation failure) هو قول قاعدة إن قيمة غير صالحة: وهو نتيجة عادية تقرؤها من المدقق. أما **الاستثناء** (exception) فيعني أن استدعاءً لم يمكن تنفيذه، أو أن `validated()` طُلبت منها بيانات لم تنجح.
 
-تستعمل الأمثلة `validator` وقاعدة `Required` من [البدء](getting-started.md). ذلك الإدخال ينجح؛ احذف منه `age` لترى خطأ.
+تستعمل الأمثلة `validator` من [البدء](getting-started.md). ذلك الإدخال ينجح؛ احذف منه `age` لترى خطأ.
 
 ## اقرأ الأخطاء بحسب الحقل { #read-errors-by-field }
 
@@ -62,13 +62,13 @@
     val failedNames: List<String> = validator.errors().field("age").rules()
     ```
 
-تعطي `failed()` كائنات القواعد بدلًا من ذلك، في map من الحقل إلى القواعد التي فشلت، والحقول بترتيب أول فشل لها:
+تعطي `failed()` كائنات القواعد بدلًا من ذلك، في map من الحقل إلى القواعد التي فشلت، والحقول بترتيب أول فشل لها. وأصناف القواعد الجاهزة ليست عامة (public)، فميّز القاعدة الجاهزة باسمها:
 
 === "Java"
     ```java
     for (Map.Entry<String, List<ValidationRule>> entry : validator.failed().entrySet()) {
         for (ValidationRule rule : entry.getValue()) {
-            boolean isRequired = rule instanceof Required;
+            boolean isRequired = rule.ruleName().equals("required");
         }
     }
     ```
@@ -76,7 +76,7 @@
     ```kotlin
     for ((field, failedRules) in validator.failed()) {
         for (rule in failedRules) {
-            val isRequired: Boolean = rule is Required
+            val isRequired: Boolean = rule.ruleName() == "required"
         }
     }
     ```
@@ -321,11 +321,13 @@
 === "Java"
     ```java
     import org.aristonis.diwan.validation.exception.DiwanValidationRuleKeyMalformedException;
+    import org.aristonis.diwan.validation.Rules;
 
     try {
         new ValidatorFactory().make(
                 Collections.emptyMap(),
-                Collections.singletonMap("address..city", Collections.singletonList(new Required())));
+                Collections.singletonMap(
+                        "address..city", Collections.singletonList(Rules.required())));
     } catch (DiwanValidationRuleKeyMalformedException e) {
         Object key = e.context().get("key"); // address..city
     }
@@ -333,11 +335,12 @@
 === "Kotlin"
     ```kotlin
     import org.aristonis.diwan.validation.exception.DiwanValidationRuleKeyMalformedException
+    import org.aristonis.diwan.validation.Rules
 
     try {
         ValidatorFactory().make(
             emptyMap(),
-            mapOf("address..city" to listOf<ValidationRule>(Required())),
+            mapOf("address..city" to listOf<ValidationRule>(Rules.required())),
         )
     } catch (e: DiwanValidationRuleKeyMalformedException) {
         val key = e.context()["key"] // address..city

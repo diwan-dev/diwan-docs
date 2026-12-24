@@ -1,6 +1,6 @@
 # البيانات المتداخلة { #nested-data }
 
-الإدخال شجرة من maps وقوائم. مفتاح القاعدة مسار داخل تلك الشجرة، بنقاط بين المستويات. تُستدعى القاعدة بمسار القيمة التي تفحصها، وتستعمل الأخطاء المسار نفسه. تستعمل الأمثلة قاعدة `Required` من [القواعد](rules.md#implicit). وقائمة القواعد الفارغة تسمّي حقلًا دون فحصه.
+الإدخال شجرة من maps وقوائم. مفتاح القاعدة مسار داخل تلك الشجرة، بنقاط بين المستويات. تُستدعى القاعدة بمسار القيمة التي تفحصها، وتستعمل الأخطاء المسار نفسه. تستعمل الأمثلة `Rules.required()` الجاهزة؛ راجع [قواعد الوجود](presence-rules.md). وقائمة القواعد الفارغة تسمّي حقلًا دون فحصه.
 
 ## المفاتيح المنقّطة { #dotted-keys }
 
@@ -11,21 +11,23 @@
     import java.util.List;
     import java.util.Map;
     import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
     import org.aristonis.diwan.validation.ValidatorFactory;
 
     Validator validator = new ValidatorFactory().make(
             Map.of("address", Map.of("city", "Homs", "zip", "1000")),
-            Map.of("address.city", List.of(new Required())));
+            Map.of("address.city", List.of(Rules.required())));
 
     validator.validated(); // {address={city=Homs}}
     ```
 === "Kotlin"
     ```kotlin
+    import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
 
     val validator = ValidatorFactory().make(
         mapOf("address" to mapOf("city" to "Homs", "zip" to "1000")),
-        mapOf("address.city" to listOf(Required())),
+        mapOf("address.city" to listOf(Rules.required())),
     )
 
     validator.validated() // {address={city=Homs}}
@@ -41,7 +43,7 @@
     ```java
     Validator validator = new ValidatorFactory().make(
             Map.of("tags", List.of("new", "sale")),
-            Map.of("tags.1", List.of(new Required())));
+            Map.of("tags.1", List.of(Rules.required())));
 
     validator.validated(); // {tags=[sale]}
     ```
@@ -49,7 +51,7 @@
     ```kotlin
     val validator = ValidatorFactory().make(
         mapOf("tags" to listOf("new", "sale")),
-        mapOf("tags.1" to listOf(Required())),
+        mapOf("tags.1" to listOf(Rules.required())),
     )
 
     validator.validated() // {tags=[sale]}
@@ -65,7 +67,7 @@
     ```java
     Validator validator = new ValidatorFactory().make(
             Map.of("items", List.of(Map.of("name", "Pen"), Map.of("price", 2))),
-            Map.of("items.*.name", List.of(new Required())));
+            Map.of("items.*.name", List.of(Rules.required())));
 
     validator.errors().fields(); // [items.1.name]
     ```
@@ -73,7 +75,7 @@
     ```kotlin
     val validator = ValidatorFactory().make(
         mapOf("items" to listOf(mapOf("name" to "Pen"), mapOf("price" to 2))),
-        mapOf("items.*.name" to listOf(Required())),
+        mapOf("items.*.name" to listOf(Rules.required())),
     )
 
     validator.errors().fields() // [items.1.name]
@@ -150,9 +152,9 @@
 === "Java"
     ```java
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("address", List.of(new Required()));
+    rules.put("address", List.of(Rules.required()));
     rules.put("address.city", List.of());
-    rules.put("items", List.of(new Required()));
+    rules.put("items", List.of(Rules.required()));
     rules.put("items.*.name", List.of());
 
     Validator validator = new ValidatorFactory().make(
@@ -166,9 +168,9 @@
     val validator = ValidatorFactory().make(
         mapOf("address" to mapOf("zip" to "1000"), "items" to listOf(mapOf("evil" to 1))),
         mapOf(
-            "address" to listOf(Required()),
+            "address" to listOf(Rules.required()),
             "address.city" to emptyList(),
-            "items" to listOf(Required()),
+            "items" to listOf(Rules.required()),
             "items.*.name" to emptyList(),
         ),
     )

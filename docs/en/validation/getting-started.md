@@ -1,40 +1,37 @@
 # Getting started
 
 This page takes a map of input to checked data: write a rule, give the rules for each field, make a
-validator and read the result. It uses two built-in [type rules](guides/type-rules.md) and one rule
-of your own. For the install lines, see [Diwan Validation](index.md#install).
+validator and read the result. It uses the built-in `required` rule, two built-in
+[type rules](guides/type-rules.md) and one rule of your own. For the install lines, see
+[Diwan Validation](index.md#install).
 
 ## Write a rule
 
 The built-in type rules check the type of a value, and they skip a missing field. To require a field
-or a value, Diwan has [presence rules](guides/presence-rules.md). For any other check, you write a
-rule: a class that implements `ValidationRule`. It reports a failure through `fail`; a call that never
-calls `fail` means the value passed. `ruleName()` is the name you later look errors up by.
+or a value, Diwan has [presence rules](guides/presence-rules.md), such as `Rules.required()`. For a
+check that no built-in rule does, you write a rule: a class that implements `ValidationRule`. It
+reports a failure through `fail`; a call that never calls `fail` means the value passed.
+`ruleName()` is the name you later look errors up by.
 
-This rule fails when a value is missing, null or empty text. `implicit()` returns true so the rule
-also runs for a field that is not in the input:
+This rule fails the text `"admin"` and passes everything else. It is not implicit, so it does not
+run for a missing field; see [Implicit rules](guides/rules.md#implicit):
 
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
 
-    public final class Required implements ValidationRule {
+    public final class NotReserved implements ValidationRule {
         @Override
         public void validate(String attribute, Object value, Failures fail) {
-            if (value == null || "".equals(value)) {
-                fail.fail("The " + attribute + " field is required.");
+            if ("admin".equals(value)) {
+                fail.fail("The " + attribute + " field is a reserved name.");
             }
         }
 
         @Override
         public String ruleName() {
-            return "required";
-        }
-
-        @Override
-        public boolean implicit() {
-            return true;
+            return "not_reserved";
         }
     }
     ```
@@ -43,16 +40,14 @@ also runs for a field that is not in the input:
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.ValidationRule
 
-    class Required : ValidationRule {
+    class NotReserved : ValidationRule {
         override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value == null || value == "") {
-                fail.fail("The $attribute field is required.")
+            if (value == "admin") {
+                fail.fail("The $attribute field is a reserved name.")
             }
         }
 
-        override fun ruleName(): String = "required"
-
-        override fun implicit(): Boolean = true
+        override fun ruleName(): String = "not_reserved"
     }
     ```
 
@@ -62,8 +57,9 @@ also runs for a field that is not in the input:
 
 Give the input as a map, and the rules as a map from field name to a list of rules. The rule lists
 run in the order of the rules map, so use a map that keeps insertion order, such as a
-`LinkedHashMap`. `Rules.string()` checks that the name is text. `Rules.integer()` checks that the
-age is a whole number and turns it into a `Long`:
+`LinkedHashMap`. `Rules.required()` asks for a value. `Rules.string()` checks that the name is
+text, and `NotReserved` refuses the name `admin`. `Rules.integer()` checks that the age is a whole
+number and turns it into a `Long`:
 
 === "Java"
     ```java
@@ -81,16 +77,14 @@ age is a whole number and turns it into a `Long`:
     input.put("age", "30");
     input.put("role", "admin");
 
-    ValidationRule required = new Required();
     Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("name", Arrays.asList(required, Rules.string()));
-    rules.put("age", Arrays.asList(required, Rules.integer()));
+    rules.put("name", Arrays.asList(Rules.required(), Rules.string(), new NotReserved()));
+    rules.put("age", Arrays.asList(Rules.required(), Rules.integer()));
 
     Validator validator = new ValidatorFactory().make(input, rules);
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.validation.ValidationRule
     import org.aristonis.diwan.contracts.validation.Validator
     import org.aristonis.diwan.validation.Rules
     import org.aristonis.diwan.validation.ValidatorFactory
@@ -101,10 +95,9 @@ age is a whole number and turns it into a `Long`:
         "role" to "admin",
     )
 
-    val required: ValidationRule = Required()
     val rules = mapOf(
-        "name" to listOf(required, Rules.string()),
-        "age" to listOf(required, Rules.integer()),
+        "name" to listOf(Rules.required(), Rules.string(), NotReserved()),
+        "age" to listOf(Rules.required(), Rules.integer()),
     )
 
     val validator: Validator = ValidatorFactory().make(input, rules)

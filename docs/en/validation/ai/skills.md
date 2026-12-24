@@ -1,15 +1,15 @@
 # Skills
 
-A skill is a folder with one `SKILL.md`. Its frontmatter has a `name` and a `description`. The agent reads the description and loads the skill when the task matches, so the steps do not take space in the context until they are needed.
+A skill is a folder with one `SKILL.md`; a long topic sits beside it in `references/`. Its frontmatter has a `name` and a `description`. The agent reads the description and loads the skill when the task matches, so the steps do not take space in the context until they are needed.
 
 ## The skills
 
 | Skill | Triggers when |
 |---|---|
-| `diwan-validation-usage` | You add Diwan Validation, use the built-in rules (`Rules.string()`, `integer()`, `numeric()`, `array()`, `list()`, `arrayKeys()`, `nullable()`, `bail()`), require or forbid a field (`present()`, `missing()`, `filled()`, `presentIf`, `missingWith` and the other presence rules), write rule classes (`ValidationRule`, `TypeRule`, `FieldAwareRule`, `DataAwareRule`, `CastAwareRule`), validate input with `ValidatorFactory.make`, set the map key length limit with `withMaxKeyLength`, check nested data with dot paths and `*`, read other fields with `CastValues`, add rules with `sometimes` or `after`, read the result with `fails`, `validate`, `validated`, `errors` or `failed`, translate messages, or handle `DiwanContractsValidationFailedException`, `DiwanValidationRuleKeyMalformedException`, `DiwanValidationInputKeyTooLongException` and the other validation errors. |
+| `diwan-validation-usage` | You add Diwan Validation, use the built-in rules (`Rules.string()`, `integer()`, `numeric()`, `array()`, `list()`, `arrayKeys()`, `nullable()`, `bail()`), require or forbid a field (`required()`, `requiredIf`, `requiredWith`, `requiredArrayKeys` and the other required rules, `present()`, `missing()`, `filled()`, `presentIf`, `missingWith` and the other presence rules), write rule classes (`ValidationRule`, `TypeRule`, `FieldAwareRule`, `DataAwareRule`, `CastAwareRule`), validate input with `ValidatorFactory.make`, set the map key length limit with `withMaxKeyLength`, check nested data with dot paths and `*`, read other fields with `CastValues`, add rules with `sometimes` or `after`, read the result with `fails`, `validate`, `validated`, `errors` or `failed`, translate messages, or handle `DiwanContractsValidationFailedException`, `DiwanValidationRuleKeyMalformedException`, `DiwanValidationInputKeyTooLongException` and the other validation errors. |
 | `diwan-validation-report-issue` | A Diwan Validation call fails or behaves differently from the docs or the Javadoc, or you ask to report a bug. |
 
-Every skill has the same parts: task steps, the real API, a minimal example, the error codes and a list of pitfalls.
+Every skill has the same parts: task steps, the real API, a minimal example, the error codes and a list of pitfalls. `diwan-validation-usage` keeps the presence and required rules in `references/presence-rules.md`, which the agent reads when a task needs them.
 
 The names start with `diwan-validation-` so they sit beside the skills of other Diwan packages in one skills folder.
 
@@ -25,7 +25,7 @@ cp -r ai/skills/* .claude/skills/
 cp -r ai/skills/* ~/.claude/skills/
 ```
 
-Other agents that support the Agent Skills format have their own skills directory. Copy the same folders there. Keep each folder whole, with its `SKILL.md` inside.
+Other agents that support the Agent Skills format have their own skills directory. Copy the same folders there. Keep each folder whole, with its `SKILL.md` and `references/` inside.
 
 When you upgrade Diwan Validation, copy the skills again. They are versioned with the code.
 
