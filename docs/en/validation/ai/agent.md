@@ -14,8 +14,10 @@ field and has a value. While another field meets a condition, `presentIf`, `pres
 `presentWith`, `presentWithAll`, `missingIf`, `missingUnless`, `missingWith`, `missingWithAll`,
 `requiredIf`, `requiredUnless`, `requiredIfAccepted`, `requiredIfDeclined`, `requiredWith`,
 `requiredWithAll`, `requiredWithout` and `requiredWithoutAll` do so. `requiredArrayKeys(...)` asks a
-map for its keys. There are no rule strings. Any other rule, `email`, `max` and `min` included, is a
-class you write, implementing `ValidationRule` or `TypeRule<T>`.
+map for its keys. `prohibited()`, `prohibitedIf`, `prohibitedUnless`, `prohibitedIfAccepted`,
+`prohibitedIfDeclined` and `prohibits` refuse a value that is not empty. There are
+no rule strings. Any other rule, `email`, `max` and `min` included, is a class you write,
+implementing `ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
 
@@ -50,6 +52,8 @@ Always:
   its keys and does not check a missing field. A missing field passes a type rule. A present `null`
   fails it unless the field has `Rules.nullable()`, which does not switch off `required()` or the
   presence rules.
+- To refuse a field a client must not set, use `Rules.missing()`. `prohibited()` passes an empty
+  value, and it stays in `validated()`.
 - Write your own rule for a maximum or minimum of a value.
 - On the field that a condition reads, such as `type` in `requiredIf("type", "card")`, accept only
   the values you expect with your own rule. A type rule
@@ -94,7 +98,7 @@ Never:
 ## Docs
 
 The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validation/`; the
-built-in type rules are in `guides/type-rules.md`, the presence and required rules in
+built-in type rules are in `guides/type-rules.md`, the presence, required and prohibited rules in
 `guides/presence-rules.md`, and `nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
 exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.

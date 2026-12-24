@@ -197,8 +197,9 @@ names are copied at the call. If the condition throws, you get that exception fr
 nothing is added and the validator stays usable.
 
 To require or refuse a field because of another field, the
-[presence rules](presence-rules.md#other-field), [`requiredIf`](presence-rules.md#required-if) and
-its family among them, need no condition of your own.
+[presence rules](presence-rules.md#other-field), [`requiredIf`](presence-rules.md#required-if),
+[`prohibitedIf`](presence-rules.md#prohibited) and their families among them, need no condition of
+your own.
 
 ## Check after all fields { #after }
 

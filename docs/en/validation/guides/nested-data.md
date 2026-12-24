@@ -102,6 +102,48 @@ A key with a dot that a `*` matches stays one key, also when a
 may hold at most 255 characters by default; see
 [Key length limit](validator.md#key-length-limit).
 
+### A star and an index together { #star-and-index }
+
+The rules of `items.*.id` and of `items.0.id` both apply to the `id` of the first item, whichever key
+comes first in the rule map. Neither key replaces the other:
+
+=== "Java"
+    ```java
+    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+    rules.put("items.*.id", List.of(Rules.integer()));
+    rules.put("items.0.id", List.of(Rules.required()));
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("items", List.of(Map.of("name", "Pen"), Map.of("id", "abc"))),
+            rules);
+
+    validator.errors().fields(); // [items.0.id, items.1.id]
+    validator.getMessageBag().first("items.0.id");
+    // The items.0.id field is required.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val rules = mapOf(
+        "items.*.id" to listOf(Rules.integer()),
+        "items.0.id" to listOf(Rules.required()),
+    )
+
+    val validator = ValidatorFactory().make(
+        mapOf("items" to listOf(mapOf("name" to "Pen"), mapOf("id" to "abc"))),
+        rules,
+    )
+
+    validator.errors().fields() // [items.0.id, items.1.id]
+    validator.getMessageBag().first("items.0.id")
+    // The items.0.id field is required.
+    ```
+
+When both keys hold a type rule, `validated()` keeps the cast of the last one in
+[run order](validator.md#run-order).
+
+A number in a key names a list item or a text key. It does not name an `Integer` map key: on a map
+with the key 1, `items.1.id` reads as missing, while `items.*.id` reaches the entry.
+
 ## Malformed keys { #malformed-keys }
 
 An empty key, or a key with an empty segment such as `.a`, `a.` or `a..b`, is refused by `make` and by

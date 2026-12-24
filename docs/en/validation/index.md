@@ -12,7 +12,8 @@ write a rule as an object, give the rules for each field, and read the checked d
 - [`Rules.nullable()`](guides/rules.md#allows-null), which allows a present `null`, and
   [`Rules.bail()`](guides/rules.md#stops-on-failure), which stops a field at its first failure.
 - [Presence rules](guides/presence-rules.md): `present`, `missing`, `filled`, `required`, the forms
-  of `present`, `missing` and `required` that depend on another field, and `requiredArrayKeys`.
+  of `present`, `missing` and `required` that depend on another field, `prohibited` and its
+  conditional forms, `prohibits`, and `requiredArrayKeys`.
 - A [validator](guides/validator.md) that runs its rules once: `fails()`, `validated()`, `sometimes`,
   `after` and `stopOnFirstFailure`.
 - [Nested data](guides/nested-data.md): dot paths such as `address.city`, `*` for every item of a list
@@ -20,7 +21,7 @@ write a rule as an object, give the rules for each field, and read the checked d
 - [Errors](errors.md) by field and by rule, and a message bag.
 
 The built-in type rules check the type of a value and the presence rules check that a field is there
-or has a value; `nullable` and `bail` only change how the rules of a field run. For any other check,
+has a value or has none; `nullable` and `bail` only change how the rules of a field run. For any other check,
 you write a rule by implementing `ValidationRule`; see [Rules](guides/rules.md). There are no rule strings: a rule is
 always an object.
 

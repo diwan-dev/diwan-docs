@@ -1,6 +1,6 @@
 # قواعد الوجود { #presence-rules }
 
-تفحص قاعدة الوجود (presence rule) هل يحمل الإدخال حقلًا ما وهل له قيمة. يكون الحقل مفقودًا حين لا يحمله الإدخال. والحقل الذي يحمل `null` ليس مفقودًا. وتعطي `Rules` كل هذه القواعد، وكذلك [`requiredArrayKeys`](#array-keys) لمفاتيح الـ map.
+تفحص قاعدة الوجود (presence rule) هل يحمل الإدخال حقلًا ما وهل له قيمة. يكون الحقل مفقودًا حين لا يحمله الإدخال. والحقل الذي يحمل `null` ليس مفقودًا. وتعطي `Rules` كل هذه القواعد، و[قواعد المنع](#prohibited) التي ترفض القيمة، و[`requiredArrayKeys`](#array-keys) لمفاتيح الـ map.
 
 ## present وmissing وfilled وrequired { #basic }
 
@@ -189,6 +189,132 @@
 
 يجوز أن يكون العدد من أي صنف مذكور تحت [التطابق](#matching)، فيُحسب `1L` و`1.0` مثل 1. ويجب أن يكون النص مطابقًا تمامًا: فالنصوص `"Yes"` و`"TRUE"` و`" yes"` و`"01"` و`"1.0"` ليست مقبولة ولا مرفوضة، وكذلك الحقل المفقود و`null`. ويقرأ الشرط نص الإدخال، فالنص `"01"` ينجح في `integer()` على الحقل الآخر ومع ذلك لا يكون مقبولًا.
 
+## الحقول الممنوعة { #prohibited }
+
+ترفض هذه القواعد القيمة. ينجح الحقل المفقود، وكذلك القيمة الفارغة: `null`، أو النص الخالي، أو map فارغة، أو collection فارغة، أو مصفوفة Java طولها 0، كما في [`filled` و`required`](#basic). وكل قيمة أخرى تفشل، ومنها `0` و`false` و`[""]` والـ map التي فيها مدخل قيمته `""` و`Optional.empty()` و`StringBuilder` الفارغ.
+
+| القاعدة | يفشل الحقل حين تكون له قيمة و | `ruleName()` | الرسالة |
+|---|---|---|---|
+| `prohibited()` | دائمًا | `prohibited` | The id field is prohibited. |
+| `prohibitedIf(other, value, more...)` | `other` يطابق إحدى القيم | `prohibited_if` | The company field is prohibited when type is guest / bot. |
+| `prohibitedUnless(other, value, more...)` | `other` لا يطابق أيًا من القيم | `prohibited_unless` | The discount field is prohibited unless type is member. |
+| `prohibitedIfAccepted(other)` | `other` [مقبول](#accepted) | `prohibited_if_accepted` | The coupon field is prohibited when sale is accepted. |
+| `prohibitedIfDeclined(other)` | `other` [مرفوض](#accepted) | `prohibited_if_declined` | The reason field is prohibited when sale is declined. |
+| `prohibits(other, more...)` | حقل واحد على الأقل من الحقول المسمّاة له قيمة | `prohibits` | The email field prohibits phone / fax from having a value. |
+
+تُفشل `prohibits` حقلها هي، لا الحقول المسمّاة. وحين لا يتحقق الشرط تنجح كل قيمة والحقل المفقود، وتعمل بقية قواعد الحقل كالمعتاد.
+
+في هذا النموذج (form) لا يأخذ `id` أي قيمة، ولا يعطي الضيف ولا الـ bot قيمة `company`، ولا يعطي `discount` إلا العضو، ولا يأخذ التخفيض (sale) `coupon`، ويمنع `email` الحقلين `phone` و`fax`. وينجح `note` الخالي لأنه فارغ:
+
+=== "Java"
+    ```java
+    Map<String, Object> input = new LinkedHashMap<>();
+    input.put("id", 7);
+    input.put("type", "guest");
+    input.put("company", "Acme");
+    input.put("discount", 0);
+    input.put("sale", "yes");
+    input.put("coupon", "TEN");
+    input.put("reason", "gift");
+    input.put("email", "ada@example.com");
+    input.put("phone", "5550100");
+    input.put("note", "  ");
+
+    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+    rules.put("id", List.of(Rules.prohibited()));
+    rules.put("company", List.of(Rules.prohibitedIf("type", "guest", "bot")));
+    rules.put("discount", List.of(Rules.prohibitedUnless("type", "member")));
+    rules.put("coupon", List.of(Rules.prohibitedIfAccepted("sale")));
+    rules.put("reason", List.of(Rules.prohibitedIfDeclined("sale")));
+    rules.put("email", List.of(Rules.prohibits("phone", "fax")));
+    rules.put("note", List.of(Rules.prohibited()));
+
+    Validator validator = new ValidatorFactory().make(input, rules);
+    validator.errors().fields(); // [id, company, discount, coupon, email]
+    validator.getMessageBag().first("company");
+    // The company field is prohibited when type is guest / bot.
+    validator.getMessageBag().first("email");
+    // The email field prohibits phone / fax from having a value.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val input = mapOf(
+        "id" to 7, "type" to "guest", "company" to "Acme", "discount" to 0, "sale" to "yes",
+        "coupon" to "TEN", "reason" to "gift", "email" to "ada@example.com",
+        "phone" to "5550100", "note" to "  ",
+    )
+
+    val rules = mapOf(
+        "id" to listOf(Rules.prohibited()),
+        "company" to listOf(Rules.prohibitedIf("type", "guest", "bot")),
+        "discount" to listOf(Rules.prohibitedUnless("type", "member")),
+        "coupon" to listOf(Rules.prohibitedIfAccepted("sale")),
+        "reason" to listOf(Rules.prohibitedIfDeclined("sale")),
+        "email" to listOf(Rules.prohibits("phone", "fax")),
+        "note" to listOf(Rules.prohibited()),
+    )
+
+    val validator: Validator = ValidatorFactory().make(input, rules)
+    validator.errors().fields() // [id, company, discount, coupon, email]
+    validator.getMessageBag().first("company")
+    // The company field is prohibited when type is guest / bot.
+    validator.getMessageBag().first("email")
+    // The email field prohibits phone / fax from having a value.
+    ```
+
+لا يبلّغ الحقل إلا بالمنع، ولو كانت قيمته ستفشل أيضًا في قاعدة نوعه. فمع `integer()` على الحقل نفسه لا يعطي النص `"abc"` إلا رسالة المنع. وكذلك `prohibits`: فحين تصبح الحقول الأخرى فارغة يفشل النص نفسه لأنه ليس عددًا صحيحًا.
+
+### prohibited أم missing { #prohibited-or-missing }
+
+ترفض `missing()` المفتاح نفسه. أما `prohibited()` فتسمح بالمفتاح ذي القيمة الفارغة، وتبقى تلك القيمة في `validated()`. وللحقل الذي لا يجوز للعميل أن يضبطه، مثل `role`، استعمل `missing()`.
+
+تنجح القاعدتان حين لا يجد مفتاحهما أي حقل، فتحقق من أمرين:
+
+- **الأب.** حين تكون `user` نصًا لا يوجد `user.role` ليُرفض. أعط الأب `array()` أو `list()` أو `arrayKeys(...)`. فالقاعدة `required()` وحدها تقبل أي قيمة.
+- **مفاتيح map من نوع `Integer`.** لا يصل `items.1.id` إلى عنصر المفتاح 1 من نوع `Integer`، فلا يُرفض شيء هناك. ضع القاعدة على `items.*.id`. انظر [النجمة والفهرس معًا](nested-data.md#star-and-index).
+
+القيمة الفارغة التي تنجح في `prohibited()` تظل تُفحص بقاعدة نوع الحقل، فتُفشل `integer()` النص `""`:
+
+=== "Java"
+    ```java
+    Map<String, Object> input = Map.of("role", "", "count", "");
+
+    Validator kept = new ValidatorFactory().make(
+            input, Map.of("role", List.of(Rules.prohibited())));
+    kept.validated(); // {role=}
+
+    Validator refused = new ValidatorFactory().make(
+            input, Map.of("role", List.of(Rules.missing())));
+    refused.getMessageBag().first("role");
+    // The role field must be missing.
+
+    Validator typed = new ValidatorFactory().make(
+            input, Map.of("count", List.of(Rules.prohibited(), Rules.integer())));
+    typed.getMessageBag().first("count");
+    // The count field must be an integer.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val input = mapOf("role" to "", "count" to "")
+
+    val kept: Validator = ValidatorFactory().make(
+        input, mapOf("role" to listOf(Rules.prohibited())),
+    )
+    kept.validated() // {role=}
+
+    val refused: Validator = ValidatorFactory().make(
+        input, mapOf("role" to listOf(Rules.missing())),
+    )
+    refused.getMessageBag().first("role")
+    // The role field must be missing.
+
+    val typed: Validator = ValidatorFactory().make(
+        input, mapOf("count" to listOf(Rules.prohibited(), Rules.integer())),
+    )
+    typed.getMessageBag().first("count")
+    // The count field must be an integer.
+    ```
+
 ## المفاتيح المطلوبة في map { #array-keys }
 
 تُنجح `Rules.requiredArrayKeys(names...)` الـ map التي تحمل كل مفتاح مسمّى. اسمها `required_array_keys` ورسالتها `The address field must contain entries for: city / zip.`
@@ -289,7 +415,7 @@
 
 ## كيف تتطابق القيمة المعطاة { #matching }
 
-تقارن `presentIf` و`presentUnless` و`missingIf` و`missingUnless` و`requiredIf` و`requiredUnless` قيمة الحقل الآخر بالقيم التي تعطيها:
+تقارن `presentIf` و`presentUnless` و`missingIf` و`missingUnless` و`requiredIf` و`requiredUnless` و`prohibitedIf` و`prohibitedUnless` قيمة الحقل الآخر بالقيم التي تعطيها:
 
 | القيمة المعطاة | نص | عدد | Boolean | `null` | حقل مفقود |
 |---|---|---|---|---|---|
@@ -305,9 +431,9 @@
 - يجب أن تكون القيمة المعطاة `null` أو `String` أو `Boolean` أو عددًا: `Byte` أو `Short` أو `Integer` أو `Long` أو `BigInteger` أو `BigDecimal` أو `Float` أو `Double`. وأي صنف آخر، وNaN، واللانهاية، والعدد الذي يتجاوز الحد، تجعل دالة القاعدة ترمي `IllegalArgumentException`.
 - لتعطي `null` قيمةً إضافية وحيدة في Java، اكتب `(Object) null`.
 
-لا يطابق الحقل المفقود إلا `null` المعطاة. لذلك تطلب `presentUnless("type", "guest")` و`requiredUnless("type", "guest")` الحقل أيضًا حين يكون `type` مفقودًا، وترفضه `missingUnless("type", "guest")` حينئذ.
+لا يطابق الحقل المفقود إلا `null` المعطاة. لذلك تطلب `presentUnless("type", "guest")` و`requiredUnless("type", "guest")` الحقل أيضًا حين يكون `type` مفقودًا، وترفضه `missingUnless("type", "guest")` حينئذ. وترفض `prohibitedUnless("type", "guest")` القيمة حينئذ.
 
-ولهذا تطابق `null` المعطاة في `requiredIf` القيمة `null` والحقل المفقود:
+ولهذا تطابق `null` المعطاة في `requiredIf` القيمة `null` والحقل المفقود، وكذلك التي في `prohibitedIf`:
 
 === "Java"
     ```java
@@ -357,7 +483,7 @@
 - لا تعطّلها [`Rules.nullable()`](rules.md#allows-null).
 - القواعد التي تنظر إلى حقل آخر هي من نوع `FieldAwareRule`، فيجب أن يطبّق غلافها [تلك الواجهة](rules.md#field-aware) أيضًا.
 
-و`null` أو `""` التي يحملها الإدخال وتُنجحها قاعدة وجود، مثلًا ما دام شرطها غير متحقق، تظل تُفحص بقاعدة النوع. فتُفشل `integer()` النص `""`، وتحتاج `null` إلى `nullable()`. ضع هذه القواعد في قائمة قواعد، في `make` أو في [`sometimes`](validator.md#sometimes). وليس لقاعدة `after` حقل، ولذلك ترفض `after` الضمنية منها بالاستثناء `IllegalArgumentException`.
+و`null` أو `""` التي يحملها الإدخال وتُنجحها قاعدة وجود، مثلًا قاعدة منع أو قاعدة شرطها غير متحقق، تظل تُفحص بقاعدة النوع. فتُفشل `integer()` النص `""`، وتحتاج `null` إلى `nullable()`. ضع هذه القواعد في قائمة قواعد، في `make` أو في [`sometimes`](validator.md#sometimes). وليس لقاعدة `after` حقل، ولذلك ترفض `after` الضمنية منها بالاستثناء `IllegalArgumentException`.
 
 ## شروط أخرى { #other-conditions }
 

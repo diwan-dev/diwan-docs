@@ -2,7 +2,8 @@
 
 A presence rule checks whether the input holds a field and whether it has a value. A field is
 missing when the input does not hold it. A field that holds `null` is not missing. `Rules` gives all
-of these rules, and [`requiredArrayKeys`](#array-keys) for the keys of a map.
+of these rules, the [prohibited rules](#prohibited), which refuse a value, and
+[`requiredArrayKeys`](#array-keys) for the keys of a map.
 
 ## present, missing, filled and required { #basic }
 
@@ -210,6 +211,145 @@ must be exact: `"Yes"`, `"TRUE"`, `" yes"`, `"01"` and `"1.0"` are neither, and 
 or `null`. The condition reads the input text, so `"01"` passes `integer()` on the other field and still
 is not accepted.
 
+## Prohibited fields { #prohibited }
+
+These rules refuse a value. A missing field passes, and so does an empty value: `null`, a blank
+string, an empty map, an empty collection or a Java array of length 0, as for
+[`filled` and `required`](#basic). Every other value fails, `0`, `false`, `[""]`, a map with an
+entry whose value is `""`, `Optional.empty()` and an empty `StringBuilder` included.
+
+| Rule | The field fails when it has a value and | `ruleName()` | Message |
+|---|---|---|---|
+| `prohibited()` | always | `prohibited` | The id field is prohibited. |
+| `prohibitedIf(other, value, more...)` | `other` matches one of the values | `prohibited_if` | The company field is prohibited when type is guest / bot. |
+| `prohibitedUnless(other, value, more...)` | `other` matches none of the values | `prohibited_unless` | The discount field is prohibited unless type is member. |
+| `prohibitedIfAccepted(other)` | `other` is [accepted](#accepted) | `prohibited_if_accepted` | The coupon field is prohibited when sale is accepted. |
+| `prohibitedIfDeclined(other)` | `other` is [declined](#accepted) | `prohibited_if_declined` | The reason field is prohibited when sale is declined. |
+| `prohibits(other, more...)` | at least one of the named fields has a value | `prohibits` | The email field prohibits phone / fax from having a value. |
+
+`prohibits` fails its own field, not the named ones. While a condition does not hold, every value and
+a missing field pass, and the other rules of the field run as usual.
+
+In this form `id` takes no value, a guest or a bot gives no `company`, only a member gives a
+`discount`, a sale takes no `coupon`, and an `email` excludes `phone` and `fax`. The blank `note`
+passes because it is empty:
+
+=== "Java"
+    ```java
+    Map<String, Object> input = new LinkedHashMap<>();
+    input.put("id", 7);
+    input.put("type", "guest");
+    input.put("company", "Acme");
+    input.put("discount", 0);
+    input.put("sale", "yes");
+    input.put("coupon", "TEN");
+    input.put("reason", "gift");
+    input.put("email", "ada@example.com");
+    input.put("phone", "5550100");
+    input.put("note", "  ");
+
+    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+    rules.put("id", List.of(Rules.prohibited()));
+    rules.put("company", List.of(Rules.prohibitedIf("type", "guest", "bot")));
+    rules.put("discount", List.of(Rules.prohibitedUnless("type", "member")));
+    rules.put("coupon", List.of(Rules.prohibitedIfAccepted("sale")));
+    rules.put("reason", List.of(Rules.prohibitedIfDeclined("sale")));
+    rules.put("email", List.of(Rules.prohibits("phone", "fax")));
+    rules.put("note", List.of(Rules.prohibited()));
+
+    Validator validator = new ValidatorFactory().make(input, rules);
+    validator.errors().fields(); // [id, company, discount, coupon, email]
+    validator.getMessageBag().first("company");
+    // The company field is prohibited when type is guest / bot.
+    validator.getMessageBag().first("email");
+    // The email field prohibits phone / fax from having a value.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val input = mapOf(
+        "id" to 7, "type" to "guest", "company" to "Acme", "discount" to 0, "sale" to "yes",
+        "coupon" to "TEN", "reason" to "gift", "email" to "ada@example.com",
+        "phone" to "5550100", "note" to "  ",
+    )
+
+    val rules = mapOf(
+        "id" to listOf(Rules.prohibited()),
+        "company" to listOf(Rules.prohibitedIf("type", "guest", "bot")),
+        "discount" to listOf(Rules.prohibitedUnless("type", "member")),
+        "coupon" to listOf(Rules.prohibitedIfAccepted("sale")),
+        "reason" to listOf(Rules.prohibitedIfDeclined("sale")),
+        "email" to listOf(Rules.prohibits("phone", "fax")),
+        "note" to listOf(Rules.prohibited()),
+    )
+
+    val validator: Validator = ValidatorFactory().make(input, rules)
+    validator.errors().fields() // [id, company, discount, coupon, email]
+    validator.getMessageBag().first("company")
+    // The company field is prohibited when type is guest / bot.
+    validator.getMessageBag().first("email")
+    // The email field prohibits phone / fax from having a value.
+    ```
+
+A field reports only the prohibition, even when its value would also fail its type rule. So with
+`integer()` on the same field, the text `"abc"` gives only the prohibited message. The same holds for
+`prohibits`: once the other fields are empty, the same text fails as not an integer.
+
+### prohibited or missing { #prohibited-or-missing }
+
+`missing()` refuses the key itself. `prohibited()` allows the key with an empty value, and that value
+stays in `validated()`. For a field that a client must not set, such as `role`, use `missing()`.
+
+Both pass when their key finds no field, so check two things:
+
+- **The parent.** When `user` is a text, there is no `user.role` to refuse. Give the parent
+  `array()`, `list()` or `arrayKeys(...)`. `required()` alone takes any value.
+- **`Integer` map keys.** `items.1.id` does not reach the entry of an `Integer` key 1, so nothing is
+  refused there. Put the rule on `items.*.id`. See
+  [a star and an index together](nested-data.md#star-and-index).
+
+An empty value that passes `prohibited()` is still checked by the type rule of the field, so `""`
+fails `integer()`:
+
+=== "Java"
+    ```java
+    Map<String, Object> input = Map.of("role", "", "count", "");
+
+    Validator kept = new ValidatorFactory().make(
+            input, Map.of("role", List.of(Rules.prohibited())));
+    kept.validated(); // {role=}
+
+    Validator refused = new ValidatorFactory().make(
+            input, Map.of("role", List.of(Rules.missing())));
+    refused.getMessageBag().first("role");
+    // The role field must be missing.
+
+    Validator typed = new ValidatorFactory().make(
+            input, Map.of("count", List.of(Rules.prohibited(), Rules.integer())));
+    typed.getMessageBag().first("count");
+    // The count field must be an integer.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val input = mapOf("role" to "", "count" to "")
+
+    val kept: Validator = ValidatorFactory().make(
+        input, mapOf("role" to listOf(Rules.prohibited())),
+    )
+    kept.validated() // {role=}
+
+    val refused: Validator = ValidatorFactory().make(
+        input, mapOf("role" to listOf(Rules.missing())),
+    )
+    refused.getMessageBag().first("role")
+    // The role field must be missing.
+
+    val typed: Validator = ValidatorFactory().make(
+        input, mapOf("count" to listOf(Rules.prohibited(), Rules.integer())),
+    )
+    typed.getMessageBag().first("count")
+    // The count field must be an integer.
+    ```
+
 ## Required keys of a map { #array-keys }
 
 `Rules.requiredArrayKeys(names...)` passes a map that holds every named key. Its name is
@@ -317,8 +457,8 @@ A name may hold no more stars than the rule key. A name with more stars is a mis
 
 ## How a given value matches { #matching }
 
-`presentIf`, `presentUnless`, `missingIf`, `missingUnless`, `requiredIf` and `requiredUnless` compare
-the value of the other field with the values you give:
+`presentIf`, `presentUnless`, `missingIf`, `missingUnless`, `requiredIf`, `requiredUnless`,
+`prohibitedIf` and `prohibitedUnless` compare the value of the other field with the values you give:
 
 | Given value | Text | Number | Boolean | `null` | Missing field |
 |---|---|---|---|---|---|
@@ -341,9 +481,11 @@ the value of the other field with the values you give:
 
 A missing field matches only a given `null`. So `presentUnless("type", "guest")` and
 `requiredUnless("type", "guest")` also require the field while `type` is missing, and
-`missingUnless("type", "guest")` then refuses it.
+`missingUnless("type", "guest")` then refuses it. `prohibitedUnless("type", "guest")` then refuses a
+value.
 
-A given `null` in `requiredIf` therefore matches a `null` and a missing field:
+A given `null` in `requiredIf` therefore matches a `null` and a missing field, and so does one in
+`prohibitedIf`:
 
 === "Java"
     ```java
@@ -402,8 +544,8 @@ All the rules on this page except `requiredArrayKeys` are [implicit](rules.md#im
 - The rules that look at another field are `FieldAwareRule`s, so a wrapper of one must
   [implement that interface](rules.md#field-aware) too.
 
-A `null` or `""` that the input holds and a presence rule passes, for example while its condition does
-not hold, is still checked by the type rule. So `integer()` fails `""`, and a `null` needs `nullable()`.
+A `null` or `""` that the input holds and a presence rule passes, for example a prohibited rule or a
+rule whose condition does not hold, is still checked by the type rule. So `integer()` fails `""`, and a `null` needs `nullable()`.
 Put these rules in a rule list, of `make` or [`sometimes`](validator.md#sometimes). An
 `after` rule has no field, so `after` refuses the implicit
 ones with an `IllegalArgumentException`.

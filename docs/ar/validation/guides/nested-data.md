@@ -90,6 +90,45 @@
 
 المفتاح الذي فيه نقطة وتطابقه `*` يبقى مفتاحًا واحدًا، وكذلك حين [تطلب قاعدة مسارًا](rules.md#paths-under-a-star) بجوار ذلك الحقل. ومفتاح الـ map الذي تطابقه `*` لا يزيد طوله على 255 حرفًا افتراضيًا؛ راجع [حد طول المفتاح](validator.md#key-length-limit).
 
+### النجمة والفهرس معًا { #star-and-index }
+
+تنطبق قواعد `items.*.id` وقواعد `items.0.id` كلتاهما على `id` في العنصر الأول، أيًّا كان المفتاح الأسبق في map القواعد. ولا يحل أحد المفتاحين محل الآخر:
+
+=== "Java"
+    ```java
+    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+    rules.put("items.*.id", List.of(Rules.integer()));
+    rules.put("items.0.id", List.of(Rules.required()));
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("items", List.of(Map.of("name", "Pen"), Map.of("id", "abc"))),
+            rules);
+
+    validator.errors().fields(); // [items.0.id, items.1.id]
+    validator.getMessageBag().first("items.0.id");
+    // The items.0.id field is required.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val rules = mapOf(
+        "items.*.id" to listOf(Rules.integer()),
+        "items.0.id" to listOf(Rules.required()),
+    )
+
+    val validator = ValidatorFactory().make(
+        mapOf("items" to listOf(mapOf("name" to "Pen"), mapOf("id" to "abc"))),
+        rules,
+    )
+
+    validator.errors().fields() // [items.0.id, items.1.id]
+    validator.getMessageBag().first("items.0.id")
+    // The items.0.id field is required.
+    ```
+
+حين يحمل المفتاحان كلاهما قاعدة نوع، تحتفظ `validated()` بالقيمة التي حوّلتها آخرهما بحسب [ترتيب التشغيل](validator.md#run-order).
+
+الرقم في المفتاح يسمّي عنصرًا في قائمة أو مفتاحًا نصيًا. ولا يسمّي مفتاح map من نوع `Integer`: ففي map فيها المفتاح 1 يُقرأ `items.1.id` مفقودًا، بينما يصل `items.*.id` إلى المدخل.
+
 ## المفاتيح المعيبة { #malformed-keys }
 
 المفتاح الفارغ، أو الذي فيه مقطع فارغ مثل `.a` أو `a.` أو `a..b`، ترفضه `make` و`sometimes` بالاستثناء `DiwanValidationRuleKeyMalformedException`، ورمزه `RULE_KEY_MALFORMED`:
