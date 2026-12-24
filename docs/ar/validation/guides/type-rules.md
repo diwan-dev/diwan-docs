@@ -1,6 +1,6 @@
 # قواعد النوع { #type-rules }
 
-تفحص قاعدة النوع (type rule) نوع القيمة التي يحملها الحقل. تشحن Diwan Validation سبع قواعد منها، وتعطيها كلها `Rules`: `string()` و`integer()` و`numeric()` و`booleanValue()` و`array()` و`list()` و`arrayKeys(...)`. استعمل واحدة حين يجب أن يكون الحقل نصًا أو عددًا أو قيمة منطقية أو map أو قائمة. وهي تفحص النوع فقط. ولفحص القيمة نفسها أضف قاعدة [حجم](size-rules.md) أو [مجموعة](set-rules.md) أو [نص](text-rules.md)، أو [اكتب قاعدة](rules.md).
+تفحص قاعدة النوع (type rule) نوع القيمة التي يحملها الحقل. تشحن Diwan Validation تسع قواعد منها، وتعطيها كلها `Rules`: `string()` و`integer()` و`numeric()` و`booleanValue()` و`array()` و`list()` و`arrayKeys(...)` و`date()` و`dateFormat(...)`. استعمل واحدة حين يجب أن يكون الحقل نصًا أو عددًا أو قيمة منطقية أو map أو قائمة أو تاريخًا. وللأخيرتين [صفحتهما الخاصة](date-rules.md). وهي تفحص النوع فقط. ولفحص القيمة نفسها أضف قاعدة [حجم](size-rules.md) أو [مجموعة](set-rules.md) أو [نص](text-rules.md)، أو [اكتب قاعدة](rules.md).
 
 ## ما تفعله قاعدة النوع { #what }
 
@@ -17,6 +17,8 @@
 | `Rules.array()` | map أو قائمة | الـ map أو القائمة | `array` |
 | `Rules.list()` | قائمة | القائمة | `list` |
 | `Rules.arrayKeys(...)` | map لا تحوي إلا المفاتيح المسمّاة | الـ map | `array_keys` |
+| [`Rules.date()`](date-rules.md#date) | يوم مثل `2024-01-05` | `LocalDate` | `date` |
+| [`Rules.dateFormat(...)`](date-rules.md#date-format) | نص على صيغة formatter | النوع المسمّى | `date_format` |
 
 كائن القاعدة لا يتغير أبدًا. تستطيع أن تشاركه بين قوائم القواعد والمدققين وخيوط التنفيذ (threads).
 

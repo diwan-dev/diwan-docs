@@ -5,18 +5,20 @@
 ## ما في 0.1.0 { #what-is-in-010 }
 
 - ‏[`ValidatorFactory`](getting-started.md)، ويبني مدققًا (validator) من بيانات الإدخال والقواعد.
-- [قواعد النوع](guides/type-rules.md) الجاهزة: `string` و`integer` و`numeric` و`booleanValue` و`array` و`list` و`arrayKeys`.
+- [قواعد النوع](guides/type-rules.md) الجاهزة: `string` و`integer` و`numeric` و`booleanValue` و`array` و`list` و`arrayKeys` و`date` و`dateFormat`.
 - ‏[`Rules.nullable()`](guides/rules.md#allows-null) وتسمح بـ `null` موجودة، و[`Rules.bail()`](guides/rules.md#stops-on-failure) وتوقف الحقل عند أول فشل فيه.
 - [قواعد الوجود](guides/presence-rules.md): `present` و`missing` و`filled` و`required`، وصيغ `present` و`missing` و`required` التي تعتمد على حقل آخر، و`prohibited` وصيغها المشروطة، و`prohibits`، و`requiredArrayKeys`.
 - [قواعد المقارنة](guides/comparison-rules.md): `accepted` و`declined` وصيغتاهما المشروطتان، و`same` و`different` و`confirmed`.
 - [قواعد الحجم](guides/size-rules.md): `size` و`min` و`max` و`between` و`gt` و`gte` و`lt` و`lte` و`decimal` وعائلة digits و`multipleOf`.
 - [قواعد المجموعات](guides/set-rules.md): `oneOf` و`notIn` و`contains` و`doesntContain` و`inArray` و`inArrayKeys` و`distinct`.
 - [قواعد النص](guides/text-rules.md): `alpha` وأخواتها، و`ascii` و`lowercase` و`uppercase` و`hexColor` و`base64`، و`startsWith` وأخواتها، و`regex` و`notRegex`.
+- [قواعد التاريخ](guides/date-rules.md): `date` و`dateFormat` و`before` و`beforeOrEqual` و`after` و`afterOrEqual` و`dateEquals`.
+- [قواعد الصيغ](guides/format-rules.md): `email` و`uuid` و`ulid` و`ip` و`ipv4` و`ipv6` و`macAddress` و`url` و`activeUrl` و`json` و`timezone`.
 - [مدقق](guides/validator.md) يشغّل قواعده مرة واحدة: `fails()` و`validated()` و`sometimes` و`after` و`stopOnFirstFailure`.
 - [البيانات المتداخلة](guides/nested-data.md): مسارات منقّطة مثل `address.city`، و`*` لكل عنصر في قائمة أو map، وبيانات مفحوصة تحتفظ بشكل الإدخال.
 - [الأخطاء](errors.md) بحسب الحقل وبحسب القاعدة، وحقيبة رسائل (message bag).
 
-تفحص قواعد النوع الجاهزة نوع القيمة، وتفحص قواعد الوجود أن الحقل موجود أو له قيمة أو لا قيمة له؛ وقواعد المقارنة تطلب موافقة أو رفضًا، أو تقارن حقلين؛ وقواعد الحجم والمجموعات والنص تفحص القيمة التي تعطيها قاعدة النوع؛ أما `nullable` و`bail` فلا تغيّران إلا طريقة تشغيل قواعد الحقل. ولأي فحص آخر تكتب قاعدة بتطبيق `ValidationRule`؛ راجع [القواعد](guides/rules.md). ولا توجد سلاسل قواعد نصية: القاعدة كائن دائمًا.
+تفحص قواعد النوع الجاهزة نوع القيمة، وتفحص قواعد الوجود أن الحقل موجود أو له قيمة أو لا قيمة له؛ وقواعد المقارنة تطلب موافقة أو رفضًا، أو تقارن حقلين؛ وقواعد الحجم والمجموعات والنص تفحص القيمة التي تعطيها قاعدة النوع؛ وقواعد التاريخ تقرأ التواريخ وتقارنها؛ وقواعد الصيغ تفحص شكل النص؛ أما `nullable` و`bail` فلا تغيّران إلا طريقة تشغيل قواعد الحقل. ولأي فحص آخر تكتب قاعدة بتطبيق `ValidationRule`؛ راجع [القواعد](guides/rules.md). ولا توجد سلاسل قواعد نصية: القاعدة كائن دائمًا.
 
 ## مثال قصير { #a-short-example }
 
@@ -96,6 +98,8 @@
 - [قواعد الحجم](guides/size-rules.md): الأحجام والمقارنات والمنازل العشرية والأرقام.
 - [قواعد المجموعات](guides/set-rules.md): القيم المسموحة والمرفوضة والقوائم والتكرار.
 - [قواعد النص](guides/text-rules.md): الحروف وحالة الأحرف والصيغ والأنماط.
+- [قواعد التاريخ](guides/date-rules.md): اقرأ التواريخ وقارنها.
+- [قواعد الصيغ](guides/format-rules.md): البريد الإلكتروني والمعرّفات والعناوين وURL وJSON والمناطق الزمنية.
 - [القواعد](guides/rules.md): اكتب قواعدك.
 - [البيانات المتداخلة](guides/nested-data.md): المسارات والـ wildcards وشكل البيانات المفحوصة.
 - [الأخطاء](errors.md): اقرأ حالات الفشل وعالج الاستثناءات.

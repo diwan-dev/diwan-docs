@@ -108,6 +108,8 @@ nav:
           - Size rules: validation/guides/size-rules.md
           - Set rules: validation/guides/set-rules.md
           - Text rules: validation/guides/text-rules.md
+          - Date rules: validation/guides/date-rules.md
+          - Format rules: validation/guides/format-rules.md
           - Nested data: validation/guides/nested-data.md
       - Errors: validation/errors.md
       - Reference:
@@ -157,6 +159,8 @@ plugins:
             Size rules: "قواعد الحجم"
             Set rules: "قواعد المجموعات"
             Text rules: "قواعد النص"
+            Date rules: "قواعد التاريخ"
+            Format rules: "قواعد الصيغ"
             Nested data: "البيانات المتداخلة"
             Lists: "القوائم (Lists)"
             Custom lists: "قوائم مخصّصة"

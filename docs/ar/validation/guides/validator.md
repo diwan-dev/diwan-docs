@@ -1,6 +1,6 @@
 # المدقق (Validator) { #validator }
 
-يحمل المدقق (validator) إدخالك وقواعدك، ويشغّل القواعد مرة واحدة ويحتفظ بالنتيجة. تنشئ واحدًا لكل مجموعة إدخال. القاعدة كائن يطبّق `ValidationRule`؛ وتشحن Diwan Validation [قواعد النوع](type-rules.md) و[قواعد الوجود](presence-rules.md) و[قواعد المقارنة](comparison-rules.md) و[قواعد الحجم](size-rules.md) و[قواعد المجموعات](set-rules.md) و[قواعد النص](text-rules.md) و[`Rules.nullable()`](rules.md#allows-null) و[`Rules.bail()`](rules.md#stops-on-failure). تستعمل أمثلة هذه الصفحة `Rules.required()` والقواعد الصغيرة التي تكتبها صفحة [القواعد](rules.md): `AtLeast` و`IntegerType`.
+يحمل المدقق (validator) إدخالك وقواعدك، ويشغّل القواعد مرة واحدة ويحتفظ بالنتيجة. تنشئ واحدًا لكل مجموعة إدخال. القاعدة كائن يطبّق `ValidationRule`؛ وتشحن Diwan Validation [قواعد النوع](type-rules.md) و[قواعد الوجود](presence-rules.md) و[قواعد المقارنة](comparison-rules.md) و[قواعد الحجم](size-rules.md) و[قواعد المجموعات](set-rules.md) و[قواعد النص](text-rules.md) و[قواعد التاريخ](date-rules.md) و[قواعد الصيغ](format-rules.md) و[`Rules.nullable()`](rules.md#allows-null) و[`Rules.bail()`](rules.md#stops-on-failure). تستعمل أمثلة هذه الصفحة `Rules.required()` والقواعد الصغيرة التي تكتبها صفحة [القواعد](rules.md): `AtLeast` و`IntegerType`.
 
 ## أنشئ مدققًا { #make }
 
@@ -226,7 +226,7 @@
 
 تعمل عدة قواعد `after` بالترتيب الذي أضفتها به. تسجّل `fail(message)` تحت الحقل `""`. تستطيع قاعدة `after` قراءة [الحقول الأخرى وقيمها المحوّلة](rules.md#other-fields). ولا يُقرأ فيها `allowsNull()` ولا `stopsOnFailure()`. وبعد `stopOnFirstFailure()` لا تعمل أي قاعدة `after` متى سُجّل فشل.
 
-[قواعد الوجود والإلزام والمنع](presence-rules.md) الجاهزة تعمل على حقل، لذلك ترفضها `after` بالرمز `VALIDATION_RULE_MISPLACED`. وترفض [قواعد المقارنة](comparison-rules.md) بالطريقة نفسها. أما `requiredArrayKeys` فتفحص القيمة وحدها، فليست منها. وترفض أيضًا [قواعد الحجم](size-rules.md) و[قواعد النص](text-rules.md) و[قواعد المجموعات](set-rules.md) ما عدا `inArrayKeys`.
+[قواعد الوجود والإلزام والمنع](presence-rules.md) الجاهزة تعمل على حقل، لذلك ترفضها `after` بالرمز `VALIDATION_RULE_MISPLACED`. وترفض [قواعد المقارنة](comparison-rules.md) بالطريقة نفسها. أما `requiredArrayKeys` فتفحص القيمة وحدها، فليست منها. وترفض أيضًا [قواعد الحجم](size-rules.md) و[قواعد النص](text-rules.md) و[قواعد المجموعات](set-rules.md) ما عدا `inArrayKeys`. وكذلك المقارنات في [قواعد التاريخ](date-rules.md) و[قواعد الصيغ](format-rules.md).
 
 ## ترتيب التشغيل { #run-order }
 

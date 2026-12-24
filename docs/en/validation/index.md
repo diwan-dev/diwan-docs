@@ -8,7 +8,7 @@ write a rule as an object, give the rules for each field, and read the checked d
 
 - [`ValidatorFactory`](getting-started.md), which builds a validator from the input data and the rules.
 - Built-in [type rules](guides/type-rules.md): `string`, `integer`, `numeric`, `booleanValue`, `array`,
-  `list` and `arrayKeys`.
+  `list`, `arrayKeys`, `date` and `dateFormat`.
 - [`Rules.nullable()`](guides/rules.md#allows-null), which allows a present `null`, and
   [`Rules.bail()`](guides/rules.md#stops-on-failure), which stops a field at its first failure.
 - [Presence rules](guides/presence-rules.md): `present`, `missing`, `filled`, `required`, the forms
@@ -22,6 +22,10 @@ write a rule as an object, give the rules for each field, and read the checked d
   `inArrayKeys` and `distinct`.
 - [Text rules](guides/text-rules.md): `alpha` and its siblings, `ascii`, `lowercase`, `uppercase`,
   `hexColor`, `base64`, `startsWith` and its siblings, `regex` and `notRegex`.
+- [Date rules](guides/date-rules.md): `date`, `dateFormat`, `before`, `beforeOrEqual`, `after`,
+  `afterOrEqual` and `dateEquals`.
+- [Format rules](guides/format-rules.md): `email`, `uuid`, `ulid`, `ip`, `ipv4`, `ipv6`,
+  `macAddress`, `url`, `activeUrl`, `json` and `timezone`.
 - A [validator](guides/validator.md) that runs its rules once: `fails()`, `validated()`, `sometimes`,
   `after` and `stopOnFirstFailure`.
 - [Nested data](guides/nested-data.md): dot paths such as `address.city`, `*` for every item of a list
@@ -30,7 +34,8 @@ write a rule as an object, give the rules for each field, and read the checked d
 
 The built-in type rules check the type of a value and the presence rules check that a field is there
 has a value or has none; the comparison rules ask for a yes or a no, or compare two fields; the size, set and
-text rules check the value that the type rule gives; `nullable` and `bail` only change how the rules
+text rules check the value that the type rule gives; the date rules read and compare dates; the format
+rules check the form of a text; `nullable` and `bail` only change how the rules
 of a field run. For any other check,
 you write a rule by implementing `ValidationRule`; see [Rules](guides/rules.md). There are no rule strings: a rule is
 always an object.
@@ -116,6 +121,8 @@ path, the module is `org.aristonis.diwan.validation`; it exports `org.aristonis.
 - [Size rules](guides/size-rules.md): sizes, comparisons, decimals and digits.
 - [Set rules](guides/set-rules.md): allowed and refused values, lists and duplicates.
 - [Text rules](guides/text-rules.md): letters, case, formats and patterns.
+- [Date rules](guides/date-rules.md): read dates and compare them.
+- [Format rules](guides/format-rules.md): email, identifiers, addresses, URLs, JSON and time zones.
 - [Rules](guides/rules.md): write your own rules.
 - [Nested data](guides/nested-data.md): paths, wildcards and the shape of the checked data.
 - [Errors](errors.md): read failures and handle exceptions.

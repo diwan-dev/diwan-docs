@@ -6,9 +6,10 @@ validation contracts of `org.aristonis:diwan-contracts`. It runs on Java 17 or l
 Android 9 (API 28) or later. Gradle and Maven bring in `org.aristonis:diwan-contracts` and
 `org.aristonis:diwan-collections`.
 
-The built-in rules all come from `Rules`. Seven are type rules: `string()`, `integer()` (gives a
+The built-in rules all come from `Rules`. Nine are type rules: `string()`, `integer()` (gives a
 `Long`), `numeric()` (gives a `BigDecimal`), `booleanValue()` (gives a `Boolean`), `array()`,
-`list()` and `arrayKeys(...)` (these three give the map or list). `nullable()` accepts a present
+`list()` and `arrayKeys(...)` (these three give the map or list), `date()` (gives a `LocalDate`) and
+`dateFormat(...)` (gives the named `java.time` type). `nullable()` accepts a present
 `null`, and `bail()` stops a field at its first failure. `present()`, `missing()`, `filled()` and
 `required()` check whether the input holds a field and has a value. While another field meets a
 condition, `presentIf`, `presentUnless`, `presentWith`, `presentWithAll`, `missingIf`,
@@ -21,8 +22,10 @@ a yes or a no, and `same`, `different` and `confirmed` compare a field with othe
 `max`, `between`, `gt`, `gte`, `lt`, `lte`, `decimal`, the digit rules and `multipleOf` check sizes
 and numbers; `oneOf`, `notIn`, `contains`, `doesntContain`, `inArray`, `inArrayKeys` and
 `distinct` check sets; `alpha`, `alphaNum`, `alphaDash`, `ascii`, `lowercase`, `uppercase`,
-`hexColor`, `base64`, the start and end rules, `regex` and `notRegex` check text. There are no
-rule strings. Any other rule, such as `email`, is a class you write, implementing
+`hexColor`, `base64`, the start and end rules, `regex` and `notRegex` check text. `before`,
+`beforeOrEqual`, `after`, `afterOrEqual` and `dateEquals` compare dates and times. `email`, `uuid`,
+`ulid`, `ip`, `ipv4`, `ipv6`, `macAddress`, `url`, `activeUrl`, `json` and `timezone` check the
+form of a text. There are no rule strings. Any other rule is a class you write, implementing
 `ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
@@ -65,6 +68,12 @@ Always:
 - For an allowed list use `oneOf`, with numbers for a number field. Put `distinct()` on a key with
   a `*`, and give `inArray` the list's name without a star.
 - `regex` matches the whole value and `notRegex` searches. Write `[0-9]`, not `\d`.
+- Put `date()` or `dateFormat` on a field that a date comparison checks: the comparison never reads
+  text. In a pattern write `uuuu` for the year. Pass a `java.time` value, not date text.
+- A date comparison fails when the other field is missing, so put it on the optional field:
+  `after("starts")` on `ends`.
+- For a web link name the schemes, `url("http", "https")`: `url()` accepts 312, `data` and `file`
+  among them. For everyday email addresses use `email().withStrict()`.
 - On the field that a condition reads, such as `type` in `requiredIf("type", "card")`, accept only
   the values you expect with your own rule. A type rule
   alone lets `"Card"` through, and the condition is then off. For a number field give a number.
@@ -98,6 +107,8 @@ Never:
 
 - Never write a rule string such as `"required|max:255"`; a rule is an object.
 - Never implement `IntegerRule` or `NumericRule`.
+- Never treat `activeUrl` as protection against requests to internal hosts; your host check decides
+  what active means, and the address is checked when the connection is made.
 - Never use `withMaxLimit` to limit a value. It limits the size of a number the rule will read.
 - Never throw from a rule for bad input. A throw ends the whole run.
 - Never put the value, or a part of it, in a message.
@@ -114,7 +125,8 @@ The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validat
 built-in type rules are in `guides/type-rules.md`, the presence, required and prohibited rules in
 `guides/presence-rules.md`, the accepted, declined, boolean and comparison rules in
 `guides/comparison-rules.md`, the size, comparison and digit rules in `guides/size-rules.md`, the
-set rules in `guides/set-rules.md`, the text format rules in `guides/text-rules.md`, and
+set rules in `guides/set-rules.md`, the text format rules in `guides/text-rules.md`, the date rules
+in `guides/date-rules.md`, the email, identifier and format rules in `guides/format-rules.md`, and
 `nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
 exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.

@@ -1,8 +1,9 @@
 # Type rules { #type-rules }
 
-A type rule checks what kind of value a field holds. Diwan Validation ships seven of them, and
-`Rules` gives them all: `string()`, `integer()`, `numeric()`, `booleanValue()`, `array()`, `list()`
-and `arrayKeys(...)`. Use one when a field must be text, a number, a boolean, a map or a list. They check the type
+A type rule checks what kind of value a field holds. Diwan Validation ships nine of them, and
+`Rules` gives them all: `string()`, `integer()`, `numeric()`, `booleanValue()`, `array()`, `list()`,
+`arrayKeys(...)`, `date()` and `dateFormat(...)`. Use one when a field must be text, a number, a
+boolean, a map, a list or a date. The last two have [their own page](date-rules.md). They check the type
 only. To check the value itself, add a [size](size-rules.md), [set](set-rules.md) or
 [text](text-rules.md) rule, or [write a rule](rules.md).
 
@@ -26,6 +27,8 @@ so it stands alone, without `array()`. Two type rules in one list make `make` th
 | `Rules.array()` | a map or a list | the map or list | `array` |
 | `Rules.list()` | a list | the list | `list` |
 | `Rules.arrayKeys(...)` | a map with only the named keys | the map | `array_keys` |
+| [`Rules.date()`](date-rules.md#date) | a day such as `2024-01-05` | a `LocalDate` | `date` |
+| [`Rules.dateFormat(...)`](date-rules.md#date-format) | a text in the form of a formatter | the named type | `date_format` |
 
 A rule object never changes. You can share it between rule lists, validators and threads.
 

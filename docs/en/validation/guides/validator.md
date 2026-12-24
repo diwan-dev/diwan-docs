@@ -3,8 +3,8 @@
 A validator holds your input and your rules, runs the rules once and keeps the outcome. You make one
 for each set of input. A rule is an object that implements `ValidationRule`; Diwan Validation ships
 [type rules](type-rules.md), [presence rules](presence-rules.md), [comparison rules](comparison-rules.md),
-[size rules](size-rules.md), [set rules](set-rules.md), [text rules](text-rules.md),
-[`Rules.nullable()`](rules.md#allows-null) and
+[size rules](size-rules.md), [set rules](set-rules.md), [text rules](text-rules.md), [date rules](date-rules.md),
+[format rules](format-rules.md), [`Rules.nullable()`](rules.md#allows-null) and
 [`Rules.bail()`](rules.md#stops-on-failure). The examples on this page use `Rules.required()` and
 the small rules that [Rules](rules.md) writes: `AtLeast` and `IntegerType`.
 
@@ -258,7 +258,8 @@ The built-in [presence, required and prohibited rules](presence-rules.md) work o
 refuses them with `VALIDATION_RULE_MISPLACED`. It refuses the
 [comparison rules](comparison-rules.md) in the same way. `requiredArrayKeys` checks the value only, so it is
 not one of them. It also refuses the [size rules](size-rules.md), the [text rules](text-rules.md)
-and the [set rules](set-rules.md) except `inArrayKeys`.
+and the [set rules](set-rules.md) except `inArrayKeys`. The same holds for the date comparisons
+of the [date rules](date-rules.md) and for the [format rules](format-rules.md).
 
 ## Run order { #run-order }
 

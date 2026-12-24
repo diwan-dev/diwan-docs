@@ -1,6 +1,6 @@
 # القواعد { #rules }
 
-القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)، و[قواعد الوجود](presence-rules.md)، و[قواعد المقارنة](comparison-rules.md)، و[قواعد الحجم](size-rules.md)، و[قواعد المجموعات](set-rules.md)، و[قواعد النص](text-rules.md)، و[`Rules.nullable()`](#allows-null) و[`Rules.bail()`](#stops-on-failure)؛ وتكتب الفحوص الأخرى بنفسك.
+القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)، و[قواعد الوجود](presence-rules.md)، و[قواعد المقارنة](comparison-rules.md)، و[قواعد الحجم](size-rules.md)، و[قواعد المجموعات](set-rules.md)، و[قواعد النص](text-rules.md)، و[قواعد التاريخ](date-rules.md)، و[قواعد الصيغ](format-rules.md)، و[`Rules.nullable()`](#allows-null) و[`Rules.bail()`](#stops-on-failure)؛ وتكتب الفحوص الأخرى بنفسك.
 
 ## كتابة قاعدة { #writing-a-rule }
 
