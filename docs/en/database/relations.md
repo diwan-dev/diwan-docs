@@ -322,6 +322,12 @@ SQL.
     post.author().dissociate()
     ```
 
+On `belongsToMany` and `morphToMany`, `save`, `saveMany`, `create` and `createMany` save the
+related model and link it in one transaction. When that transaction rolls back, every model saved
+in it is as it was before the call, with the same id, attributes and unsaved changes, so you can
+save it again. A model on another connection than the parent is saved outside the transaction and
+stays saved. Nothing is put back after a commit, such as when an after-commit listener throws.
+
 ## Pivot writes
 
 `belongsToMany` reads through a joining table, `role_user` by default with `user_id` and `role_id`.

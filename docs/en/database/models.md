@@ -511,6 +511,13 @@ Use the strict form so that a stored value always fits its column.
 `saveOrFail()` saves, and runs its touches, in one transaction. It throws `DiwanDatabaseException`
 when a model with a non-incrementing key has nothing to insert. Plain `save()` returns `true` there.
 
+In a hook that runs inside `saveOrFail()`, a model you make, create or read through a relation of
+the saved model, a pivot, and a `fresh()` or `replicate()` copy use the transaction while it is
+open and the saved model's connection afterwards. If the transaction rolls back, these models refuse
+every query with `CALLBACK_CONNECTION_ENDED`, because they may hold values that were never stored:
+load them again, or call `replicate()` for a new row. A model you bound to the transaction yourself,
+with `on(...)` or `setConnection(...)`, cannot be used after it.
+
 Find or make a row:
 
 === "Java"
