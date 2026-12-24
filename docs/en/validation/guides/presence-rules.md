@@ -211,6 +211,9 @@ must be exact: `"Yes"`, `"TRUE"`, `" yes"`, `"01"` and `"1.0"` are neither, and 
 or `null`. The condition reads the input text, so `"01"` passes `integer()` on the other field and still
 is not accepted.
 
+The [`accepted()` and `declined()` rules](comparison-rules.md#accepted) ask the same values of
+their own field.
+
 ## Prohibited fields { #prohibited }
 
 These rules refuse a value. A missing field passes, and so does an empty value: `null`, a blank

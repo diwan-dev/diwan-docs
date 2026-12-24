@@ -2,7 +2,7 @@
 
 A rule is an object that checks one value. You write it as a class that implements the
 `ValidationRule` contract, and you give it to a [validator](validator.md) under a field name. Diwan
-Validation ships [type rules](type-rules.md), [presence rules](presence-rules.md),
+Validation ships [type rules](type-rules.md), [presence rules](presence-rules.md), [comparison rules](comparison-rules.md),
 [`Rules.nullable()`](#allows-null) and [`Rules.bail()`](#stops-on-failure); you write the other checks
 yourself.
 
@@ -332,7 +332,8 @@ a surprise with `fail`, not with an exception.
 
 A rule reads its own field with `get(ruleKey())` and a sibling with a suffix, such as
 `get(ruleKey() + "_confirmation")`. Under `users.*.password` both stay in the same user. This rule
-asks that the two inputs are equal, and that the confirmation was sent:
+asks that the two inputs are equal, and that the confirmation was sent. Diwan ships this check as
+[`confirmed()`](comparison-rules.md#confirmed); the class shows how a rule of your own reads a sibling:
 
 === "Java"
     ```java

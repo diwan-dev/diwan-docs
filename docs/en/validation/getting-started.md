@@ -144,6 +144,7 @@ A field name printed or shown from the errors can hold user text; see
 - [Validator](guides/validator.md): conditional rules, after rules and stopping early.
 - [Type rules](guides/type-rules.md): every built-in type rule.
 - [Presence rules](guides/presence-rules.md): require or refuse a field.
+- [Comparison rules](guides/comparison-rules.md): accept, decline and compare fields.
 - [Rules](guides/rules.md): more about writing rules.
 - [Nested data](guides/nested-data.md): check nested maps and lists.
 - [Errors](errors.md): read and translate failures.

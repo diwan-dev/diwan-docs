@@ -1,8 +1,8 @@
 # Type rules { #type-rules }
 
-A type rule checks what kind of value a field holds. Diwan Validation ships six of them, and
-`Rules` gives them all: `string()`, `integer()`, `numeric()`, `array()`, `list()` and
-`arrayKeys(...)`. Use one when a field must be text, a number, a map or a list. They check the type
+A type rule checks what kind of value a field holds. Diwan Validation ships seven of them, and
+`Rules` gives them all: `string()`, `integer()`, `numeric()`, `booleanValue()`, `array()`, `list()`
+and `arrayKeys(...)`. Use one when a field must be text, a number, a boolean, a map or a list. They check the type
 only. To check the value itself, [write a rule](rules.md).
 
 ## What a type rule does { #what }
@@ -21,6 +21,7 @@ so it stands alone, without `array()`. Two type rules in one list make `make` th
 | `Rules.string()` | a `String` | the same `String` | `string` |
 | `Rules.integer()` | a whole number, as text or a Java number | a `Long` | `integer` |
 | `Rules.numeric()` | a number, as text or a Java number | a `BigDecimal` | `numeric` |
+| `Rules.booleanValue()` | `true`, `false` and their exact forms | a `Boolean` | `boolean` |
 | `Rules.array()` | a map or a list | the map or list | `array` |
 | `Rules.list()` | a list | the list | `list` |
 | `Rules.arrayKeys(...)` | a map with only the named keys | the map | `array_keys` |
@@ -148,6 +149,46 @@ different, so compare values with `compareTo`. For example:
     )
     fails.errors().field("price").first().get().message()
     // The price field must be a number.
+    ```
+
+## booleanValue { #boolean }
+
+`Rules.booleanValue()` accepts a boolean and returns a `Boolean`. `true`, the number 1 and the exact
+text `"true"` or `"1"` give `true`. `false`, the number 0 and the exact text `"false"` or `"0"` give
+`false`. Every other value fails, with `The <attribute> field must be true or false.`: `null`,
+empty and blank text, `"yes"`, `"on"`, `"TRUE"`, text with spaces around it, the number 2, a map and
+a list included.
+
+Only the cast value changes. Conditions and the [comparison rules](comparison-rules.md) still read
+the value as it was sent. For example:
+
+=== "Java"
+    ```java
+    Validator passes = new ValidatorFactory().make(
+            Map.of("active", "1"),
+            Map.of("active", List.of(Rules.booleanValue())));
+    passes.validated(); // {active=true}, a Boolean
+
+    Validator fails = new ValidatorFactory().make(
+            Map.of("active", "yes"),
+            Map.of("active", List.of(Rules.booleanValue())));
+    fails.errors().field("active").first().get().message();
+    // The active field must be true or false.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val passes = ValidatorFactory().make(
+        mapOf("active" to "1"),
+        mapOf("active" to listOf(Rules.booleanValue())),
+    )
+    passes.validated() // {active=true}, a Boolean
+
+    val fails = ValidatorFactory().make(
+        mapOf("active" to "yes"),
+        mapOf("active" to listOf(Rules.booleanValue())),
+    )
+    fails.errors().field("active").first().get().message()
+    // The active field must be true or false.
     ```
 
 ## array { #array }

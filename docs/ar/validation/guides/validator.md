@@ -1,6 +1,6 @@
 # المدقق (Validator) { #validator }
 
-يحمل المدقق (validator) إدخالك وقواعدك، ويشغّل القواعد مرة واحدة ويحتفظ بالنتيجة. تنشئ واحدًا لكل مجموعة إدخال. القاعدة كائن يطبّق `ValidationRule`؛ وتشحن Diwan Validation [قواعد النوع](type-rules.md) و[قواعد الوجود](presence-rules.md) و[`Rules.nullable()`](rules.md#allows-null) و[`Rules.bail()`](rules.md#stops-on-failure). تستعمل أمثلة هذه الصفحة `Rules.required()` والقواعد الصغيرة التي تكتبها صفحة [القواعد](rules.md): `AtLeast` و`IntegerType`.
+يحمل المدقق (validator) إدخالك وقواعدك، ويشغّل القواعد مرة واحدة ويحتفظ بالنتيجة. تنشئ واحدًا لكل مجموعة إدخال. القاعدة كائن يطبّق `ValidationRule`؛ وتشحن Diwan Validation [قواعد النوع](type-rules.md) و[قواعد الوجود](presence-rules.md) و[قواعد المقارنة](comparison-rules.md) و[`Rules.nullable()`](rules.md#allows-null) و[`Rules.bail()`](rules.md#stops-on-failure). تستعمل أمثلة هذه الصفحة `Rules.required()` والقواعد الصغيرة التي تكتبها صفحة [القواعد](rules.md): `AtLeast` و`IntegerType`.
 
 ## أنشئ مدققًا { #make }
 
@@ -177,7 +177,7 @@
 
 يُستدعى الشرط فورًا، لا وقت التشغيل، مع عرض للقراءة فقط للإدخال. وحين يعيد `true`، تُضاف القواعد بعد كل القواعد الموجودة أصلًا. تُنسخ قائمة القواعد ومجموعة الأسماء عند الاستدعاء. وإن رمى الشرط استثناءً، تأخذ ذلك الاستثناء من `sometimes`، ولا يُضاف شيء، ويبقى المدقق صالحًا للاستعمال.
 
-لتطلب حقلًا أو ترفضه بسبب حقل آخر، لا تحتاج [قواعد الوجود](presence-rules.md#other-field)، ومنها [`requiredIf`](presence-rules.md#required-if) و[`prohibitedIf`](presence-rules.md#prohibited) وأخواتهما، إلى شرط من كتابتك.
+لتطلب حقلًا أو ترفضه بسبب حقل آخر، لا تحتاج [قواعد الوجود](presence-rules.md#other-field)، ومنها [`requiredIf`](presence-rules.md#required-if) و[`prohibitedIf`](presence-rules.md#prohibited) وأخواتهما، إلى شرط من كتابتك، وكذلك [`acceptedIf` و`declinedIf`](comparison-rules.md#accepted-if).
 
 ## الفحص بعد كل الحقول { #after }
 
@@ -226,7 +226,7 @@
 
 تعمل عدة قواعد `after` بالترتيب الذي أضفتها به. تسجّل `fail(message)` تحت الحقل `""`. تستطيع قاعدة `after` قراءة [الحقول الأخرى وقيمها المحوّلة](rules.md#other-fields). ولا يُقرأ فيها `allowsNull()` ولا `stopsOnFailure()`. وبعد `stopOnFirstFailure()` لا تعمل أي قاعدة `after` متى سُجّل فشل.
 
-[قواعد الوجود والإلزام والمنع](presence-rules.md) الجاهزة تعمل على حقل، لذلك ترفضها `after` بالرمز `VALIDATION_RULE_MISPLACED`. أما `requiredArrayKeys` فتفحص القيمة وحدها، فليست منها.
+[قواعد الوجود والإلزام والمنع](presence-rules.md) الجاهزة تعمل على حقل، لذلك ترفضها `after` بالرمز `VALIDATION_RULE_MISPLACED`. وترفض [قواعد المقارنة](comparison-rules.md) بالطريقة نفسها. أما `requiredArrayKeys` فتفحص القيمة وحدها، فليست منها.
 
 ## ترتيب التشغيل { #run-order }
 

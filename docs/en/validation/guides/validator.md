@@ -2,7 +2,7 @@
 
 A validator holds your input and your rules, runs the rules once and keeps the outcome. You make one
 for each set of input. A rule is an object that implements `ValidationRule`; Diwan Validation ships
-[type rules](type-rules.md), [presence rules](presence-rules.md),
+[type rules](type-rules.md), [presence rules](presence-rules.md), [comparison rules](comparison-rules.md),
 [`Rules.nullable()`](rules.md#allows-null) and
 [`Rules.bail()`](rules.md#stops-on-failure). The examples on this page use `Rules.required()` and
 the small rules that [Rules](rules.md) writes: `AtLeast` and `IntegerType`.
@@ -199,7 +199,7 @@ nothing is added and the validator stays usable.
 To require or refuse a field because of another field, the
 [presence rules](presence-rules.md#other-field), [`requiredIf`](presence-rules.md#required-if),
 [`prohibitedIf`](presence-rules.md#prohibited) and their families among them, need no condition of
-your own.
+your own, and neither do [`acceptedIf` and `declinedIf`](comparison-rules.md#accepted-if).
 
 ## Check after all fields { #after }
 
@@ -254,7 +254,8 @@ An `after` rule can read [other fields and their cast values](rules.md#other-fie
 runs once a failure is recorded.
 
 The built-in [presence, required and prohibited rules](presence-rules.md) work on a field, so `after`
-refuses them with `VALIDATION_RULE_MISPLACED`. `requiredArrayKeys` checks the value only, so it is
+refuses them with `VALIDATION_RULE_MISPLACED`. It refuses the
+[comparison rules](comparison-rules.md) in the same way. `requiredArrayKeys` checks the value only, so it is
 not one of them.
 
 ## Run order { #run-order }

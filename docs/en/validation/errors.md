@@ -387,7 +387,8 @@ code. `make` and `sometimes` throw `DiwanValidationRuleKeyMalformedException`
     ```
 
 A rule placed where it cannot work is a mistake in your code too. A field name with more `*` than the
-rule key, or a rule that works on a field given to `after`, throws
+rule key, [`confirmed()`](guides/comparison-rules.md#confirmed) on a key that ends in a star, or a
+rule that works on a field given to `after`, throws
 `DiwanContractsValidationRuleMisplacedException` (`VALIDATION_RULE_MISPLACED`); the context key
 `rule` holds the rule name. A built-in rule is refused by `make`, `sometimes` or `after`. A
 rule of your own that asks the [view](guides/rules.md#paths-under-a-star) for too many stars throws it

@@ -1,6 +1,6 @@
 # القواعد { #rules }
 
-القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)، و[قواعد الوجود](presence-rules.md)، و[`Rules.nullable()`](#allows-null) و[`Rules.bail()`](#stops-on-failure)؛ وتكتب الفحوص الأخرى بنفسك.
+القاعدة كائن يفحص قيمة واحدة. تكتبها صنفًا يطبّق العقد `ValidationRule`، وتعطيها [للمدقق](validator.md) تحت اسم حقل. تشحن Diwan Validation [قواعد النوع](type-rules.md)، و[قواعد الوجود](presence-rules.md)، و[قواعد المقارنة](comparison-rules.md)، و[`Rules.nullable()`](#allows-null) و[`Rules.bail()`](#stops-on-failure)؛ وتكتب الفحوص الأخرى بنفسك.
 
 ## كتابة قاعدة { #writing-a-rule }
 
@@ -289,7 +289,7 @@
 
 ### المقارنة بحقل شقيق { #sibling }
 
-تقرأ القاعدة حقلها بـ `get(ruleKey())`، وتقرأ شقيقًا بلاحقة، مثل `get(ruleKey() + "_confirmation")`. وتحت `users.*.password` يبقى الاثنان في المستخدم نفسه. تطلب هذه القاعدة أن يتساوى الإدخالان، وأن يكون التأكيد قد أُرسل:
+تقرأ القاعدة حقلها بـ `get(ruleKey())`، وتقرأ شقيقًا بلاحقة، مثل `get(ruleKey() + "_confirmation")`. وتحت `users.*.password` يبقى الاثنان في المستخدم نفسه. تطلب هذه القاعدة أن يتساوى الإدخالان، وأن يكون التأكيد قد أُرسل. تشحن Diwan هذا الفحص في صورة [`confirmed()`](comparison-rules.md#confirmed)؛ ويوضّح الصنف كيف تقرأ قاعدتك حقلًا شقيقًا:
 
 === "Java"
     ```java

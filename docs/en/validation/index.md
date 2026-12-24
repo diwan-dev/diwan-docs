@@ -7,13 +7,15 @@ write a rule as an object, give the rules for each field, and read the checked d
 ## What is in 0.1.0
 
 - [`ValidatorFactory`](getting-started.md), which builds a validator from the input data and the rules.
-- Built-in [type rules](guides/type-rules.md): `string`, `integer`, `numeric`, `array`, `list` and
-  `arrayKeys`.
+- Built-in [type rules](guides/type-rules.md): `string`, `integer`, `numeric`, `booleanValue`, `array`,
+  `list` and `arrayKeys`.
 - [`Rules.nullable()`](guides/rules.md#allows-null), which allows a present `null`, and
   [`Rules.bail()`](guides/rules.md#stops-on-failure), which stops a field at its first failure.
 - [Presence rules](guides/presence-rules.md): `present`, `missing`, `filled`, `required`, the forms
   of `present`, `missing` and `required` that depend on another field, `prohibited` and its
   conditional forms, `prohibits`, and `requiredArrayKeys`.
+- [Comparison rules](guides/comparison-rules.md): `accepted`, `declined` and their conditional
+  forms, `same`, `different` and `confirmed`.
 - A [validator](guides/validator.md) that runs its rules once: `fails()`, `validated()`, `sometimes`,
   `after` and `stopOnFirstFailure`.
 - [Nested data](guides/nested-data.md): dot paths such as `address.city`, `*` for every item of a list
@@ -21,7 +23,8 @@ write a rule as an object, give the rules for each field, and read the checked d
 - [Errors](errors.md) by field and by rule, and a message bag.
 
 The built-in type rules check the type of a value and the presence rules check that a field is there
-has a value or has none; `nullable` and `bail` only change how the rules of a field run. For any other check,
+has a value or has none; the comparison rules ask for a yes or a no, or compare two fields; `nullable` and
+`bail` only change how the rules of a field run. For any other check,
 you write a rule by implementing `ValidationRule`; see [Rules](guides/rules.md). There are no rule strings: a rule is
 always an object.
 
@@ -102,6 +105,7 @@ path, the module is `org.aristonis.diwan.validation`; it exports `org.aristonis.
 - [Validator](guides/validator.md): run the rules and read the result.
 - [Type rules](guides/type-rules.md): the built-in type rules.
 - [Presence rules](guides/presence-rules.md): require or refuse a field.
+- [Comparison rules](guides/comparison-rules.md): accept, decline and compare fields.
 - [Rules](guides/rules.md): write your own rules.
 - [Nested data](guides/nested-data.md): paths, wildcards and the shape of the checked data.
 - [Errors](errors.md): read failures and handle exceptions.

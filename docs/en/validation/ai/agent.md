@@ -6,18 +6,20 @@ validation contracts of `org.aristonis:diwan-contracts`. It runs on Java 17 or l
 Android 9 (API 28) or later. Gradle and Maven bring in `org.aristonis:diwan-contracts` and
 `org.aristonis:diwan-collections`.
 
-The built-in rules all come from `Rules`. Six are type rules: `string()`, `integer()` (gives a
-`Long`), `numeric()` (gives a `BigDecimal`), `array()`, `list()` and `arrayKeys(...)` (these three
-give the map or list). `nullable()` accepts a present `null`, and `bail()` stops a field at its
-first failure. `present()`, `missing()`, `filled()` and `required()` check whether the input holds a
-field and has a value. While another field meets a condition, `presentIf`, `presentUnless`,
-`presentWith`, `presentWithAll`, `missingIf`, `missingUnless`, `missingWith`, `missingWithAll`,
-`requiredIf`, `requiredUnless`, `requiredIfAccepted`, `requiredIfDeclined`, `requiredWith`,
-`requiredWithAll`, `requiredWithout` and `requiredWithoutAll` do so. `requiredArrayKeys(...)` asks a
-map for its keys. `prohibited()`, `prohibitedIf`, `prohibitedUnless`, `prohibitedIfAccepted`,
-`prohibitedIfDeclined` and `prohibits` refuse a value that is not empty. There are
-no rule strings. Any other rule, `email`, `max` and `min` included, is a class you write,
-implementing `ValidationRule` or `TypeRule<T>`.
+The built-in rules all come from `Rules`. Seven are type rules: `string()`, `integer()` (gives a
+`Long`), `numeric()` (gives a `BigDecimal`), `booleanValue()` (gives a `Boolean`), `array()`,
+`list()` and `arrayKeys(...)` (these three give the map or list). `nullable()` accepts a present
+`null`, and `bail()` stops a field at its first failure. `present()`, `missing()`, `filled()` and
+`required()` check whether the input holds a field and has a value. While another field meets a
+condition, `presentIf`, `presentUnless`, `presentWith`, `presentWithAll`, `missingIf`,
+`missingUnless`, `missingWith`, `missingWithAll`, `requiredIf`, `requiredUnless`,
+`requiredIfAccepted`, `requiredIfDeclined`, `requiredWith`, `requiredWithAll`, `requiredWithout` and
+`requiredWithoutAll` do so. `requiredArrayKeys(...)` asks a map for its keys. `prohibited()`,
+`prohibitedIf`, `prohibitedUnless`, `prohibitedIfAccepted`, `prohibitedIfDeclined` and `prohibits`
+refuse a value that is not empty. `accepted()`, `acceptedIf`, `declined()` and `declinedIf` ask for
+a yes or a no, and `same`, `different` and `confirmed` compare a field with others. There are no
+rule strings. Any other rule, `email`, `max` and `min` included, is a class you write, implementing
+`ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
 
@@ -50,8 +52,8 @@ Always:
 - Require a field with a value with `Rules.required()`. `present()` asks only for the key,
   `filled()` lets the field be left out but not empty, and `requiredArrayKeys(...)` asks a map for
   its keys and does not check a missing field. A missing field passes a type rule. A present `null`
-  fails it unless the field has `Rules.nullable()`, which does not switch off `required()` or the
-  presence rules.
+  fails it unless the field has `Rules.nullable()`, which does not switch off `required()`, the
+  presence rules, `accepted` or `declined`.
 - To refuse a field a client must not set, use `Rules.missing()`. `prohibited()` passes an empty
   value, and it stays in `validated()`.
 - Write your own rule for a maximum or minimum of a value.
@@ -101,6 +103,7 @@ Never:
 
 The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validation/`; the
 built-in type rules are in `guides/type-rules.md`, the presence, required and prohibited rules in
-`guides/presence-rules.md`, and `nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
+`guides/presence-rules.md`, the accepted, declined, boolean and comparison rules in
+`guides/comparison-rules.md`, and `nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
 exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.

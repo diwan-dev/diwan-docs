@@ -1,6 +1,6 @@
 # قواعد النوع { #type-rules }
 
-تفحص قاعدة النوع (type rule) نوع القيمة التي يحملها الحقل. تشحن Diwan Validation ست قواعد منها، وتعطيها كلها `Rules`: `string()` و`integer()` و`numeric()` و`array()` و`list()` و`arrayKeys(...)`. استعمل واحدة حين يجب أن يكون الحقل نصًا أو عددًا أو map أو قائمة. وهي تفحص النوع فقط. ولفحص القيمة نفسها [اكتب قاعدة](rules.md).
+تفحص قاعدة النوع (type rule) نوع القيمة التي يحملها الحقل. تشحن Diwan Validation سبع قواعد منها، وتعطيها كلها `Rules`: `string()` و`integer()` و`numeric()` و`booleanValue()` و`array()` و`list()` و`arrayKeys(...)`. استعمل واحدة حين يجب أن يكون الحقل نصًا أو عددًا أو قيمة منطقية أو map أو قائمة. وهي تفحص النوع فقط. ولفحص القيمة نفسها [اكتب قاعدة](rules.md).
 
 ## ما تفعله قاعدة النوع { #what }
 
@@ -13,6 +13,7 @@
 | `Rules.string()` | `String` | الـ `String` نفسه | `string` |
 | `Rules.integer()` | عدد صحيح، نصًا أو عدد Java | `Long` | `integer` |
 | `Rules.numeric()` | عدد، نصًا أو عدد Java | `BigDecimal` | `numeric` |
+| `Rules.booleanValue()` | `true` و`false` وصيغهما المطابقة | `Boolean` | `boolean` |
 | `Rules.array()` | map أو قائمة | الـ map أو القائمة | `array` |
 | `Rules.list()` | قائمة | القائمة | `list` |
 | `Rules.arrayKeys(...)` | map لا تحوي إلا المفاتيح المسمّاة | الـ map | `array_keys` |
@@ -129,6 +130,41 @@
     )
     fails.errors().field("price").first().get().message()
     // The price field must be a number.
+    ```
+
+## booleanValue { #boolean }
+
+تقبل `Rules.booleanValue()` قيمة منطقية وتعيد `Boolean`. تعطي `true` والعدد 1 والنص المطابق `"true"` أو `"1"` القيمة `true`. وتعطي `false` والعدد 0 والنص المطابق `"false"` أو `"0"` القيمة `false`. وكل قيمة أخرى تفشل، بالرسالة `The <attribute> field must be true or false.`، ومنها `null` والنص الفارغ والنص الذي كله مسافات و`"yes"` و`"on"` و`"TRUE"` والنص الذي حوله مسافات والعدد 2 والـ map والقائمة.
+
+لا يتغير إلا القيمة المحوّلة. وتظل الشروط و[قواعد المقارنة](comparison-rules.md) تقرأ القيمة كما أُرسلت. مثلًا:
+
+=== "Java"
+    ```java
+    Validator passes = new ValidatorFactory().make(
+            Map.of("active", "1"),
+            Map.of("active", List.of(Rules.booleanValue())));
+    passes.validated(); // {active=true}, a Boolean
+
+    Validator fails = new ValidatorFactory().make(
+            Map.of("active", "yes"),
+            Map.of("active", List.of(Rules.booleanValue())));
+    fails.errors().field("active").first().get().message();
+    // The active field must be true or false.
+    ```
+=== "Kotlin"
+    ```kotlin
+    val passes = ValidatorFactory().make(
+        mapOf("active" to "1"),
+        mapOf("active" to listOf(Rules.booleanValue())),
+    )
+    passes.validated() // {active=true}, a Boolean
+
+    val fails = ValidatorFactory().make(
+        mapOf("active" to "yes"),
+        mapOf("active" to listOf(Rules.booleanValue())),
+    )
+    fails.errors().field("active").first().get().message()
+    // The active field must be true or false.
     ```
 
 ## array { #array }
