@@ -3,7 +3,8 @@
 A type rule checks what kind of value a field holds. Diwan Validation ships seven of them, and
 `Rules` gives them all: `string()`, `integer()`, `numeric()`, `booleanValue()`, `array()`, `list()`
 and `arrayKeys(...)`. Use one when a field must be text, a number, a boolean, a map or a list. They check the type
-only. To check the value itself, [write a rule](rules.md).
+only. To check the value itself, add a [size](size-rules.md), [set](set-rules.md) or
+[text](text-rules.md) rule, or [write a rule](rules.md).
 
 ## What a type rule does { #what }
 

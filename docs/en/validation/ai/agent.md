@@ -17,8 +17,12 @@ condition, `presentIf`, `presentUnless`, `presentWith`, `presentWithAll`, `missi
 `requiredWithoutAll` do so. `requiredArrayKeys(...)` asks a map for its keys. `prohibited()`,
 `prohibitedIf`, `prohibitedUnless`, `prohibitedIfAccepted`, `prohibitedIfDeclined` and `prohibits`
 refuse a value that is not empty. `accepted()`, `acceptedIf`, `declined()` and `declinedIf` ask for
-a yes or a no, and `same`, `different` and `confirmed` compare a field with others. There are no
-rule strings. Any other rule, `email`, `max` and `min` included, is a class you write, implementing
+a yes or a no, and `same`, `different` and `confirmed` compare a field with others. `size`, `min`,
+`max`, `between`, `gt`, `gte`, `lt`, `lte`, `decimal`, the digit rules and `multipleOf` check sizes
+and numbers; `oneOf`, `notIn`, `contains`, `doesntContain`, `inArray`, `inArrayKeys` and
+`distinct` check sets; `alpha`, `alphaNum`, `alphaDash`, `ascii`, `lowercase`, `uppercase`,
+`hexColor`, `base64`, the start and end rules, `regex` and `notRegex` check text. There are no
+rule strings. Any other rule, such as `email`, is a class you write, implementing
 `ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
@@ -56,11 +60,16 @@ Always:
   presence rules, `accepted` or `declined`.
 - To refuse a field a client must not set, use `Rules.missing()`. `prohibited()` passes an empty
   value, and it stays in `validated()`.
-- Write your own rule for a maximum or minimum of a value.
+- Put the type rule beside a size, digit, set or text rule: it checks the cast value. `min(18)`
+  alone measures the length of the text.
+- For an allowed list use `oneOf`, with numbers for a number field. Put `distinct()` on a key with
+  a `*`, and give `inArray` the list's name without a star.
+- `regex` matches the whole value and `notRegex` searches. Write `[0-9]`, not `\d`.
 - On the field that a condition reads, such as `type` in `requiredIf("type", "card")`, accept only
   the values you expect with your own rule. A type rule
   alone lets `"Card"` through, and the condition is then off. For a number field give a number.
-- Use `Rules.string()` for a code with leading zeros, such as `"007"`; a number rule drops them.
+- Use `Rules.string()` for a code with leading zeros, such as `"007"`; a number rule drops them,
+  and `digits(3)` under `integer()` then fails it.
 - Compare a `BigDecimal` with `compareTo`: `equals` tells 5.50 from 5.5.
 - Write every other rule as a class. Report a bad value with `fail.fail(message)`, a finished
   sentence.
@@ -92,8 +101,8 @@ Never:
 - Never use `withMaxLimit` to limit a value. It limits the size of a number the rule will read.
 - Never throw from a rule for bad input. A throw ends the whole run.
 - Never put the value, or a part of it, in a message.
-- Never give a conditional rule or `requiredArrayKeys` a secret as a field name, value or key: its
-  failure message shows them.
+- Never give a conditional rule, `requiredArrayKeys`, `inArrayKeys`, `doesntContain` or a start or
+  end rule a secret as a field name, value, key or text: its failure message shows them.
 - Never write an own rule named `required`; use `Rules.required()`.
 - Never log or serialize `errors()` as a whole: each error holds the raw input value.
 - Never keep `Failures` or `FieldValues` after the call that gave them.
@@ -104,6 +113,8 @@ Never:
 The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/validation/`; the
 built-in type rules are in `guides/type-rules.md`, the presence, required and prohibited rules in
 `guides/presence-rules.md`, the accepted, declined, boolean and comparison rules in
-`guides/comparison-rules.md`, and `nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
+`guides/comparison-rules.md`, the size, comparison and digit rules in `guides/size-rules.md`, the
+set rules in `guides/set-rules.md`, the text format rules in `guides/text-rules.md`, and
+`nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
 exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.

@@ -347,6 +347,6 @@
     }
     ```
 
-القاعدة الموضوعة حيث لا تستطيع العمل خطأ في كودك أيضًا. اسم حقل نجومه أكثر من نجوم مفتاح القاعدة، أو [`confirmed()`](guides/comparison-rules.md#confirmed) على مفتاح ينتهي بنجمة، أو قاعدة تعمل على حقل ومعطاة لـ `after`، يرمي `DiwanContractsValidationRuleMisplacedException` ‏(`VALIDATION_RULE_MISPLACED`)، ويحمل مفتاح السياق `rule` اسم القاعدة. وتُرفض القاعدة الجاهزة عند `make` أو `sometimes` أو `after`. أما قاعدتك التي تطلب من [العرض](guides/rules.md#paths-under-a-star) نجومًا زائدة فترميه أثناء التشغيل.
+القاعدة الموضوعة حيث لا تستطيع العمل خطأ في كودك أيضًا. اسم حقل نجومه أكثر من نجوم مفتاح القاعدة، أو [`confirmed()`](guides/comparison-rules.md#confirmed) على مفتاح ينتهي بنجمة، أو [`distinct()`](guides/set-rules.md#distinct) على مفتاح بلا نجمة، أو قاعدة تعمل على حقل ومعطاة لـ `after`، يرمي `DiwanContractsValidationRuleMisplacedException` ‏(`VALIDATION_RULE_MISPLACED`)، ويحمل مفتاح السياق `rule` اسم القاعدة. وتُرفض القاعدة الجاهزة عند `make` أو `sometimes` أو `after`. أما قاعدتك التي تطلب من [العرض](guides/rules.md#paths-under-a-star) نجومًا زائدة فترميه أثناء التشغيل.
 
 كل استثناء له رمز يمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق بالطريقة نفسها؛ راجع [أخطاء العقود](../contracts/errors.md). التقط الصنف لفشل واحد. يغطي `DiwanValidationException` رموز هذه الحزمة فقط، لا رموز العقود التي يرميها المدقق أيضًا. ويفشل الوسيط `null` بـ `NullPointerException`. القائمة الكاملة في [رموز الأخطاء](reference/error-codes.md).

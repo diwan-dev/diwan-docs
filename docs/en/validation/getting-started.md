@@ -8,8 +8,9 @@ validator and read the result. It uses the built-in `required` rule, two built-i
 ## Write a rule
 
 The built-in type rules check the type of a value, and they skip a missing field. To require a field
-or a value, Diwan has [presence rules](guides/presence-rules.md), such as `Rules.required()`. For a
-check that no built-in rule does, you write a rule: a class that implements `ValidationRule`. It
+or a value, Diwan has [presence rules](guides/presence-rules.md), such as `Rules.required()`. To check a value,
+it has [size](guides/size-rules.md), [set](guides/set-rules.md) and [text](guides/text-rules.md)
+rules. For a check that no built-in rule does, you write a rule: a class that implements `ValidationRule`. It
 reports a failure through `fail`; a call that never calls `fail` means the value passed.
 `ruleName()` is the name you later look errors up by.
 
@@ -145,6 +146,9 @@ A field name printed or shown from the errors can hold user text; see
 - [Type rules](guides/type-rules.md): every built-in type rule.
 - [Presence rules](guides/presence-rules.md): require or refuse a field.
 - [Comparison rules](guides/comparison-rules.md): accept, decline and compare fields.
+- [Size rules](guides/size-rules.md): sizes, comparisons, decimals and digits.
+- [Set rules](guides/set-rules.md): allowed and refused values, lists and duplicates.
+- [Text rules](guides/text-rules.md): letters, case, formats and patterns.
 - [Rules](guides/rules.md): more about writing rules.
 - [Nested data](guides/nested-data.md): check nested maps and lists.
 - [Errors](errors.md): read and translate failures.

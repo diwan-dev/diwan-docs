@@ -105,6 +105,9 @@ nav:
           - Type rules: validation/guides/type-rules.md
           - Presence rules: validation/guides/presence-rules.md
           - Comparison rules: validation/guides/comparison-rules.md
+          - Size rules: validation/guides/size-rules.md
+          - Set rules: validation/guides/set-rules.md
+          - Text rules: validation/guides/text-rules.md
           - Nested data: validation/guides/nested-data.md
       - Errors: validation/errors.md
       - Reference:
@@ -151,6 +154,9 @@ plugins:
             Type rules: "قواعد النوع"
             Presence rules: "قواعد الوجود"
             Comparison rules: "قواعد المقارنة"
+            Size rules: "قواعد الحجم"
+            Set rules: "قواعد المجموعات"
+            Text rules: "قواعد النص"
             Nested data: "البيانات المتداخلة"
             Lists: "القوائم (Lists)"
             Custom lists: "قوائم مخصّصة"

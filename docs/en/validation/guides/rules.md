@@ -3,6 +3,7 @@
 A rule is an object that checks one value. You write it as a class that implements the
 `ValidationRule` contract, and you give it to a [validator](validator.md) under a field name. Diwan
 Validation ships [type rules](type-rules.md), [presence rules](presence-rules.md), [comparison rules](comparison-rules.md),
+[size rules](size-rules.md), [set rules](set-rules.md), [text rules](text-rules.md),
 [`Rules.nullable()`](#allows-null) and [`Rules.bail()`](#stops-on-failure); you write the other checks
 yourself.
 

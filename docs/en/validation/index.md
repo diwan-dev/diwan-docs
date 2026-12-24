@@ -16,6 +16,12 @@ write a rule as an object, give the rules for each field, and read the checked d
   conditional forms, `prohibits`, and `requiredArrayKeys`.
 - [Comparison rules](guides/comparison-rules.md): `accepted`, `declined` and their conditional
   forms, `same`, `different` and `confirmed`.
+- [Size rules](guides/size-rules.md): `size`, `min`, `max`, `between`, `gt`, `gte`, `lt`, `lte`,
+  `decimal`, the digits family and `multipleOf`.
+- [Set rules](guides/set-rules.md): `oneOf`, `notIn`, `contains`, `doesntContain`, `inArray`,
+  `inArrayKeys` and `distinct`.
+- [Text rules](guides/text-rules.md): `alpha` and its siblings, `ascii`, `lowercase`, `uppercase`,
+  `hexColor`, `base64`, `startsWith` and its siblings, `regex` and `notRegex`.
 - A [validator](guides/validator.md) that runs its rules once: `fails()`, `validated()`, `sometimes`,
   `after` and `stopOnFirstFailure`.
 - [Nested data](guides/nested-data.md): dot paths such as `address.city`, `*` for every item of a list
@@ -23,8 +29,9 @@ write a rule as an object, give the rules for each field, and read the checked d
 - [Errors](errors.md) by field and by rule, and a message bag.
 
 The built-in type rules check the type of a value and the presence rules check that a field is there
-has a value or has none; the comparison rules ask for a yes or a no, or compare two fields; `nullable` and
-`bail` only change how the rules of a field run. For any other check,
+has a value or has none; the comparison rules ask for a yes or a no, or compare two fields; the size, set and
+text rules check the value that the type rule gives; `nullable` and `bail` only change how the rules
+of a field run. For any other check,
 you write a rule by implementing `ValidationRule`; see [Rules](guides/rules.md). There are no rule strings: a rule is
 always an object.
 
@@ -106,6 +113,9 @@ path, the module is `org.aristonis.diwan.validation`; it exports `org.aristonis.
 - [Type rules](guides/type-rules.md): the built-in type rules.
 - [Presence rules](guides/presence-rules.md): require or refuse a field.
 - [Comparison rules](guides/comparison-rules.md): accept, decline and compare fields.
+- [Size rules](guides/size-rules.md): sizes, comparisons, decimals and digits.
+- [Set rules](guides/set-rules.md): allowed and refused values, lists and duplicates.
+- [Text rules](guides/text-rules.md): letters, case, formats and patterns.
 - [Rules](guides/rules.md): write your own rules.
 - [Nested data](guides/nested-data.md): paths, wildcards and the shape of the checked data.
 - [Errors](errors.md): read failures and handle exceptions.

@@ -3,6 +3,7 @@
 A validator holds your input and your rules, runs the rules once and keeps the outcome. You make one
 for each set of input. A rule is an object that implements `ValidationRule`; Diwan Validation ships
 [type rules](type-rules.md), [presence rules](presence-rules.md), [comparison rules](comparison-rules.md),
+[size rules](size-rules.md), [set rules](set-rules.md), [text rules](text-rules.md),
 [`Rules.nullable()`](rules.md#allows-null) and
 [`Rules.bail()`](rules.md#stops-on-failure). The examples on this page use `Rules.required()` and
 the small rules that [Rules](rules.md) writes: `AtLeast` and `IntegerType`.
@@ -256,7 +257,8 @@ runs once a failure is recorded.
 The built-in [presence, required and prohibited rules](presence-rules.md) work on a field, so `after`
 refuses them with `VALIDATION_RULE_MISPLACED`. It refuses the
 [comparison rules](comparison-rules.md) in the same way. `requiredArrayKeys` checks the value only, so it is
-not one of them.
+not one of them. It also refuses the [size rules](size-rules.md), the [text rules](text-rules.md)
+and the [set rules](set-rules.md) except `inArrayKeys`.
 
 ## Run order { #run-order }
 
@@ -279,9 +281,28 @@ The rules of a field are those of every rule list that reaches it. At one field:
 A missing field reaches only implicit rules. One rule object listed twice in the same list is called
 once.
 
+## Count text length { #text-length }
+
+A built-in rule that measures a text, such as [`max`](size-rules.md#size), counts its characters as
+Unicode code points. `withCodePointLength(false)` returns a factory whose validators count as Java's
+`String.length()` does, so a character such as 🙂 counts as 2. `isCodePointLength()` returns the
+setting, which is `true` by default. It and `withMaxKeyLength` keep each other's setting, and the
+key length limit is not changed by it. For example:
+
+=== "Java"
+    ```java
+    ValidatorFactory units = new ValidatorFactory().withCodePointLength(false);
+    units.isCodePointLength(); // false
+    ```
+=== "Kotlin"
+    ```kotlin
+    val units = ValidatorFactory().withCodePointLength(false)
+    units.isCodePointLength() // false
+    ```
+
 ## Threads { #threads }
 
-`ValidatorFactory` holds only its key limit, which never changes, so one factory can serve every thread. A validator is not
+`ValidatorFactory` holds only its two settings, which never change, so one factory can serve every thread. A validator is not
 thread-safe: use it from one thread at a time. A stateless or immutable rule can be shared, a
 `FieldAwareRule` included: the validator hands the fields to each call. See
 [Reading other fields](rules.md#other-fields).
