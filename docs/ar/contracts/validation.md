@@ -1702,6 +1702,6 @@ Kotest، اختبار واحد لكل فحص:
 | `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | أبلغت قاعدة برسالة فارغة. |
 | `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | استُدعيت دالة نتيجة من داخل قاعدة والتشغيل جارٍ، أو بعد أن أنهى `VirtualMachineError` التشغيل. |
 | `VALIDATION_TYPE_RULE_DUPLICATE` | `DiwanContractsValidationTypeRuleDuplicateException` | `USAGE` | قائمة قواعد مرّت إلى `make` أو `sometimes` فيها قاعدتا نوع أو أكثر. |
-| `VALIDATION_RULE_MISPLACED` | `DiwanContractsValidationRuleMisplacedException` | `USAGE` | طلبت قاعدة مسارًا فيه نجوم أكثر من مفتاحها، أو أُعطيت `after` قاعدة لا تعمل إلا على حقل. |
+| `VALIDATION_RULE_MISPLACED` | `DiwanContractsValidationRuleMisplacedException` | `USAGE` | طلبت قاعدة مسارًا فيه نجوم أكثر من مفتاحها، أو أُعطيت `after` قاعدة لا تعمل إلا على حقل، أو كان مفتاح قاعدة تبني اسم حقل من مفتاحها ينتهي بنجمة. |
 
 ‏انظر [مرجع رموز الأخطاء](reference/error-codes.md) لمفاتيح السياق وما يجب فعله.

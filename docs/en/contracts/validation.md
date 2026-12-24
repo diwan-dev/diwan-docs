@@ -1927,6 +1927,6 @@ state from one call to the next, so one rule object may serve many validators an
 | `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | A rule reported an empty message. |
 | `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | A result method was called from inside a rule while the run was in progress, or after a `VirtualMachineError` ended the run. |
 | `VALIDATION_TYPE_RULE_DUPLICATE` | `DiwanContractsValidationTypeRuleDuplicateException` | `USAGE` | A rule list given to `make` or `sometimes` holds two or more type rules. |
-| `VALIDATION_RULE_MISPLACED` | `DiwanContractsValidationRuleMisplacedException` | `USAGE` | A rule asked for a path with more stars than its rule key, or a rule that works on a field was given to `after`. |
+| `VALIDATION_RULE_MISPLACED` | `DiwanContractsValidationRuleMisplacedException` | `USAGE` | A rule asked for a path with more stars than its rule key, a rule that works on a field was given to `after`, or a rule that builds a field name from its rule key has a key that ends in a star. |
 
 See the [error code reference](reference/error-codes.md) for the context keys and what to do.
