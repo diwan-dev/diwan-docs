@@ -470,7 +470,8 @@
 داخل hook يعمل ضمن `saveOrFail()`، كل نموذج تبنيه أو تنشئه أو تقرؤه عبر علاقة للنموذج المحفوظ، وكذلك
 pivot، ونسخة `fresh()` أو `replicate()`، يستخدم المعاملة ما دامت مفتوحة، ثم اتصال النموذج المحفوظ بعدها.
 وإذا تراجعت المعاملة فإن هذه النماذج ترفض كل استعلام بالرمز `CALLBACK_CONNECTION_ENDED` لأنها قد تحمل قيمًا لم
-تُخزَّن: حمّلها من جديد، أو استدعِ `replicate()` لصف جديد. أمّا النموذج
+تُخزَّن: حمّلها من جديد، أو استدعِ `replicate()` لصف جديد. والنموذج الذي حفظه الـ hook صفًا جديدًا لم يعد له
+معرّف (id) أيضًا، لذلك تفشل الكتابة عبر علاقة عليه بالرمز `MODEL_KEY_MISSING`. أمّا النموذج
 الذي ربطته بالمعاملة بنفسك، عبر `on(...)` أو `setConnection(...)`، فلا يمكن استخدامه بعدها.
 
 البحث عن صف أو إنشاؤه:
@@ -855,6 +856,53 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 - تعمل الـ listeners الخاصة بـ `afterCommit` والـ observers مرة واحدة، بعد commit (تثبيت المعاملة) للمعاملة الخارجية. لا تعمل أبدًا إذا تراجعت المعاملة (rollback)، وsavepoint المتراجع يُسقط الـ listeners المسجَّلة داخله فقط.
 - الخيوط الأخرى لا تنضم إلى المعاملة. وللحدود انظر [الخيوط](connections.md#threads).
 - مع إيقاف المعاملات المرتبطة بالخيط (`threadBoundTransactions(false)`)، اربط كل نموذج بالمعاملة عبر `User.query.on(db.on(tx))`.
+
+### بعد التراجع (after a rollback) { #after-a-rollback }
+
+حين تتراجع المعاملة أو savepoint، يستعيد كل نموذج كُتب فيها، فورًا، ما كان عليه قبل أول كتابة له في ذلك المستوى: `exists()` و`wasRecentlyCreated()` والمعرّف (id) والخصائص والقيم الأصلية (originals) والتغييرات غير المحفوظة والاتصال. يشمل ذلك `save` و`saveOrFail` والحفظ عبر العلاقات و`touch` و`increment` و`decrement` و`delete` و`forceDelete` والحذف الناعم و`restore`. لذلك تكتب `save()` التالية الصف الصحيح:
+
+=== "Java"
+    ```java
+    User ada = users.newModel();
+    ada.setAttribute("email", "ada@example.com");
+    try {
+        db.transaction(tx -> {
+            ada.save();
+            throw new IllegalStateException("payment declined");
+        });
+    } catch (IllegalStateException e) {
+        ada.exists();   // false: the insert was rolled back
+        ada.getKey();   // null
+    }
+    ada.save();         // inserts the row
+    ```
+=== "Kotlin"
+    ```kotlin
+    val ada = users.newModel()
+    ada.setAttribute("email", "ada@example.com")
+    try {
+        db.transaction {
+            ada.save()
+            throw IllegalStateException("payment declined")
+        }
+    } catch (e: IllegalStateException) {
+        ada.exists()   // false: the insert was rolled back
+        ada.key        // null
+    }
+    ada.save()         // inserts the row
+    ```
+
+القيمة التي تضعها بعد تلك الكتابة ولا تحفظها تُهمَل. ومع `transaction(callback, attempts)` يُدرَج النموذج المبني خارج الـ callback من جديد في المحاولة التالية.
+
+الحدود:
+
+- لا يُرى تراجعٌ يجريه مالك خارجي للمعاملة (Spring، أو اتصال JDBC خام).
+- لا تُستعاد هذه: نموذج قرأته أو أعدت تحميله فقط، ونسخة صُنعت بـ `withoutRelations()`، ومفتاح أجنبي ضبطته بـ `associate()`.
+- عند إعادة المحاولة تبقى القيمة التي وُضعت قبل الحفظ داخل الـ callback. لذلك فإن `set(get() + 10)` على نموذج مبني خارج الـ callback تضيف 20. حمّل النموذج داخل الـ callback.
+- الكتابة التي تتم مباشرة على اتصال `session(...)` ومعاملته الخاصة مفتوحة لا تُتتبَّع. احفظ عبر الاتصال الذي يعطيك إياه الـ callback.
+- الـ commit مجهول النتيجة يُعدّ تراجعًا، كما في `saveOrFail()`؛ وقد يكون الصف موجودًا.
+- الـ scope من `beginTransaction()` الذي لا تغلقه أبدًا لا يجري Diwan له تراجعًا، فلا تُستعاد نماذجه. استعمل try-with-resources.
+- غلاف `Connection` الذي تكتبه بنفسك يجب أن يمرّر كل الدوال. و`by` في Kotlin لا تمرّر دوال Java الافتراضية (default methods)، فلا تُستعاد النماذج المحفوظة عبره.
 
 ## الأحداث والـ observers { #events-and-observers }
 

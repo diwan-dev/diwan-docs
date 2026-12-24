@@ -515,7 +515,8 @@ In a hook that runs inside `saveOrFail()`, a model you make, create or read thro
 the saved model, a pivot, and a `fresh()` or `replicate()` copy use the transaction while it is
 open and the saved model's connection afterwards. If the transaction rolls back, these models refuse
 every query with `CALLBACK_CONNECTION_ENDED`, because they may hold values that were never stored:
-load them again, or call `replicate()` for a new row. A model you bound to the transaction yourself,
+load them again, or call `replicate()` for a new row. One that the hook saved as a new row also has
+no id any more, so a relation write on it fails with `MODEL_KEY_MISSING`. A model you bound to the transaction yourself,
 with `on(...)` or `setConnection(...)`, cannot be used after it.
 
 Find or make a row:
@@ -955,6 +956,61 @@ These writes roll back with the transaction: `save`, `update`, `delete`, soft de
   [Threads](connections.md#threads).
 - With thread-bound transactions switched off (`threadBoundTransactions(false)`), bind each model to
   the transaction with `User.query.on(db.on(tx))`.
+
+### After a rollback
+
+When the transaction or a savepoint rolls back, each model written in it gets back, at once, what it
+had before its first write at that level: `exists()`, `wasRecentlyCreated()`, id, attributes,
+originals, unsaved changes and connection. This covers `save`, `saveOrFail`, relation saves, `touch`,
+`increment`, `decrement`, `delete`, `forceDelete`, soft delete and `restore`. So the next `save()`
+writes the right row:
+
+=== "Java"
+    ```java
+    User ada = users.newModel();
+    ada.setAttribute("email", "ada@example.com");
+    try {
+        db.transaction(tx -> {
+            ada.save();
+            throw new IllegalStateException("payment declined");
+        });
+    } catch (IllegalStateException e) {
+        ada.exists();   // false: the insert was rolled back
+        ada.getKey();   // null
+    }
+    ada.save();         // inserts the row
+    ```
+=== "Kotlin"
+    ```kotlin
+    val ada = users.newModel()
+    ada.setAttribute("email", "ada@example.com")
+    try {
+        db.transaction {
+            ada.save()
+            throw IllegalStateException("payment declined")
+        }
+    } catch (e: IllegalStateException) {
+        ada.exists()   // false: the insert was rolled back
+        ada.key        // null
+    }
+    ada.save()         // inserts the row
+    ```
+
+A value you set after that write and did not save is dropped. With `transaction(callback, attempts)`,
+a model made outside the callback is inserted again on the next try.
+
+The limits:
+
+- A rollback by an outside owner of the transaction (Spring, a raw JDBC connection) is not seen.
+- These are not put back: a model you only read or refreshed, a copy made with `withoutRelations()`,
+  and a foreign key you set with `associate()`.
+- On a retry, a value set before the save inside the callback is still set. So
+  `set(get() + 10)` on a model made outside the callback adds 20. Load the model inside the callback.
+- A write made directly on a `session(...)` connection while its own transaction is open is not
+  tracked. Save through the connection the callback gives you.
+- A commit whose outcome is unknown counts as a rollback, as in `saveOrFail()`; the row may exist.
+- A `beginTransaction()` scope you never close is never rolled back by Diwan, so its models are not put back. Use try-with-resources.
+- A `Connection` wrapper of your own must forward every method. Kotlin's `by` skips Java default methods, so models saved through it are not put back.
 
 ## Events and observers
 

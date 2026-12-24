@@ -514,7 +514,7 @@ Dialect setup raises two errors. `diwan.database.DIALECT_MODULE_MISSING` (CONFIG
     }
     ```
 
-The transaction commits when the callback returns and rolls back when it throws.
+The transaction commits when the callback returns and rolls back when it throws. Any failure rolls back and reaches the caller unchanged, also a checked exception, such as an `IOException` thrown from Kotlin. The same holds for a `session(...)` callback. A rollback also puts back the models written in the transaction or the savepoint, see [After a rollback](models.md#after-a-rollback).
 
 Inside the `transaction(...)` callback, every call the same thread makes on the root connection (`db`) runs in that transaction: a model save, a query, a relation write. You do not have to pass `tx` along. `tx` stays available when you want to be explicit.
 
@@ -689,7 +689,9 @@ To keep going after an expected failure, run the risky statement in a nested `tx
     db.transaction({ tx -> transfer(tx) }, 3)
     ```
 
-On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `DiwanDatabaseException`. `attempts` stays the cap: a [retry policy](#retry-policy) can stop a retry, but it cannot add one.
+On a deadlock or serialization failure, the whole callback runs again, up to 3 times. Outside effects in the callback, such as an HTTP call, run again too. A failed `COMMIT` is not retried, because it may have landed, except a serialization failure (SQL state `40001`): the server has already rolled the transaction back, so the callback runs again. Only the outermost transaction retries; a nested one rethrows at once. `attempts` below 1 throws `DiwanDatabaseException`. `attempts` stays the cap: a [retry policy](#retry-policy) can stop a retry, but it cannot add one. An `InterruptedException` out of the callback is never retried, also after a conflict.
+
+Each failed try puts the models it wrote back first, so a model made outside the callback is inserted again. A value you set before the save inside the callback is still set on the next try, so load the model inside the callback when you compute a new value from the old one. See [After a rollback](models.md#after-a-rollback).
 
 ### Lost connections
 
