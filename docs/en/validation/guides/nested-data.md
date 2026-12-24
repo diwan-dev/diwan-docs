@@ -98,7 +98,7 @@ Errors are grouped by the path text. A map entry with the key `a.b` and the entr
 both appear as `a.b`, although their rules and cast values stay apart.
 
 A key with a dot that a `*` matches stays one key, also when a
-[rule asks for a path](rules.md#paths-under-a-star) next to that field. A map key that a `*` matches
+[rule asks for a path](rules.md#paths-under-a-star) with a `*`. A map key that a `*` matches
 may hold at most 255 characters by default; see
 [Key length limit](validator.md#key-length-limit).
 

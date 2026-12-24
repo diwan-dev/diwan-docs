@@ -453,7 +453,8 @@ there is no item to check. So give `items` its own rules, such as `present()` an
 an empty list too, add `filled()`.
 
 A name may hold no more stars than the rule key. A name with more stars is a mistake in the rule:
-`make` and `sometimes` throw `IllegalArgumentException`.
+`make` and `sometimes` throw `DiwanContractsValidationRuleMisplacedException`, code
+`VALIDATION_RULE_MISPLACED`.
 
 ## How a given value matches { #matching }
 
@@ -548,7 +549,7 @@ A `null` or `""` that the input holds and a presence rule passes, for example a 
 rule whose condition does not hold, is still checked by the type rule. So `integer()` fails `""`, and a `null` needs `nullable()`.
 Put these rules in a rule list, of `make` or [`sometimes`](validator.md#sometimes). An
 `after` rule has no field, so `after` refuses the implicit
-ones with an `IllegalArgumentException`.
+ones with `VALIDATION_RULE_MISPLACED`.
 
 ## Other conditions { #other-conditions }
 
@@ -560,6 +561,7 @@ For a condition of another kind, use [`sometimes`](validator.md#sometimes), or w
 A rule method throws `NullPointerException` for a `null` name, and `IllegalArgumentException` for an
 empty name, a name with an empty segment such as `a..b`, or a given value it cannot compare with.
 `requiredArrayKeys` throws `NullPointerException` for a `null` key name and
-`IllegalArgumentException` when no name is given. A
+`IllegalArgumentException` when no name is given. A name with more stars than the rule key, or an
+implicit rule given to `after`, throws `VALIDATION_RULE_MISPLACED`. A
 failed rule raises `VALIDATION_FAILED` from `validate()` and `validated()`. See
 [Error codes](../reference/error-codes.md).

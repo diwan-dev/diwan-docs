@@ -22,6 +22,7 @@ A validator also raises these codes of Diwan Contracts. Their classes extend
 | `diwan.contracts.VALIDATION_ALREADY_RUN` | `USAGE` | none | Thrown as `DiwanContractsValidationAlreadyRunException`. `sometimes`, `after` or `stopOnFirstFailure` was called after the run started. | Add rules and options before the first result call, or make a new validator. |
 | `diwan.contracts.VALIDATION_RUN_IN_PROGRESS` | `USAGE` | none | Thrown as `DiwanContractsValidationRunInProgressException`. A result was asked for during the run, or after a `VirtualMachineError` ended it. | Do not call the validator from its own rules. After a `VirtualMachineError`, do not use it again. |
 | `diwan.contracts.VALIDATION_TYPE_RULE_DUPLICATE` | `USAGE` | none | Thrown as `DiwanContractsValidationTypeRuleDuplicateException` by `make` and `sometimes`. A rule list holds more than one type rule. | Keep one type rule per list. |
+| `diwan.contracts.VALIDATION_RULE_MISPLACED` | `USAGE` | `rule` | Thrown as `DiwanContractsValidationRuleMisplacedException`. A name or path has more `*` than the rule key, or a rule that works on a field was given to `after`. It comes from `make`, `sometimes` or `after`, or during the run when a rule asks for such a path. `rule` holds the rule name. | Ask for no more stars than the rule key has, and give a rule that works on a field to a rule list. |
 | `diwan.contracts.MESSAGE_EMPTY` | `USAGE` | `key` | Thrown as `DiwanContractsMessageEmptyException`. A rule called `fail` with an empty message, or an empty message was added to a message bag. `key` holds the field or bag key. | Give every failure a message. |
 
 ## Native Java exceptions
@@ -30,9 +31,9 @@ These cases throw a standard Java exception, so they carry no code.
 
 | Exception | When it is thrown |
 |---|---|
-| `NullPointerException` | A required argument is null, such as the data, the rules, a key or a rule given to `make`, a key name given to `arrayKeys` or `requiredArrayKeys`, a field name given to a presence rule, or a message given to `fail`. |
-| `IllegalArgumentException` | `withMaxKeyLength` or `withMaxLimit` was given a value below 1; `arrayKeys` or `requiredArrayKeys` was called without a key name; a presence rule was given an empty field name, a name with an empty segment or a value it cannot compare with, was put on a rule key with fewer `*` than its field name, or was given to `after`; or `InputValues` was asked for an empty path, a path with an empty segment or one with more `*` than the rule key. |
-| `IllegalStateException` | A rule kept its `Failures`, `CastValues` or `InputValues` object and used it after its call ended. |
-| `UnsupportedOperationException` | Code changes an unmodifiable result, such as the checked data or a list of errors, or calls a `FieldAwareRule` without the view of the input. |
+| `NullPointerException` | A required argument is null, such as the data, the rules, a key or a rule given to `make`, a key name given to `arrayKeys` or `requiredArrayKeys`, a field name given to a presence rule, a path given to `FieldValues`, or a message given to `fail`. |
+| `IllegalArgumentException` | `withMaxKeyLength` or `withMaxLimit` was given a value below 1; `arrayKeys` or `requiredArrayKeys` was called without a key name; a presence rule was given an empty field name, a name with an empty segment or a value it cannot compare with; or `FieldValues` was asked for an empty path or a path with an empty segment. |
+| `IllegalStateException` | A rule kept its `Failures` or `FieldValues` object and used it after its call ended. |
+| `UnsupportedOperationException` | Code changes an unmodifiable result, such as the checked data, a list of errors or a map that a rule read from `FieldValues`, or calls a `FieldAwareRule` without the view of the fields. |
 
 An exception that a rule or a `sometimes` condition throws reaches you unchanged.

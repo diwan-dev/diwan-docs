@@ -265,37 +265,271 @@
 - تذكر الأخطاء قيمة الإدخال، لا القيمة المحوّلة.
 - قاعدة النوع الضمنية التي تصل إلى حقل مفقود لا تستطيع إلا أن تُفشله: ولا تُضاف قيمتها إلى البيانات المفحوصة.
 
-القاعدة التي تلفّ قاعدة أخرى يجب أن تمرّر `implicit()` و`allowsNull()` و`stopsOnFailure()`، و`validate` و`validateMissing` كلتيهما. وغلاف قاعدة النوع يجب أن يطبّق `TypeRule` أيضًا ويعيد التحويل الملفوف، وإلا لا يحوّل المدقق. وغلاف القاعدة التي تقرأ حقولًا أخرى يطبّق الواجهة نفسها ويمرّر الاستدعاء.
+القاعدة التي تلفّ قاعدة أخرى يجب أن تمرّر `implicit()` و`allowsNull()` و`stopsOnFailure()`، و`validate` و`validateMissing` كلتيهما. وغلاف قاعدة النوع يجب أن يطبّق `TypeRule` أيضًا ويعيد التحويل الملفوف، وإلا لا يحوّل المدقق. وغلاف [القاعدة التي تقرأ حقولًا أخرى](#sharing) يطبّق `FieldAwareRule` ويمرّر العرض.
 
 ## قراءة الحقول الأخرى { #other-fields }
 
-تستطيع القاعدة أن تقرأ حقولًا أخرى بثلاث طرق: `FieldAwareRule` لبعض الحقول كما هي في الإدخال، و`DataAwareRule` للإدخال كله، و`CastAwareRule` للقيمة المحوّلة لحقل آخر.
+القاعدة التي تحتاج حقلًا آخر تطبّق `FieldAwareRule` بدلًا من `ValidationRule`. ويسلّم المدقق عرضًا من نوع `FieldValues` إلى كل استدعاء لـ `validate` و`validateMissing`.
 
-### بعض الحقول الأخرى { #field-aware }
+### عرض الحقول { #field-aware }
 
-القاعدة التي تطبّق `FieldAwareRule` تستلم عرض `InputValues` مع كل استدعاء. تعطي `get(path)` قيمة الإدخال، وتفرّق `has(path)` بين الحقل المفقود و`null`. وتمثل `*` في المسار العنصر نفسه الذي تمثله في مفتاح القاعدة. ولا تخزّن القاعدة شيئًا، فيستطيع كائن واحد أن يخدم مدققين كثيرين.
+| الدالة | ما تعطيه |
+|---|---|
+| `ruleKey()` | مفتاح قائمة القواعد التي تحمل القاعدة |
+| `has(path)` | هل يحمل الإدخال الحقل، والقيمة `null` محسوبة |
+| `get(path)` | قيمة الإدخال |
+| `hasCast(path)` | هل للحقل قيمة محوّلة: `false` حين يكون مفقودًا أو فشل تحويله |
+| `getCast(path)` | القيمة كما تحوّلها قاعدة النوع للمسار |
 
-حين تكون في القائمة نفسها قاعدة نوع، تكون `value` القيمة المحوّلة، بينما تعطي `get` قيمة الإدخال. لمقارنة القيم المحوّلة استعمل [`CastAwareRule`](#other-fields).
+يُكتب المسار كما يُكتب مفتاح القاعدة، بنقاط للتداخل، وتأخذ `*` فيه عنصر الحقل الحالي. راجع [المسارات تحت النجمة](#paths-under-a-star).
 
-تجيب `GiftCode` عن الحقل المفقود بـ `validateMissing`، وعن القيمة الموجودة بـ `validate`:
+`ruleKey()` هو المفتاح كما كتبته، بنجومه. ويبقى مفتاح قائمة القاعدة نفسها حين تعمل قاعدة ضمنية قبل قائمتها. وللقواعد التي تضيفها [`sometimes`](validator.md#sometimes) هو الاسم المعطى هناك.
+
+تعيد `get` القيمة `null` أو `String` أو `Number` أو `Boolean` أو map أو قائمة، أو كائنًا آخر كما أُعطي. والـ map أو القائمة للقراءة فقط في كل عمق. افحص نوع كل قيمة تقرؤها، وبلّغ عن المفاجأة بـ `fail`، لا باستثناء.
+
+### المقارنة بحقل شقيق { #sibling }
+
+تقرأ القاعدة حقلها بـ `get(ruleKey())`، وتقرأ شقيقًا بلاحقة، مثل `get(ruleKey() + "_confirmation")`. وتحت `users.*.password` يبقى الاثنان في المستخدم نفسه. تطلب هذه القاعدة أن يتساوى الإدخالان، وأن يكون التأكيد قد أُرسل:
+
+=== "Java"
+    ```java
+    import java.util.Objects;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
+
+    public final class Confirmed implements FieldAwareRule {
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            String key = fields.ruleKey();
+            String confirmation = key + "_confirmation";
+            if (!fields.has(confirmation)
+                    || !Objects.equals(fields.get(key), fields.get(confirmation))) {
+                fail.fail("The " + attribute + " field does not match its confirmation.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "confirmed";
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
+
+    class Confirmed : FieldAwareRule {
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            val key = fields.ruleKey()
+            val confirmation = key + "_confirmation"
+            if (!fields.has(confirmation) || fields.get(key) != fields.get(confirmation)) {
+                fail.fail("The $attribute field does not match its confirmation.")
+            }
+        }
+
+        override fun ruleName(): String = "confirmed"
+    }
+    ```
+
+أرسل أحد المستخدمين تأكيدًا مختلفًا، فلا يفشل غيره:
+
+=== "Java"
+    ```java
+    Validator validator = new ValidatorFactory().make(
+            Map.of("users", List.of(
+                    Map.of("password", "s3cret", "password_confirmation", "s3cret"),
+                    Map.of("password", "s3cret", "password_confirmation", "s3cre7"))),
+            Map.of("users.*.password", List.of(Rules.string(), new Confirmed())));
+
+    validator.errors().fields(); // [users.1.password]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("users" to listOf(
+            mapOf("password" to "s3cret", "password_confirmation" to "s3cret"),
+            mapOf("password" to "s3cret", "password_confirmation" to "s3cre7"),
+        )),
+        mapOf("users.*.password" to listOf(Rules.string(), Confirmed())),
+    )
+
+    validator.errors().fields() // [users.1.password]
+    ```
+
+تقارن `Confirmed` قيمتي إدخال، فتقرأ قيمتها بـ `get(ruleKey())` ولا تستعمل `value`. حين تكون في القائمة قاعدة نوع تكون `value` هي القيمة المحوّلة: فتحوّل `Rules.integer()` النص `"5"` إلى عدد، وهو لا يساوي نص التأكيد `"5"`. وبهذه القراءة تعطي القاعدة الجواب نفسه بقاعدة نوع أو دونها.
+
+تحت مفتاح قاعدة ينتهي بنجمة، مثل `tags.*`، يكون المسار الثاني `tags.*_confirmation`. ومقطعه الأخير ليس نجمة، فيسمّي مفتاح map بهذا النص بعينه.
+
+### قيمة الإدخال أم القيمة المحوّلة { #input-or-cast }
+
+قارن الشيء بمثله. تكون `value` القيمة المحوّلة حين تحمل قائمة القواعد قاعدة نوع والقاعدة ليست ضمنية، وقيمة الإدخال فيما عدا ذلك. قارن `value` المحوّلة بـ `getCast`، وقيمة الإدخال بـ `get`. ولا تشغّل `get` و`has` تحويلًا أبدًا.
+
+لا تعرف القاعدة أيّ الاثنتين هي `value` لديها، لأن ذلك يتوقف على القائمة التي وُضعت فيها. والقاعدة التي يجب أن تصحّ في كل قائمة تقرأ الطرفين من العرض: `getCast(ruleKey())` مع `getCast(other)`، أو `get(ruleKey())` مع `get(other)`.
+
+هنا تحوّل `DateType` النص إلى تاريخ، وتفحص `AfterDate` أن نهاية العنصر تأتي بعد بدايته:
+
+=== "Java"
+    ```java
+    import java.time.LocalDate;
+    import java.time.format.DateTimeParseException;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
+    import org.aristonis.diwan.contracts.validation.TypeRule;
+
+    public final class DateType implements TypeRule<LocalDate> {
+        @Override
+        public LocalDate cast(String attribute, Object value, Failures fail) {
+            if (value instanceof String text) {
+                try {
+                    return LocalDate.parse(text);
+                } catch (DateTimeParseException e) {
+                    fail.fail("The " + attribute + " field must be a date.");
+                    return null;
+                }
+            }
+            fail.fail("The " + attribute + " field must be a date.");
+            return null;
+        }
+
+        @Override
+        public String ruleName() {
+            return "date";
+        }
+    }
+
+    public final class AfterDate implements FieldAwareRule {
+        private final String other;
+
+        public AfterDate(String other) {
+            this.other = other;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            if (!(value instanceof LocalDate end)) {
+                fail.fail("The " + attribute + " field must be a date.");
+            } else if (fields.getCast(other) instanceof LocalDate start && !end.isAfter(start)) {
+                fail.fail("The " + attribute + " field must be after the start.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "after_date";
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.time.LocalDate
+    import java.time.format.DateTimeParseException
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
+    import org.aristonis.diwan.contracts.validation.TypeRule
+
+    class DateType : TypeRule<LocalDate> {
+        override fun cast(attribute: String, value: Any?, fail: Failures): LocalDate? {
+            if (value is String) {
+                try {
+                    return LocalDate.parse(value)
+                } catch (e: DateTimeParseException) {
+                    fail.fail("The $attribute field must be a date.")
+                    return null
+                }
+            }
+            fail.fail("The $attribute field must be a date.")
+            return null
+        }
+
+        override fun ruleName(): String = "date"
+    }
+
+    class AfterDate(private val other: String) : FieldAwareRule {
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            if (value !is LocalDate) {
+                fail.fail("The $attribute field must be a date.")
+                return
+            }
+            val start = fields.getCast(other)
+            if (start is LocalDate && !value.isAfter(start)) {
+                fail.fail("The $attribute field must be after the start.")
+            }
+        }
+
+        override fun ruleName(): String = "after_date"
+    }
+    ```
+
+أعط الحقلين قاعدة النوع. ترتيب المفتاحين لا يهم، لأن الحقل يُحوَّل عند أول طلب له:
+
+=== "Java"
+    ```java
+    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+    rules.put("items.*.end", List.of(new DateType(), new AfterDate("items.*.start")));
+    rules.put("items.*.start", List.of(new DateType()));
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("items", List.of(
+                    Map.of("start", "2026-01-10", "end", "2026-01-12"),
+                    Map.of("start", "2026-01-10", "end", "2026-01-05"))),
+            rules);
+
+    validator.errors().fields(); // [items.1.end]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val rules = mapOf<String, List<ValidationRule>>(
+        "items.*.end" to listOf(DateType(), AfterDate("items.*.start")),
+        "items.*.start" to listOf(DateType()),
+    )
+
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("items" to listOf(
+            mapOf("start" to "2026-01-10", "end" to "2026-01-12"),
+            mapOf("start" to "2026-01-10", "end" to "2026-01-05"),
+        )),
+        rules,
+    )
+
+    validator.errors().fields() // [items.1.end]
+    ```
+
+- تعطي `getCast` قيمة الإدخال حين لا يكون للمسار قاعدة نوع، ولو كانت للمسارات التي تحته قاعدة.
+- حين تصل إلى المسار عدة قوائم فيها قاعدة نوع، تقرر القائمة الأخيرة في ترتيب التشغيل التي تُستدعى قاعدة نوعها للقيمة.
+- الحقل الذي فشل تحويله تكون `has` له `true` و`hasCast` له `false`، وتعطي `getCast` القيمة `null`. والحقل المفقود كلتاهما له `false`. وتُمرّر `AfterDate` بداية سيئة، فلتلك البداية خطؤها.
+- `null` التي يسمح بها المسار لا تُحوَّل، فتعطي `getCast` القيمة `null`، إلا إذا كانت قاعدة النوع ضمنية.
+- تحوّل كل قائمة قواعد الحقل مرة واحدة، ولو طلبته قاعدة أولًا. وحالات فشل التحويل الذي تم عند الطلب تُسجَّل في دور الحقل نفسه، وتُهمل حين لا يأتي ذلك الدور.
+- قد تشغّل `hasCast` و`getCast` التحويل، فترميان ما رماه. وينتهي التشغيل بتلك الرمية ولو التقطتها قاعدتك.
+- كل map وقائمة تعيدها `getCast` نسخة للقراءة فقط.
+- يُبحث عن مسار التحويل في الإدخال، لا داخل القيمة المحوّلة لأبيه أبدًا.
+- لا تستلم قاعدة النوع العرض أبدًا. والقاعدة التي هي الاثنان معًا لا يُطلب منها إلا `cast`.
+
+### حقل مفقود { #missing-field }
+
+القاعدة [الضمنية](#implicit) تُستدعى للحقل المفقود أيضًا، عبر `validateMissing(attribute, fields, fail)`. وهي تستدعي `validate` بقيمة `null` ما لم تُعِد تعريفها. تجيب `GiftCode` عن الحقل المفقود بـ `validateMissing`، وعن القيمة الموجودة بـ `validate`:
 
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.FieldAwareRule;
-    import org.aristonis.diwan.contracts.validation.InputValues;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
 
     public final class GiftCode implements FieldAwareRule {
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            if (isGift(input) && !(value instanceof String code && code.startsWith("G-"))) {
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            if (isGift(fields) && !(value instanceof String code && code.startsWith("G-"))) {
                 fail.fail("The " + attribute + " field must be a gift code.");
             }
         }
 
         @Override
-        public void validateMissing(String attribute, InputValues input, Failures fail) {
-            if (isGift(input)) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
+            if (isGift(fields)) {
                 fail.fail("The " + attribute + " field must be sent for a gift.");
             }
         }
@@ -310,8 +544,8 @@
             return true;
         }
 
-        private boolean isGift(InputValues input) {
-            return "gift".equals(input.get("items.*.type"));
+        private boolean isGift(FieldValues fields) {
+            return "gift".equals(fields.get("items.*.type"));
         }
     }
     ```
@@ -319,17 +553,17 @@
     ```kotlin
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.FieldAwareRule
-    import org.aristonis.diwan.contracts.validation.InputValues
+    import org.aristonis.diwan.contracts.validation.FieldValues
 
     class GiftCode : FieldAwareRule {
-        override fun validate(attribute: String, value: Any?, input: InputValues, fail: Failures) {
-            if (isGift(input) && !(value is String && value.startsWith("G-"))) {
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            if (isGift(fields) && !(value is String && value.startsWith("G-"))) {
                 fail.fail("The $attribute field must be a gift code.")
             }
         }
 
-        override fun validateMissing(attribute: String, input: InputValues, fail: Failures) {
-            if (isGift(input)) {
+        override fun validateMissing(attribute: String, fields: FieldValues, fail: Failures) {
+            if (isGift(fields)) {
                 fail.fail("The $attribute field must be sent for a gift.")
             }
         }
@@ -338,11 +572,11 @@
 
         override fun implicit(): Boolean = true
 
-        private fun isGift(input: InputValues): Boolean = input.get("items.*.type") == "gift"
+        private fun isGift(fields: FieldValues): Boolean = fields.get("items.*.type") == "gift"
     }
     ```
 
-يحمل العنصر الثاني `code` قيمته `null`، فيأخذ رسالة `validate`:
+يحمل العنصر الثاني رمزًا قيمته `null`، فيأخذ رسالة `validate`:
 
 === "Java"
     ```java
@@ -372,212 +606,48 @@
 
 الرسالتان هما `The items.0.code field must be sent for a gift.` و`The items.1.code field must be a gift code.`
 
-### الإدخال كله { #data-aware }
-
-القاعدة التي تطبّق `DataAwareRule` تستلم الإدخال كله، للقراءة فقط، قبل كل استدعاء. وهو يحمل قيم الإدخال، لا القيم المحوّلة أبدًا:
-
-=== "Java"
-    ```java
-    import java.util.Map;
-    import java.util.Objects;
-    import org.aristonis.diwan.contracts.validation.DataAwareRule;
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
-
-    public final class SameAs implements ValidationRule, DataAwareRule {
-        private final String other;
-        private Map<String, Object> data;
-
-        public SameAs(String other) {
-            this.other = other;
-        }
-
-        @Override
-        public void setData(Map<String, Object> data) {
-            this.data = data;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (!Objects.equals(value, data.get(other))) {
-                fail.fail("The " + attribute + " field must match " + other + ".");
-            }
-        }
-
-        @Override
-        public String ruleName() {
-            return "same_as";
-        }
-    }
-    ```
-=== "Kotlin"
-    ```kotlin
-    import org.aristonis.diwan.contracts.validation.DataAwareRule
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.ValidationRule
-
-    class SameAs(private val other: String) : ValidationRule, DataAwareRule {
-        private var data: Map<String, Any?> = emptyMap()
-
-        override fun setData(data: Map<String, Any?>) {
-            this.data = data
-        }
-
-        override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value != data[other]) {
-                fail.fail("The $attribute field must match $other.")
-            }
-        }
-
-        override fun ruleName(): String = "same_as"
-    }
-    ```
-
-القاعدة التي تحتاج القيمة المحوّلة لحقل آخر تطبّق `CastAwareRule`. وهي تقرؤها من عرض `CastValues` بمسار حقل كامل. هنا تحوّل `DateType` النص إلى تاريخ، وتفحص `AfterDate` أن تاريخًا يأتي بعد آخر:
-
-=== "Java"
-    ```java
-    import java.time.LocalDate;
-    import java.time.format.DateTimeParseException;
-    import org.aristonis.diwan.contracts.validation.CastAwareRule;
-    import org.aristonis.diwan.contracts.validation.CastValues;
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.TypeRule;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
-
-    public final class DateType implements TypeRule<LocalDate> {
-        @Override
-        public LocalDate cast(String attribute, Object value, Failures fail) {
-            if (value instanceof String text) {
-                try {
-                    return LocalDate.parse(text);
-                } catch (DateTimeParseException e) {
-                    fail.fail("The " + attribute + " field must be a date.");
-                    return null;
-                }
-            }
-            fail.fail("The " + attribute + " field must be a date.");
-            return null;
-        }
-
-        @Override
-        public String ruleName() {
-            return "date";
-        }
-    }
-
-    public final class AfterDate implements ValidationRule, CastAwareRule {
-        private final String other;
-        private CastValues casts;
-
-        public AfterDate(String other) {
-            this.other = other;
-        }
-
-        @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (!(value instanceof LocalDate date)) {
-                fail.fail("The " + attribute + " field must be a date.");
-            } else if (casts.get(other) instanceof LocalDate start && !date.isAfter(start)) {
-                fail.fail("The " + attribute + " field must be after " + other + ".");
-            }
-        }
-
-        @Override
-        public String ruleName() {
-            return "after_date";
-        }
-    }
-    ```
-=== "Kotlin"
-    ```kotlin
-    import java.time.LocalDate
-    import java.time.format.DateTimeParseException
-    import org.aristonis.diwan.contracts.validation.CastAwareRule
-    import org.aristonis.diwan.contracts.validation.CastValues
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.TypeRule
-    import org.aristonis.diwan.contracts.validation.ValidationRule
-
-    class DateType : TypeRule<LocalDate> {
-        override fun cast(attribute: String, value: Any?, fail: Failures): LocalDate? {
-            if (value is String) {
-                try {
-                    return LocalDate.parse(value)
-                } catch (e: DateTimeParseException) {
-                    fail.fail("The $attribute field must be a date.")
-                    return null
-                }
-            }
-            fail.fail("The $attribute field must be a date.")
-            return null
-        }
-
-        override fun ruleName(): String = "date"
-    }
-
-    class AfterDate(private val other: String) : ValidationRule, CastAwareRule {
-        private lateinit var casts: CastValues
-
-        override fun setCasts(casts: CastValues) {
-            this.casts = casts
-        }
-
-        override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value !is LocalDate) {
-                fail.fail("The $attribute field must be a date.")
-                return
-            }
-            val start = casts.get(other)
-            if (start is LocalDate && !value.isAfter(start)) {
-                fail.fail("The $attribute field must be after $other.")
-            }
-        }
-
-        override fun ruleName(): String = "after_date"
-    }
-    ```
-
-استعملها مع قاعدة نوع على الحقلين. ترتيب المفتاحين لا يهم، لأن الحقل يُحوَّل عند أول طلب له:
-
-=== "Java"
-    ```java
-    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("end", List.of(new DateType(), new AfterDate("start")));
-    rules.put("start", List.of(new DateType()));
-    ```
-=== "Kotlin"
-    ```kotlin
-    val rules = mapOf(
-        "end" to listOf(DateType(), AfterDate("start")),
-        "start" to listOf(DateType()),
-    )
-    ```
-
-تعطي `casts.get(path)` القيمة المحوّلة، أو قيمة الإدخال حين لا يكون للمسار قاعدة نوع. وتكون `casts.has(path)` `false` لحقل مفقود ولتحويل فاشل، و`true` لحقل قيمته `null`. المسار الذي فيه `*` لا يسمّي شيئًا. ولا تستلم قاعدة النوع عرض `CastValues` أبدًا.
-
 ### المسارات تحت النجمة { #paths-under-a-star }
 
-المسار الذي تعطيه القاعدة لـ `casts.get` أو `casts.has`، أو تسمّيه في `fail(attribute, message)`، يُبحث عنه بجوار الحقل الحالي أولًا. حين يكون مسار الحقل الحالي أو أحد آبائه بداية للمسار المطلوب، حتى نقطة، يُستعمل أقربها، ولا يُقرأ مستوى بعد مستوى من هناك إلا الباقي. وأي مسار آخر يُقرأ مستوى بعد مستوى من أعلى الإدخال، وكذلك كل مسار تطلبه قاعدة `after`.
+المسار الذي تعطيه القاعدة للعرض يُقرأ من أعلى الإدخال، لا من الحقل الحالي. وتأخذ `*` عنصر الحقل الحالي: النجمة الأولى في المسار تمثل عنصر النجمة الأولى في مفتاح القاعدة، والثانية للثانية، وهكذا. فالقاعدة على `items.*.code` التي تطلب `items.*.type` تقرأ نوع العنصر نفسه.
 
-لذلك لا يقود مفتاح بيانات فيه نقطة إلى حقل آخر. مع مفتاح القاعدة `prices.*.amount`، القاعدة المستدعاة للمسار `prices.usd.eur.amount` والتي تطلب `prices.usd.eur.currency` تقرأ `currency` تحت المفتاح `usd.eur`، لا تحت `eur` داخل `usd`. وفي الخطأ المبلَّغ بـ `fail(attribute, message)` تكون `input()` هي القيمة التي وُجدت بهذه الطريقة.
+تُملأ النجمة بمفتاح الـ map أو موضع القائمة نفسه، لا بنصّه. فالمفتاح الذي فيه نقطة أو الفارغ أو `null` أو الذي ليس `String` يقود إلى عنصره. مع مفتاح القاعدة `prices.*.amount`، القاعدة المستدعاة للمفتاح `usd.eur` والتي تطلب `prices.*.currency` تقرأ `currency` تحت `usd.eur`، لا تحت `eur` داخل `usd`.
 
-**تحذير للقاعدة التي تطبّق `DataAwareRule`:** تحت `*` قد يحوي مفتاح يختاره المرسل نقطة. لا تقسّم نص `attribute` لتتنقل في map الإدخال: قد تقود الأجزاء إلى حقل آخر، فتقارن قاعدتك عندئذ بقيمة وضعها المرسل هناك. استعمل قاعدة تطبّق `CastAwareRule` بدلًا من ذلك. وللوصول إلى حقل شقيق، استبدل الجزء الأخير من `attribute`، وهو الجزء الذي يثبّته مفتاح قاعدتك، وأعط النتيجة لـ `casts.get`.
+خارج النجمة تعني النقطة التداخل دائمًا، ويُسمّى عنصر القائمة بموضعه، مثل `0`، ويُطابَق مفتاح الـ map كما كُتب.
+
+أما المسار الذي تسمّيه في `fail(attribute, message)` فمختلف: يُبحث عنه بجوار الحقل الحالي أولًا. حين يكون مسار الحقل الحالي أو أحد آبائه بداية لذلك النص، حتى نقطة، يُستعمل أقربها، ولا يُقرأ مستوى بعد مستوى إلا الباقي. و`input()` في الخطأ هي القيمة التي وُجدت بهذه الطريقة.
+
+**تحذير:** تحت `*` قد يحوي مفتاح يختاره المرسل نقطة. لا تقسّم نص `attribute` لتتنقل في الإدخال: قد تقود الأجزاء إلى حقل آخر. اسأل العرض بـ `*` بدلًا من ذلك.
+
+تُرفض هذه الأخطاء في دوال المسار الأربع قبل أن يُقرأ شيء أو يُحوَّل:
+
+| المسار | الاستثناء |
+|---|---|
+| `null` | `NullPointerException` |
+| فارغ، أو فيه مقطع فارغ مثل `a..b` | `IllegalArgumentException` |
+| نجوم أكثر من نجوم مفتاح القاعدة | `DiwanContractsValidationRuleMisplacedException`، ورمزه `VALIDATION_RULE_MISPLACED` |
+
+الأخير يُنهي التشغيل حين لا تلتقطه قاعدتك.
+
+### في قاعدة after { #after-rule }
+
+يمكن إعطاء قاعدة `FieldAwareRule` إلى [`after`](validator.md#after). وهي لا تخص أي حقل، فيكون `ruleKey()` فارغًا، وتكون `get("")` استثناء `IllegalArgumentException`. تقرأ المسارات العادية قيم الإدخال والقيم المحوّلة كالمعتاد. والمسار الذي فيه `*` قاعدة في غير موضعها.
+
+### الحالة والمشاركة والأغلفة { #sharing }
+
+يُسلَّم العرض إلى الاستدعاء، فلا تخزّن القاعدة شيئًا. ويستطيع كائن واحد أن يخدم حقولًا ومدققين وخيوطًا كثيرة. لا يعمل العرض إلا أثناء الاستدعاء الذي أُعطي له، وفي خيط ذلك الاستدعاء وحده.
+
+القاعدة التي تلفّ `FieldAwareRule` تطبّق `FieldAwareRule` أيضًا، وتمرّر العرض في `validate` و`validateMissing` كلتيهما. والاستدعاء دون العرض يرمي `UnsupportedOperationException`.
+
 
 ## ما لا يجوز للقاعدة فعله { #must-not }
 
-- **الاحتفاظ بحالة لكل حقل.** يمكن استعمال كائن قاعدة واحد على عدة حقول. لا تحتفظ في حقوله إلا بالإعدادات، مثل الحد الأدنى. العرض الذي تعطيه `setData` أو `setCasts` يُضبط من جديد قبل كل استدعاء، ويجب ألا تُشارك بين المدققين القاعدة التي تستلمه.
+- **الاحتفاظ بحالة لكل حقل.** يمكن استعمال كائن قاعدة واحد على عدة حقول. لا تحتفظ في حقوله إلا بالإعدادات، مثل الحد الأدنى.
 - **رمي استثناء لإدخال سيئ.** القيمة من نوع خاطئ فشل: بلّغ عنه بـ `fail`. الاستثناء أو `Error` من قاعدة يُنهي التشغيل كله، ويرميه كل استدعاء للنتيجة.
 - **وضع القيمة في الرسالة.** يجوز للرسالة أن تسمّي الحقل، ولا تسمّي القيمة ولا جزءًا منها أبدًا.
-- **الاحتفاظ بـ `Failures` أو `CastValues` أو `InputValues`.** لا يعملان إلا أثناء الاستدعاء الذي أُعطيا له؛ والاستعمال اللاحق يرمي `IllegalStateException`.
+- **الاحتفاظ بـ `Failures` أو `FieldValues`.** لا يعملان إلا أثناء الاستدعاء الذي أُعطيا له؛ والاستعمال اللاحق يرمي `IllegalStateException`.
 - **استدعاء المدقق.** استدعاء النتيجة من داخل قاعدة يرمي `VALIDATION_RUN_IN_PROGRESS`.
 - **إرسال رسالة فارغة.** ترفضها `fail` باستثناء، وينتهي التشغيل به.
 
 ## الأخطاء { #errors }
 
-الرموز التي قد تؤدي إليها القاعدة هي `VALIDATION_FAILED` و`VALIDATION_TYPE_RULE_DUPLICATE` و`VALIDATION_RUN_IN_PROGRESS`. راجع [رموز الأخطاء](../reference/error-codes.md).
+الرموز التي قد تؤدي إليها القاعدة هي `VALIDATION_FAILED` و`VALIDATION_TYPE_RULE_DUPLICATE` و`VALIDATION_RULE_MISPLACED` و`VALIDATION_RUN_IN_PROGRESS`. راجع [رموز الأخطاء](../reference/error-codes.md).

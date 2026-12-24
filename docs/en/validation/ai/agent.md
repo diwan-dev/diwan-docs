@@ -23,7 +23,7 @@ implementing `ValidationRule` or `TypeRule<T>`.
 
 `ValidatorFactory` (package `org.aristonis.diwan.validation`) is the entry point, and `Rules` in
 the same package gives the built-in rules. `Validator`,
-`ValidationRule`, `TypeRule`, `FieldAwareRule`, `DataAwareRule`, `CastAwareRule` and the error
+`ValidationRule`, `TypeRule`, `FieldAwareRule`, `FieldValues` and the error
 types come from
 `org.aristonis.diwan.contracts.validation`.
 
@@ -67,7 +67,12 @@ Always:
 - Make a new validator for each input, and use it from one thread at a time.
 - Override `implicit()` to return `true` in a rule that must run for a missing field. Override
   `validateMissing` when a missing field must be told from a present `null`.
-- Make a new instance of a `DataAwareRule` or `CastAwareRule` for each validator.
+- Read other fields with `FieldAwareRule` and its `FieldValues` view. The rule holds no state and may
+  be shared; a wrapper passes the view on, and a type rule never gets it. `get` reads the input and
+  never casts; `getCast` and `hasCast` may cast and throw. `get(ruleKey())` is the rule's own input
+  value, `get(ruleKey() + "_confirmation")` a sibling, and a `*` is the same item. `ruleKey()` is
+  empty in an `after` rule. To compare, read both sides the same way: `getCast(ruleKey())` with
+  `getCast(other)`, or `get` with `get`. Never build a path from an input value or key.
 - Limit the size and depth of data from a client before `make`. The library limits only the length
   of a map key that a `*` matches: 255 by default, another value with `withMaxKeyLength(int)`.
   A longer key ends the run with `diwan.validation.INPUT_KEY_TOO_LONG`; answer it like other bad
@@ -89,11 +94,8 @@ Never:
   failure message shows them.
 - Never write an own rule named `required`; use `Rules.required()`.
 - Never log or serialize `errors()` as a whole: each error holds the raw input value.
-- Never keep `Failures`, `CastValues` or `InputValues` after the call that gave them.
+- Never keep `Failures` or `FieldValues` after the call that gave them.
 - Never call the validator from inside one of its own rules.
-- Never split `attribute` on dots to walk the input map under a `*` in a `DataAwareRule`: a map
-  key can hold a dot, so the split reaches another field. Use a `FieldAwareRule`
-  and `input.get` with `*`, or a `CastAwareRule` and `casts.get` for a cast value.
 
 ## Docs
 

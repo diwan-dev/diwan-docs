@@ -334,8 +334,8 @@ failure. The wrapper passes on the name and the declarations of the rule it wrap
     }
     ```
 
-This wrapper is for a plain rule. When the wrapped rule is a `TypeRule`, a `FieldAwareRule`, a
-`DataAwareRule` or a `CastAwareRule`, the wrapper must implement the same interface and pass the calls on; see
+This wrapper is for a plain rule. When the wrapped rule is a `TypeRule` or a `FieldAwareRule`, the
+wrapper must implement the same interface and pass the calls on; see
 [Rules](guides/rules.md).
 
 A `sometimes` condition that throws is different: the exception comes out of the `sometimes` call,
@@ -385,6 +385,13 @@ code. `make` and `sometimes` throw `DiwanValidationRuleKeyMalformedException`
         val key = e.context()["key"] // address..city
     }
     ```
+
+A rule placed where it cannot work is a mistake in your code too. A field name with more `*` than the
+rule key, or a rule that works on a field given to `after`, throws
+`DiwanContractsValidationRuleMisplacedException` (`VALIDATION_RULE_MISPLACED`); the context key
+`rule` holds the rule name. A built-in rule is refused by `make`, `sometimes` or `after`. A
+rule of your own that asks the [view](guides/rules.md#paths-under-a-star) for too many stars throws it
+during the run.
 
 Every exception with a code extends `DiwanException`, so you read the code, the kind and the context
 in the same way; see the [contracts errors](../contracts/errors.md). Catch a class for one failure.

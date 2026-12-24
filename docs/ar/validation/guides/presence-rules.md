@@ -411,7 +411,7 @@
 
 القاعدة على `items.*.code` لا تفحص شيئًا حين يكون `items` مفقودًا أو فارغًا أو ليس قائمة ولا map، لأنه لا يوجد عنصر يُفحص. فأعط `items` قواعده الخاصة، مثل `present()` و`list()`. ولترفض القائمة الفارغة أيضًا أضف `filled()`.
 
-لا يجوز أن يحمل الاسم نجومًا أكثر من نجوم مفتاح القاعدة. الاسم الذي فيه نجوم أكثر خطأ في القاعدة: فترمي `make` و`sometimes` الاستثناء `IllegalArgumentException`.
+لا يجوز أن يحمل الاسم نجومًا أكثر من نجوم مفتاح القاعدة. الاسم الذي فيه نجوم أكثر خطأ في القاعدة: فترمي `make` و`sometimes` الاستثناء `DiwanContractsValidationRuleMisplacedException`، ورمزه `VALIDATION_RULE_MISPLACED`.
 
 ## كيف تتطابق القيمة المعطاة { #matching }
 
@@ -483,7 +483,7 @@
 - لا تعطّلها [`Rules.nullable()`](rules.md#allows-null).
 - القواعد التي تنظر إلى حقل آخر هي من نوع `FieldAwareRule`، فيجب أن يطبّق غلافها [تلك الواجهة](rules.md#field-aware) أيضًا.
 
-و`null` أو `""` التي يحملها الإدخال وتُنجحها قاعدة وجود، مثلًا قاعدة منع أو قاعدة شرطها غير متحقق، تظل تُفحص بقاعدة النوع. فتُفشل `integer()` النص `""`، وتحتاج `null` إلى `nullable()`. ضع هذه القواعد في قائمة قواعد، في `make` أو في [`sometimes`](validator.md#sometimes). وليس لقاعدة `after` حقل، ولذلك ترفض `after` الضمنية منها بالاستثناء `IllegalArgumentException`.
+و`null` أو `""` التي يحملها الإدخال وتُنجحها قاعدة وجود، مثلًا قاعدة منع أو قاعدة شرطها غير متحقق، تظل تُفحص بقاعدة النوع. فتُفشل `integer()` النص `""`، وتحتاج `null` إلى `nullable()`. ضع هذه القواعد في قائمة قواعد، في `make` أو في [`sometimes`](validator.md#sometimes). وليس لقاعدة `after` حقل، ولذلك ترفض `after` الضمنية منها بالرمز `VALIDATION_RULE_MISPLACED`.
 
 ## شروط أخرى { #other-conditions }
 
@@ -491,4 +491,4 @@
 
 ## الأخطاء { #errors }
 
-ترمي دالة القاعدة `NullPointerException` للاسم `null`، و`IllegalArgumentException` للاسم الفارغ، أو الاسم الذي فيه مقطع فارغ مثل `a..b`، أو القيمة المعطاة التي لا تستطيع المقارنة بها. وترمي `requiredArrayKeys` الاستثناء `NullPointerException` لاسم المفتاح `null`، و`IllegalArgumentException` حين لا يُعطى أي اسم. وتطلق القاعدة الفاشلة `VALIDATION_FAILED` من `validate()` و`validated()`. راجع [رموز الأخطاء](../reference/error-codes.md).
+ترمي دالة القاعدة `NullPointerException` للاسم `null`، و`IllegalArgumentException` للاسم الفارغ، أو الاسم الذي فيه مقطع فارغ مثل `a..b`، أو القيمة المعطاة التي لا تستطيع المقارنة بها. وترمي `requiredArrayKeys` الاستثناء `NullPointerException` لاسم المفتاح `null`، و`IllegalArgumentException` حين لا يُعطى أي اسم. والاسم الذي نجومه أكثر من نجوم مفتاح القاعدة، أو القاعدة الضمنية المعطاة لـ `after`، يرمي `VALIDATION_RULE_MISPLACED`. وتطلق القاعدة الفاشلة `VALIDATION_FAILED` من `validate()` و`validated()`. راجع [رموز الأخطاء](../reference/error-codes.md).

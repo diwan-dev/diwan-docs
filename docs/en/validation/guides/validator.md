@@ -253,6 +253,10 @@ An `after` rule can read [other fields and their cast values](rules.md#other-fie
 `allowsNull()` and `stopsOnFailure()` are not read. After `stopOnFirstFailure()`, no `after` rule
 runs once a failure is recorded.
 
+The built-in [presence, required and prohibited rules](presence-rules.md) work on a field, so `after`
+refuses them with `VALIDATION_RULE_MISPLACED`. `requiredArrayKeys` checks the value only, so it is
+not one of them.
+
 ## Run order { #run-order }
 
 The rule lists run in the order of the rule map, then the lists that `sometimes` added, then the
@@ -277,9 +281,9 @@ once.
 ## Threads { #threads }
 
 `ValidatorFactory` holds only its key limit, which never changes, so one factory can serve every thread. A validator is not
-thread-safe: use it from one thread at a time. A stateless or immutable rule can be shared. A rule
-that implements `DataAwareRule` or `CastAwareRule` holds state, so make a new instance for each
-validator; see [Reading other fields](rules.md#other-fields).
+thread-safe: use it from one thread at a time. A stateless or immutable rule can be shared, a
+`FieldAwareRule` included: the validator hands the fields to each call. See
+[Reading other fields](rules.md#other-fields).
 
 ## Limit untrusted input { #untrusted-input }
 
@@ -359,6 +363,7 @@ shown. This example sets a small limit to show the error:
 | `VALIDATION_ALREADY_RUN` | `sometimes`, `after` or `stopOnFirstFailure` once the run has started |
 | `VALIDATION_RUN_IN_PROGRESS` | a result call while the run is in progress, such as from a rule |
 | `VALIDATION_TYPE_RULE_DUPLICATE` | two type rules in one rule list, from `make` or `sometimes` |
+| `VALIDATION_RULE_MISPLACED` | a rule cannot work where it was placed, from `make`, `sometimes`, `after` or the run |
 | `RULE_KEY_MALFORMED` | a [malformed rule key](nested-data.md#malformed-keys) |
 | `INPUT_KEY_TOO_LONG` | a result call when a `*` meets a [map key over the limit](#key-length-limit) |
 

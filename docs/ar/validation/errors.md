@@ -306,7 +306,7 @@
     }
     ```
 
-هذا الغلاف لقاعدة عادية. حين تكون القاعدة الملفوفة `TypeRule` أو `FieldAwareRule` أو `DataAwareRule` أو `CastAwareRule`، يجب أن يطبّق الغلاف الواجهة نفسها ويمرّر الاستدعاءات؛ راجع [القواعد](guides/rules.md).
+هذا الغلاف لقاعدة عادية. حين تكون القاعدة الملفوفة `TypeRule` أو `FieldAwareRule`، يجب أن يطبّق الغلاف الواجهة نفسها ويمرّر الاستدعاءات؛ راجع [القواعد](guides/rules.md).
 
 أما شرط `sometimes` الذي يرمي استثناءً فمختلف: يخرج الاستثناء من استدعاء `sometimes`، ولا يُضاف شيء، ويبقى المدقق صالحًا للاستعمال.
 
@@ -346,5 +346,7 @@
         val key = e.context()["key"] // address..city
     }
     ```
+
+القاعدة الموضوعة حيث لا تستطيع العمل خطأ في كودك أيضًا. اسم حقل نجومه أكثر من نجوم مفتاح القاعدة، أو قاعدة تعمل على حقل ومعطاة لـ `after`، يرمي `DiwanContractsValidationRuleMisplacedException` ‏(`VALIDATION_RULE_MISPLACED`)، ويحمل مفتاح السياق `rule` اسم القاعدة. وتُرفض القاعدة الجاهزة عند `make` أو `sometimes` أو `after`. أما قاعدتك التي تطلب من [العرض](guides/rules.md#paths-under-a-star) نجومًا زائدة فترميه أثناء التشغيل.
 
 كل استثناء له رمز يمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق بالطريقة نفسها؛ راجع [أخطاء العقود](../contracts/errors.md). التقط الصنف لفشل واحد. يغطي `DiwanValidationException` رموز هذه الحزمة فقط، لا رموز العقود التي يرميها المدقق أيضًا. ويفشل الوسيط `null` بـ `NullPointerException`. القائمة الكاملة في [رموز الأخطاء](reference/error-codes.md).

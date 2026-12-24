@@ -299,42 +299,298 @@ and `validated()` holds the number.
 A rule that wraps another rule must forward `implicit()`, `allowsNull()`, `stopsOnFailure()` and
 both `validate` and `validateMissing`. A
 wrapper of a type rule must also implement `TypeRule` and return the wrapped cast, or the validator
-does not cast. A wrapper of a rule that reads other fields implements the same interface and passes
-the call on.
+does not cast. A wrapper of a [rule that reads other fields](#sharing) implements `FieldAwareRule`
+and passes the view on.
 
 ## Reading other fields { #other-fields }
 
-A rule can read other fields in three ways: `FieldAwareRule` for some fields as they are in the input,
-`DataAwareRule` for the whole input, and `CastAwareRule` for the cast value of another field.
+A rule that needs another field implements `FieldAwareRule` in place of `ValidationRule`. The
+validator hands a `FieldValues` view to each call of `validate` and `validateMissing`.
 
-### Some other fields { #field-aware }
+### The field view { #field-aware }
 
-A rule that implements `FieldAwareRule` gets an `InputValues` view with each call. `get(path)` gives
-the input value and `has(path)` tells a missing field from a `null`. A `*` in the path stands for the
-same item as in the rule key. The rule stores nothing, so one object can serve many validators.
+| Method | What it gives |
+|---|---|
+| `ruleKey()` | the key of the rule list that holds the rule |
+| `has(path)` | whether the input holds the field, a `null` value included |
+| `get(path)` | the input value |
+| `hasCast(path)` | whether the field has a cast value: `false` when it is missing or its cast failed |
+| `getCast(path)` | the value as the type rule of the path casts it |
 
-With a type rule in the same list, `value` is the cast value while `get` still gives the input value.
-To compare cast values, use a [`CastAwareRule`](#other-fields).
+A path is written like a rule key, with dots for nesting, and a `*` in it takes the item of the
+current field. See [Paths under a star](#paths-under-a-star).
 
-`GiftCode` answers a missing field with `validateMissing` and a present value with `validate`:
+`ruleKey()` is the key as you wrote it, stars included. It stays that of the rule's own list when an
+implicit rule runs ahead of the list. For rules added by
+[`sometimes`](validator.md#sometimes) it is the name given there.
+
+`get` returns `null`, a `String`, a `Number`, a `Boolean`, a map, a list, or another object as it was
+given. A map or list is read-only at every depth. Check the type of each value you read, and report
+a surprise with `fail`, not with an exception.
+
+### Compare with a sibling field { #sibling }
+
+A rule reads its own field with `get(ruleKey())` and a sibling with a suffix, such as
+`get(ruleKey() + "_confirmation")`. Under `users.*.password` both stay in the same user. This rule
+asks that the two inputs are equal, and that the confirmation was sent:
+
+=== "Java"
+    ```java
+    import java.util.Objects;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
+
+    public final class Confirmed implements FieldAwareRule {
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            String key = fields.ruleKey();
+            String confirmation = key + "_confirmation";
+            if (!fields.has(confirmation)
+                    || !Objects.equals(fields.get(key), fields.get(confirmation))) {
+                fail.fail("The " + attribute + " field does not match its confirmation.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "confirmed";
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
+
+    class Confirmed : FieldAwareRule {
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            val key = fields.ruleKey()
+            val confirmation = key + "_confirmation"
+            if (!fields.has(confirmation) || fields.get(key) != fields.get(confirmation)) {
+                fail.fail("The $attribute field does not match its confirmation.")
+            }
+        }
+
+        override fun ruleName(): String = "confirmed"
+    }
+    ```
+
+One user sent a different confirmation, so only that one fails:
+
+=== "Java"
+    ```java
+    Validator validator = new ValidatorFactory().make(
+            Map.of("users", List.of(
+                    Map.of("password", "s3cret", "password_confirmation", "s3cret"),
+                    Map.of("password", "s3cret", "password_confirmation", "s3cre7"))),
+            Map.of("users.*.password", List.of(Rules.string(), new Confirmed())));
+
+    validator.errors().fields(); // [users.1.password]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("users" to listOf(
+            mapOf("password" to "s3cret", "password_confirmation" to "s3cret"),
+            mapOf("password" to "s3cret", "password_confirmation" to "s3cre7"),
+        )),
+        mapOf("users.*.password" to listOf(Rules.string(), Confirmed())),
+    )
+
+    validator.errors().fields() // [users.1.password]
+    ```
+
+`Confirmed` compares two input values, so it reads its own with `get(ruleKey())` and does not use
+`value`. With a type rule in the list, `value` is the cast value: `Rules.integer()` turns the text
+`"5"` into a number, which is not equal to the text `"5"` of the confirmation. Read this way, the
+rule gives the same answer with or without a type rule.
+
+Under a rule key that ends in a star, such as `tags.*`, the second path is `tags.*_confirmation`. Its
+last segment is not a star, so it names a map key of that exact text.
+
+### Input value or cast value { #input-or-cast }
+
+Compare like with like. `value` is the cast value when the rule list has a type rule and the rule is
+not implicit, and the input value otherwise. Compare a cast `value` with `getCast`, and an input
+value with `get`. `get` and `has` never run a cast.
+
+A rule cannot tell which of the two its `value` is, because that depends on the list it is put in. A
+rule that has to be right in every list reads both sides through the view:
+`getCast(ruleKey())` with `getCast(other)`, or `get(ruleKey())` with `get(other)`.
+
+Here `DateType` casts text to a date, and `AfterDate` checks that the end of an item follows its
+start:
+
+=== "Java"
+    ```java
+    import java.time.LocalDate;
+    import java.time.format.DateTimeParseException;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
+    import org.aristonis.diwan.contracts.validation.TypeRule;
+
+    public final class DateType implements TypeRule<LocalDate> {
+        @Override
+        public LocalDate cast(String attribute, Object value, Failures fail) {
+            if (value instanceof String text) {
+                try {
+                    return LocalDate.parse(text);
+                } catch (DateTimeParseException e) {
+                    fail.fail("The " + attribute + " field must be a date.");
+                    return null;
+                }
+            }
+            fail.fail("The " + attribute + " field must be a date.");
+            return null;
+        }
+
+        @Override
+        public String ruleName() {
+            return "date";
+        }
+    }
+
+    public final class AfterDate implements FieldAwareRule {
+        private final String other;
+
+        public AfterDate(String other) {
+            this.other = other;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            if (!(value instanceof LocalDate end)) {
+                fail.fail("The " + attribute + " field must be a date.");
+            } else if (fields.getCast(other) instanceof LocalDate start && !end.isAfter(start)) {
+                fail.fail("The " + attribute + " field must be after the start.");
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "after_date";
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.time.LocalDate
+    import java.time.format.DateTimeParseException
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
+    import org.aristonis.diwan.contracts.validation.TypeRule
+
+    class DateType : TypeRule<LocalDate> {
+        override fun cast(attribute: String, value: Any?, fail: Failures): LocalDate? {
+            if (value is String) {
+                try {
+                    return LocalDate.parse(value)
+                } catch (e: DateTimeParseException) {
+                    fail.fail("The $attribute field must be a date.")
+                    return null
+                }
+            }
+            fail.fail("The $attribute field must be a date.")
+            return null
+        }
+
+        override fun ruleName(): String = "date"
+    }
+
+    class AfterDate(private val other: String) : FieldAwareRule {
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            if (value !is LocalDate) {
+                fail.fail("The $attribute field must be a date.")
+                return
+            }
+            val start = fields.getCast(other)
+            if (start is LocalDate && !value.isAfter(start)) {
+                fail.fail("The $attribute field must be after the start.")
+            }
+        }
+
+        override fun ruleName(): String = "after_date"
+    }
+    ```
+
+Give both fields the type rule. The order of the two keys does not matter, because a field is cast
+when it is first asked for:
+
+=== "Java"
+    ```java
+    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+    rules.put("items.*.end", List.of(new DateType(), new AfterDate("items.*.start")));
+    rules.put("items.*.start", List.of(new DateType()));
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("items", List.of(
+                    Map.of("start", "2026-01-10", "end", "2026-01-12"),
+                    Map.of("start", "2026-01-10", "end", "2026-01-05"))),
+            rules);
+
+    validator.errors().fields(); // [items.1.end]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val rules = mapOf<String, List<ValidationRule>>(
+        "items.*.end" to listOf(DateType(), AfterDate("items.*.start")),
+        "items.*.start" to listOf(DateType()),
+    )
+
+    val validator: Validator = ValidatorFactory().make(
+        mapOf("items" to listOf(
+            mapOf("start" to "2026-01-10", "end" to "2026-01-12"),
+            mapOf("start" to "2026-01-10", "end" to "2026-01-05"),
+        )),
+        rules,
+    )
+
+    validator.errors().fields() // [items.1.end]
+    ```
+
+- `getCast` gives the input value when the path has no type rule, even when paths below it have one.
+- When several rule lists with a type rule reach a path, the last list in run order whose type rule
+  is called for the value decides.
+- A field whose cast failed has `has` `true` and `hasCast` `false`, and `getCast` gives `null`. A
+  missing field has both `false`. `AfterDate` passes a bad start, which already has its own error.
+- A `null` that the path allows is not cast, so `getCast` gives `null`, unless the type rule is
+  implicit.
+- A field is cast once by each rule list, also when a rule asks first. The failures of a cast made
+  on demand are recorded at the field's own turn, and are discarded when that turn never comes.
+- `hasCast` and `getCast` may run the cast, and then throw what it threw. The run ends with that
+  throw even when your rule catches it.
+- Each map and list that `getCast` returns is a read-only copy.
+- A cast path is looked up in the input, never inside the cast value of a parent.
+- A type rule never receives the view. A rule that is both is only asked to `cast`.
+
+### A missing field { #missing-field }
+
+A rule that is [implicit](#implicit) is also called for a missing field, through
+`validateMissing(attribute, fields, fail)`. That calls `validate` with a `null` value unless you
+override it. `GiftCode` answers a missing field with `validateMissing` and a present value with
+`validate`:
 
 === "Java"
     ```java
     import org.aristonis.diwan.contracts.validation.Failures;
     import org.aristonis.diwan.contracts.validation.FieldAwareRule;
-    import org.aristonis.diwan.contracts.validation.InputValues;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
 
     public final class GiftCode implements FieldAwareRule {
         @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            if (isGift(input) && !(value instanceof String code && code.startsWith("G-"))) {
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            if (isGift(fields) && !(value instanceof String code && code.startsWith("G-"))) {
                 fail.fail("The " + attribute + " field must be a gift code.");
             }
         }
 
         @Override
-        public void validateMissing(String attribute, InputValues input, Failures fail) {
-            if (isGift(input)) {
+        public void validateMissing(String attribute, FieldValues fields, Failures fail) {
+            if (isGift(fields)) {
                 fail.fail("The " + attribute + " field must be sent for a gift.");
             }
         }
@@ -349,8 +605,8 @@ To compare cast values, use a [`CastAwareRule`](#other-fields).
             return true;
         }
 
-        private boolean isGift(InputValues input) {
-            return "gift".equals(input.get("items.*.type"));
+        private boolean isGift(FieldValues fields) {
+            return "gift".equals(fields.get("items.*.type"));
         }
     }
     ```
@@ -358,17 +614,17 @@ To compare cast values, use a [`CastAwareRule`](#other-fields).
     ```kotlin
     import org.aristonis.diwan.contracts.validation.Failures
     import org.aristonis.diwan.contracts.validation.FieldAwareRule
-    import org.aristonis.diwan.contracts.validation.InputValues
+    import org.aristonis.diwan.contracts.validation.FieldValues
 
     class GiftCode : FieldAwareRule {
-        override fun validate(attribute: String, value: Any?, input: InputValues, fail: Failures) {
-            if (isGift(input) && !(value is String && value.startsWith("G-"))) {
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            if (isGift(fields) && !(value is String && value.startsWith("G-"))) {
                 fail.fail("The $attribute field must be a gift code.")
             }
         }
 
-        override fun validateMissing(attribute: String, input: InputValues, fail: Failures) {
-            if (isGift(input)) {
+        override fun validateMissing(attribute: String, fields: FieldValues, fail: Failures) {
+            if (isGift(fields)) {
                 fail.fail("The $attribute field must be sent for a gift.")
             }
         }
@@ -377,7 +633,7 @@ To compare cast values, use a [`CastAwareRule`](#other-fields).
 
         override fun implicit(): Boolean = true
 
-        private fun isGift(input: InputValues): Boolean = input.get("items.*.type") == "gift"
+        private fun isGift(fields: FieldValues): Boolean = fields.get("items.*.type") == "gift"
     }
     ```
 
@@ -412,234 +668,68 @@ The second item holds a `null` code, so it gets the `validate` message:
 The messages are `The items.0.code field must be sent for a gift.` and
 `The items.1.code field must be a gift code.`
 
-### The whole input { #data-aware }
-
-A rule that implements `DataAwareRule` receives the whole input, read-only, before each call. It
-holds input values, never cast values:
-
-=== "Java"
-    ```java
-    import java.util.Map;
-    import java.util.Objects;
-    import org.aristonis.diwan.contracts.validation.DataAwareRule;
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
-
-    public final class SameAs implements ValidationRule, DataAwareRule {
-        private final String other;
-        private Map<String, Object> data;
-
-        public SameAs(String other) {
-            this.other = other;
-        }
-
-        @Override
-        public void setData(Map<String, Object> data) {
-            this.data = data;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (!Objects.equals(value, data.get(other))) {
-                fail.fail("The " + attribute + " field must match " + other + ".");
-            }
-        }
-
-        @Override
-        public String ruleName() {
-            return "same_as";
-        }
-    }
-    ```
-=== "Kotlin"
-    ```kotlin
-    import org.aristonis.diwan.contracts.validation.DataAwareRule
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.ValidationRule
-
-    class SameAs(private val other: String) : ValidationRule, DataAwareRule {
-        private var data: Map<String, Any?> = emptyMap()
-
-        override fun setData(data: Map<String, Any?>) {
-            this.data = data
-        }
-
-        override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value != data[other]) {
-                fail.fail("The $attribute field must match $other.")
-            }
-        }
-
-        override fun ruleName(): String = "same_as"
-    }
-    ```
-
-A rule that needs the cast value of another field implements `CastAwareRule`. It reads it from a
-`CastValues` view with a full field path. Here `DateType` casts text to a date and `AfterDate` checks
-that one date follows another:
-
-=== "Java"
-    ```java
-    import java.time.LocalDate;
-    import java.time.format.DateTimeParseException;
-    import org.aristonis.diwan.contracts.validation.CastAwareRule;
-    import org.aristonis.diwan.contracts.validation.CastValues;
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.TypeRule;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
-
-    public final class DateType implements TypeRule<LocalDate> {
-        @Override
-        public LocalDate cast(String attribute, Object value, Failures fail) {
-            if (value instanceof String text) {
-                try {
-                    return LocalDate.parse(text);
-                } catch (DateTimeParseException e) {
-                    fail.fail("The " + attribute + " field must be a date.");
-                    return null;
-                }
-            }
-            fail.fail("The " + attribute + " field must be a date.");
-            return null;
-        }
-
-        @Override
-        public String ruleName() {
-            return "date";
-        }
-    }
-
-    public final class AfterDate implements ValidationRule, CastAwareRule {
-        private final String other;
-        private CastValues casts;
-
-        public AfterDate(String other) {
-            this.other = other;
-        }
-
-        @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (!(value instanceof LocalDate date)) {
-                fail.fail("The " + attribute + " field must be a date.");
-            } else if (casts.get(other) instanceof LocalDate start && !date.isAfter(start)) {
-                fail.fail("The " + attribute + " field must be after " + other + ".");
-            }
-        }
-
-        @Override
-        public String ruleName() {
-            return "after_date";
-        }
-    }
-    ```
-=== "Kotlin"
-    ```kotlin
-    import java.time.LocalDate
-    import java.time.format.DateTimeParseException
-    import org.aristonis.diwan.contracts.validation.CastAwareRule
-    import org.aristonis.diwan.contracts.validation.CastValues
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.TypeRule
-    import org.aristonis.diwan.contracts.validation.ValidationRule
-
-    class DateType : TypeRule<LocalDate> {
-        override fun cast(attribute: String, value: Any?, fail: Failures): LocalDate? {
-            if (value is String) {
-                try {
-                    return LocalDate.parse(value)
-                } catch (e: DateTimeParseException) {
-                    fail.fail("The $attribute field must be a date.")
-                    return null
-                }
-            }
-            fail.fail("The $attribute field must be a date.")
-            return null
-        }
-
-        override fun ruleName(): String = "date"
-    }
-
-    class AfterDate(private val other: String) : ValidationRule, CastAwareRule {
-        private lateinit var casts: CastValues
-
-        override fun setCasts(casts: CastValues) {
-            this.casts = casts
-        }
-
-        override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value !is LocalDate) {
-                fail.fail("The $attribute field must be a date.")
-                return
-            }
-            val start = casts.get(other)
-            if (start is LocalDate && !value.isAfter(start)) {
-                fail.fail("The $attribute field must be after $other.")
-            }
-        }
-
-        override fun ruleName(): String = "after_date"
-    }
-    ```
-
-Use it with a type rule on both fields. The order of the two keys does not matter, because a field is
-cast when it is first asked for:
-
-=== "Java"
-    ```java
-    Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
-    rules.put("end", List.of(new DateType(), new AfterDate("start")));
-    rules.put("start", List.of(new DateType()));
-    ```
-=== "Kotlin"
-    ```kotlin
-    val rules = mapOf(
-        "end" to listOf(DateType(), AfterDate("start")),
-        "start" to listOf(DateType()),
-    )
-    ```
-
-`casts.get(path)` gives the cast value, or the input value when the path has no type rule.
-`casts.has(path)` is `false` for a missing field and for a failed cast, and `true` for a field whose
-value is `null`. A path with `*` names nothing. A type rule never receives a `CastValues` view.
-
 ### Paths under a star { #paths-under-a-star }
 
-A path that a rule gives to `casts.get` or `casts.has`, or names in `fail(attribute, message)`, is
-looked up next to the current field first. When the path of the current field or of one of its
-parents begins the asked path, up to a dot, the nearest such one is used, and only the rest is read
-level by level from there. Any other path is read level by level from the top of the input, as is every path an `after` rule
-asks for.
+A path that a rule gives to the view is read from the top of the input, not from the current field.
+A `*` takes the item of the current field: the first star of the path stands for the item of the
+first star of the rule key, the second for the second, and so on. A rule on `items.*.code` that
+asks for `items.*.type` reads the type of the same item.
 
-So a data key with a dot does not lead to another field. With the rule key `prices.*.amount`, a rule
-called for `prices.usd.eur.amount` that asks for `prices.usd.eur.currency` reads the `currency`
-under the key `usd.eur`, not under `eur` inside `usd`. For an error reported with
-`fail(attribute, message)`, `input()` is the value found this way.
+The star is filled with the map key or list position itself, not with its text. So a key that holds a
+dot, is empty, is `null` or is not a `String` leads to its own item. With the rule key
+`prices.*.amount`, a rule called for the key `usd.eur` that asks for `prices.*.currency` reads the
+`currency` under `usd.eur`, not under `eur` inside `usd`.
 
-**Warning for a data-aware rule:** under a `*`, a key chosen by the sender may hold a dot. Do not
-split the `attribute` text to walk the input map: the pieces can lead to another field, and your
-rule would then compare with a value the sender placed there. Use a cast-aware rule instead. To
-reach a sibling field, replace the last part of `attribute`, which your rule key fixes, and give the
-result to `casts.get`.
+Outside a star, a dot always means nesting, a list item is named by its position, such as `0`, and
+a map key is matched as it is written.
+
+A path that you name in `fail(attribute, message)` is different: it is looked up next to the current
+field first. When the path of the current field or of one of its parents begins that text, up to a
+dot, the nearest such one is used and only the rest is read level by level. `input()` of the error
+is the value found this way.
+
+**Warning:** under a `*`, a key chosen by the sender may hold a dot. Do not split the `attribute`
+text to walk the input: the pieces can lead to another field. Ask the view with a `*` instead.
+
+These mistakes are refused by all four path methods before anything is read or cast:
+
+| Path | Exception |
+|---|---|
+| `null` | `NullPointerException` |
+| empty, or with an empty segment such as `a..b` | `IllegalArgumentException` |
+| more stars than the rule key | `DiwanContractsValidationRuleMisplacedException`, code `VALIDATION_RULE_MISPLACED` |
+
+The last one ends the run when your rule does not catch it.
+
+### In an after rule { #after-rule }
+
+A `FieldAwareRule` can be given to [`after`](validator.md#after). It belongs to no field, so
+`ruleKey()` is empty, and `get("")` is an `IllegalArgumentException`. Plain paths read input and cast
+values as usual. A path with a `*` is a misplaced rule.
+
+### State, sharing and wrappers { #sharing }
+
+The view is handed to the call, so the rule stores nothing. One object can serve many fields,
+validators and threads. The view works only during the call it was given to, and only on the thread
+of that call.
+
+A rule that wraps a `FieldAwareRule` implements `FieldAwareRule` too, and passes the view on in both
+`validate` and `validateMissing`. A call without the view throws `UnsupportedOperationException`.
+
 
 ## What a rule must not do { #must-not }
 
 - **Keep state per field.** One rule object can be used on several fields. Keep only settings, such
-  as the minimum, in its fields. The view that `setData` or `setCasts` gives is set again before
-  each call, and a rule that receives one must not be shared between validators.
+  as the minimum, in its fields.
 - **Throw for bad input.** A value of the wrong type is a failure: report it with `fail`. An
   exception or an `Error` from a rule ends the whole run, and every result call throws it.
 - **Put the value in the message.** A message may name the field, never the value or a part of it.
-- **Keep `Failures`, `CastValues` or `InputValues`.** They work only during the call they were given to; a later
+- **Keep `Failures` or `FieldValues`.** They work only during the call they were given to; a later
   use throws `IllegalStateException`.
 - **Call the validator.** A result call from inside a rule throws `VALIDATION_RUN_IN_PROGRESS`.
 - **Send an empty message.** `fail` refuses it with an exception, which ends the run.
 
 ## Errors { #errors }
 
-The codes a rule can lead to are `VALIDATION_FAILED`, `VALIDATION_TYPE_RULE_DUPLICATE` and
-`VALIDATION_RUN_IN_PROGRESS`. See [Error codes](../reference/error-codes.md).
+The codes a rule can lead to are `VALIDATION_FAILED`, `VALIDATION_TYPE_RULE_DUPLICATE`,
+`VALIDATION_RULE_MISPLACED` and `VALIDATION_RUN_IN_PROGRESS`. See [Error codes](../reference/error-codes.md).
