@@ -13,10 +13,7 @@ They live in package `org.aristonis.diwan.contracts.validation`. They were added
 | `ValidationRule` | One check on one value. You write `ruleName()` and `validate`. |
 | `Failures` | The callback a rule uses to report a failure. |
 | `FieldAwareRule` | A rule that reads other fields through a view it gets with each call. |
-| `InputValues` | The view of the input fields that a field-aware rule reads. |
-| `DataAwareRule` | A rule that also needs the whole input map. |
-| `CastAwareRule` | A rule that also needs the cast value of another field. |
-| `CastValues` | The view of cast values that a cast-aware rule reads. |
+| `FieldValues` | The view of input values and cast values that a field-aware rule reads. |
 | `Factory` | Builds a `Validator` from data and rules. It never changes rule text. |
 | `Validator` | Runs the rules once and gives the result. It is also a `MessageProvider`. |
 | `ValidationErrors` | All errors of one run, grouped by field in insertion order. |
@@ -217,231 +214,10 @@ when the field is missing:
 | The field is present with a value | `validate` | passes |
 
 - Overriding `validateMissing` has no effect unless `implicit()` returns `true`.
-- The validator calls `setData` and `setCasts` before `validateMissing`, as before `validate`.
 - It is never called on an `after` rule or on a [type rule](#type-rules). An implicit type rule gets
   `cast(attribute, null, fail)` for a missing field.
-- A [field-aware rule](#read-another-field-with-a-fieldawarerule) gets the same two calls with a view
-  of the input: `validateMissing(attribute, input, fail)`.
-
-## Rules that need other fields
-
-Three interfaces let a rule see more than its own value. Pick by what the rule needs:
-
-| The rule needs | Implement |
-|---|---|
-| Some other fields, as they are in the input | `FieldAwareRule` |
-| The whole input as a map, for example to go through its keys | `DataAwareRule` |
-| Another field as its type rule casts it | [`CastAwareRule`](#compare-with-another-fields-cast-value) |
-
-A rule may implement `FieldAwareRule` and `CastAwareRule` together.
-
-### Read another field with a FieldAwareRule
-
-A `FieldAwareRule` gets an `InputValues` view as an argument of the call, so it stores nothing and one
-object may serve many validators and threads. You write `ruleName()` and
-`validate(attribute, value, input, fail)`. The view holds the input values, never cast values.
-`has(path)` is `true` when the field is present, a `null` value included. `get(path)` returns the
-value, and `null` both for a `null` value and for a missing field.
-
-`RequiredWhen` below is your own rule. It is on `items.*.code` and needs the code only when the type
-of the same item is `"book"`:
-
-=== "Java"
-    ```java
-    import java.util.Arrays;
-    import java.util.Collections;
-    import java.util.List;
-    import java.util.Map;
-    import org.aristonis.diwan.contracts.validation.Factory;
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
-    import org.aristonis.diwan.contracts.validation.InputValues;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
-    import org.aristonis.diwan.contracts.validation.Validator;
-
-    final class RequiredWhen implements FieldAwareRule {
-        private final String other;
-        private final Object expected;
-
-        RequiredWhen(String other, Object expected) {
-            this.other = other;
-            this.expected = expected;
-        }
-
-        @Override
-        public String ruleName() {
-            return "required_when";
-        }
-
-        @Override
-        public boolean implicit() {
-            return true;
-        }
-
-        @Override
-        public void validate(String attribute, Object value, InputValues input, Failures fail) {
-            if (value == null && expected.equals(input.get(other))) {
-                fail.fail("The " + attribute + " is required.");
-            }
-        }
-    }
-
-    static Validator orderLines(Factory factory) {
-        Map<String, Object> data = Collections.<String, Object>singletonMap("items", Arrays.asList(
-                Collections.singletonMap("type", "book"),
-                Collections.singletonMap("type", "pen")));
-        Map<String, List<ValidationRule>> rules = Collections.singletonMap("items.*.code",
-                Collections.<ValidationRule>singletonList(new RequiredWhen("items.*.type", "book")));
-        return factory.make(data, rules);
-    }
-    ```
-=== "Kotlin"
-    ```kotlin
-    import org.aristonis.diwan.contracts.validation.Factory
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.FieldAwareRule
-    import org.aristonis.diwan.contracts.validation.InputValues
-    import org.aristonis.diwan.contracts.validation.ValidationRule
-    import org.aristonis.diwan.contracts.validation.Validator
-
-    class RequiredWhen(private val other: String, private val expected: Any) : FieldAwareRule {
-        override fun ruleName(): String = "required_when"
-
-        override fun implicit(): Boolean = true
-
-        override fun validate(attribute: String, value: Any?, input: InputValues, fail: Failures) {
-            if (value == null && expected == input[other]) {
-                fail.fail("The $attribute is required.")
-            }
-        }
-    }
-
-    fun orderLines(factory: Factory): Validator {
-        val data: Map<String, Any?> =
-            mapOf("items" to listOf(mapOf("type" to "book"), mapOf("type" to "pen")))
-        val rules = mapOf<String, List<ValidationRule>>(
-            "items.*.code" to listOf(RequiredWhen("items.*.type", "book")),
-        )
-        return factory.make(data, rules)
-    }
-    ```
-
-The first item is a book without a code, so `items.0.code` fails. The second item is a pen, so it
-passes. `RequiredWhen` is implicit, so it also runs for a missing field: the default
-`validateMissing(attribute, input, fail)` calls `validate` with a `null` value. Override it to treat a
-missing field differently from a present `null`.
-
-A path follows these rules:
-
-- It is written like a rule key, with dots for nesting, and is always read from the top of the input.
-  A list item is named by `0|[1-9][0-9]*` and a map key is matched by `equals`.
-- A `*` takes the item of the current field. The first star of the path stands for the item of the
-  first star of the rule key, the second for the second, and so on. The rule key is the key of the
-  rule list that holds the rule.
-- A star is filled with the map key or the list position itself, so an item whose key holds a dot, is
-  empty, is `null` or is not a `String` is found. Where one path has a list and the other a map,
-  position 0 and the key `"0"` name each other.
-- A map or list that `get` returns is read-only, at every depth.
-
-Use the view only during the call it was given for, and do not keep it.
-
-These are mistakes in the code, and they throw. A throw ends the run, as for
-[any rule](#run-once).
-
-| Mistake | What is thrown |
-|---|---|
-| A `null` path | `NullPointerException` |
-| An empty path, or a path with an empty segment | `IllegalArgumentException` |
-| A path with more stars than the rule key | `IllegalArgumentException` |
-| A star in a path asked by an `after` rule, which has no rule key | `IllegalArgumentException` |
-| A call of `validate(attribute, value, fail)` or `validateMissing(attribute, fail)` on a field-aware rule | `UnsupportedOperationException` |
-
-A bad path is never read as a missing field. The `IllegalArgumentException` names the asked path and
-no key or value of the input. The two calls without the view throw so that a check that could not run
-is never taken for a pass. Do not override them.
-
-A rule that wraps a field-aware rule implements `FieldAwareRule` too. It passes the view on in both
-`validate` and `validateMissing`, and forwards `ruleName()`, `implicit()`, `allowsNull()` and
-`stopsOnFailure()`. The validator never calls a [type rule](#type-rules) through this interface.
-
-- **Compare with care.** `value` is the cast value when the rule list has a type rule, and `input`
-  always gives the input value. To compare two cast values, implement
-  [`CastAwareRule`](#compare-with-another-fields-cast-value).
-- **Kotlin.** Do not write a wrapper with `by`: Kotlin does not forward the default methods of a Java
-  interface, so `implicit()` turns `false` and the rule may never run. Forward each method yourself.
-- **Changing an old rule.** A `validateMissing(attribute, fail)` from before is never called on a
-  field-aware rule. Move its code to the method that gets `input`.
-
-### Take the whole input with a DataAwareRule
-
-A rule that needs the input as a whole implements `DataAwareRule`. It gets the input
-through `setData(Map<String, Object> data)`. That map always holds the input values. To compare with
-the cast value of another field, see
-[Compare with another field's cast value](#compare-with-another-fields-cast-value).
-
-The validator calls `setData` before it calls `validate` or `validateMissing` on the rule. The
-validator builds one read-only copy of the input and gives that same view to every data-aware rule.
-A rule keeps the map as given and never copies it, so a rule cannot change the data of the run.
-Create a data-aware rule for each validator: one instance shared between validators would hold the
-view of the last one.
-
-=== "Java"
-    ```java
-    import java.util.Collections;
-    import java.util.Map;
-    import java.util.Objects;
-    import org.aristonis.diwan.contracts.validation.DataAwareRule;
-    import org.aristonis.diwan.contracts.validation.Failures;
-    import org.aristonis.diwan.contracts.validation.ValidationRule;
-
-    final class SameAs implements ValidationRule, DataAwareRule {
-        private final String other;
-        private Map<String, Object> data = Collections.emptyMap();
-
-        SameAs(String other) {
-            this.other = other;
-        }
-
-        @Override
-        public void setData(Map<String, Object> data) {
-            this.data = data;
-        }
-
-        @Override
-        public String ruleName() {
-            return "same";
-        }
-
-        @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            if (!Objects.equals(value, data.get(other))) {
-                fail.fail("The " + attribute + " must match the " + other + " field.");
-            }
-        }
-    }
-    ```
-=== "Kotlin"
-    ```kotlin
-    import org.aristonis.diwan.contracts.validation.DataAwareRule
-    import org.aristonis.diwan.contracts.validation.Failures
-    import org.aristonis.diwan.contracts.validation.ValidationRule
-
-    class SameAs(private val other: String) : ValidationRule, DataAwareRule {
-        private var data: Map<String, Any?> = emptyMap()
-
-        override fun setData(data: MutableMap<String, Any?>) {
-            this.data = data
-        }
-
-        override fun ruleName(): String = "same"
-
-        override fun validate(attribute: String, value: Any?, fail: Failures) {
-            if (value != data[other]) {
-                fail.fail("The $attribute must match the $other field.")
-            }
-        }
-    }
-    ```
+- A [field-aware rule](#rules-that-read-other-fields) gets the same two calls with a view of the
+  fields: `validateMissing(attribute, fields, fail)`.
 
 ## Type rules
 
@@ -464,9 +240,9 @@ rule.
   type rule, and the input value for every other path. With the input
   `{name: "jhon Duo", age: "25"}`, `name` with a plain rule and `age` with a type rule to `Integer`,
   the result is `{name="jhon Duo", age=25}`.
-- **The input.** The input map is never changed. A field-aware rule, a data-aware rule and an `after`
-  rule see the input values. To read a cast value, implement
-  [`CastAwareRule`](#compare-with-another-fields-cast-value).
+- **The input.** The input map is never changed. `get` of a field view and the value of an `after`
+  rule are input values. To read a cast value of another field, see
+  [Read cast values](#read-cast-values).
 - **A wrapping rule.** A rule that wraps a type rule, for example to change its message, must itself
   implement `TypeRule` and return the wrapped cast. It forwards `implicit()`, `allowsNull()` and
   `stopsOnFailure()`. To [accept null](#accept-a-null-value) or to
@@ -615,12 +391,202 @@ cast that returns `null` do not.
 `allowsNull()` returns the same value on every call, and the validator reads it before any rule of
 the path runs. It has no meaning on an `after` rule. A rule that wraps another rule forwards it.
 
-## Compare with another field's cast value
+## Rules that read other fields
 
-A rule that needs another field as its type rule casts it implements `CastAwareRule`. It gets a
-`CastValues` view through `setCasts(CastValues casts)`, and reads a field with `has(path)` and
-`get(path)`. `FieldAwareRule` and `DataAwareRule` give the input values only. In this example `After` is your own rule,
-and `end` must be a later date than `start`:
+A rule that needs more than its own value implements `FieldAwareRule`. The validator gives it a
+`FieldValues` view as an argument of the call. You write `ruleName()` and
+`validate(attribute, value, fields, fail)`. The rule stores nothing, so one object may serve many
+validators and threads. An `after` rule may be field-aware too.
+
+The view reads two kinds of value:
+
+| Method | What it gives | Runs a cast |
+|---|---|---|
+| `has(path)` | `true` when the field is present in the input, a `null` value included. | No |
+| `get(path)` | The input value. `null` both for a `null` value and for a missing field. | No |
+| `hasCast(path)` | `false` when the field is missing or its cast failed, `true` otherwise. | It may |
+| `getCast(path)` | The value as the [type rule](#type-rules) of the path casts it. `null` for a `null` value and when `hasCast` is `false`. | It may |
+| `ruleKey()` | The rule key of the rule list that holds the rule. | No |
+
+### Read input values
+
+`RequiredWhen` below is your own rule. It is on `items.*.code` and needs the code only when the type
+of the same item is `"book"`:
+
+=== "Java"
+    ```java
+    import java.util.Arrays;
+    import java.util.Collections;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+
+    final class RequiredWhen implements FieldAwareRule {
+        private final String other;
+        private final Object expected;
+
+        RequiredWhen(String other, Object expected) {
+            this.other = other;
+            this.expected = expected;
+        }
+
+        @Override
+        public String ruleName() {
+            return "required_when";
+        }
+
+        @Override
+        public boolean implicit() {
+            return true;
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            if (value == null && expected.equals(fields.get(other))) {
+                fail.fail("The " + attribute + " is required.");
+            }
+        }
+    }
+
+    static Validator orderLines(Factory factory) {
+        Map<String, Object> data = Collections.<String, Object>singletonMap("items", Arrays.asList(
+                Collections.singletonMap("type", "book"),
+                Collections.singletonMap("type", "pen")));
+        Map<String, List<ValidationRule>> rules = Collections.singletonMap("items.*.code",
+                Collections.<ValidationRule>singletonList(new RequiredWhen("items.*.type", "book")));
+        return factory.make(data, rules);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Factory
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+
+    class RequiredWhen(private val other: String, private val expected: Any) : FieldAwareRule {
+        override fun ruleName(): String = "required_when"
+
+        override fun implicit(): Boolean = true
+
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            if (value == null && expected == fields[other]) {
+                fail.fail("The $attribute is required.")
+            }
+        }
+    }
+
+    fun orderLines(factory: Factory): Validator {
+        val data: Map<String, Any?> =
+            mapOf("items" to listOf(mapOf("type" to "book"), mapOf("type" to "pen")))
+        val rules = mapOf<String, List<ValidationRule>>(
+            "items.*.code" to listOf(RequiredWhen("items.*.type", "book")),
+        )
+        return factory.make(data, rules)
+    }
+    ```
+
+The first item is a book without a code, so `items.0.code` fails. The second item is a pen, so it
+passes. `RequiredWhen` is implicit, so it also runs for a missing field: the default
+`validateMissing(attribute, fields, fail)` calls `validate` with a `null` value. Override it to treat
+a missing field differently from a present `null`.
+
+A path follows these rules:
+
+- It is written like a rule key, with dots for nesting, and is always read from the top of the input.
+  A list item is named by `0|[1-9][0-9]*` and a map key is matched by `equals`.
+- A `*` takes the item of the current field. The first star of the path stands for the item that the
+  first star of the rule key stands for in this call, the second for the second, and so on.
+- A star is filled with the map key or the list position itself, so an item whose key holds a dot, is
+  empty, is `null` or is not a `String` is found. Where one path has a list and the other a map,
+  position 0 and the key `"0"` name each other.
+
+`get` may return `null`, a `String`, a `Number`, a `Boolean`, a map, a list or any other object. A
+map or list is read-only at every depth. Any other object is returned as it is. Check the type of
+each value you read, and report an unexpected one as a failure, never as an exception.
+
+### Read your own field and a sibling
+
+`ruleKey()` is the key as written, stars included. `get(ruleKey())` reads the input value of the
+field the rule is called for, and `get(ruleKey() + "_confirmation")` reads the field beside it.
+Under a key such as `users.*.password`, both stay in the item of the call. `Confirmed` below is your
+own rule:
+
+=== "Java"
+    ```java
+    import java.util.Objects;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
+
+    final class Confirmed implements FieldAwareRule {
+        @Override
+        public String ruleName() {
+            return "confirmed";
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            String own = fields.ruleKey();
+            String confirmation = own + "_confirmation";
+            if (!fields.has(confirmation)
+                    || !Objects.equals(fields.get(own), fields.get(confirmation))) {
+                fail.fail("The " + attribute + " confirmation does not match.");
+            }
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
+
+    class Confirmed : FieldAwareRule {
+        override fun ruleName(): String = "confirmed"
+
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            val own = fields.ruleKey()
+            val confirmation = "${own}_confirmation"
+            if (!fields.has(confirmation) || fields[own] != fields[confirmation]) {
+                fail.fail("The $attribute confirmation does not match.")
+            }
+        }
+    }
+    ```
+
+`Confirmed` reads both values with `get`, so it compares input with input, even when the field has a
+type rule.
+
+- The key stays that of the rule's own list when the rule runs ahead of it, as an implicit rule
+  does.
+- For rules added by `sometimes`, it is the attribute given there.
+- When the key ends in a star, as `tags.*` does, `ruleKey() + "_confirmation"` is
+  `tags.*_confirmation`. Its last segment is not a star, so it names a map key of that exact text.
+- For an `after` rule the key is empty, so `get(ruleKey())` is an empty path and throws.
+
+### Read cast values
+
+`value` is the cast value when the rule list has a type rule and your rule is not implicit, and the
+input value otherwise. Compare like with like:
+
+| Your rule's `value` is | Read the other field with |
+|---|---|
+| A cast value: the list has a type rule and the rule is not implicit. | `getCast` |
+| An input value: the list has no type rule, or the rule is implicit. | `get` |
+
+A rule cannot tell which of the two its `value` is, because that depends on the list it is put in. A
+rule that has to be right in every list reads both sides through the view:
+`getCast(ruleKey())` with `getCast(other)`, or `get(ruleKey())` with `get(other)`.
+
+In this example `After` is your own rule, and `end` must be a later date than `start`:
 
 === "Java"
     ```java
@@ -631,10 +597,10 @@ and `end` must be a later date than `start`:
     import java.util.LinkedHashMap;
     import java.util.List;
     import java.util.Map;
-    import org.aristonis.diwan.contracts.validation.CastAwareRule;
-    import org.aristonis.diwan.contracts.validation.CastValues;
     import org.aristonis.diwan.contracts.validation.Factory;
     import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
     import org.aristonis.diwan.contracts.validation.TypeRule;
     import org.aristonis.diwan.contracts.validation.ValidationRule;
     import org.aristonis.diwan.contracts.validation.Validator;
@@ -656,17 +622,11 @@ and `end` must be a later date than `start`:
         }
     }
 
-    final class After implements ValidationRule, CastAwareRule {
+    final class After implements FieldAwareRule {
         private final String other;
-        private CastValues casts;
 
         After(String other) {
             this.other = other;
-        }
-
-        @Override
-        public void setCasts(CastValues casts) {
-            this.casts = casts;
         }
 
         @Override
@@ -675,8 +635,8 @@ and `end` must be a later date than `start`:
         }
 
         @Override
-        public void validate(String attribute, Object value, Failures fail) {
-            Object earlier = casts.get(other);
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            Object earlier = fields.getCast(other);
             if (!(value instanceof LocalDate) || !(earlier instanceof LocalDate)
                     || !((LocalDate) value).isAfter((LocalDate) earlier)) {
                 fail.fail("The " + attribute + " must be a date after the " + other + " field.");
@@ -695,10 +655,10 @@ and `end` must be a later date than `start`:
     ```kotlin
     import java.time.LocalDate
     import java.time.format.DateTimeParseException
-    import org.aristonis.diwan.contracts.validation.CastAwareRule
-    import org.aristonis.diwan.contracts.validation.CastValues
     import org.aristonis.diwan.contracts.validation.Factory
     import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
     import org.aristonis.diwan.contracts.validation.TypeRule
     import org.aristonis.diwan.contracts.validation.ValidationRule
     import org.aristonis.diwan.contracts.validation.Validator
@@ -715,17 +675,11 @@ and `end` must be a later date than `start`:
             }
     }
 
-    class After(private val other: String) : ValidationRule, CastAwareRule {
-        private lateinit var casts: CastValues
-
-        override fun setCasts(casts: CastValues) {
-            this.casts = casts
-        }
-
+    class After(private val other: String) : FieldAwareRule {
         override fun ruleName(): String = "after"
 
-        override fun validate(attribute: String, value: Any?, fail: Failures) {
-            val earlier = casts[other]
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            val earlier = fields.getCast(other)
             if (value !is LocalDate || earlier !is LocalDate || !value.isAfter(earlier)) {
                 fail.fail("The $attribute must be a date after the $other field.")
             }
@@ -741,36 +695,145 @@ and `end` must be a later date than `start`:
     }
     ```
 
-`end` stands before `start` in the map, and the comparison still sees the `LocalDate` of `start`.
+`end` stands before `start` in the map, and the comparison still sees the `LocalDate` of `start`. On
+`items.*.end`, `new After("items.*.start")` reads the start of the same item in the same way.
+
+`getCast` may run a cast, and then throws what the cast threw. So may `hasCast`. A throw from a cast
+made this way ends the run with that same object, even when the asking rule catches it.
+
+`has` and `hasCast` answer different questions. `has` true with `hasCast` false means the cast
+failed. Both false means the field is missing.
 
 - **Cast once.** A field is cast when it is first asked for or at its own turn, whichever comes
   first. Each rule list casts a path at most once per run, and a `null` cast value is kept. A field
   is cast on demand even when its own rules are skipped.
-- **`has` and `get`.** `has(path)` is `false` when the field is missing or its cast failed, and `true`
-  otherwise, a `null` value included. `get(path)` returns `null` for a `null` value and also when
-  `has` is `false`.
 - **Which value.** A path with a type rule gives the cast value. A path without a type rule of its own
   gives the input value, even when paths below it have type rules. When several rule lists with a
   type rule reach the path, the last list in run order whose type rule is called for the value
-  decides.
+  decides, lists added by `sometimes` included.
+- **The input path.** A path is looked up in the input, never inside the cast value of a parent.
 - **A null that is allowed.** A present `null` that a rule [accepts](#accept-a-null-value) is not cast
   by a type rule that is not implicit. An implicit type rule is called, and the view gives its value.
-- **Paths.** A path is concrete, such as `items.0.start`, and follows the same rules as a
-  [rule key](#build-and-run-a-validator). A path with a `*` segment or an empty segment, a trailing
-  dot included, names nothing. A `null` path throws `NullPointerException`.
-- **Read-only.** Each map and list in the returned value is an unmodifiable copy, so a later change to
-  the object the cast returned does not show in it. Any other object is returned as it is.
+- **Read-only.** Each map and list that `getCast` returns is an unmodifiable copy, so a later change
+  to the object the cast returned does not show in it. Any other object is returned as it is.
 - **Errors.** The failures of a cast made on demand are held and reported under the type rule at the
   field's own turn. They are dropped when that turn never comes, because the run stopped first or the
   path was skipped.
-- **A throwing cast.** A type rule that throws while it is cast on demand ends the run with that same
-  object, even when the asking rule catches it.
 
-The validator calls `setCasts` before each `validate` or `validateMissing` call. Use the view only
-during that call, and check the type of each value you get: report an unexpected one as a failure, never as an exception.
-Create a cast-aware rule for each validator. An `after` rule may be cast-aware. The validator never
-calls `setCasts` on a type rule, so a cast cannot ask for another cast. In Kotlin, a public property
-named `casts` clashes with `setCasts`, so keep it private.
+A type rule never gets the view, even when it also implements `FieldAwareRule`. The validator calls
+its `cast` only, so a cast cannot ask for another cast.
+
+### Read the fields in an after rule
+
+A field-aware `after` rule has no field of its own. Its `ruleKey()` is empty, its paths are plain,
+without a star, and it reports with `fail(attribute, message)`. Its view reads input values and cast
+values like any other. `DateOrder` below is your own rule and uses `ToDate` from above:
+
+=== "Java"
+    ```java
+    import java.time.LocalDate;
+    import java.util.Collections;
+    import java.util.LinkedHashMap;
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Factory;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule;
+    import org.aristonis.diwan.contracts.validation.FieldValues;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+
+    final class DateOrder implements FieldAwareRule {
+        @Override
+        public String ruleName() {
+            return "date_order";
+        }
+
+        @Override
+        public void validate(String attribute, Object value, FieldValues fields, Failures fail) {
+            if (!fields.hasCast("start") || !fields.hasCast("end")) {
+                return; // A missing field or a failed cast: there is nothing to compare.
+            }
+            Object start = fields.getCast("start");
+            Object end = fields.getCast("end");
+            if (!(start instanceof LocalDate) || !(end instanceof LocalDate)
+                    || !((LocalDate) end).isAfter((LocalDate) start)) {
+                fail.fail("end", "The end must be a date after the start field.");
+            }
+        }
+    }
+
+    static Validator period(Factory factory, Map<String, Object> data) {
+        Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
+        rules.put("start", Collections.<ValidationRule>singletonList(new ToDate()));
+        rules.put("end", Collections.<ValidationRule>singletonList(new ToDate()));
+        return factory.make(data, rules).after(new DateOrder());
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.time.LocalDate
+    import org.aristonis.diwan.contracts.validation.Factory
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.FieldAwareRule
+    import org.aristonis.diwan.contracts.validation.FieldValues
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+    import org.aristonis.diwan.contracts.validation.Validator
+
+    class DateOrder : FieldAwareRule {
+        override fun ruleName(): String = "date_order"
+
+        override fun validate(attribute: String, value: Any?, fields: FieldValues, fail: Failures) {
+            if (!fields.hasCast("start") || !fields.hasCast("end")) {
+                return // A missing field or a failed cast: there is nothing to compare.
+            }
+            val start = fields.getCast("start")
+            val end = fields.getCast("end")
+            if (start !is LocalDate || end !is LocalDate || !end.isAfter(start)) {
+                fail.fail("end", "The end must be a date after the start field.")
+            }
+        }
+    }
+
+    fun period(factory: Factory, data: Map<String, Any?>): Validator {
+        val rules = linkedMapOf<String, List<ValidationRule>>(
+            "start" to listOf(ToDate()),
+            "end" to listOf(ToDate()),
+        )
+        return factory.make(data, rules).after(DateOrder())
+    }
+    ```
+
+### Mistakes in a path
+
+These are mistakes in the code, and they throw. A throw ends the run, as for
+[any rule](#run-once). All four path methods behave the same, and each refuses the path before the
+input is read or a cast is run. A mistaken path is never read as a missing field.
+
+| Mistake | What is thrown |
+|---|---|
+| A `null` path | `NullPointerException` |
+| An empty path, or a path with an empty segment | `IllegalArgumentException` |
+| A path with more stars than the rule key | `DiwanContractsValidationRuleMisplacedException`, code `VALIDATION_RULE_MISPLACED` |
+| Any star in a path asked by an `after` rule | `DiwanContractsValidationRuleMisplacedException`, code `VALIDATION_RULE_MISPLACED` |
+| A call of `validate(attribute, value, fail)` or `validateMissing(attribute, fail)` on a field-aware rule | `UnsupportedOperationException` |
+
+Never build a path from an input value or from a map key of the input: a dot, a `*` or an empty part
+in it changes which field the path names, or makes the call throw. Read the map or list with `get` and
+look inside it instead. The `IllegalArgumentException` does not quote the path. The
+`DiwanContractsValidationRuleMisplacedException` names the rule only. The two calls without the view
+throw so that a check that could not run is never taken for a pass. Do not override them.
+
+The view is valid only during the call it was given for. Do not keep it. It is not thread-safe.
+
+### Wrap a field-aware rule
+
+A rule that wraps a field-aware rule implements `FieldAwareRule` too. It passes the view on in both
+`validate` and `validateMissing`, and forwards `ruleName()`, `implicit()`, `allowsNull()` and
+`stopsOnFailure()`.
+
+In Kotlin, do not write the wrapper with `by`: Kotlin does not forward the default methods of a Java
+interface, so `implicit()` turns `false` and the rule may never run. Forward each method yourself.
 
 ## Build and run a validator
 
@@ -784,8 +847,10 @@ cast and then its rules, before it starts the next.
 
 A list index in a rule key is `0|[1-9][0-9]*`. `tags.01` and `tags.+1` name no list item. This applies only when the segment addresses a list. When it addresses a map, the segment is matched against the map keys by `equals`, so a key such as `01` is found.
 
-An implementation may refuse a rule that it knows cannot work: `make` and `sometimes` then throw
-`IllegalArgumentException` for the rule key, and `after` for a rule that works on a field only.
+An implementation may refuse a rule that it knows cannot work where it was placed: `make` and
+`sometimes` then throw `DiwanContractsValidationRuleMisplacedException` for a rule that asks for more
+stars than its rule key has, and `after` for a rule that works on a field only. See the
+[error code reference](reference/error-codes.md).
 
 ### Size of input
 
@@ -867,7 +932,8 @@ before the first result call. Called once the run has started, during it or afte
 
 An `after` rule is called with the attribute `""` and the read-only input map as its value. It
 reports with `fail(attribute, message)`; `fail(message)` records under `""`. Its errors carry its own
-`ruleName()`. It may also implement `FieldAwareRule`, `DataAwareRule` and `CastAwareRule`. Its `allowsNull()` and
+`ruleName()`. It may also implement `FieldAwareRule`, see
+[Read the fields in an after rule](#read-the-fields-in-an-after-rule). Its `allowsNull()` and
 `stopsOnFailure()` are not read.
 
 A rule that throws an exception or an `Error` ends the run. The first result call rethrows that same
@@ -876,7 +942,7 @@ object, and every later result call throws the same object again without running
 it passes through the run unstored, and the validator must not be used after one: every later result
 call throws `VALIDATION_RUN_IN_PROGRESS`, so a broken run never reads as a pass. To try again,
 build a new validator. A type rule that throws while it is
-[cast on demand](#compare-with-another-fields-cast-value) ends the run in the same way, even when
+[cast on demand](#read-cast-values) ends the run in the same way, even when
 the asking rule catches it. To handle one case without ending the run, wrap the rule: see
 [Handle a throwing rule](#handle-a-throwing-rule). A result call made from inside a rule, while the run is in progress, throws
 `DiwanContractsValidationRunInProgressException`, code `VALIDATION_RUN_IN_PROGRESS`. If a `sometimes` condition throws,
@@ -972,7 +1038,7 @@ The contracts ship no such rule. `Bail` below is your own:
     static Validator signUp(Factory factory, Map<String, Object> data) {
         Map<String, List<ValidationRule>> rules = new LinkedHashMap<>();
         rules.put("password", Arrays.<ValidationRule>asList(
-                new Bail(), new MaxLength(64), new SameAs("password_confirmation")));
+                new Bail(), new MaxLength(64), new Confirmed()));
         return factory.make(data, rules);
     }
     ```
@@ -994,13 +1060,13 @@ The contracts ship no such rule. `Bail` below is your own:
 
     fun signUp(factory: Factory, data: Map<String, Any?>): Validator {
         val rules = linkedMapOf<String, List<ValidationRule>>(
-            "password" to listOf(Bail(), MaxLength(64), SameAs("password_confirmation")),
+            "password" to listOf(Bail(), MaxLength(64), Confirmed()),
         )
         return factory.make(data, rules)
     }
     ```
 
-If the password is longer than 64 characters, `SameAs` does not run.
+If the password is longer than 64 characters, `Confirmed` does not run.
 
 - A failure by any rule running at the path counts, whatever attribute it reports under. A failed
   cast counts too.
@@ -1079,13 +1145,12 @@ A throw is never treated as a pass.
 The wrapper must forward `implicit()`, `allowsNull()`, `stopsOnFailure()` and `validateMissing`.
 Without the first three, the validator loses those declarations. Without `validateMissing`, a missing
 field reaches the inner `validate` as `null`, so a wrapped
-[`present`](#tell-a-missing-field-from-a-null-value) rule accepts a missing field. The one below wraps a plain rule. A wrapper of a `TypeRule`,
-`FieldAwareRule`, `DataAwareRule` or `CastAwareRule` must implement the same interface and pass the
-calls on.
+[`present`](#tell-a-missing-field-from-a-null-value) rule accepts a missing field. The one below wraps a plain rule. A wrapper of a `TypeRule` or a
+`FieldAwareRule` must implement the same interface and pass the calls on.
 
 A wrapper cannot keep the run going after a throw from a cast made on demand. When the inner rule
-reads `CastValues` and that cast throws, the run still ends with the object the cast threw, even
-though the wrapper catches it.
+calls `getCast` or `hasCast` and that cast throws, the run still ends with the object the cast
+threw, even though the wrapper catches it.
 
 === "Java"
     ```java
@@ -1620,7 +1685,7 @@ Kotest, one test per check:
     })
     ```
 
-The kit has 112 checks. Each name has the shape `validator.<group>.<rule>`.
+The kit has 113 checks. Each name has the shape `validator.<group>.<rule>`.
 
 | Group | What it checks |
 |---|---|
@@ -1631,7 +1696,7 @@ The kit has 112 checks. Each name has the shape `validator.<group>.<rule>`.
 | `validator.after.*` | after rules run once, after the field rules, with an empty attribute and a read-only input |
 | `validator.report.*` | a passing rule leaves no error, and each failure goes to its named field |
 | `validator.errors.*` | errors are found by field and rule name, counted per error, and missing input is null |
-| `validator.input.*` | implicit rules run for missing input through `validateMissing`, with the data and cast views set first, a present null goes to `validate`, and present falsy values reach every rule |
+| `validator.input.*` | implicit rules run for missing input through `validateMissing`, a field-aware rule getting its view there, a present null goes to `validate`, and present falsy values reach every rule |
 | `validator.make.*` | `make` copies the data and the rules, so later changes by the caller do not reach the validator |
 | `validator.wildcard.*` | a star expands to one path per item, a path is finished before the next starts, and empty or non-container items are handled |
 | `validator.path.*` | list indexes are plain digits only |
@@ -1642,8 +1707,8 @@ The kit has 112 checks. Each name has the shape `validator.<group>.<rule>`.
 | `validator.stopsOnFailure.*` | a failure at a path that declares it skips the rest of that path, and no other path |
 | `validator.implicit.*` | implicit rules run first at a path with the input value, and a failing one skips the rest of the path |
 | `validator.stopOnFirstFailure.*` | the run stops after the path of the first failure, after rules included, and the option is refused once the run has started |
-| `validator.casts.*` | a cast-aware rule reads another field's cast value, each field is cast once, and missing, failed and null values stay apart |
-| `validator.fields.*` | a field-aware rule gets the view with its calls, its failures are recorded, next to a type rule it gets the cast value, the view gives input values, read-only, and tells a present null from a missing field, a star names the item of the holding list's key, a mistaken path throws, and a rule that is also a type, data-aware or cast-aware rule keeps those calls and views |
+| `validator.casts.*` | a field-aware rule reads another field's cast value, each field is cast once, missing, failed and null values stay apart, and a type rule never gets the view |
+| `validator.fields.*` | a field-aware rule gets the view with its calls, its failures are recorded, next to a type rule it gets the cast value, input values and cast values are read apart and read-only, a present null is told from a missing field, a star names the item of the holding list's key, an `after` rule reads plain paths, a mistaken path throws, and a rule that is also a type rule is only cast |
 | `validator.order.*` | failed fields keep the recorded order, and each failed rule keeps its identity |
 | `validator.readOnly.*` | returned results cannot be changed and do not follow later changes to the source |
 | `validator.leak.*` | no error text, trace or field path holds an input value |
@@ -1846,10 +1911,9 @@ as `validate()`.
 
 ## Thread safety
 
-A validator is built for one run on one thread. Build a new one for each input. Rules may be shared
-between validators only if they keep no state, so a rule that implements `DataAwareRule` or
-`CastAwareRule` should be created for each validator. A `FieldAwareRule` gets its view with each
-call, so it can be shared unless it also implements one of those two.
+A validator is built for one run on one thread. Build a new one for each input. A rule keeps no
+state from one call to the next, so one rule object may serve many validators and threads. A
+`FieldAwareRule` gets its view with each call, so it has nothing to store.
 
 ## Errors and codes
 
@@ -1863,5 +1927,6 @@ call, so it can be shared unless it also implements one of those two.
 | `MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | A rule reported an empty message. |
 | `VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | A result method was called from inside a rule while the run was in progress, or after a `VirtualMachineError` ended the run. |
 | `VALIDATION_TYPE_RULE_DUPLICATE` | `DiwanContractsValidationTypeRuleDuplicateException` | `USAGE` | A rule list given to `make` or `sometimes` holds two or more type rules. |
+| `VALIDATION_RULE_MISPLACED` | `DiwanContractsValidationRuleMisplacedException` | `USAGE` | A rule asked for a path with more stars than its rule key, or a rule that works on a field was given to `after`. |
 
 See the [error code reference](reference/error-codes.md) for the context keys and what to do.

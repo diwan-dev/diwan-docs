@@ -26,9 +26,9 @@
 | شغّل `KernelContract.verifyAll()` على كل `ConsoleKernel` تكتبه. تُسمّى فحوصها `kernel.*`. | تفحص مجموعة الاختبار السلوك الذي يجب أن تشترك فيه كل نواة (kernel). | [Console](../console.md#test-your-own-kernel) |
 | أعطِ `ruleName()` النص نفسه في كل مرة، مطابقًا لـ `[a-z][a-z0-9_]*`. | يُقسَّم مفتاح الرسالة `<field>.<ruleName>` عند آخر نقطة، فنقطة أو نقطتان رأسيتان في الاسم تكسران البحث. | [التحقق (Validation)](../validation.md) |
 | امنح `TypeRule` دالة `cast` واحدة تستدعي `fail` للفشل وتعيد `null` دون `fail` لقيمة فارغة صحيحة؛ واحدة لكل قائمة قواعد. | يجري المدقّق التحويل قبل القواعد الأخرى غير الضمنية ويمرّر إليها القيمة المحوَّلة، فاثنان في قائمة غامضان ويُرفضان بـ `VALIDATION_TYPE_RULE_DUPLICATE`. | [التحقق (Validation)](../validation.md) |
-| أبقِ الـ map التي تصل `DataAwareRule` كما هي، وابنِ قاعدة واحدة لكل مدقّق (validator). | يشارك المدقّق كل قاعدة واعية بالبيانات عرضًا واحدًا للقراءة فقط، فالنسخ هدر، والقاعدة المشتركة تحمل العرض الخطأ. | [التحقق (Validation)](../validation.md) |
+| لا تحفظ أي حالة في `FieldAwareRule`: اقرأ الحقول الأخرى من `FieldValues` الخاص بالاستدعاء. | العرض وسيط في الاستدعاء، فيمكن لكائن قاعدة واحد أن يخدم عدة مدقّقين وخيوط. | [التحقق (Validation)](../validation.md#rules-that-read-other-fields) |
 | مرّر `implicit()` و`allowsNull()` و`stopsOnFailure()` و`validateMissing` في القاعدة التي تلف قاعدة أخرى. | يستدعي المدقّق القاعدة التي تُعطى له، فالغلاف الذي يُسقط أحدها يُفقده؛ ودون `validateMissing` يصل الحقل الغائب إلى القاعدة الملفوفة على أنه `null`. | [التحقق (Validation)](../validation.md#handle-a-throwing-rule) |
-| اقرأ حقول الإدخال الأخرى عبر `FieldAwareRule`، إلا إذا احتاجت القاعدة قيمة محوَّلة أو الـ map كاملة. والغلاف حولها يطبّقها أيضًا ويمرّر العرض. | لا تخزّن القاعدة شيئًا فيمكن مشاركتها، وتميّز `null` الموجود من الحقل الغائب. | [التحقق (Validation)](../validation.md) |
+| اقرأ حقول الإدخال الأخرى عبر `FieldAwareRule`: `get` لقيم الإدخال و`getCast` للقيم المحوَّلة. والغلاف حولها يطبّقها أيضًا ويمرّر العرض. | `get` لا يحوّل أبدًا، و`getCast` و`hasCast` قد يحوّلان ويرميان، و`has` يميّز `null` الموجود من الحقل الغائب. | [التحقق (Validation)](../validation.md#rules-that-read-other-fields) |
 | رمِّز مسارات الحقول ومفاتيح الحقيبة قبل أن تسجّلها. | لا تُنقّى، وقد تحوي نصًّا من المستخدم. | [التحقق (Validation)](../validation.md) |
 | أغلِق على الفشل في `UncompromisedVerifier`: ارمِ `new DiwanContractsValidationVerifierUnavailableException()` حين لا تصلك إجابة. | إعادة `true` تقبل قيمة لم تُفحص قط. | [التحقق (Validation)](../validation.md) |
 
@@ -50,9 +50,8 @@
 | لا ترمِ استثناءً لقيمة من نوع خاطئ في قاعدة. | النوع الخاطئ فشل في القاعدة. أبلغ عنه عبر `fail`. | [التحقق (Validation)](../validation.md) |
 | لا تستدعِ `sometimes` أو `after` أو `stopOnFirstFailure` بعد أول استدعاء لنتيجة. | يرمي `VALIDATION_ALREADY_RUN`. | [التحقق (Validation)](../validation.md) |
 | لا تستدعِ دالة نتيجة من داخل قاعدة. | يرمي `VALIDATION_RUN_IN_PROGRESS`. | [التحقق (Validation)](../validation.md) |
-| لا تنسخ map البيانات في `DataAwareRule`، ولا تشارك نسخة قاعدة واعية بالبيانات أو بالقيم المحوَّلة بين مدقّقين. | الـ map عرض واحد للقراءة فقط لكل القواعد، والقاعدة المشتركة تحمل عرض آخر مدقّق. | [التحقق (Validation)](../validation.md) |
 | لا تسجّل `errors()` ولا تسلسلها، ولا تُلغِ تسلسل بيانات غير موثوقة إلى `DiwanContractsValidationFailedException`. | تعيد `input()` القيمة الخام دائمًا، والأخطاء فارغة بعد إلغاء التسلسل. | [التحقق (Validation)](../validation.md) |
 | لا تعتمد على `errors()` في `DiwanContractsValidationFailedException` بعد إلغاء تسلسلها (deserialization). | الأخطاء مؤقتة، فالقائمة فارغة بعد إلغاء التسلسل. | [التحقق (Validation)](../validation.md) |
-| لا تحتفظ بـ `InputValues` بعد استدعائها، ولا تستدعِ قاعدة `FieldAwareRule` دون العرض. | العرض صالح لاستدعاء واحد فقط، والاستدعاءات دونه ترمي `UnsupportedOperationException`. | [التحقق (Validation)](../validation.md) |
+| لا تحتفظ بـ `FieldValues` بعد استدعائها، ولا تستدعِ قاعدة `FieldAwareRule` دون العرض. | العرض صالح لاستدعاء واحد فقط، والاستدعاءات دونه ترمي `UnsupportedOperationException`. | [التحقق (Validation)](../validation.md) |
 
 انظر أيضًا [البدء](../getting-started.md) لاسم الوحدة (module) والمتطلبات.

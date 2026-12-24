@@ -22,6 +22,7 @@
 | `diwan.contracts.MESSAGE_EMPTY` | `DiwanContractsMessageEmptyException` | `USAGE` | `key` | أُعطيت `add` أو `merge` رسالة فارغة. يحمل `key` المفتاح. | مرّر رسالة غير فارغة. |
 | `diwan.contracts.VALIDATION_RUN_IN_PROGRESS` | `DiwanContractsValidationRunInProgressException` | `USAGE` | لا شيء | استُدعيت دالة نتيجة (`fails()` أو `errors()` أو `validate()` وغيرها) والتشغيل جارٍ، مثلًا من داخل قاعدة، أو بعد أن أنهى `VirtualMachineError` التشغيل. | لا تقرأ النتيجة من داخل قاعدة. استعمل الخاصية والقيمة و`Failures` التي تُعطاها القاعدة. وبعد `VirtualMachineError` ابنِ مدقِّقًا جديدًا. |
 | `diwan.contracts.VALIDATION_TYPE_RULE_DUPLICATE` | `DiwanContractsValidationTypeRuleDuplicateException` | `USAGE` | لا شيء | قائمة قواعد مُعطاة إلى `make` أو `sometimes` تحوي قاعدتي نوع أو أكثر (`TypeRule`). | أبقِ قاعدة نوع واحدة لكل حقل، وضع بقية الفحوص في قواعد عادية بعدها. |
+| `diwan.contracts.VALIDATION_RULE_MISPLACED` | `DiwanContractsValidationRuleMisplacedException` | `USAGE` | `rule` | لا يمكن أن تعمل القاعدة حيث وُضعت: تطلب مسارًا فيه نجوم أكثر من مفتاحها، أو أُعطيت `after` قاعدة لا تعمل إلا على حقل. يحمل `rule` اسم القاعدة. | لا تطلب نجومًا أكثر مما في مفتاح القاعدة، وأعطِ القاعدة التي تعمل على حقل لقائمة قواعد لا لـ `after`. |
 | `diwan.contracts.JSON_UNSUPPORTED_TYPE` | `DiwanContractsJsonUnsupportedTypeException` | `USAGE` | `type` | صادف المشفِّر (encoder) قيمة نوعها خارج نموذج القيم، مثل كائن مخصص. يحمل `type` اسم صنف ذلك النوع. يرمي المشفِّر `DiwanContractsJsonUnsupportedTypeException`. | اجعل الصنف `Jsonable` أو `Arrayable`، أو حوّل القيمة إلى نوع مدعوم أولًا. راجع [JSON](../json.md). |
 | `diwan.contracts.JSON_NOT_FINITE` | `DiwanContractsJsonNotFiniteException` | `USAGE` | لا شيء | قيمة `Float` أو `Double` تساوي NaN أو لا نهائية، وJSON لا يستطيع حملها. يرمي المشفِّر `DiwanContractsJsonNotFiniteException`. | استبدل القيمة برقم محدود قبل الكتابة. راجع [JSON](../json.md). |
 | `diwan.contracts.JSON_KEY_NOT_STRING` | `DiwanContractsJsonKeyNotStringException` | `USAGE` | `type` | مفتاح خريطة يساوي `null` أو ليس `String`. يحمل `type` اسم صنف المفتاح، أو `null` عند مفتاح null. يرمي المشفِّر `DiwanContractsJsonKeyNotStringException`. | استعمل مفاتيح `String` فقط. راجع [JSON](../json.md). |
@@ -35,5 +36,5 @@
 | الاستثناء | متى يُطلق |
 |---|---|
 | `NullPointerException` | وسيط المفتاح أو البادئة أو النوع أو الخريطة أو القيمة أو الرسالة أو القاعدة أو البيانات أو المسار يساوي null. |
-| `IllegalArgumentException` | العتبة المعطاة للمتحقّق (verifier) سالبة. |
-| `UnsupportedOperationException` | يعدّل المستدعي نتيجة غير قابلة للتعديل: المفاتيح، أو قائمة، أو الخريطة من `toMap`، أو قائمة أو مجموعة أو خريطة نتيجة، مثل قيمة مقروءة من `CastValues`. |
+| `IllegalArgumentException` | العتبة المعطاة للمتحقّق (verifier) سالبة، أو المسار المطلوب من `FieldValues` فارغ أو فيه مقطع فارغ. |
+| `UnsupportedOperationException` | يعدّل المستدعي نتيجة غير قابلة للتعديل: المفاتيح، أو قائمة، أو الخريطة من `toMap`، أو قائمة أو مجموعة أو خريطة نتيجة، مثل قيمة مقروءة من `FieldValues`. وأيضًا حين تُستدعى قاعدة واعية بالحقول دون العرض. |
