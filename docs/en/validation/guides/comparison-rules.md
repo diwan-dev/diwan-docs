@@ -236,9 +236,11 @@ A missing confirmation fails, also when the value is `null`. To allow a `null` v
     optional.fails() // false
     ```
 
-On `users.*.password`, `confirmed()` reads `password_confirmation` of the same user. A rule key that
-ends in a star, such as `tags.*`, has no name to add `_confirmation` to, so `make` and `sometimes`
-refuse `confirmed()` there. `confirmed(name)` is allowed.
+On `users.*.password`, `confirmed()` reads `password_confirmation` of the same user.
+
+**Warning:** `confirmed()` does not work on a rule key that ends in a star, such as `tags.*`. The key
+has no name to add `_confirmation` to, so `make` and `sometimes` refuse the rule. Use
+`confirmed(name)` there.
 
 ## What is compared { #compared }
 

@@ -221,7 +221,9 @@
     optional.fails() // false
     ```
 
-على `users.*.password` تقرأ `confirmed()` الحقل `password_confirmation` للمستخدم نفسه. ومفتاح القاعدة المنتهي بنجمة، مثل `tags.*`، ليس فيه اسم تُضاف إليه `_confirmation`، فترفض `make` و`sometimes` القاعدة `confirmed()` هناك. أما `confirmed(name)` فمسموحة.
+على `users.*.password` تقرأ `confirmed()` الحقل `password_confirmation` للمستخدم نفسه.
+
+**تحذير:** لا تعمل `confirmed()` على مفتاح قاعدة ينتهي بنجمة، مثل `tags.*`. ليس في المفتاح اسم تُضاف إليه `_confirmation`، فترفض `make` و`sometimes` القاعدة. استخدم `confirmed(name)` هناك.
 
 ## ما الذي يُقارن { #compared }
 
