@@ -20,7 +20,7 @@ version you use. Nothing in it runs at build time or is needed at run time.
 | Database | [diwan-database](https://github.com/diwan-dev/diwan-database) | `diwan-usage`, `diwan-query-builder`, `diwan-migrations`, `diwan-models-relations`, `diwan-android`, `diwan-report-issue` | [AI agents](../database/ai/index.md) |
 | Collections | [diwan-collections](https://github.com/diwan-dev/diwan-collections) | `diwan-collections-usage`, `diwan-collections-report-issue` | [AI agents](../collections/ai/index.md) |
 | Contracts | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) | `diwan-contracts-usage`, `diwan-contracts-report-issue` | [AI agents](../contracts/ai/index.md) |
-| Console | [diwan-console](https://github.com/diwan-dev/diwan-console) | `diwan-console-usage` | [AI agents](../console/ai/index.md) |
+| Console | [diwan-console](https://github.com/diwan-dev/diwan-console) | `diwan-console-usage`, `diwan-console-report-issue` | [AI agents](../console/ai/index.md) |
 
 Skill names never repeat across packages, so the skills of every package can sit in one skills
 folder.

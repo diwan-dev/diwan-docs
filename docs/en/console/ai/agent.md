@@ -46,5 +46,6 @@ Never:
 
 The guides are in https://github.com/diwan-dev/diwan-docs under `docs/en/console/`
 (`guides/commands.md`, `guides/input.md`, `errors.md`, `reference/error-codes.md`). They are the
-source of truth, and the Javadoc is the exact reference for every type. The skill for writing
-commands is `skills/diwan-console-usage`.
+source of truth, and the Javadoc is the exact reference for every type. The skills are
+`skills/diwan-console-usage` for writing commands and `skills/diwan-console-report-issue` for
+reporting a bug.

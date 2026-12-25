@@ -20,7 +20,7 @@ The rules are listed with reasons on [Rules](rules.md). To report a bug, see [Re
 2. Copy the skill into your agent's skills folder:
 
 ```bash
-cp -r ai/skills/diwan-console-usage .claude/skills/
+cp -r ai/skills/diwan-console-* .claude/skills/
 ```
 
 3. Ask for the work in plain words. The agent loads a skill when its description matches the task.

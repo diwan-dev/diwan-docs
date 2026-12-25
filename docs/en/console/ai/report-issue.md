@@ -43,3 +43,5 @@ gh issue create --repo diwan-dev/diwan-console \
   --title "A short title of the problem" \
   --body-file issue.md
 ```
+
+An agent can do the same with the `diwan-console-report-issue` skill. It writes the file and asks you to check it before it files anything. See [Skills](skills.md).
