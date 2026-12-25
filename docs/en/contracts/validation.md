@@ -18,7 +18,7 @@ They live in package `org.aristonis.diwan.contracts.validation`. They were added
 | `Validator` | Runs the rules once and gives the result. It is also a `MessageProvider`. |
 | `ValidationErrors` | All errors of one run, grouped by field in insertion order. |
 | `FieldErrors` | The errors of one field. It finds an error by rule name. |
-| `ValidationError` | One failure: field, raw input, message and the rule object. |
+| `ValidationError` | One failure: field, raw input, message, rule object, message key, parameters and rule key. |
 | `DiwanContractsValidationException` | The abstract base of the validation errors. Each error code has its own public final class in `org.aristonis.diwan.contracts.validation.exception`. `DiwanContractsValidationFailedException` carries the errors of a failed run. |
 | `UncompromisedVerifier` | The hook a leaked-password rule uses to ask an outside source. |
 | `ValidatesWhenResolved` | An input object that checks itself when it is created. |
@@ -30,8 +30,8 @@ A kit for your own validator, `ValidatorContract`, is in the separate test artif
 
 ## Write a rule
 
-A rule has a name and one method. `ruleName()` is the name used in `FieldErrors.rule(name)` and by
-an application to find a translation. It returns the same text on every call and matches
+A rule has a name and one method. `ruleName()` is the name used in `FieldErrors.rule(name)`. It
+returns the same text on every call and matches
 `[a-z][a-z0-9_]*`: a lowercase letter first, then lowercase letters, digits or underscores. It has
 no dot and no colon. `implicit()`, [`allowsNull()`](#accept-a-null-value) and
 [`stopsOnFailure()`](#stop-a-field-after-a-failure) are `false` unless you override them. The message
@@ -84,7 +84,7 @@ message, because the value may be a password or a token.
 
 ## The Failures callback
 
-`Failures` has two methods.
+`Failures` has two methods that an implementation writes.
 
 - `fail(message)` reports against the attribute the rule runs for.
 - `fail(attribute, message)` reports against another attribute, for a rule that checks a group of
@@ -95,6 +95,73 @@ name the field and never holds the input value. It is never empty: an
 empty message is rejected with
 `MESSAGE_EMPTY`, the same code the [message bag](message-bag.md) uses. A rule may report more than
 one failure in one call of `validate`.
+
+A rule can also pass a message key and parameters, for an application that
+[writes its own text](#write-your-own-message-text):
+
+- `fail(message, messageKey, parameters)` reports against the attribute the rule runs for.
+- `fail(attribute, message, messageKey, parameters)` reports against another attribute.
+
+=== "Java"
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class MaxTags implements ValidationRule {
+        private final int limit;
+
+        MaxTags(int limit) {
+            this.limit = limit;
+        }
+
+        @Override
+        public String ruleName() {
+            return "max_tags";
+        }
+
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            if (value instanceof java.util.List<?> tags && tags.size() > limit) {
+                fail.fail(
+                        "The " + attribute + " field must have at most " + limit + " tags.",
+                        "shop.max_tags",
+                        Map.of("max", String.valueOf(limit)));
+            }
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class MaxTags(private val limit: Int) : ValidationRule {
+        override fun ruleName(): String = "max_tags"
+
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            if (value is List<*> && value.size > limit) {
+                fail.fail(
+                    "The $attribute field must have at most $limit tags.",
+                    "shop.max_tags",
+                    mapOf("max" to limit.toString()),
+                )
+            }
+        }
+    }
+    ```
+
+The key is never empty, and the key, the parameters, their names and their values are never null. An
+empty key throws `IllegalArgumentException` and a null throws `NullPointerException`. The parameters
+are the settings of the rule, never the validated value or any part of it. The validator copies the
+map at the call, keeps its order and gives it read-only. A failure reported with the two-argument
+forms has no key and no parameters.
+
+Both methods have a default that checks the arguments and calls the matching method without a key, so
+a `Failures` that writes only the two methods keeps working. It drops the key and the parameters. A
+wrapper that hands a rule its own `Failures` must override the two methods with a key and pass them
+on. The same goes for a wrapper around `ValidationError`, for example one that masks `input()`: pass
+`messageKey()`, `parameters()` and `ruleKey()` on.
 
 ## Missing and null
 
@@ -1286,7 +1353,11 @@ on one try stays recorded on the next.
   the number of errors, not of fields.
 - `toMap()` gives every field with its list of errors as an unmodifiable copy.
 
-A `ValidationError` has `field()`, `input()`, `message()` and `rule()`. `input()` is the raw value
+A `ValidationError` has `field()`, `input()`, `message()`, `rule()`, `messageKey()`, `parameters()`
+and `ruleKey()`. `messageKey()` is empty and `parameters()` is an empty map when the rule gave none.
+`ruleKey()` is the rule key as written, such as `tags.*`, when the failure is under exactly the path
+the rule was called for. Otherwise it is the reported field, also for a child of that path, and for
+an `after` rule it is always the reported field. `input()` is the raw value
 that failed, and `null` when the field was missing. Masking a sensitive value before it is shown
 or logged is the job of the application. Do not log or serialize `errors()` as it is, because
 `input()` always returns the raw value. Field paths are not sanitized either. A path can hold user
@@ -1326,113 +1397,85 @@ rules that failed.
     }
     ```
 
-## Translate an error message
+## Write your own message text
 
-The validator never renders or translates text. The message of an error is one finished English
-sentence. It may name the field and never holds the input value. The contract carries no `Locale`.
+The application owns the text its user reads. The validator never renders or translates text, and the
+contract carries no `Locale`. An error gives `messageKey()`, `parameters()`, `ruleKey()` and
+`message()`, a finished English sentence that may name the field and never holds the input value. That
+sentence is the fallback.
 
-An application translates on its own, with the tools of its platform. It reads `error.rule().ruleName()`
-and `error.field()`, looks up a text for the rule name and puts the field into it. When no text is
-found, it shows `error.message()`.
-
-On a desktop app, with a `ResourceBundle` for the user's locale:
+Look up your template by the message key, and fill its `{name}` placeholders from the parameters:
 
 === "Java"
     ```java
-    import java.text.MessageFormat;
-    import java.util.Locale;
-    import java.util.ResourceBundle;
+    import java.util.Map;
+    import java.util.regex.Matcher;
+    import java.util.regex.Pattern;
     import org.aristonis.diwan.contracts.validation.ValidationError;
 
-    // messages_ar.properties: validation.max_length=الحقل {0} طويل جدا.
-    static String translate(ValidationError error, Locale locale) {
-        ResourceBundle bundle = ResourceBundle.getBundle("messages", locale);
-        String key = "validation." + error.rule().ruleName();
-        return bundle.containsKey(key)
-                ? MessageFormat.format(bundle.getString(key), error.field())
-                : error.message();
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)\\}");
+
+    static String text(ValidationError error, Map<String, String> templates) {
+        String template = templates.get(error.messageKey().orElse(""));
+        if (template == null) {
+            return error.message();
+        }
+        Matcher matcher = PLACEHOLDER.matcher(template);
+        StringBuffer text = new StringBuffer();
+        while (matcher.find()) {
+            String value = error.parameters().getOrDefault(matcher.group(1), matcher.group());
+            matcher.appendReplacement(text, Matcher.quoteReplacement(value));
+        }
+        return matcher.appendTail(text).toString();
     }
     ```
 === "Kotlin"
     ```kotlin
-    import java.text.MessageFormat
-    import java.util.Locale
-    import java.util.ResourceBundle
     import org.aristonis.diwan.contracts.validation.ValidationError
 
-    // messages_ar.properties: validation.max_length=الحقل {0} طويل جدا.
-    fun translate(error: ValidationError, locale: Locale): String {
-        val bundle = ResourceBundle.getBundle("messages", locale)
-        val key = "validation." + error.rule().ruleName()
-        return if (bundle.containsKey(key)) {
-            MessageFormat.format(bundle.getString(key), error.field())
-        } else {
-            error.message()
+    val placeholder = Regex("\\{(\\w+)\\}")
+
+    fun text(error: ValidationError, templates: Map<String, String>): String {
+        val template = templates[error.messageKey().orElse("")] ?: return error.message()
+        return placeholder.replace(template) { match ->
+            error.parameters()[match.groupValues[1]] ?: match.value
         }
     }
     ```
 
-In a Spring web app, with the `MessageSource` and the locale of the request:
+The templates can come from any source your platform has, such as a resource bundle, string resources
+or a database. Read the raw template and fill it yourself:
 
 === "Java"
     ```java
-    import java.util.Locale;
-    import org.aristonis.diwan.contracts.validation.ValidationError;
-    import org.springframework.context.MessageSource;
+    Map<String, String> templates = Map.of(
+            "shop.max_tags", "Don't add more than {max} tags.");
 
-    static String translate(MessageSource messageSource, ValidationError error, Locale locale) {
-        return messageSource.getMessage(
-                "validation." + error.rule().ruleName(),
-                new Object[] {error.field()},
-                error.message(),
-                locale);
+    for (ValidationError error : validator.errors().all()) {
+        String line = text(error, templates);
     }
     ```
 === "Kotlin"
     ```kotlin
-    import java.util.Locale
-    import org.aristonis.diwan.contracts.validation.ValidationError
-    import org.springframework.context.MessageSource
+    val templates = mapOf(
+        "shop.max_tags" to "Don't add more than {max} tags.",
+    )
 
-    fun translate(messageSource: MessageSource, error: ValidationError, locale: Locale): String =
-        messageSource.getMessage(
-            "validation." + error.rule().ruleName(),
-            arrayOf(error.field()),
-            error.message(),
-            locale,
-        )
-    ```
-
-On Android, with the string resources of the device language:
-
-=== "Java"
-    ```java
-    import android.content.Context;
-    import org.aristonis.diwan.contracts.validation.ValidationError;
-
-    // res/values-ar/strings.xml: <string name="validation_max_length">الحقل %1$s طويل جدا.</string>
-    static String translate(Context context, ValidationError error) {
-        String name = "validation_" + error.rule().ruleName();
-        int id = context.getResources().getIdentifier(name, "string", context.getPackageName());
-        return id != 0 ? context.getString(id, error.field()) : error.message();
-    }
-    ```
-=== "Kotlin"
-    ```kotlin
-    import android.content.Context
-    import org.aristonis.diwan.contracts.validation.ValidationError
-
-    // res/values-ar/strings.xml: <string name="validation_max_length">الحقل %1$s طويل جدا.</string>
-    fun translate(context: Context, error: ValidationError): String {
-        val name = "validation_" + error.rule().ruleName()
-        val id = context.resources.getIdentifier(name, "string", context.packageName)
-        return if (id != 0) context.getString(id, error.field()) else error.message()
+    for (error in validator.errors().all()) {
+        val line = text(error, templates)
     }
     ```
 
-The rule name is the key, so a rule keeps one text for every field. Use a rule name that is a valid
-resource name on Android, such as `max_length`. The fallback is the rule's own sentence, so an
-untranslated rule still shows a readable message.
+Fill all placeholders in one pass. `MessageFormat` reads an apostrophe as a quotation mark: it drops
+the apostrophe and leaves a `{0}` after it unfilled. A chain of `replace` calls can also replace text
+that an earlier call has just inserted.
+
+Each rule chooses its own key, so the library that ships the rules lists its keys. Your own rules give
+theirs as shown in [The Failures callback](#the-failures-callback). A failure without a key, or with a
+key you have no template for, keeps its sentence. To name the field, look up a label by `ruleKey()`:
+it is `tags.*` when `tags.1` failed, so one label covers every item. A rule on `items.*.start` that
+reports `items.2.end` gives the rule key `items.2.end`, not `items.*.end`. For a label, replace the
+index segments yourself.
 
 ## DiwanContractsValidationFailedException
 
@@ -1685,7 +1728,7 @@ Kotest, one test per check:
     })
     ```
 
-The kit has 113 checks. Each name has the shape `validator.<group>.<rule>`.
+The kit has 123 checks. Each name has the shape `validator.<group>.<rule>`.
 
 | Group | What it checks |
 |---|---|
@@ -1694,7 +1737,7 @@ The kit has 113 checks. Each name has the shape `validator.<group>.<rule>`.
 | `validator.progress.*` | a result method called from inside a rule is refused with a usage error, and the validator stays usable |
 | `validator.sometimes.*` | conditional rules run in call order, copy their input at the call, and are refused after the run |
 | `validator.after.*` | after rules run once, after the field rules, with an empty attribute and a read-only input |
-| `validator.report.*` | a passing rule leaves no error, and each failure goes to its named field |
+| `validator.report.*` | a passing rule leaves no error, each failure goes to its named field, and its message key, parameters and rule key arrive, in order and read-only |
 | `validator.errors.*` | errors are found by field and rule name, counted per error, and missing input is null |
 | `validator.input.*` | implicit rules run for missing input through `validateMissing`, a field-aware rule getting its view there, a present null goes to `validate`, and present falsy values reach every rule |
 | `validator.make.*` | `make` copies the data and the rules, so later changes by the caller do not reach the validator |
