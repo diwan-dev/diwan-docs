@@ -16,12 +16,17 @@ server or an Android app. The exit status belongs to the entry point, never to t
 | Member | What it does |
 |---|---|
 | `void bootstrap()` | Prepares the application and registers the commands. It runs once per kernel. |
-| `int handle(List<String> arguments, PrintWriter output)` | Runs the command named by the first token and returns its exit status. Starts one unit of work. |
-| `int call(String command, List<String> arguments, PrintWriter output)` | Runs the named command from code and returns its exit status. |
+| `int handle(List<String> arguments, PrintWriter output, PrintWriter errors)` | Runs the command named by the first token and returns its exit status. Starts one unit of work. |
+| `int handle(List<String> arguments, PrintWriter output)` | Default method: `handle` with `output` as both writers. |
+| `int call(String command, List<String> arguments, PrintWriter output, PrintWriter errors)` | Runs the named command from code and returns its exit status. |
+| `int call(String command, List<String> arguments, PrintWriter output)` | Default method: `call` with `output` as both writers. |
 | `List<String> commandNames()` | Lists every name that `call` accepts, aliases included, in `String.compareTo` order. |
 | `void terminate(List<String> arguments, int status)` | Ends the unit of work that a `handle` run started. |
 | `int DEFAULT_MAX_CALL_DEPTH` | The default limit of nested command calls: 16. |
 | `int maxCallDepth()` | The nested-call limit this kernel really uses. Default method that returns `DEFAULT_MAX_CALL_DEPTH`, also before bootstrap, unless the implementation read its key when it was built. |
+
+You implement the two forms that take `errors`. An implementation that overrides a one-writer form
+keeps the result of its default.
 
 Read `maxCallDepth()`, not the constant, for the limit in force. The constant is a compile-time
 value copied into the class files of its callers, so changing it is a breaking change.
@@ -45,11 +50,16 @@ keeps no reference to the list.
 **Nulls.** A null command, list, element or writer throws `NullPointerException` before bootstrap and
 before any unit starts.
 
-**Writer.** Output goes only to the writer of the caller. The kernel keeps no last-output state and
-has no `output()` method. It flushes the writer before it returns, on success, on failure and also when an `Error`
-propagates. A failed write does not change the status: `PrintWriter.checkError` is not read for it.
-It never closes the writer and never stores it. A unit changes no default `Locale`, no `user.timezone`,
-no system property, and neither standard output nor standard error.
+**Writers.** A run has two writers, both of the caller: `output` for the result of the command and
+`errors` for warnings and errors. The command receives both, and the kernel writes the text
+of a run nowhere else.
+The kernel keeps no last-output state and has no `output()` method. It flushes both writers before
+it returns, on success, on failure and also when an `Error` propagates. It never closes or stores
+either one. A failed write on either writer does not change the status: `PrintWriter.checkError` is
+not read for it. Both parameters may be the same writer, and its text then keeps the order it was
+written in. Between two different writers no order is promised. The one-writer forms of `handle` and
+`call` pass their writer as both. `terminate` has no writer. A unit changes no default `Locale`, no
+`user.timezone`, no system property, and neither standard output nor standard error.
 
 **Status.** The status is from 0 to 255, and 0 means success only. A failure that the kernel reports is
 1. A parent process on POSIX sees only 8 bits, and Windows has a 32-bit code with 259 to avoid, so a
@@ -73,10 +83,11 @@ cause. `handle` returns status 1 and does not throw. The contract names no code 
 that implements the kernel owns the code and the wording of the message. A caller that needs the exact case matches
 `ErrorCode.code()`.
 
-**Failure is never silent.** Every `Exception` that `handle` turns into status 1 is reported to the
-writer of the caller as one line free of the arguments after the command word. The line is the message of a
-`DiwanException`, or only the class name of any other `Exception`. The status is never the only
-trace.
+**Failure is never silent.** Every `Exception` that `handle` turns into status 1 is reported to
+`errors` as one line free of the arguments after the command word, and never to `output`. The line
+is the message of a `DiwanException`, or only the class name of any other `Exception`. Each line
+break in the message (`\r\n`, `\r` or `\n`) is written as one space. The status is
+never the only trace. `call` reports a failure by throwing, so the kernel writes no line for it.
 
 **Privacy.** No error text and no text the kernel writes holds an argument after the command word. How
 an unknown command is coded and worded belongs to the implementing package. No message carries
@@ -95,7 +106,7 @@ does not.
 
 **Nesting and the depth limit.** `handle` and `call` are one unit each. A call made from inside a
 running command on the same thread is nested. It stays in the outer unit, with no second bootstrap
-and no second `terminate`. A `handle` made from inside a command counts as a nested call. The top-level
+and no second `terminate`, and it writes to the writers it is given. A `handle` made from inside a command counts as a nested call. The top-level
 `handle` or `call` is level 1, so a limit of n lets n levels run and level n+1 throws. The depth is
 counted per thread and is restored after each call, even a failed one. A unit and its depth belong to
 the thread that started them. Work handed to another thread is not nested: a call there is a new
@@ -119,7 +130,9 @@ inside: the remaining end steps still run, and the implementation reports it and
 silently. An `Error` propagates.
 
 **Thread safety.** Implementations are thread-safe. Many threads may call `handle`, `call` and
-`commandNames` on one kernel at once. The outputs of concurrent calls never mix.
+`commandNames` on one kernel at once. The texts of concurrent
+calls that were given different writers never mix. A writer you share between concurrent calls
+receives their text interleaved.
 
 **No global state.** No per-call data, such as the last output, a start time or a lazily built object,
 lives in a field. The kernel lives as long as the application, and one kernel serves units one
@@ -185,11 +198,15 @@ catches the `DiwanException` of an unknown command and reads its kind:
     }
     ```
 
+`call` above takes one writer, so warnings of the command land in the same text as its result. Pass
+a second writer to keep them apart.
+
 ## Run from the command line
 
 The entry point calls `handle` with all tokens, calls `terminate` in a `finally` block, and exits
 with the status. After an `Error` left `handle`, it lets the `Error` go on after `terminate`. It starts with status 1, so an `Error` that leaves `handle` still gives `terminate`
-the status 1. The entry never closes the writer, because the kernel already flushed it:
+the status 1. The entry gives `handle` a writer on `System.out` and one on `System.err`. It never
+closes them, because the kernel already flushed both:
 
 === "Java"
 
@@ -202,10 +219,11 @@ the status 1. The entry never closes the writer, because the kernel already flus
 
         static void run(ConsoleKernel kernel, String[] args) {
             PrintWriter output = new PrintWriter(System.out);
+            PrintWriter errors = new PrintWriter(System.err);
             List<String> arguments = List.of(args);
             int status = 1;
             try {
-                status = kernel.handle(arguments, output);
+                status = kernel.handle(arguments, output, errors);
             } finally {
                 kernel.terminate(arguments, status);
             }
@@ -225,10 +243,11 @@ the status 1. The entry never closes the writer, because the kernel already flus
 
         fun run(kernel: ConsoleKernel, args: Array<String>) {
             val output = PrintWriter(System.out)
+            val errors = PrintWriter(System.err)
             val arguments = args.toList()
             var status = 1
             try {
-                status = kernel.handle(arguments, output)
+                status = kernel.handle(arguments, output, errors)
             } finally {
                 kernel.terminate(arguments, status)
             }
@@ -236,6 +255,21 @@ the status 1. The entry never closes the writer, because the kernel already flus
         }
     }
     ```
+
+## Keep the output clean
+
+A script that runs the entry above can read the result of a command from standard output, because
+the failure line of `handle` and the warnings go to standard error:
+
+```sh
+if ! java -jar app.jar report 2026 > report.txt 2> report.log; then
+    cat report.log >&2
+    exit 1
+fi
+```
+
+`report.txt` holds only what the command wrote to `output`. The one-writer form is enough when one
+reader takes all the text, such as a person or a test that captures everything.
 
 ## Implement it
 
@@ -297,7 +331,7 @@ implementation adds its own commands, its own configuration and its own end step
     final class AppKernel implements ConsoleKernel {
 
         interface Command {
-            int run(List<String> arguments, PrintWriter output) throws Exception;
+            int run(List<String> arguments, PrintWriter output, PrintWriter errors) throws Exception;
         }
 
         private static final int MAX_STATUS = 255;
@@ -315,38 +349,44 @@ implementation adds its own commands, its own configuration and its own end step
         }
 
         @Override
-        public int handle(List<String> arguments, PrintWriter output) {
+        public int handle(List<String> arguments, PrintWriter output, PrintWriter errors) {
             List<String> tokens = List.copyOf(arguments);
             Objects.requireNonNull(output, "output");
+            Objects.requireNonNull(errors, "errors");
             String name = tokens.isEmpty() ? DEFAULT_COMMAND : tokens.get(0);
             List<String> rest = tokens.isEmpty() ? tokens : tokens.subList(1, tokens.size());
             try {
-                return call(name, rest, output);
+                return call(name, rest, output, errors);
             } catch (DiwanException e) {
-                output.println(e.getMessage());
+                errors.println(e.getMessage().replaceAll("\\r\\n|\\r|\\n", " "));
                 return 1;
             } finally {
                 output.flush();
+                errors.flush();
             }
         }
 
         @Override
-        public int call(String command, List<String> arguments, PrintWriter output) {
+        public int call(
+                String command, List<String> arguments, PrintWriter output, PrintWriter errors) {
             Objects.requireNonNull(command, "command");
             List<String> tokens = List.copyOf(arguments);
             Objects.requireNonNull(output, "output");
+            Objects.requireNonNull(errors, "errors");
             int level = depth.get();
-            if (level >= maxCallDepth()) {
-                throw new AppException(
-                        AppErrorCode.TOO_DEEP, "more than " + maxCallDepth() + " nested calls", Map.of());
-            }
-            Command found = commands.get(command);
-            if (found == null) {
-                throw new AppException(AppErrorCode.UNKNOWN_COMMAND, "unknown command", Map.of());
-            }
-            depth.set(level + 1);
             try {
-                int status = found.run(tokens, output);
+                if (level >= maxCallDepth()) {
+                    throw new AppException(
+                            AppErrorCode.TOO_DEEP,
+                            "more than " + maxCallDepth() + " nested calls",
+                            Map.of());
+                }
+                Command found = commands.get(command);
+                if (found == null) {
+                    throw new AppException(AppErrorCode.UNKNOWN_COMMAND, "unknown command", Map.of());
+                }
+                depth.set(level + 1);
+                int status = found.run(tokens, output, errors);
                 return status < 0 || status > MAX_STATUS ? 1 : status;
             } catch (DiwanException e) {
                 throw e;
@@ -362,6 +402,7 @@ implementation adds its own commands, its own configuration and its own end step
             } finally {
                 depth.set(level);
                 output.flush();
+                errors.flush();
             }
         }
 
@@ -409,7 +450,7 @@ implementation adds its own commands, its own configuration and its own end step
     }
 
     fun interface Command {
-        fun run(arguments: List<String>, output: PrintWriter): Int
+        fun run(arguments: List<String>, output: PrintWriter, errors: PrintWriter): Int
     }
 
     class AppKernel(commands: Map<String, Command>) : ConsoleKernel {
@@ -420,39 +461,45 @@ implementation adds its own commands, its own configuration and its own end step
         override fun bootstrap() {
         }
 
-        override fun handle(arguments: List<String>, output: PrintWriter): Int {
+        override fun handle(arguments: List<String>, output: PrintWriter, errors: PrintWriter): Int {
             val tokens = arguments.toList()
             val name = if (tokens.isEmpty()) DEFAULT_COMMAND else tokens[0]
             val rest = if (tokens.isEmpty()) tokens else tokens.subList(1, tokens.size)
             try {
-                return call(name, rest, output)
+                return call(name, rest, output, errors)
             } catch (e: DiwanException) {
-                output.println(e.message)
+                errors.println(e.message.orEmpty().replace(Regex("\\r\\n|\\r|\\n"), " "))
                 return 1
             } finally {
                 output.flush()
+                errors.flush()
             }
         }
 
-        override fun call(command: String, arguments: List<String>, output: PrintWriter): Int {
+        override fun call(
+            command: String,
+            arguments: List<String>,
+            output: PrintWriter,
+            errors: PrintWriter,
+        ): Int {
             val tokens = arguments.toList()
             val level: Int = depth.get()
-            if (level >= maxCallDepth()) {
-                throw AppException(
-                    AppErrorCode.TOO_DEEP,
-                    "more than ${maxCallDepth()} nested calls",
-                    emptyMap<String, Any>(),
-                )
-            }
-            val found = commands[command]
-                ?: throw AppException(
-                    AppErrorCode.UNKNOWN_COMMAND,
-                    "unknown command",
-                    emptyMap<String, Any>(),
-                )
-            depth.set(level + 1)
             try {
-                val status = found.run(tokens, output)
+                if (level >= maxCallDepth()) {
+                    throw AppException(
+                        AppErrorCode.TOO_DEEP,
+                        "more than ${maxCallDepth()} nested calls",
+                        emptyMap<String, Any>(),
+                    )
+                }
+                val found = commands[command]
+                    ?: throw AppException(
+                        AppErrorCode.UNKNOWN_COMMAND,
+                        "unknown command",
+                        emptyMap<String, Any>(),
+                    )
+                depth.set(level + 1)
+                val status = found.run(tokens, output, errors)
                 return if (status < 0 || status > MAX_STATUS) 1 else status
             } catch (e: DiwanException) {
                 throw e
@@ -467,6 +514,7 @@ implementation adds its own commands, its own configuration and its own end step
             } finally {
                 depth.set(level)
                 output.flush()
+                errors.flush()
             }
         }
 
@@ -509,8 +557,8 @@ lives in the test artifact `org.aristonis:diwan-contracts-testing`, in the same 
 contracts jar. Add it in test scope, as shown on [Message bag](message-bag.md#test-your-own-bag).
 The runtime jar never holds the kit.
 
-The kit runs 56 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 55 of them and leaves
-out `kernel.locale.turkishLookup`, which sets the JVM default locale. `checks()` returns all 56,
+The kit runs 60 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 59 of them and leaves
+out `kernel.locale.turkishLookup`, which sets the JVM default locale. `checks()` returns all 60,
 one `ContractCheck` per rule, with `name()` and `run()`.
 
 ### The fixture
@@ -527,8 +575,8 @@ factory more than once. The fixture has these members:
 | `void bootstrapStep()` | Calls it once inside the kernel's own bootstrap work, never in the constructor. |
 | `void endStep(List<String> arguments, int status)` | Calls it from the kernel's own `terminate`. |
 
-A `KitCommand` has one method, `int run(List<String> arguments, PrintWriter output) throws
-Exception`. The kit writes every body. The names are built at run time, so a kernel cannot pass by
+A `KitCommand` has one method, `int run(List<String> arguments, PrintWriter output,
+PrintWriter errors) throws Exception`. Your adapter passes it both writers of the run. The kit writes every body. The names are built at run time, so a kernel cannot pass by
 knowing a fixed name. You call the fixture and do not implement it; members may be added later as
 default methods.
 
@@ -564,9 +612,9 @@ ends with `verifyAll()`:
             return new KernelContract(fixture -> {
                 MyKernel kernel = new MyKernel();
                 fixture.commands().forEach((name, command) ->
-                        kernel.register(name, (arguments, output) -> {
+                        kernel.register(name, (arguments, output, errors) -> {
                             try {
-                                return command.run(arguments, output);
+                                return command.run(arguments, output, errors);
                             } catch (RuntimeException | Error e) {
                                 throw e;
                             } catch (Exception e) {
@@ -599,7 +647,9 @@ ends with `verifyAll()`:
         fun kit() = KernelContract { fixture ->
             val kernel = MyKernel()
             fixture.commands().forEach { (name, command) ->
-                kernel.register(name) { arguments, output -> command.run(arguments, output) }
+                kernel.register(name) { arguments, output, errors ->
+                    command.run(arguments, output, errors)
+                }
             }
             fixture.aliases().forEach { (alias, name) -> kernel.alias(alias, name) }
             kernel.setDefault(fixture.defaultCommand())
@@ -675,9 +725,9 @@ The 15 groups are listed below. Each check name has the shape `kernel.<group>.<r
 | `lookup` | A command runs by its exact name or by an alias. A prefix, another case, a padded name or a pattern is unknown. |
 | `args` | The command gets the tokens after its name, in order. An empty list reaches the command, and an empty `handle` runs the default command. A change to the caller's list is not seen. |
 | `nulls` | `call` and `handle` reject `null` before any work starts. |
-| `writer` | Output goes to the caller's writer. It is flushed before the call returns, never closed, and an error state on it keeps the status. |
+| `writer` | The result goes to `output`, and the failure line of `handle` goes to `errors`. The command gets both writers. Both are flushed before the call returns and never closed, and an error state on one keeps the status. The one-writer forms keep all the text. |
 | `status` | A status in range passes through. A status out of range becomes 1. `terminate` gets the status of `handle`. |
-| `throwable` | `handle` turns an exception into one failure line. `call` keeps a `DiwanException` as it is and wraps any other exception. An `Error` propagates and the interrupt flag is kept. |
+| `throwable` | `handle` turns an exception into one failure line, with the line breaks of its message written as spaces. `call` keeps a `DiwanException` as it is and wraps any other exception. An `Error` propagates and the interrupt flag is kept. |
 | `unknown` | An unknown command is a usage error from `call` and one line with status 1 from `handle`. |
 | `privacy` | A failure never copies an argument or a foreign exception message into its text. |
 | `terminate` | `terminate` does nothing for a run with no unit. A `handle` unit ends once. A `call` never ends a unit. An exception from an end step stays inside, and an `Error` propagates. |
@@ -695,7 +745,7 @@ yourself:
 
 - A bad depth-limit value. It is a configuration error that needs your own key, so the kit cannot
   set it.
-- The rule that the kernel keeps no reference to the argument list or to the writer after a call
+- The rule that the kernel keeps no reference to the argument list or to a writer after a call
   returns.
 - A change of the argument list by another thread during the copy.
 - Leaks held inside the implementation, such as thread-locals and caches.
@@ -704,7 +754,7 @@ yourself:
   report it as not waiting.
 - The process exit and the platform entry, such as a `main` method.
 
-The kernel has no `output()` method, so the kit reads output only from the writer it passes to
+The kernel has no `output()` method, so the kit reads text only from the writers it passes to
 `call` and `handle`.
 
 The kit moves with the contract version. When a rule grows, the matching checks change in the same
