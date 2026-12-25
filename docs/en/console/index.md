@@ -1,0 +1,98 @@
+# Diwan Console
+
+Diwan Console is the command library of the Diwan family. A command has a name, typed inputs and a
+body, and it is built on the console contracts of Diwan Contracts. It is for applications and
+libraries that offer commands.
+
+This version defines commands and reads their input. Running them from the terminal comes with a
+later part of version 0.1.0.
+
+## Commands and inputs
+
+| Type | What it is |
+|---|---|
+| `CommandSpec` | The data of a command: its name, texts and inputs. |
+| `Command` | A `CommandSpec` with the code to run. |
+| `CommandBody` | The code to run. It returns the exit status. |
+| `CommandRun` | One run: the values of the inputs, the typed words and `fail`. |
+| `Argument` and `Option` | The inputs. Each one has a value type made by `Values`. |
+
+The inputs are objects you keep and pass back to read their values, so the compiler knows the type
+of each value:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.console.Command;
+    import org.aristonis.diwan.console.CommandSpec;
+    import org.aristonis.diwan.console.input.Argument;
+    import org.aristonis.diwan.console.input.Values;
+
+    Argument<String> name = Argument.required("name", Values.text());
+
+    Command greet = Command.of(
+            CommandSpec.of("greet").description("Greet one person").input(name),
+            run -> run.get(name).isEmpty() ? 1 : 0);
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.console.Command
+    import org.aristonis.diwan.console.CommandSpec
+    import org.aristonis.diwan.console.input.Argument
+    import org.aristonis.diwan.console.input.Values
+
+    val name = Argument.required("name", Values.text())
+
+    val greet = Command.of(
+        CommandSpec.of("greet").description("Greet one person").input(name)
+    ) { run -> if (run.get(name).isEmpty()) 1 else 0 }
+    ```
+
+## Install
+
+=== "Gradle (Kotlin)"
+
+    ```kotlin
+    dependencies {
+        implementation("org.aristonis:diwan-console:0.1.0")
+    }
+    ```
+
+=== "Gradle (Groovy)"
+
+    ```groovy
+    dependencies {
+        implementation 'org.aristonis:diwan-console:0.1.0'
+    }
+    ```
+
+=== "Maven"
+
+    ```xml
+    <dependency>
+      <groupId>org.aristonis</groupId>
+      <artifactId>diwan-console</artifactId>
+      <version>0.1.0</version>
+    </dependency>
+    ```
+
+The one dependency is Diwan Contracts (`org.aristonis:diwan-contracts`). On the module path, the
+module is `org.aristonis.diwan.console`; it exports three packages:
+`org.aristonis.diwan.console`, `org.aristonis.diwan.console.input` and
+`org.aristonis.diwan.console.exception`.
+
+## Requirements
+
+- Java 17 or later at run time.
+- Android 9 (API 28) or later. Android has no command line, so only calls from code apply there.
+- Kotlin can use the same types and methods.
+
+## Next steps
+
+- [Getting started](getting-started.md): define your first command.
+- [Commands](guides/commands.md): names, texts, the body and the exit status.
+- [Input](guides/input.md): arguments, options, value types and how typed words are read.
+- [Errors](errors.md): the three codes of the package.
+- [Error codes](reference/error-codes.md): the table of shipped codes.
