@@ -6,7 +6,7 @@ A skill is a folder with one `SKILL.md`. Its frontmatter has a `name` and a `des
 
 | Skill | Triggers when |
 |---|---|
-| `diwan-console-usage` | You add Diwan Console, define a command with `Command`, `CommandSpec` and `CommandBody`, declare inputs with `Argument`, `Option`, `Values` or `ValueType`, read them with `run.get`, stop with `run.fail`, or handle `DiwanConsoleWrongInputException`, `DiwanConsoleBadDefinitionException`, `DiwanConsoleCommandFailedException` and the `diwan.console` error codes. |
+| `diwan-console-usage` | You add Diwan Console, define a command with `Command`, `CommandSpec` and `CommandBody`, declare inputs with `Argument`, `Option`, `Values` or `ValueType`, run commands with `CommandKernel` (`handle`, `call`, `terminate`, `atBootstrap`, `atTerminate`, `onFailure`), write with `run.output()` and `run.errors()`, use quiet and verbose (`Verbosity`), call another command with `run.call`, run `console:check`, or handle the `DiwanConsoleException` classes and the `diwan.console` error codes. |
 | `diwan-console-report-issue` | A Diwan Console call fails or behaves differently from the docs, or you ask to report a bug. |
 
 The usage skill has task steps, the real API, a minimal example, the error codes and a list of pitfalls.

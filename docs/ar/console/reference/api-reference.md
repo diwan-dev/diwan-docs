@@ -7,9 +7,9 @@
 
 | الحزمة | المحتويات |
 |---|---|
-| `org.aristonis.diwan.console` | `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
+| `org.aristonis.diwan.console` | `CommandKernel`, `CommandKernel.Builder`, `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `Verbosity`, `StartStep`, `EndStep`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
 | `org.aristonis.diwan.console.input` | `Input`, `Argument`, `Option`, `ValueType` مع `ValueType.Reader`, `Values` |
-| `org.aristonis.diwan.console.exception` | `DiwanConsoleWrongInputException`, `DiwanConsoleBadDefinitionException`, `DiwanConsoleCommandFailedException`, `WrongInputReason`, `BadDefinitionReason` |
+| `org.aristonis.diwan.console.exception` | `DiwanConsoleWrongInputException`, `DiwanConsoleBadDefinitionException`, `DiwanConsoleCommandFailedException`, `DiwanConsoleUnknownCommandException`, `DiwanConsoleContestedCommandException`, `DiwanConsoleCallTooDeepException`, `DiwanConsoleReentrantBootstrapException`, `WrongInputReason`, `BadDefinitionReason`, `UnknownCommandReason` |
 
 ‏الأصناف في الحزم المسماة `internal` ليست جزءًا من الـ API العام.
 
@@ -17,4 +17,7 @@
 
 - الأوامر: [الأوامر](../guides/commands.md)
 - الوسائط والخيارات وأنواع القيم: [المدخلات](../guides/input.md)
+- تشغيل الأوامر وkernel وبانيه وخطوات البدء والإنهاء: [تشغيل الأوامر](../guides/running.md)
+- الكاتبان والمستويات والاستدعاءات: [المخرجات والاستدعاءات](../guides/output.md)
+- `list` و`help` و`version` و`console:check`: [الأوامر المدمجة](../guides/built-in-commands.md)
 - الإخفاقات: [الأخطاء](../errors.md) و[رموز الأخطاء](error-codes.md)

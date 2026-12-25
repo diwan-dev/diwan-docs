@@ -4,18 +4,19 @@ Diwan Console is the command library of the Diwan family. A command has a name, 
 body, and it is built on the console contracts of Diwan Contracts. It is for applications and
 libraries that offer commands.
 
-This version defines commands and reads their input. Running them from the terminal comes with a
-later part of version 0.1.0.
+A kernel runs the commands by name, from the command line or from code. It brings the commands
+`list`, `help`, `version` and `console:check`.
 
-## Commands and inputs
+## Commands, inputs and the kernel
 
 | Type | What it is |
 |---|---|
 | `CommandSpec` | The data of a command: its name, texts and inputs. |
 | `Command` | A `CommandSpec` with the code to run. |
 | `CommandBody` | The code to run. It returns the exit status. |
-| `CommandRun` | One run: the values of the inputs, the typed words and `fail`. |
+| `CommandRun` | One run: the values of the inputs, the typed words, the two writers, calls to other commands and `fail`. |
 | `Argument` and `Option` | The inputs. Each one has a value type made by `Values`. |
+| `CommandKernel` | Holds the commands and runs one by its name. |
 
 The inputs are objects you keep and pass back to read their values, so the compiler knows the type
 of each value:
@@ -91,8 +92,11 @@ module is `org.aristonis.diwan.console`; it exports three packages:
 
 ## Next steps
 
-- [Getting started](getting-started.md): define your first command.
+- [Getting started](getting-started.md): define your first command and run it.
 - [Commands](guides/commands.md): names, texts, the body and the exit status.
 - [Input](guides/input.md): arguments, options, value types and how typed words are read.
-- [Errors](errors.md): the three codes of the package.
+- [Running commands](guides/running.md): the kernel, exit statuses, start and end steps.
+- [Output and calls](guides/output.md): the two writers, quiet and verbose, calls between commands.
+- [Built-in commands](guides/built-in-commands.md): `list`, `help`, `version` and `console:check`.
+- [Errors](errors.md): how a failure reaches you.
 - [Error codes](reference/error-codes.md): the table of shipped codes.

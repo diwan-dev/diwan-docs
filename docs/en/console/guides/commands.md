@@ -4,8 +4,7 @@ A command is plain data plus a body. The data is a `CommandSpec`: the name, the 
 help text, the examples, the aliases, the hidden mark and the inputs. The body is a `CommandBody`,
 the code to run. `Command.of` joins the two.
 
-This version defines commands and reads their input. Running them from the terminal comes with a
-later part of version 0.1.0.
+A [kernel](running.md) runs a command by its name.
 
 ## Define a command
 
@@ -86,10 +85,10 @@ Each method of `CommandSpec` returns a new spec; the spec you call it on stays a
 | `help` | A longer text. | `help()` |
 | `example` | One usage example. Call it again for more. | `examples()` |
 | `alias` | Another name of the command. Call it again for more. | `aliases()` |
-| `hidden` | The mark for a command that a list of commands should not show. | `isHidden()` |
+| `hidden` | The mark for a command that [`list`](built-in-commands.md#list) does not show. It still runs. | `isHidden()` |
 | `input` | One or more inputs, in order. | `inputs()` |
 
-A text you do not give is empty. The lists cannot be changed.
+A text you do not give is empty. The lists cannot be changed. The [help screen](built-in-commands.md#help) shows these texts.
 
 ## The body and the exit status
 
@@ -103,6 +102,9 @@ The `CommandRun` of one run gives:
 | `get(input)` | The value of an input of this command. See [Input](input.md). |
 | `tokens()` | Every word after the command name, unchanged, in a list that cannot be changed. |
 | `fail(message)` | Stops the command. |
+| `output()`, `errors()` | The writers of the run. See [Output and calls](output.md). |
+| `shows(level)` | Whether the run shows what belongs to a level. |
+| `call(name, words...)`, `callSilently(name, words...)` | Runs another command. |
 
 ## Stop with a message
 
@@ -151,6 +153,10 @@ them. It has at most one colon, which splits the group from the action, as in `u
 group is optional: `migrate` is a name. Two colons are refused. Case counts: `migrate` and
 `Migrate` are two names. Nothing is trimmed. An alias follows the same form, and it must differ
 from the name and from the other aliases.
+
+Names and aliases that start with `console:` belong to the library. `build()` refuses them, also
+when the built-in commands are off, with `diwan.console.BAD_DEFINITION` and the reason
+`RESERVED_NAME`.
 
 A tip, not a rule: a package that others install can put its groupId in front, as in
 `org.acme:install`. It is one way to avoid clashes.

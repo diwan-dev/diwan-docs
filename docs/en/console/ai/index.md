@@ -25,6 +25,4 @@ cp -r ai/skills/diwan-console-* .claude/skills/
 
 3. Ask for the work in plain words. The agent loads a skill when its description matches the task.
 
-This version defines commands and reads their input. Running them from the terminal comes with a later part of version 0.1.0.
-
 The guides on this site stay the source of truth. If a skill and a guide disagree, follow the guide and send feedback.

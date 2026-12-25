@@ -1,6 +1,6 @@
 # Errors
 
-The package raises three codes in the `diwan.console` namespace. All of its exceptions extend
+The package raises seven codes in the `diwan.console` namespace. All of its exceptions extend
 `DiwanException`, so you read the code, the kind and the context as described in
 [Errors](../contracts/errors.md). The package root exception is the abstract
 `DiwanConsoleException`, in package `org.aristonis.diwan.console`. Every code has its own exception
@@ -12,12 +12,24 @@ support. The message starts with the full code.
 | Code | Class | Kind | When |
 |---|---|---|---|
 | `WRONG_INPUT` | `DiwanConsoleWrongInputException` | `USAGE` | The words given to a command do not fit its inputs. |
-| `BAD_DEFINITION` | `DiwanConsoleBadDefinitionException` | `USAGE` | A command or an input is defined wrongly, or `run.get` asks for an input the command does not hold. |
+| `BAD_DEFINITION` | `DiwanConsoleBadDefinitionException` | `USAGE` | A command, an input or a kernel is defined wrongly, such as a command name that starts with `console:`, or `run.get` asks for an input the command does not hold. |
 | `COMMAND_FAILED` | `DiwanConsoleCommandFailedException` | `DATA` | A command stopped itself with `run.fail`. |
+| `UNKNOWN_COMMAND` | `DiwanConsoleUnknownCommandException` | `USAGE` | No command has the asked name, a flag stands before the command name, or `list` has no group with the name. `reason()` tells which. |
+| `CONTESTED_COMMAND` | `DiwanConsoleContestedCommandException` | `USAGE` | Two different commands claim the asked name. `claimants()` names them. |
+| `CALL_TOO_DEEP` | `DiwanConsoleCallTooDeepException` | `USAGE` | A command call is nested deeper than the limit. |
+| `REENTRANT_BOOTSTRAP` | `DiwanConsoleReentrantBootstrapException` | `USAGE` | A start step calls its own kernel. |
 
-`USAGE` means that the call is wrong: fix the code that defines the command, or give other words.
+`USAGE` means that the call is wrong: fix the code that defines or calls the command, or give other
+words.
 `DATA` means that the command chose to stop: handle it as a normal case. The full table, with the
 context keys, is in [Error codes](reference/error-codes.md).
+
+## How a failure reaches you
+
+[`handle`](guides/running.md#the-exit-status) does not throw an exception. It writes one line to
+`errors`, returns status 1 and gives the exception to the receiver set with
+[`onFailure`](guides/running.md#on-failure). [`call`](guides/running.md#call-from-code) throws the
+failure to you as a `DiwanException`. An `Error` passes through both.
 
 ## Catch a definition error
 
@@ -57,7 +69,7 @@ A wrong definition fails when it is made, before anything runs:
 ## Read the values of an error
 
 `DiwanConsoleWrongInputException` has a reader for each context value. Catch
-`DiwanConsoleException` to catch all three classes:
+`DiwanConsoleException` to catch every class of this package:
 
 === "Java"
 
@@ -96,6 +108,9 @@ no cause at all: when your value type fails, its exception is dropped and only i
 kept in `causeType`.
 
 A `BAD_DEFINITION` error shows the name at fault, which you wrote in the code.
+
+An unknown or contested command name is shown only when it has the form of a command name. A name
+given as a word to `help` or `list` is never shown.
 
 The message of `COMMAND_FAILED` is the text you gave to `run.fail`. Diwan does not check it, so do
 not put a secret or a typed value in it.

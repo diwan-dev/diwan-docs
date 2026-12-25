@@ -5,9 +5,6 @@ read by its name, such as `--limit`. Each input is an object made once, added to
 with `input`, and passed to `run.get` to read its value. `Argument`, `Option` and `Values` are in
 the package `org.aristonis.diwan.console.input`.
 
-This version defines commands and reads their input. Running them from the terminal comes with a
-later part of version 0.1.0.
-
 ## Arguments
 
 | Factory | What the user types | `run.get` gives |
@@ -107,8 +104,9 @@ Only an input that was not typed counts as missing: 0 and the empty text are val
 
 An empty list means that nothing was typed. Never treat it as "all".
 
-A default is one object, shared by every run. It must be immutable. Help will show it, so it is
-never a place for a secret. A `null` default is a definition error.
+A default is one object, shared by every run, so it must be immutable. The
+[help screen](built-in-commands.md#help) shows it, so it is never a place for a secret. A `null`
+default is a definition error.
 
 ## Value types
 
@@ -177,7 +175,8 @@ constants you accept, in the order to show them:
     ```
 
 `choice` needs at least one constant, and each constant must give a different word that has the
-form of an input name. A default outside the choice is allowed.
+form of an input name. The default of a choice must be one of the constants you pass, else it is a
+definition error.
 
 ## Your own type
 
@@ -207,6 +206,10 @@ is kept.
 Words are taken as they arrive: no quotes are removed, nothing is trimmed and no file pattern is
 expanded. A word that starts with a dash and has more after it is an option; a lone dash is an
 argument. Options may stand before or after the arguments.
+
+Some words belong to the run and are not read as inputs before `--`: the
+[quiet and verbose words](output.md#quiet-and-verbose) and the
+[help and version flags](built-in-commands.md#dash-words).
 
 | The user types | Result |
 |---|---|

@@ -102,6 +102,9 @@ nav:
       - Guides:
           - Commands: console/guides/commands.md
           - Input: console/guides/input.md
+          - Running commands: console/guides/running.md
+          - Output and calls: console/guides/output.md
+          - Built-in commands: console/guides/built-in-commands.md
       - Errors: console/errors.md
       - Reference:
           - Error codes: console/reference/error-codes.md
@@ -145,6 +148,9 @@ plugins:
             Console: "الأوامر (Console)"
             Commands: "الأوامر"
             Input: "المدخلات"
+            Running commands: "تشغيل الأوامر"
+            Output and calls: "المخرجات والاستدعاءات"
+            Built-in commands: "الأوامر المدمجة"
             Lists: "القوائم (Lists)"
             Custom lists: "قوائم مخصّصة"
             Getting started: "البدء"

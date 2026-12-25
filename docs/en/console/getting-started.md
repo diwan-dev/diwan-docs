@@ -1,10 +1,7 @@
 # Getting started
 
-This page defines one command with two inputs. For the install lines, see
+This page defines one command with two inputs and runs it. For the install lines, see
 [Diwan Console](index.md#install).
-
-This version defines commands and reads their input. Running them from the terminal comes with a
-later part of version 0.1.0.
 
 ## Declare the inputs
 
@@ -36,7 +33,8 @@ argument with the default 30, and `dry-run` is a flag:
 ## Define the command
 
 A command joins a `CommandSpec` with a body. The body reads each value with `run.get` and returns
-the exit status. `run.fail` stops the command with your message:
+the exit status. `run.output()` writes the result, and `run.fail` stops the command with your
+message:
 
 === "Java"
 
@@ -53,6 +51,7 @@ the exit status. `run.fail` stops the command with your message:
             throw run.fail("days must be at least 1");
         }
         users.prune(run.get(days), run.get(dryRun)); // users is your own class
+        run.output().println("Done");
         return 0;
     });
     ```
@@ -72,6 +71,7 @@ the exit status. `run.fail` stops the command with your message:
             throw run.fail("days must be at least 1")
         }
         users.prune(run.get(days), run.get(dryRun)) // users is your own class
+        run.output().println("Done")
         0
     }
     ```
@@ -96,8 +96,86 @@ Everything except the body can be read without running the command:
     val inputCount = prune.spec().inputs().size  // 2
     ```
 
+## Run it { #run-it }
+
+A `CommandKernel` holds your commands. Give it the words of the command line, and exit with the
+status it returns. `prune` is the command from above:
+
+=== "Java"
+
+    ```java
+    import java.io.PrintWriter;
+    import java.util.Arrays;
+    import java.util.List;
+    import org.aristonis.diwan.console.CommandKernel;
+
+    public static void main(String[] args) {
+        CommandKernel kernel = CommandKernel.builder("shop", "2.4.0")
+                .add(prune)
+                .build();
+        List<String> words = Arrays.asList(args);
+        PrintWriter output = new PrintWriter(System.out, true);
+        PrintWriter errors = new PrintWriter(System.err, true);
+        int status = 1;
+        try {
+            status = kernel.handle(words, output, errors);
+        } finally {
+            kernel.terminate(words, status);
+        }
+        System.exit(status);
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import java.io.PrintWriter
+    import kotlin.system.exitProcess
+    import org.aristonis.diwan.console.CommandKernel
+
+    fun main(args: Array<String>) {
+        val kernel = CommandKernel.builder("shop", "2.4.0")
+            .add(prune)
+            .build()
+        val words = args.asList()
+        val output = PrintWriter(System.out, true)
+        val errors = PrintWriter(System.err, true)
+        var status = 1
+        try {
+            status = kernel.handle(words, output, errors)
+        } finally {
+            kernel.terminate(words, status)
+        }
+        exitProcess(status)
+    }
+    ```
+
+Start your application with the words `users:prune 60 --dry-run`. The command runs and prints:
+
+```text
+Done
+```
+
+The words `help users:prune` show how to use the command:
+
+```text
+Description:
+  Delete old users
+
+Usage:
+  users:prune [options] [--] [<days>]
+
+Arguments:
+  days  [default: 30]
+
+Options:
+      --dry-run
+```
+
 ## Next steps
 
 - [Commands](guides/commands.md): the rules of names, texts and the body.
 - [Input](guides/input.md): every kind of input and value type.
+- [Running commands](guides/running.md): start and end steps, statuses and failures.
+- [Built-in commands](guides/built-in-commands.md): `list`, `help`, `version` and `console:check`.
 - [Errors](errors.md): what a wrong definition or wrong input raises.
