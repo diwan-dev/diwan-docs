@@ -110,7 +110,10 @@ nav:
           - Text rules: validation/guides/text-rules.md
           - Date rules: validation/guides/date-rules.md
           - Format rules: validation/guides/format-rules.md
+          - Rules that hold rules: validation/guides/holding-rules.md
           - Nested data: validation/guides/nested-data.md
+          - Configuration: validation/guides/configuration.md
+          - Testing: validation/guides/testing.md
       - Errors: validation/errors.md
       - Reference:
           - Error codes: validation/reference/error-codes.md
@@ -161,6 +164,7 @@ plugins:
             Text rules: "قواعد النص"
             Date rules: "قواعد التاريخ"
             Format rules: "قواعد الصيغ"
+            Rules that hold rules: "قواعد تحمل قواعد"
             Nested data: "البيانات المتداخلة"
             Lists: "القوائم (Lists)"
             Custom lists: "قوائم مخصّصة"

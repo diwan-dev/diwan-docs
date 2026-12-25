@@ -330,6 +330,47 @@ to a value that is a text, not to texts inside a list or map:
     folded.errors().fields() // [tags.0, tags.1]
     ```
 
+`distinct()` compares every place its rule key names. `distinct().withinItem()` compares only inside
+the same item: only the last `*` varies, and the stars before it stay at the current item. With one
+star it acts as `distinct()`. On `orders.*.discounts.*.id`, two discounts of one order may not share
+an id, and discounts of two orders may:
+
+=== "Java"
+    ```java
+    Map<String, Object> input = Map.of("orders", List.of(
+            Map.of("discounts", List.of(Map.of("id", 5), Map.of("id", 5))),
+            Map.of("discounts", List.of(Map.of("id", 5)))));
+
+    Validator all = new ValidatorFactory().make(
+            input, Map.of("orders.*.discounts.*.id", List.of(Rules.distinct())));
+    all.errors().count(); // 3
+
+    Validator perOrder = new ValidatorFactory().make(
+            input, Map.of("orders.*.discounts.*.id", List.of(Rules.distinct().withinItem())));
+    perOrder.errors().fields(); // [orders.0.discounts.0.id, orders.0.discounts.1.id]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val input = mapOf(
+        "orders" to listOf(
+            mapOf("discounts" to listOf(mapOf("id" to 5), mapOf("id" to 5))),
+            mapOf("discounts" to listOf(mapOf("id" to 5))),
+        ),
+    )
+
+    val all = ValidatorFactory().make(
+        input, mapOf("orders.*.discounts.*.id" to listOf(Rules.distinct())),
+    )
+    all.errors().count() // 3
+
+    val perOrder = ValidatorFactory().make(
+        input, mapOf("orders.*.discounts.*.id" to listOf(Rules.distinct().withinItem())),
+    )
+    perOrder.errors().fields() // [orders.0.discounts.0.id, orders.0.discounts.1.id]
+    ```
+
+The two settings combine, as in `distinct().withIgnoreCase().withinItem()`.
+
 `distinct()` gives a `DistinctRule`.
 
 ## Errors { #errors }

@@ -143,6 +143,8 @@ A field name printed or shown from the errors can hold user text; see
 ## Next steps
 
 - [Validator](guides/validator.md): conditional rules, after rules and stopping early.
+- [Rules that hold rules](guides/holding-rules.md): rules on a condition, per item or one of several.
+- [Configuration](guides/configuration.md) and [Testing](guides/testing.md).
 - [Type rules](guides/type-rules.md): every built-in type rule.
 - [Presence rules](guides/presence-rules.md): require or refuse a field.
 - [Comparison rules](guides/comparison-rules.md): accept, decline and compare fields.

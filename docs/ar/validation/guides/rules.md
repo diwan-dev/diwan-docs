@@ -49,6 +49,52 @@
 
 ‏`attribute` هو مسار الحقل الكامل، مثل `age` أو `tags.1`. يحتفظ المدقق برسالتك كما كتبتها، فاكتب جملة تامة. ولترجمتها استعمل `ruleName()` والحقل. تستطيع القاعدة أن تبلّغ تحت حقل آخر بـ `fail(attribute, message)`.
 
+## قاعدة من lambda { #from-a-lambda }
+
+لا تحتاج صنفًا لفحص قصير. تصنع `Rules.of(name, check)` قاعدة من lambda تأخذ الـ attribute والقيمة و`fail`. القيمة هي المحوّلة حين تكون في القائمة قاعدة نوع:
+
+=== "Java"
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
+    import org.aristonis.diwan.validation.ValidatorFactory;
+
+    ValidationRule even = Rules.of("even", (attribute, value, fail) -> {
+        if (!(value instanceof Long number) || number % 2 != 0) {
+            fail.fail("The " + attribute + " field must be an even number.");
+        }
+    });
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("seats", "3"),
+            Map.of("seats", List.of(Rules.integer(), even)));
+    validator.errors().field("seats").rules(); // [even]
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.validation.Rules
+    import org.aristonis.diwan.validation.ValidatorFactory
+
+    val even = Rules.of("even") { attribute, value, fail ->
+        if (value !is Long || value % 2 != 0L) {
+            fail.fail("The $attribute field must be an even number.")
+        }
+    }
+
+    val validator = ValidatorFactory().make(
+        mapOf("seats" to "3"),
+        mapOf("seats" to listOf(Rules.integer(), even)),
+    )
+    validator.errors().field("seats").rules() // [even]
+    ```
+
+‏`name` هو الاسم الذي تُبحث به الأخطاء: حرف صغير، ثم أحرف صغيرة وأرقام وشرطات سفلية. بأحرف ASCII. والاسم الفارغ أو الذي له شكل آخر يرمي `IllegalArgumentException`. القاعدة ليست ضمنية، فلا تعمل لحقل مفقود، ويجوز أن تكون قاعدة [`after`](validator.md#after). ما يرميه الفحص ينهي التشغيل؛ و[`onError`](holding-rules.md#on-error) تغيّر ذلك.
+
+لتشغيل قواعد حيث يتحقق شرط فقط، أو لاختيارها لكل عنصر، راجع [قواعد تحمل قواعد](holding-rules.md).
+
 ## القواعد الضمنية { #implicit }
 
 الحقل المفقود من الإدخال تتخطاه أغلب القواعد. أما القاعدة التي تعيد `implicit()` فيها `true` فتعمل أيضًا على الحقل المفقود، بقيمة `null`. تفشل `KnownTenant` ما لم تكن القيمة أحد مستأجري التطبيق (tenants)، فهي تفشل أيضًا حين لا يُرسَل الحقل:

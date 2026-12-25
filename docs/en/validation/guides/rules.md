@@ -60,6 +60,57 @@ letter:
 you wrote it, so write a finished sentence. To translate it, use `ruleName()` and the field. A rule
 can report under another field with `fail(attribute, message)`.
 
+## A rule from a lambda { #from-a-lambda }
+
+For a short check you do not need a class. `Rules.of(name, check)` makes a rule from a lambda that
+gets the attribute, the value and `fail`. The value is the cast one when the list has a type rule:
+
+=== "Java"
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+    import org.aristonis.diwan.contracts.validation.Validator;
+    import org.aristonis.diwan.validation.Rules;
+    import org.aristonis.diwan.validation.ValidatorFactory;
+
+    ValidationRule even = Rules.of("even", (attribute, value, fail) -> {
+        if (!(value instanceof Long number) || number % 2 != 0) {
+            fail.fail("The " + attribute + " field must be an even number.");
+        }
+    });
+
+    Validator validator = new ValidatorFactory().make(
+            Map.of("seats", "3"),
+            Map.of("seats", List.of(Rules.integer(), even)));
+    validator.errors().field("seats").rules(); // [even]
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.validation.Rules
+    import org.aristonis.diwan.validation.ValidatorFactory
+
+    val even = Rules.of("even") { attribute, value, fail ->
+        if (value !is Long || value % 2 != 0L) {
+            fail.fail("The $attribute field must be an even number.")
+        }
+    }
+
+    val validator = ValidatorFactory().make(
+        mapOf("seats" to "3"),
+        mapOf("seats" to listOf(Rules.integer(), even)),
+    )
+    validator.errors().field("seats").rules() // [even]
+    ```
+
+`name` is the name errors are looked up by: a lowercase letter, then lowercase letters, digits and
+underscores, in ASCII. An empty name or one of another form throws `IllegalArgumentException`. The rule is not implicit, so it does not
+run for a missing field, and it may be an [`after`](validator.md#after) rule. What the check throws
+ends the run; [`onError`](holding-rules.md#on-error) changes that.
+
+To run rules only where a condition holds, or to pick them per item, see
+[Rules that hold rules](holding-rules.md).
+
 ## Implicit rules { #implicit }
 
 A field that is missing from the input is skipped by most rules. A rule whose `implicit()` returns

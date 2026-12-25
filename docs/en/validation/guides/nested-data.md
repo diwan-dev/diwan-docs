@@ -144,6 +144,11 @@ When both keys hold a type rule, `validated()` keeps the cast of the last one in
 A number in a key names a list item or a text key. It does not name an `Integer` map key: on a map
 with the key 1, `items.1.id` reads as missing, while `items.*.id` reaches the entry.
 
+To pick the rules of each item from its data, see
+[`Rules.forEach` and `Rules.onlyWhen`](holding-rules.md#for-each); to check a nested object against
+one of several shapes, see [`Rules.anyOf`](holding-rules.md#any-of-object). A field for which
+`onlyWhen` or `forEach` picks no rule is left out of `validated()`.
+
 ## Malformed keys { #malformed-keys }
 
 An empty key, or a key with an empty segment such as `.a`, `a.` or `a..b`, is refused by `make` and by

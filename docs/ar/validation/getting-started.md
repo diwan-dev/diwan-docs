@@ -127,6 +127,8 @@
 ## الخطوات التالية { #next-steps }
 
 - [المدقق](guides/validator.md): القواعد المشروطة، وقواعد after، والإيقاف المبكر.
+- [قواعد تحمل قواعد](guides/holding-rules.md): قواعد بشرط، أو لكل عنصر، أو واحدة من عدة.
+- [مرجع الإعدادات](guides/configuration.md) و[الاختبار (Testing)](guides/testing.md).
 - [قواعد النوع](guides/type-rules.md): كل قواعد النوع الجاهزة.
 - [قواعد الوجود](guides/presence-rules.md): اطلب حقلًا أو ارفضه.
 - [قواعد المقارنة](guides/comparison-rules.md): القبول والرفض ومقارنة الحقول.

@@ -129,6 +129,8 @@
 
 الرقم في المفتاح يسمّي عنصرًا في قائمة أو مفتاحًا نصيًا. ولا يسمّي مفتاح map من نوع `Integer`: ففي map فيها المفتاح 1 يُقرأ `items.1.id` مفقودًا، بينما يصل `items.*.id` إلى المدخل.
 
+لاختيار قواعد كل عنصر من بياناته، راجع [`Rules.forEach` و`Rules.onlyWhen`](holding-rules.md#for-each)؛ ولفحص كائن متداخل مقابل شكل من عدة أشكال، راجع [`Rules.anyOf`](holding-rules.md#any-of-object). والحقل الذي لا تختار له `onlyWhen` أو `forEach` أي قاعدة لا يظهر في `validated()`.
+
 ## المفاتيح المعيبة { #malformed-keys }
 
 المفتاح الفارغ، أو الذي فيه مقطع فارغ مثل `.a` أو `a.` أو `a..b`، ترفضه `make` و`sometimes` بالاستثناء `DiwanValidationRuleKeyMalformedException`، ورمزه `RULE_KEY_MALFORMED`:

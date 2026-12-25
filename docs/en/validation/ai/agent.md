@@ -25,13 +25,15 @@ and numbers; `oneOf`, `notIn`, `contains`, `doesntContain`, `inArray`, `inArrayK
 `hexColor`, `base64`, the start and end rules, `regex` and `notRegex` check text. `before`,
 `beforeOrEqual`, `after`, `afterOrEqual` and `dateEquals` compare dates and times. `email`, `uuid`,
 `ulid`, `ip`, `ipv4`, `ipv6`, `macAddress`, `url`, `activeUrl`, `json` and `timezone` check the
-form of a text. There are no rule strings. Any other rule is a class you write, implementing
-`ValidationRule` or `TypeRule<T>`.
+form of a text. `onlyWhen`, `forEach`, `anyOf` and `onError` hold other rules. There are no rule
+strings. Any other rule is a lambda given to `Rules.of(name, check)` or a class you write,
+implementing `ValidationRule` or `TypeRule<T>`.
 
 ## Entry points
 
 `ValidatorFactory` (package `org.aristonis.diwan.validation`) is the entry point, and `Rules` in
-the same package gives the built-in rules. `Validator`,
+the same package gives the built-in rules. `ValidatorFactory.from` reads the settings from config,
+and tests use `ValidationAssert` from `org.aristonis:diwan-validation-testing`. `Validator`,
 `ValidationRule`, `TypeRule`, `FieldAwareRule`, `FieldValues` and the error
 types come from
 `org.aristonis.diwan.contracts.validation`.
@@ -80,8 +82,14 @@ Always:
 - Use `Rules.string()` for a code with leading zeros, such as `"007"`; a number rule drops them,
   and `digits(3)` under `integer()` then fails it.
 - Compare a `BigDecimal` with `compareTo`: `equals` tells 5.50 from 5.5.
-- Write every other rule as a class. Report a bad value with `fail.fail(message)`, a finished
-  sentence.
+- Write every other rule with `Rules.of` or as a class. Report a bad value with
+  `fail.fail(message)`, a finished sentence.
+- In the condition of `onlyWhen` and the callback of `forEach`, read input values only, with `get`
+  and `has`. A field they give no rule is left out of `validated()`.
+- Put `distinct()` beside `anyOf`, not inside an entry. The rules beside an `anyOf` that casts
+  check the cast value.
+- With `ErrorPolicy.fail`, log the real error in the listener. Retry, with `withMaxAttempts`, only
+  a check that is safe to repeat.
 - Pass the rules in an insertion-ordered map such as `LinkedHashMap`. `Map.of` and `HashMap`
   give no defined run order.
 - Make a new validator for each input, and use it from one thread at a time.
@@ -127,6 +135,8 @@ built-in type rules are in `guides/type-rules.md`, the presence, required and pr
 `guides/comparison-rules.md`, the size, comparison and digit rules in `guides/size-rules.md`, the
 set rules in `guides/set-rules.md`, the text format rules in `guides/text-rules.md`, the date rules
 in `guides/date-rules.md`, the email, identifier and format rules in `guides/format-rules.md`, and
-`nullable()` and `bail()` in `guides/rules.md`. The Javadoc is the
+`nullable()` and `bail()` in `guides/rules.md`, the rules that hold rules in
+`guides/holding-rules.md`, the settings in `guides/configuration.md` and the test assertions in
+`guides/testing.md`. The Javadoc is the
 exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.

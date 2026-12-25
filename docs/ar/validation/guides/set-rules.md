@@ -302,6 +302,44 @@
 
 تعيد `distinct()` كائنًا من `DistinctRule`.
 
+تقارن `distinct()` كل المواضع التي يسميها مفتاح قاعدتها. وتقارن `distinct().withinItem()` داخل العنصر نفسه فقط: تتغير آخر `*` وحدها، وتبقى النجوم التي قبلها على العنصر الحالي. ومع نجمة واحدة تعمل كـ `distinct()`. على `orders.*.discounts.*.id` لا يجوز لخصمين في طلب واحد أن يتشاركا id، ويجوز لخصمين في طلبين:
+
+=== "Java"
+    ```java
+    Map<String, Object> input = Map.of("orders", List.of(
+            Map.of("discounts", List.of(Map.of("id", 5), Map.of("id", 5))),
+            Map.of("discounts", List.of(Map.of("id", 5)))));
+
+    Validator all = new ValidatorFactory().make(
+            input, Map.of("orders.*.discounts.*.id", List.of(Rules.distinct())));
+    all.errors().count(); // 3
+
+    Validator perOrder = new ValidatorFactory().make(
+            input, Map.of("orders.*.discounts.*.id", List.of(Rules.distinct().withinItem())));
+    perOrder.errors().fields(); // [orders.0.discounts.0.id, orders.0.discounts.1.id]
+    ```
+=== "Kotlin"
+    ```kotlin
+    val input = mapOf(
+        "orders" to listOf(
+            mapOf("discounts" to listOf(mapOf("id" to 5), mapOf("id" to 5))),
+            mapOf("discounts" to listOf(mapOf("id" to 5))),
+        ),
+    )
+
+    val all = ValidatorFactory().make(
+        input, mapOf("orders.*.discounts.*.id" to listOf(Rules.distinct())),
+    )
+    all.errors().count() // 3
+
+    val perOrder = ValidatorFactory().make(
+        input, mapOf("orders.*.discounts.*.id" to listOf(Rules.distinct().withinItem())),
+    )
+    perOrder.errors().fields() // [orders.0.discounts.0.id, orders.0.discounts.1.id]
+    ```
+
+ويجتمع الإعدادان، مثل `distinct().withIgnoreCase().withinItem()`.
+
 ## الأخطاء { #errors }
 
 ترفض [`after`](validator.md#after) القواعد `oneOf` و`notIn` و`contains` و`doesntContain` و`inArray` و`distinct` بالرمز [`VALIDATION_RULE_MISPLACED`](../reference/error-codes.md). ويُرمى الرمز نفسه لـ `distinct` على مفتاح بلا نجمة، ولـ `inArray` التي فيها نجوم أكثر من مفتاح القاعدة. ومصفوفة أو اسم حقل `null` يرمي `NullPointerException`، واسم الحقل الفارغ يرمي `IllegalArgumentException`. وتحتاج `distinct` و`inArray` إلى مدقق Diwan Validation؛ وأي تطبيق آخر لـ `Validator` يستدعيهما يحصل على `UnsupportedOperationException`.

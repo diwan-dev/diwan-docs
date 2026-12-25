@@ -26,6 +26,9 @@ write a rule as an object, give the rules for each field, and read the checked d
   `afterOrEqual` and `dateEquals`.
 - [Format rules](guides/format-rules.md): `email`, `uuid`, `ulid`, `ip`, `ipv4`, `ipv6`,
   `macAddress`, `url`, `activeUrl`, `json` and `timezone`.
+- [Rules that hold rules](guides/holding-rules.md): `onlyWhen`, `forEach`, `anyOf` and `onError`, and
+  [`Rules.of`](guides/rules.md#from-a-lambda) for a rule from a lambda.
+- [Settings from config](guides/configuration.md) and [assertions for tests](guides/testing.md).
 - A [validator](guides/validator.md) that runs its rules once: `fails()`, `validated()`, `sometimes`,
   `after` and `stopOnFirstFailure`.
 - [Nested data](guides/nested-data.md): dot paths such as `address.city`, `*` for every item of a list
@@ -103,7 +106,7 @@ always an object.
 The dependencies are Diwan Contracts (`org.aristonis:diwan-contracts`), whose types appear in the
 public API, and Diwan Collections (`org.aristonis:diwan-collections`), used internally. On the module
 path, the module is `org.aristonis.diwan.validation`; it exports `org.aristonis.diwan.validation`,
-`org.aristonis.diwan.validation.exception` and `org.aristonis.diwan.validation.rule`, and requires the contracts module transitively.
+`org.aristonis.diwan.validation.config`, `org.aristonis.diwan.validation.exception` and `org.aristonis.diwan.validation.rule`, and requires the contracts module transitively.
 
 ## Requirements
 
@@ -125,5 +128,8 @@ path, the module is `org.aristonis.diwan.validation`; it exports `org.aristonis.
 - [Format rules](guides/format-rules.md): email, identifiers, addresses, URLs, JSON and time zones.
 - [Rules](guides/rules.md): write your own rules.
 - [Nested data](guides/nested-data.md): paths, wildcards and the shape of the checked data.
+- [Rules that hold rules](guides/holding-rules.md): conditions, rules per item and alternatives.
+- [Configuration](guides/configuration.md): the two settings and how to load them.
+- [Testing](guides/testing.md): assert the result of a validator.
 - [Errors](errors.md): read failures and handle exceptions.
 - [Error codes](reference/error-codes.md): the table of codes.

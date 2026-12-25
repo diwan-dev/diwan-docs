@@ -14,6 +14,8 @@
 - [قواعد النص](guides/text-rules.md): `alpha` وأخواتها، و`ascii` و`lowercase` و`uppercase` و`hexColor` و`base64`، و`startsWith` وأخواتها، و`regex` و`notRegex`.
 - [قواعد التاريخ](guides/date-rules.md): `date` و`dateFormat` و`before` و`beforeOrEqual` و`after` و`afterOrEqual` و`dateEquals`.
 - [قواعد الصيغ](guides/format-rules.md): `email` و`uuid` و`ulid` و`ip` و`ipv4` و`ipv6` و`macAddress` و`url` و`activeUrl` و`json` و`timezone`.
+- [قواعد تحمل قواعد](guides/holding-rules.md): ‏`onlyWhen` و`forEach` و`anyOf` و`onError`، و[`Rules.of`](guides/rules.md#from-a-lambda) لقاعدة من lambda.
+- [الإعدادات من config](guides/configuration.md) و[تأكيدات للاختبارات](guides/testing.md).
 - [مدقق](guides/validator.md) يشغّل قواعده مرة واحدة: `fails()` و`validated()` و`sometimes` و`after` و`stopOnFirstFailure`.
 - [البيانات المتداخلة](guides/nested-data.md): مسارات منقّطة مثل `address.city`، و`*` لكل عنصر في قائمة أو map، وبيانات مفحوصة تحتفظ بشكل الإدخال.
 - [الأخطاء](errors.md) بحسب الحقل وبحسب القاعدة، وحقيبة رسائل (message bag).
@@ -80,7 +82,7 @@
     </dependency>
     ```
 
-الاعتمادات هي Diwan Contracts (`org.aristonis:diwan-contracts`)، وتظهر أنواعها في الـ API العام، وDiwan Collections (`org.aristonis:diwan-collections`)، وتُستعمل داخليًا. على مسار الوحدات (module path) اسم الوحدة `org.aristonis.diwan.validation`؛ وهي تصدّر `org.aristonis.diwan.validation` و`org.aristonis.diwan.validation.exception` و`org.aristonis.diwan.validation.rule`، وتطلب وحدة العقود بشكل متعدٍّ (transitively).
+الاعتمادات هي Diwan Contracts (`org.aristonis:diwan-contracts`)، وتظهر أنواعها في الـ API العام، وDiwan Collections (`org.aristonis:diwan-collections`)، وتُستعمل داخليًا. على مسار الوحدات (module path) اسم الوحدة `org.aristonis.diwan.validation`؛ وهي تصدّر `org.aristonis.diwan.validation` و`org.aristonis.diwan.validation.config` و`org.aristonis.diwan.validation.exception` و`org.aristonis.diwan.validation.rule`، وتطلب وحدة العقود بشكل متعدٍّ (transitively).
 
 ## المتطلبات { #requirements }
 
@@ -102,5 +104,8 @@
 - [قواعد الصيغ](guides/format-rules.md): البريد الإلكتروني والمعرّفات والعناوين وURL وJSON والمناطق الزمنية.
 - [القواعد](guides/rules.md): اكتب قواعدك.
 - [البيانات المتداخلة](guides/nested-data.md): المسارات والـ wildcards وشكل البيانات المفحوصة.
+- [قواعد تحمل قواعد](guides/holding-rules.md): الشروط والقواعد لكل عنصر والبدائل.
+- [مرجع الإعدادات](guides/configuration.md): الإعدادان وكيف تحمّلهما.
+- [الاختبار (Testing)](guides/testing.md): تأكيد نتيجة المدقق.
 - [الأخطاء](errors.md): اقرأ حالات الفشل وعالج الاستثناءات.
 - [رموز الأخطاء](reference/error-codes.md): جدول الرموز.
