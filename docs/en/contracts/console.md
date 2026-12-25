@@ -535,6 +535,10 @@ default methods.
 The factory must return a new kernel on every call. It must not bootstrap the kernel and must not
 run a command before it returns. A factory that does fails the check that asked for the kernel.
 
+Register only the commands and aliases of the fixture, and turn off the commands your kernel brings
+itself, such as `list` and `help`: the kit expects `commandNames()` to hold exactly the registered
+names.
+
 Because `KitCommand.run` declares `throws Exception`, a command body in your kernel that does not
 declare it needs an adapter, as in the example below: it rethrows a `RuntimeException` or an
 `Error` as it is and wraps a checked `Exception`. A body that declares `throws Exception` can take
