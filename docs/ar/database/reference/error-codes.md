@@ -8,7 +8,7 @@
 
 كل خطأ يرفعه Diwan Database بنفسه يحمل واحدًا من هذه الرموز أو واحدًا من رموز المشغّل أدناه. خطأ الحزمة يُرمى كـ `DiwanDatabaseException` أو إحدى فئاته الفرعية؛ وفشل المشغّل يُرمى كـ `QueryException` أو `DriverException`، وكلاهما `DiwanDatabaseDriverException`.
 
-تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 135 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 86 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 4)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
+تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 138 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 86 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 4)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
 
 قيم الإعداد الغائبة أو المشوّهة هي رموز contracts: `diwan.contracts.CONFIG_KEY_MISSING` و`diwan.contracts.CONFIG_VALUE_INVALID` و`diwan.contracts.CONFIG_KEY_MALFORMED` (انظر رموز الأخطاء في diwan-contracts، و[أخطاء الإعدادات](../errors.md#configuration-errors)).
 
@@ -287,6 +287,9 @@
 | `diwan.database.DIALECT_MODULE_MISSING` | `CONFIG` | `database`, `artifact` | — | يرميها `DiwanDatabaseException`. منتج JDBC قاعدة بيانات يدعمها Diwan لكن لا توجد لها لهجة في مسار الأصناف. تسمّي الرسالة الحزمة المطلوب إضافتها. | أضف الحزمة المذكورة، مثل `diwan-database-pgsql`، إلى الاعتماديات. |
 | `diwan.database.DIALECT_PROVIDER_FAILED` | `CONFIG` | `provider` | — | يرميها `DiwanDatabaseException`. فشل تحميل مزوّد لهجة مدرج للتحميل عبر الخدمات. سببها فشل التحميل. | تحقق من صنف المزوّد وسجل الخدمة ثم أصلحه أو أزله. |
 | `diwan.database.DIALECT_WITHOUT_JDBC_DRIVER` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. ضُبطت لهجة على اتصال يستخدم مشغّلاً غير JDBC فلا يمكن تطبيقها. | أزل `dialect(...)` من المنشئ، أو استخدم مصدر JDBC. |
+| `diwan.database.ROW_KEY_MISSING` | `USAGE` | `table` | — | يرميها `DiwanDatabaseException`. جدول يراقبه [row hook](../connections.md#row-changes) (خطّاف الصفوف) بلا مفتاح صالح: الـ primary key فيه يسمح بـ null، أو لا primary key له ولا unique index صالح. وكذلك جدول غير موجود أو view. تُرفض الكتابة. | تحقق من اسم الجدول، أو أضف مفتاحًا، أو تخطَّ الجدول بـ `onRowsChangedExcept`. |
+| `diwan.database.ROW_KEY_CHANGED` | `USAGE` | `table`، `column` | — | يرميها `DiwanDatabaseException`. كتابة تضبط عمود مفتاح في جدول يراقبه row hook. تُرفض الكتابة. | أخرج المفتاح من أعمدة التحديث في `upsert`، أو احذف الصف ثم أدرجه. |
+| `diwan.database.ROW_CHANGE_UNSUPPORTED` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. لا يمكن إبلاغ الـ row hooks بالصفوف المتغيّرة: الاتصال ليس من اتصالات Diwan، أو قاعدة البيانات لا تستطيع الإبلاغ عنها، أو هذه الكتابة لا تستطيع، مثل update تخطى SQLite بعض صفوفه. ولا تبقى الكتابة. | اقرأ الرسالة؛ تخطَّ الجدول بـ `onRowsChangedExcept`، أو اكتب بطريقة أخرى. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | يصل كـ `QueryException` أو `DriverException`. فشل من المشغّل لم يستطع Diwan ربطه برمز. يحمل `causeType` اسم صنف السبب. | بلّغ عنه ليحصل على رمزه الخاص.
 
 ## رموز المشغّل { #driver-codes }

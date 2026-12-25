@@ -1054,6 +1054,8 @@ thread only) or `saveQuietly()`, `deleteQuietly()`. A listener that saves its ow
 `saveQuietly()`, or it calls itself again. Builder writes such as `query().update(...)` load no
 model and fire no event.
 
+A [row change hook](connections.md#row-changes) is not a model event: it also hears `saveQuietly()`, `deleteQuietly()` and builder writes. When it fails, the save fails and nothing is written. On a table it watches, a model whose key was changed cannot be saved.
+
 ## Time zone
 
 A model hands date-times to your code as `Instant`. The time zone says which moment a stored wall

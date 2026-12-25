@@ -1006,6 +1006,9 @@ public interface RetryPolicy {
 | `addListener(ConnectionListener)` | تجاوز `queryExecuted` و`queryFailed` و`transactionBeginning` و`transactionCommitting` و`transactionCommitted` و`transactionRolledBack` و`tablesChanged`. |
 | `onTablesChanged(handler)` | يعمل لكل تغيير في الجداول. انظر [تغييرات الجداول](#table-changes). |
 | `onTablesChanged(tables, handler)` | يعمل فقط حين يتغيّر أحد الجداول المسمّاة. |
+| `onRowsChanged(hook)` | يعمل داخل معاملة كل كتابة، بالصفوف المتغيّرة. انظر [تغييرات الصفوف](#row-changes). |
+| `onRowsChangedExcept(tables, hook)` | مثله لكل الجداول إلا المذكورة. |
+| `withoutRowChanges(work)` | تشغّل عملًا لا تستدعي كتاباته أي row hook. ولا تعيد `Registration`. |
 | `whenQueryTakesLongerThan(Duration, handler)` | يعمل لكل عبارة بطيئة. |
 | `whenQueryingForLongerThan(Duration, handler)` | يعمل مرة واحدة حين يتجاوز المجموع الحد. استدعِ `resetTotalQueryDuration()` لإعادة التسليح. |
 
@@ -1081,7 +1084,7 @@ public interface RetryPolicy {
 هذه لا تطلق شيئًا:
 
 - كتابة لم تغيّر أي صف: update أو delete طابق 0 صفوف، أو insert فارغ. أما `truncate` فتُحتسب دائمًا.
-- SQL الخام: `statement` و`unprepared` و`insert` و`update` و`delete` الخام على `Connection`.
+- SQL الخام: `statement` و`unprepared` و`insert` و`update` و`delete` الخام على `Connection`، ما لم تبلّغ عنه بـ `tablesChanged` (انظر [SQL الخام وتغييرات الصفوف](#raw-sql-and-row-changes)).
 - تغييرات المخطط (schema) وجدول الـ migrations.
 - وضع pretend، والعبارات التي تُنفَّذ داخل مستمع.
 - تغييرات تجريها قاعدة البيانات بنفسها، مثل المفاتيح الأجنبية بـ `on delete cascade` أو `set null`، و`truncate ... cascade` والـ triggers. يُبلَّغ فقط عن الجدول الذي سمّاه الـ builder.
@@ -1093,6 +1096,234 @@ public interface RetryPolicy {
 لاستعمال الحدث من `ConnectionListener` تجاوز `tablesChanged(TablesChanged)` وسجّله بـ `DatabaseManager.builder().listener(...)`؛ فيبقى بعد `purge`. وفي وضع `rollback` من `RefreshDatabase` يجري rollback على transaction الاختبار، فلا يُطلق أي حدث (انظر [الاختبار](testing.md#rollback-or-truncate)).
 
 للحصول على Flow يعيد تشغيل استعلام عند هذه الأحداث، انظر [Kotlin coroutines وFlow](kotlin.md).
+
+### تغييرات الصفوف { #row-changes }
+
+يخبر الـ row hook (خطّاف الصفوف) تطبيقك بالصفوف التي غيّرتها الكتابة، داخل transaction (معاملة) تلك الكتابة. استعمله لحفظ سجل تغييرات للمزامنة: تُحفظ البيانات وصف السجل معًا، أو لا يُحفظ أي منهما.
+
+الشاشة التي تكتفي بالتحديث تبقى على `onTablesChanged`: فهي لا تحتاج إلى مفاتيح. انظر [تغييرات الجداول](#table-changes).
+
+#### اكتب سجل تغييرات { #write-a-change-log }
+
+في هذا المثال `db` هو `Connection` ‏(`manager.connection()`)، و`query` هو `QueryFactory` عليه (`manager.query()`). ولجدول السجل `change_log` الأعمدة `table_name` و`row_key` (يقبل `null`) و`kind`، مع `id` ذي ترقيم تلقائي لحفظ الترتيب.
+
+=== "Java"
+
+    ```java
+    static String keyText(Map<String, Object> key) {
+        StringJoiner text = new StringJoiner("|");
+        for (Object value : key.values()) {
+            if (value instanceof byte[] bytes) {
+                StringBuilder hex = new StringBuilder();
+                for (byte b : bytes) {
+                    hex.append(String.format("%02x", b));
+                }
+                text.add(hex);
+            } else {
+                text.add(String.valueOf(value));
+            }
+        }
+        return text.toString();
+    }
+
+    db.events().onRowsChangedExcept(List.of("change_log"), (tx, change) -> {
+        String sql = "insert into change_log (table_name, row_key, kind) values (?, ?, ?)";
+        if (!change.isEveryRowKnown()) {
+            tx.insert(sql, change.table(), null, change.kind().name());   // sync the whole table
+        }
+        for (Map<String, Object> key : change.keys()) {
+            tx.insert(sql, change.table(), keyText(key), change.kind().name());
+        }
+    });
+
+    query.table("bookings").where("id", 5).update(Map.of("status", "paid"));
+    // one transaction: the booking is paid, and change_log holds bookings, 5, UPDATED
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    fun keyText(key: Map<String, Any?>): String = key.values.joinToString("|") { value ->
+        if (value is ByteArray) value.joinToString("") { "%02x".format(it) } else value.toString()
+    }
+
+    db.events().onRowsChangedExcept(listOf("change_log")) { tx, change ->
+        val sql = "insert into change_log (table_name, row_key, kind) values (?, ?, ?)"
+        if (!change.isEveryRowKnown()) {
+            tx.insert(sql, change.table(), null, change.kind().name)   // sync the whole table
+        }
+        for (key in change.keys()) {
+            tx.insert(sql, change.table(), keyText(key), change.kind().name)
+        }
+    }
+
+    query.table("bookings").where("id", 5).update(mapOf("status" to "paid"))
+    // one transaction: the booking is paid, and change_log holds bookings, 5, UPDATED
+    ```
+
+تكتب `keyText` كل قيمة من المفتاح وحدها، وتكتب `byte[]` بصيغة hex، لأن نص الخريطة لا يُظهر بايتات المصفوفة.
+
+`onRowsChanged(hook)` يراقب كل الجداول. و`onRowsChangedExcept(tables, hook)` يراقب كل الجداول إلا المذكورة. تخطَّ جدول السجل، حتى لا يُسجَّل أيضًا حذفك لصفوف السجل المُرسَلة عبر الـ builder.
+
+كلاهما يعيد `Registration`، و`remove()` يزيل الـ hook. الـ hook المضاف على `events()` يخص ذلك الاتصال. ولإعطائه لكل اتصال يبنيه الـ manager، حتى بعد `purge`، استعمل `DatabaseManager.builder().onRowsChanged(...)` أو `onRowsChangedExcept(...)`. والاتصال الذي تبنيه بنفسك يقبل الاستدعاءين نفسيهما على `Connection.builder()`.
+
+اكتب بـ `tx`، وهو الاتصال الذي يستلمه الـ hook. والكتابات داخل الـ hook لا تستدعي row hooks. ويشمل ذلك كتابات `afterCommit` أو `afterRollback` التي يضيفها الـ hook.
+
+يسمع الـ hook كتابات الـ query builder والنماذج والعلاقات: الإدراج و`upsert` والتحديث والزيادة والحذف و`truncate`. وتستدعيه الكتابة عادةً مرة واحدة للجدول، بكل صفوفها. وقد تستدعيه كتابة كبيرة جدًا أكثر من مرة، في كل مرة بصفوف أخرى. والكتابة التي لم تغيّر أي صف لا تستدعيه؛ أما `truncate` فتستدعيه دائمًا.
+
+#### ماذا يحمل الحدث { #what-the-event-holds }
+
+| دالة `RowsChanged` | تحمل |
+|---|---|
+| `connectionName()` | اسم الاتصال الذي جرت عليه الكتابة. |
+| `table()` | الجدول كما سمّته الكتابة: بلا alias، ومع الـ schema إن كتبتها، وبلا بادئة الجدول. |
+| `kind()` | قيمة `RowChangeKind`، انظر أدناه. |
+| `keys()` | خريطة لكل صف متغيّر، من عمود المفتاح إلى القيمة التي أعادتها قاعدة البيانات، بترتيب أعمدة المفتاح. |
+| `columns()` | الأعمدة التي ضبطها update أو upsert؛ وفارغة لباقي الكتابات. ويبقى مسار JSON كما كُتب، مثل `meta->theme`. |
+| `isEveryRowKnown()` | `false` حين لا تستطيع `keys()` تسمية الصفوف المتغيّرة. |
+
+| `RowChangeKind` | الكتابات |
+|---|---|
+| `INSERTED` | `insert` و`insertGetId` و`insertOrIgnore` و`insertUsing` و`insertOrIgnoreUsing`، وحفظ نموذج جديد. |
+| `UPDATED` | `update` و`increment` و`decrement`، وحفظ نموذج متغيّر، والحذف الناعم (soft delete) و`restore` و`touch`. |
+| `DELETED` | `delete` و`forceDelete` و`truncate`. |
+| `AFFECTED` | `upsert`، وبلاغ SQL خام لا يسمّي نوعًا واحدًا: تغيّرت الصفوف لكن كيف تغيّرت غير معروف. |
+
+قد تُضاف أنواع أخرى، فأبقِ فرع `else` حين تتفرّع على `kind()`.
+
+قد يأتي المفتاح الرقمي على صورة `Integer` أو `Long` أو `BigDecimal` بحسب قاعدة البيانات. قارن المفاتيح كنص.
+
+لا تكون الصفوف معروفة مع `truncate` ومع [بلاغ SQL الخام](#raw-sql-and-row-changes). عندها تكون `keys()` فارغة و`isEveryRowKnown()` قيمتها `false`: اعتبر الجدول كله متغيّرًا. ولا يُبلَّغ عن الصفوف التي تخطاها `insertOrIgnore`، ولا عن الصفوف التي تركها `upsert` ذو قائمة التحديث الفارغة كما هي.
+
+#### أي مفتاح يُستعمل { #which-key-is-used }
+
+المفتاح هو الـ primary key. ويجب أن تكون كل أعمدته `not null` (وفي SQLite يُحتسب `integer primary key`). أما primary key يسمح بـ null، وهو ممكن في SQLite، فلا يمكن استعماله: تُرفض الكتابة، حتى لو كان للجدول unique index.
+
+ولا يستعمل unique index إلا جدول بلا primary key: الأقل أعمدة، ثم الأول بحسب الاسم. ويجب أن يغطي الفهرس أعمدة `not null` فقط، بلا شرط وبلا تعبير. وفي PostgreSQL لا يُحتسب primary key أو فهرس مؤجَّل (deferrable). ويُقرأ المفتاح من قاعدة البيانات عند كل كتابة، فالـ migration الذي يغيّره يظهر أثره في الكتابة التالية.
+
+الجدول المراقَب الذي لا مفتاح صالحًا له يرفض كل كتابة عدا `truncate` بالرمز `diwan.database.ROW_KEY_MISSING`، قبل كتابة أي صف. ويُرفض بالطريقة نفسها جدول غير موجود و view، وكذلك في SQLite جدول `without rowid` وجدول فيه عمود اسمه `rowid`. أضف مفتاحًا، أو تخطَّ الجدول. وينطبق هذا أيضًا على جدول الربط في علاقة many-to-many: أعطه primary key أو unique index.
+
+#### إيقاف الـ hook { #switch-the-hook-off }
+
+بحسب الجدول، سمِّه في `onRowsChangedExcept`. ومعنى القائمة عكس معنى القائمة في `onTablesChanged`: فهي تسمّي الجداول المتخطّاة. ويُقارن الاسم، دون مراعاة حالة الأحرف، بالجدول كما كتبته الكتابة، بلا alias. لذلك `"public.orders"` و`"orders"` اسمان مختلفان: تخطي أحدهما لا يتخطى الآخر. والاسم الفارغ يرمي `diwan.database.INVALID_TABLE_NAME`.
+
+ولعمل واحد بعينه استعمل `withoutRowChanges`، مثلًا أثناء تطبيق تغييرات جلبتها من خادم، حتى لا تُرسل إليه من جديد:
+
+=== "Java"
+
+    ```java
+    db.events().withoutRowChanges(() -> {
+        query.table("bookings").where("id", 5).update(Map.of("status", "paid"));
+    });
+
+    int removed = db.events().withoutRowChanges(
+            () -> query.table("bookings").where("status", "expired").delete());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.events().withoutRowChanges {
+        query.table("bookings").where("id", 5).update(mapOf("status" to "paid"))
+    }
+
+    val removed = db.events().withoutRowChanges<Int> {   // name the type of a result
+        query.table("bookings").where("status", "expired").delete()
+    }
+    ```
+
+ينطبق على الـ thread (خيط التنفيذ) الحالي وهذا الاتصال فقط، ويمكن تداخل الاستدعاءات. ويبقى `onTablesChanged` يسمع هذه الكتابات.
+
+ولا يشمل ما يعمل بعد commit أو rollback. فالكتابات في callbacks الـ `afterCommit` و`afterRollback`، ومعالجات `onTablesChanged`، ومستمعي commit تستدعي الـ hooks، حتى حين يحدث الـ commit داخل الكتلة.
+
+#### SQL الخام وتغييرات الصفوف { #raw-sql-and-row-changes }
+
+لا تقرأ Diwan الـ SQL الخام. أبلغ عن الجدول بـ `tablesChanged`، في المعاملة نفسها التي فيها العبارة:
+
+=== "Java"
+
+    ```java
+    db.transaction(tx -> {
+        tx.update("update bookings set status = ? where day < ?", "expired", today);
+        tx.tablesChanged("bookings", TableChangeKind.UPDATED);
+        return null;
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.transaction { tx ->
+        tx.update("update bookings set status = ? where day < ?", "expired", today)
+        tx.tablesChanged("bookings", TableChangeKind.UPDATED)
+    }
+    ```
+
+- يعمل الـ hook عند الاستدعاء، بلا مفاتيح و`isEveryRowKnown()` قيمتها `false`. ويسمعه `onTablesChanged` بعد الـ commit، كأي تغيير آخر.
+- النوع الواحد يُمرَّر كما هو. ومع عدة أنواع يستلم الـ hook ‏`AFFECTED`. ومع عدم تمرير أي نوع يستلم `AFFECTED` أيضًا، ويستلم `onTablesChanged` الأنواع الثلاثة.
+- سمِّ الجدول كما تسمّيه في `table(...)`، بلا بادئة الجدول.
+- خارج المعاملة يكون الـ SQL الخام قد حُفظ حين يعمل الـ hook في معاملة خاصة به، فقد يتوقف التطبيق بين الاثنين.
+- إذا فشل الـ hook فدع الاستثناء يخرج من المعاملة. إن التقطته داخلها بقي الـ SQL الخام وأُلغيت كتابات الـ hook.
+- في [وضع pretend](#pretend-mode) لا يحدث شيء. والاسم الفارغ يرمي `diwan.database.INVALID_TABLE_NAME`، والاتصال الذي ليس من اتصالات Diwan يرمي `diwan.database.UNSUPPORTED_BY_DRIVER`.
+
+#### حين يفشل الـ hook { #when-the-hook-fails }
+
+يصل الاستثناء إلى مستدعي الكتابة كما هو. وتُلغى الكتابة وكل ما كتبه الـ hook بـ `tx`، حتى حين تلتقط معاملتك الاستثناء؛ وتبقى كتاباتها السابقة. ولا تعمل الـ hooks التالية، ولا يسمع `onTablesChanged` شيئًا عن تلك الكتابة، ولا تعمل callbacks الـ `afterCommit` التي أضافها الـ hook.
+
+يعمل الـ hook مرة أخرى حين تُعاد [محاولة المعاملة](#attempts)، فيجب أن يقتصر على عمل قاعدة البيانات. أرسل إلى الشبكة من السجل، بعد الـ commit.
+
+#### الكتابات التي تغيّر المفتاح { #writes-that-change-the-key }
+
+يبلّغ الـ hook عن كل صف بمفتاحه. فإذا غيّرت كتابةٌ المفتاح ضاع المفتاح القديم، وبقي الصف القديم إلى الأبد على الجهاز الذي يزامن. لذلك ترفض Diwan هذه الكتابة بالرمز `diwan.database.ROW_KEY_CHANGED` قبل تنفيذها. ويشمل هذا update يضبط عمود مفتاح، ولو بالقيمة التي فيه، وupsert يغيّر عمود مفتاح، ونموذجًا حُفظ بعد تغيير مفتاحه، و`updateExistingPivot` مع عمود مفتاح. أما upsert الذي لا يفعل غير تكرار أعمدة `uniqueBy` فمسموح. وفي SQLite يُرفض أيضًا ضبط `rowid` أو `_rowid_` أو `oid` في جدول مفتاحه `integer primary key`. وعلى جدول بلا hook تعمل كل هذه.
+
+**تحذير:** على جدول يراقبه row change hook، يجب ألا تضبط الكتابةُ عمود مفتاح. أخرج المفتاح من أعمدة التحديث في `upsert`، ولتغيير مفتاح صف احذفه ثم أدرجه.
+
+=== "Java"
+
+    ```java
+    query.table("users").upsert(rows, List.of("email"), List.of("name"));   // the key is not updated
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    query.table("users").upsert(rows, listOf("email"), listOf("name"))   // the key is not updated
+    ```
+
+#### إذا توقف التطبيق { #if-the-app-stops }
+
+الكتابة وصفوف الـ hook والـ commit معاملة واحدة. إذا توقف التطبيق قبل الـ commit فلا يملك البيانات ولا صف السجل. وإذا توقف بعده فيملك الاثنين. ولا يتحقق هذا لعبارة SQL خام إلا حين تبلّغ عنها في المعاملة نفسها.
+
+#### الحدود { #limits }
+
+**كل قواعد البيانات**
+
+- لا يُبلَّغ عن الصفوف التي تغيّرها قاعدة البيانات بنفسها: `on delete cascade` و`set null` والـ triggers و`truncate ... cascade`. ولا يُلاحظ المفتاح الذي يغيّره trigger أو عمود مولَّد (generated column).
+- لا يُرى SQL الخام إلا حين تبلّغ عنه. ولا تُرى الكتابات التي تجري مباشرة على الـ driver (مشغّل).
+- ما تكتبه داخل الـ hook لا يُبلَّغ عنه. وكذلك ما يكتبه مستمع استعلامات أثناء عمل الـ hook.
+- ترحيلات البيانات (data migrations) المكتوبة بالـ builder تستدعي الـ hooks.
+- تكلّف الكتابة المراقَبة معاملة أو savepoint وقراءةً للمفتاح. ويرى [مستمعو المعاملات](#events-and-the-query-log) تلك المعاملة أو الـ savepoint الإضافية، ويرى مستمعو الاستعلامات وسجل الاستعلامات (query log) العبارات الإضافية.
+- تبقى كل مفاتيح الكتابة المجمّعة الواحدة في الذاكرة أثناء عمل الـ hook.
+- إذا فشل معالج `onTablesChanged` أو مستمع commit بعد الـ commit رمى الاستدعاء استثناءً، مع أن الصف محفوظ.
+- في وضع pretend لا يعمل الـ hook.
+
+**SQLite**
+
+- يجري إدراج القائمة صفًا صفًا. وفي جدول يشير إلى نفسه ضع كل أب قبل أبنائه في القائمة. وتحديث أو حذف أكثر من 20,000 صف من جدول كهذا يجري في عدة عبارات، وقد يفشل بينها.
+- يحتاج كل صف في `upsert` إلى قيمة عادية، لا تعبير خام، لكل عمود من `uniqueBy`.
+- يرفض التحديث الكبير جدًا، المقسوم على عدة عبارات، وجود استعلام فرعي أو تعبير خام غير `increment` و`decrement` في قيمه.
+- حين يتخطى conflict clause أو trigger بعض صفوف update تُرفض الكتابة بالرمز `ROW_CHANGE_UNSUPPORTED`. أما الصفوف التي يتخطاها delete فلا تظهر في `keys()`.
+- تعمل `truncate` المراقَبة داخل معاملة، فقد يُرفض تفريغ جدول يشير إلى نفسه بـ `on delete restrict`.
+- مع عدة كاتبين تنتظر الكتابةُ المراقَبة التي تفتح معاملتها الخاصة الكاتبَ الآخر. وداخل معاملة قرأت من قبل اضبط `transaction_mode` على `immediate` (انظر [خيارات SQLite](#sqlite-options))، وإلا فقد يظهر خطأ انشغال (busy).
+
+**PostgreSQL**
+
+- يحتاج مستخدم قاعدة البيانات إلى صلاحية قراءة أعمدة المفتاح.
+- جدول أب له جداول وارثة (inheritance children) قد يبلّغ عن مفتاح واحد لصفين.
+- داخل المعاملة الواحدة فضّل كتابة قائمة على كتابات مراقَبة مفردة كثيرة.
+- تبقى معاملتك صالحة بعد فشل كتابة مراقَبة. وبعد فشل كتابة لا يراقبها hook [تُجهض](#a-failed-statement-on-postgresql).
+
+الأخطاء في [رموز الأخطاء](reference/error-codes.md): `ROW_KEY_MISSING` و`ROW_KEY_CHANGED` و`ROW_CHANGE_UNSUPPORTED`. ومعنى الأخير أن الصفوف لا يمكن الإبلاغ عنها، مثلًا على اتصال ليس من اتصالات Diwan.
 
 ## وضع pretend { #pretend-mode }
 

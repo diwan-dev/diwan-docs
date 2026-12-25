@@ -224,6 +224,10 @@
 - المفتاح المعلن `DEFERRABLE INITIALLY DEFERRED` في DDL الخام لا يُفحص، لأن الفحص يعمل فقط عندما يكون `defer_foreign_keys` مفعّلًا.
 - الفحص يمسح قاعدة البيانات كلها. صف يتيم بقي من قبل المعاملة يُفشل الـ commit أيضًا.
 
+## تغييرات الصفوف { #row-changes }
+
+تعمل [row change hooks](connections.md#row-changes) (خطّافات الصفوف) على Android أيضًا. ولا ترى Diwan إلا كتاباتها: فالكتابة التي يجريها كودك مباشرة على `SQLiteDatabase` أو عبر Room لا تُرى، فأبلغ عنها بـ `tablesChanged`، انظر [SQL الخام وتغييرات الصفوف](connections.md#raw-sql-and-row-changes).
+
 ## ما يحتاج Android أحدث { #what-needs-a-newer-android }
 
 يأتي Android بنسخة SQLite خاصة به، ونسختها تتبع مستوى الـ API.

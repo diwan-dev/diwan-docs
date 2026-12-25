@@ -1033,6 +1033,9 @@ Register listeners on the connection's `events()`:
 | `addListener(ConnectionListener)` | Override `queryExecuted`, `queryFailed`, `transactionBeginning`, `transactionCommitting`, `transactionCommitted`, `transactionRolledBack`, `tablesChanged`. |
 | `onTablesChanged(handler)` | Fires for every table change. See [Table changes](#table-changes). |
 | `onTablesChanged(tables, handler)` | Fires only when one of the named tables changed. |
+| `onRowsChanged(hook)` | Runs inside the transaction of each write, with the changed rows. See [Row changes](#row-changes). |
+| `onRowsChangedExcept(tables, hook)` | The same for every table but the listed ones. |
+| `withoutRowChanges(work)` | Runs work whose writes call no row hook. It returns no `Registration`. |
 | `whenQueryTakesLongerThan(Duration, handler)` | Fires for each slow statement. |
 | `whenQueryingForLongerThan(Duration, handler)` | Fires once when the total passes the limit. Call `resetTotalQueryDuration()` to re-arm. |
 
@@ -1108,7 +1111,7 @@ On commit the order is: `transactionCommitted` listeners, then `tablesChanged`, 
 These fire nothing:
 
 - A write that changed no row: an update or delete that matched 0 rows, an empty insert. `truncate` always counts.
-- Raw SQL: `statement`, `unprepared`, and raw `insert`, `update` and `delete` on the `Connection`.
+- Raw SQL: `statement`, `unprepared`, and raw `insert`, `update` and `delete` on the `Connection`, unless you report it with `tablesChanged` (see [Raw SQL and row changes](#raw-sql-and-row-changes)).
 - Schema changes and the migrations table.
 - Pretend mode, and statements run inside a listener.
 - Changes the database makes on its own, such as foreign keys with `on delete cascade` or `set null`, `truncate ... cascade` and triggers. Only the table the builder named is reported.
@@ -1120,6 +1123,234 @@ A handler that throws raises `ListenerFailedException` after every handler ran. 
 To use the event from a `ConnectionListener`, override `tablesChanged(TablesChanged)` and register it with `DatabaseManager.builder().listener(...)`; it then survives `purge`. With the `rollback` mode of `RefreshDatabase` the test transaction rolls back, so no event fires (see [Testing](testing.md#rollback-or-truncate)).
 
 For a Flow that re-runs a query on these events, see [Kotlin coroutines and Flow](kotlin.md).
+
+### Row changes
+
+A row hook tells your app which rows a write changed, inside the transaction of that write. Use it to keep a change log for sync: the data and the log row are saved together, or not at all.
+
+A screen that only refreshes keeps using `onTablesChanged`: it needs no keys. See [Table changes](#table-changes).
+
+#### Write a change log
+
+In this example `db` is a `Connection` (`manager.connection()`), and `query` is the `QueryFactory` on it (`manager.query()`). The log table `change_log` has the columns `table_name`, `row_key` (nullable) and `kind`, plus an auto-increment `id` to keep the order.
+
+=== "Java"
+
+    ```java
+    static String keyText(Map<String, Object> key) {
+        StringJoiner text = new StringJoiner("|");
+        for (Object value : key.values()) {
+            if (value instanceof byte[] bytes) {
+                StringBuilder hex = new StringBuilder();
+                for (byte b : bytes) {
+                    hex.append(String.format("%02x", b));
+                }
+                text.add(hex);
+            } else {
+                text.add(String.valueOf(value));
+            }
+        }
+        return text.toString();
+    }
+
+    db.events().onRowsChangedExcept(List.of("change_log"), (tx, change) -> {
+        String sql = "insert into change_log (table_name, row_key, kind) values (?, ?, ?)";
+        if (!change.isEveryRowKnown()) {
+            tx.insert(sql, change.table(), null, change.kind().name());   // sync the whole table
+        }
+        for (Map<String, Object> key : change.keys()) {
+            tx.insert(sql, change.table(), keyText(key), change.kind().name());
+        }
+    });
+
+    query.table("bookings").where("id", 5).update(Map.of("status", "paid"));
+    // one transaction: the booking is paid, and change_log holds bookings, 5, UPDATED
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    fun keyText(key: Map<String, Any?>): String = key.values.joinToString("|") { value ->
+        if (value is ByteArray) value.joinToString("") { "%02x".format(it) } else value.toString()
+    }
+
+    db.events().onRowsChangedExcept(listOf("change_log")) { tx, change ->
+        val sql = "insert into change_log (table_name, row_key, kind) values (?, ?, ?)"
+        if (!change.isEveryRowKnown()) {
+            tx.insert(sql, change.table(), null, change.kind().name)   // sync the whole table
+        }
+        for (key in change.keys()) {
+            tx.insert(sql, change.table(), keyText(key), change.kind().name)
+        }
+    }
+
+    query.table("bookings").where("id", 5).update(mapOf("status" to "paid"))
+    // one transaction: the booking is paid, and change_log holds bookings, 5, UPDATED
+    ```
+
+`keyText` writes each key value by itself, and `byte[]` as hex, because the text of a map does not show the bytes of an array.
+
+`onRowsChanged(hook)` watches every table. `onRowsChangedExcept(tables, hook)` watches every table but the listed ones. Skip the log table, so that deleting sent log rows through the builder is not logged too.
+
+Both return a `Registration`; `remove()` takes the hook away. A hook added on `events()` belongs to that connection. To give it to every connection a manager builds, also after `purge`, use `DatabaseManager.builder().onRowsChanged(...)` or `onRowsChangedExcept(...)`. A connection you build yourself takes the same two calls on `Connection.builder()`.
+
+Write with `tx`, the connection the hook gets. Writes made in the hook do not call row hooks. This includes the writes of an `afterCommit` or `afterRollback` callback that the hook adds.
+
+The hook hears writes of the query builder, models and relations: inserts, upserts, updates, increments, deletes and `truncate`. A write usually calls it once for the table, with all its rows. A very large write may call it more than once, each time with other rows. A write that changed no row does not call it; `truncate` always does.
+
+#### What the event holds
+
+| Method of `RowsChanged` | Holds |
+|---|---|
+| `connectionName()` | The name of the connection the write ran on. |
+| `table()` | The table as the write named it: without alias, with the schema when you wrote one, without the table prefix. |
+| `kind()` | A `RowChangeKind`, see below. |
+| `keys()` | One map for each changed row, from key column to the value the database returned, in key column order. |
+| `columns()` | The columns an update or upsert set; empty for other writes. A JSON path stays as written, such as `meta->theme`. |
+| `isEveryRowKnown()` | `false` when `keys()` cannot name the changed rows. |
+
+| `RowChangeKind` | Writes |
+|---|---|
+| `INSERTED` | `insert`, `insertGetId`, `insertOrIgnore`, `insertUsing`, `insertOrIgnoreUsing`, saving a new model. |
+| `UPDATED` | `update`, `increment`, `decrement`, saving a changed model, soft delete, `restore`, `touch`. |
+| `DELETED` | `delete`, `forceDelete`, `truncate`. |
+| `AFFECTED` | `upsert`, and a raw SQL report that does not name one kind: the rows changed, but how is not known. |
+
+More kinds may come, so keep an `else` branch when you branch on `kind()`.
+
+A number key can come as `Integer`, `Long` or `BigDecimal`, depending on the database. Compare keys as text.
+
+Rows are not known for `truncate` and for a [raw SQL report](#raw-sql-and-row-changes). Then `keys()` is empty and `isEveryRowKnown()` is `false`: treat the whole table as changed. Rows that `insertOrIgnore` skipped, and rows an `upsert` with an empty update list left as they were, are not reported.
+
+#### Which key is used
+
+The key is the primary key. Its columns must all be `not null` (on SQLite an `integer primary key` counts). A primary key that allows null, possible on SQLite, cannot be used: the write is refused, even when the table has a unique index.
+
+Only a table without a primary key uses a unique index: the one with the fewest columns, then the first by name. The index must cover `not null` columns only and have no condition and no expression. On PostgreSQL a deferrable primary key or index does not count. The key is read from the database at each write, so a migration that changes it is seen at the next write.
+
+A watched table with no usable key refuses every write except `truncate` with `diwan.database.ROW_KEY_MISSING`, before any row is written. A table that does not exist and a view are refused the same way, and so, on SQLite, are a table `without rowid` and a table with a column named `rowid`. Add a key, or skip the table. This also holds for a many-to-many joining table: give it a primary key or a unique index.
+
+#### Switch the hook off
+
+By table, name it in `onRowsChangedExcept`. The list means the opposite of the one in `onTablesChanged`: it names the tables to skip. A name is compared, ignoring case, with the table as the write wrote it, without its alias. So `"public.orders"` and `"orders"` are two names: skipping one does not skip the other. A blank name throws `diwan.database.INVALID_TABLE_NAME`.
+
+For one piece of work, use `withoutRowChanges`, for example while you apply changes pulled from a server, so they are not sent back:
+
+=== "Java"
+
+    ```java
+    db.events().withoutRowChanges(() -> {
+        query.table("bookings").where("id", 5).update(Map.of("status", "paid"));
+    });
+
+    int removed = db.events().withoutRowChanges(
+            () -> query.table("bookings").where("status", "expired").delete());
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.events().withoutRowChanges {
+        query.table("bookings").where("id", 5).update(mapOf("status" to "paid"))
+    }
+
+    val removed = db.events().withoutRowChanges<Int> {   // name the type of a result
+        query.table("bookings").where("status", "expired").delete()
+    }
+    ```
+
+It applies to the current thread and this connection only, and calls can nest. `onTablesChanged` still hears these writes.
+
+It does not cover what runs after a commit or a rollback. Writes in `afterCommit` and `afterRollback` callbacks, `onTablesChanged` handlers and commit listeners call the hooks, even when the commit happens inside the block.
+
+#### Raw SQL and row changes
+
+Diwan does not read raw SQL. Report the table with `tablesChanged`, in the same transaction as the statement:
+
+=== "Java"
+
+    ```java
+    db.transaction(tx -> {
+        tx.update("update bookings set status = ? where day < ?", "expired", today);
+        tx.tablesChanged("bookings", TableChangeKind.UPDATED);
+        return null;
+    });
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.transaction { tx ->
+        tx.update("update bookings set status = ? where day < ?", "expired", today)
+        tx.tablesChanged("bookings", TableChangeKind.UPDATED)
+    }
+    ```
+
+- The hook runs at the call, with no keys and `isEveryRowKnown()` `false`. `onTablesChanged` hears it after the commit, like any other change.
+- One kind is passed on. With several kinds the hook gets `AFFECTED`. With none it also gets `AFFECTED`, and `onTablesChanged` gets all three kinds.
+- Name the table as `table(...)` would, without the table prefix.
+- Outside a transaction the raw SQL is already saved when the hook runs in its own transaction, so the app can stop between the two.
+- If the hook fails, let the exception leave the transaction. If you catch it inside, the raw SQL stays and the hook's writes are undone.
+- In [pretend mode](#pretend-mode) nothing happens. A blank name throws `diwan.database.INVALID_TABLE_NAME`, and a connection that is not one of Diwan's own throws `diwan.database.UNSUPPORTED_BY_DRIVER`.
+
+#### When the hook fails
+
+The exception reaches the caller of the write as it is. The write and everything the hook wrote with `tx` are undone, also when your own transaction catches the exception; its earlier writes stay. Later hooks do not run, `onTablesChanged` hears nothing about that write, and `afterCommit` callbacks the hook added do not run.
+
+The hook runs again when a transaction is [retried](#attempts), so it must do database work only. Send to the network from the log, after the commit.
+
+#### Writes that change the key
+
+The hook reports each row by its key. If a write changes the key, the old key is lost, and a device that syncs keeps the old row forever. So Diwan refuses such a write with `diwan.database.ROW_KEY_CHANGED` before it runs. This covers an update that sets a key column, even to the value it already has, an upsert that changes one, a model saved after its key was changed, and `updateExistingPivot` with a key column. An upsert that only repeats its `uniqueBy` columns is allowed. On SQLite, setting `rowid`, `_rowid_` or `oid` on a table keyed by an `integer primary key` is refused too. On a table without the hook all of these work.
+
+**Warning:** On a table watched by a row change hook, a write must not set a key column. Leave the key out of the update columns of `upsert`, and delete and insert the row to change its key.
+
+=== "Java"
+
+    ```java
+    query.table("users").upsert(rows, List.of("email"), List.of("name"));   // the key is not updated
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    query.table("users").upsert(rows, listOf("email"), listOf("name"))   // the key is not updated
+    ```
+
+#### If the app stops
+
+The write, the hook's rows and the commit are one transaction. If the app stops before the commit, it has neither the data nor the log row. If it stops after the commit, it has both. A raw SQL statement has this only when you report it in the same transaction.
+
+#### Limits
+
+**All databases**
+
+- Rows the database changes by itself are not reported: `on delete cascade`, `set null`, triggers and `truncate ... cascade`. A key that a trigger or a generated column changes is not noticed.
+- Raw SQL is seen only when you report it. Writes made directly on the driver are not seen.
+- What you write inside the hook is not reported, and neither is anything a query listener writes while the hook runs.
+- Data migrations written with the builder call the hooks.
+- A watched write costs a transaction or a savepoint and a key read. [Transaction listeners](#events-and-the-query-log) see that extra transaction or savepoint, and query listeners and the query log see the extra statements.
+- All keys of one bulk write are in memory while the hook runs.
+- An `onTablesChanged` handler or a commit listener that fails after the commit makes the call throw, although the row is saved.
+- In pretend mode the hook does not run.
+
+**SQLite**
+
+- A list insert runs row by row. In a table that refers to itself, put each parent before its children in the list. An update or delete of more than 20,000 rows of such a table runs in several statements and can fail between them.
+- Every row of an `upsert` needs a plain value, not a raw expression, for each `uniqueBy` column.
+- A very large update, split into several statements, refuses a subquery or a raw expression other than `increment` and `decrement` in its values.
+- When a conflict clause or a trigger skips some rows of an update, the write is refused with `ROW_CHANGE_UNSUPPORTED`. Rows that a delete skips are left out of `keys()`.
+- A watched `truncate` runs in a transaction, so a table that refers to itself with `on delete restrict` can be refused.
+- With several writers, a watched write that opens its own transaction waits for the other writer. Inside a transaction that has already read, set `transaction_mode` to `immediate` (see [SQLite options](#sqlite-options)), or a busy error can appear.
+
+**PostgreSQL**
+
+- The database user needs the right to read the key columns.
+- A parent table with inheritance children can report one key for two rows.
+- Inside one transaction, prefer a list write to many single watched writes.
+- Your transaction stays usable after a failed watched write. After a failed write that no hook watches, it is [aborted](#a-failed-statement-on-postgresql).
+
+The errors are in [Error codes](reference/error-codes.md): `ROW_KEY_MISSING`, `ROW_KEY_CHANGED` and `ROW_CHANGE_UNSUPPORTED`. The last one means the rows cannot be reported, for example on a connection that is not one of Diwan's own.
 
 ## Pretend mode
 

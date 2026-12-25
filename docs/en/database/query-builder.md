@@ -503,6 +503,8 @@ table, not a subquery or raw `from`.
   the driver's binding limit: 999 on SQLite before 3.32, 32766 on SQLite 3.32 and later, 65535 on
   PostgreSQL. Split larger batches yourself, inside a transaction when they must succeed together.
 
+**Note:** on a table watched by a [row change hook](connections.md#row-changes), a write must not set a key column, so leave the key out of the update columns of `upsert`.
+
 ## Row locks
 
 === "Java"

@@ -248,6 +248,10 @@ Limits:
 - The check scans the whole database. An orphan row left from before the transaction also fails the
   commit.
 
+## Row changes
+
+[Row change hooks](connections.md#row-changes) work on Android too. Diwan sees only its own writes: a write your code makes directly on `SQLiteDatabase` or through Room is not seen, so report it with `tablesChanged`, see [Raw SQL and row changes](connections.md#raw-sql-and-row-changes).
+
 ## What needs a newer Android
 
 Android ships its own SQLite, and its version follows the API level.

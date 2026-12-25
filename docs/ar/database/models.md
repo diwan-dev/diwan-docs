@@ -943,6 +943,8 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 لتخطي الأحداث استعمل `Model.withoutEvents(() -> ...)` (على هذا thread (خيط تنفيذ) فقط) أو `saveQuietly()` و`deleteQuietly()`. الـ listener الذي يحفظ
 نموذجه نفسه يجب أن يستعمل `saveQuietly()` وإلا استدعى نفسه من جديد. وكتابات الـ builder مثل `query().update(...)` لا تحمّل نموذجًا ولا تُطلق حدثًا.
 
+الـ [row change hook](connections.md#row-changes) (خطّاف الصفوف) ليس حدث نموذج: فهو يسمع أيضًا `saveQuietly()` و`deleteQuietly()` وكتابات الـ builder. وحين يفشل يفشل الحفظ ولا يُكتب شيء. وعلى جدول يراقبه لا يمكن حفظ نموذج تغيّر مفتاحه.
+
 ## المنطقة الزمنية { #time-zone }
 
 يسلّم النموذج التواريخ والأوقات إلى كودك كـ `Instant`. والمنطقة الزمنية تحدد أي لحظة يمثلها وقت الجدار المخزَّن (نص `yyyy-MM-dd HH:mm:ss` أو `LocalDateTime` أو عمود `timestamp` بلا منطقة)، وكيف تُكتب اللحظة عائدةً. والقيمة التي تحمل إزاحة هي لحظة أصلًا فلا تتأثر.
