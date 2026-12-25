@@ -422,4 +422,4 @@
 
 ## الأخطاء { #errors }
 
-تبلّغ قاعدة النوع عن الفشل كأي قاعدة أخرى؛ وعندئذ تطلق `validate()` و`validated()` الرمز `VALIDATION_FAILED`. وقاعدتا نوع في قائمة قواعد واحدة تطلقان `VALIDATION_TYPE_RULE_DUPLICATE` من `make` و`sometimes`. ولا تحمل الرسائل القيمة أبدًا. ولترجمة رسالة استعمل `ruleName()` والحقل. ولكل من `integer` و`numeric` و`array_keys` رسالتان تحت `ruleName()` واحد؛ قارن `message()` حين تحتاجان إلى ترجمتين مختلفتين. راجع [رموز الأخطاء](../reference/error-codes.md) و[الأخطاء](../errors.md).
+تبلّغ قاعدة النوع عن الفشل كأي قاعدة أخرى؛ وعندئذ تطلق `validate()` و`validated()` الرمز `VALIDATION_FAILED`. وقاعدتا نوع في قائمة قواعد واحدة تطلقان `VALIDATION_TYPE_RULE_DUPLICATE` من `make` و`sometimes`. ولا تحمل الرسائل القيمة أبدًا. ولكتابة نصك الخاص استعمل [مفتاح الرسالة](../reference/message-keys.md) للفشل. ولكل من `integer` و`numeric` و`array_keys` رسالتان تحت `ruleName()` واحد، ولكل منهما مفتاحها. راجع [رموز الأخطاء](../reference/error-codes.md) و[الأخطاء](../errors.md).

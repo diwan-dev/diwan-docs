@@ -117,6 +117,7 @@ nav:
       - Errors: validation/errors.md
       - Reference:
           - Error codes: validation/reference/error-codes.md
+          - Message keys: validation/reference/message-keys.md
       - AI agents:
           - AI agents overview: validation/ai/index.md
           - Agent rules file: validation/ai/agent.md
@@ -199,6 +200,7 @@ plugins:
             Roadmap: "خارطة الطريق"
             Reference: "المرجع"
             Error codes: "رموز الأخطاء"
+            Message keys: "مفاتيح الرسائل"
 
 exclude_docs: |
   api/

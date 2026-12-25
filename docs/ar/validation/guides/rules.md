@@ -47,7 +47,56 @@
     }
     ```
 
-‏`attribute` هو مسار الحقل الكامل، مثل `age` أو `tags.1`. يحتفظ المدقق برسالتك كما كتبتها، فاكتب جملة تامة. ولترجمتها استعمل `ruleName()` والحقل. تستطيع القاعدة أن تبلّغ تحت حقل آخر بـ `fail(attribute, message)`.
+‏`attribute` هو مسار الحقل الكامل، مثل `age` أو `tags.1`. يحتفظ المدقق برسالتك كما كتبتها، فاكتب جملة تامة. تستطيع القاعدة أن تبلّغ تحت حقل آخر بـ `fail(attribute, message)`.
+
+## أعطِ قاعدتك مفتاح رسالة { #own-key }
+
+مرّر مفتاحًا ومعاملات مع الجملة، كي يستطيع التطبيق [كتابة نصه الخاص](../errors.md#own-text):
+
+=== "Java"
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class Sku implements ValidationRule {
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            if (!(value instanceof String text) || !text.startsWith("SKU-")) {
+                fail.fail(
+                        "The " + attribute + " field must be a product code.",
+                        "shop.sku",
+                        Map.of("prefix", "SKU-"));
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "sku";
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Sku : ValidationRule {
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            if (value !is String || !value.startsWith("SKU-")) {
+                fail.fail(
+                    "The $attribute field must be a product code.",
+                    "shop.sku",
+                    mapOf("prefix" to "SKU-"),
+                )
+            }
+        }
+
+        override fun ruleName(): String = "sku"
+    }
+    ```
+
+تفعل `fail(attribute, message, key, parameters)` الأمر نفسه تحت حقل آخر. والفشل المبلَّغ عنه بلا مفتاح لا مفتاح له، فيعرض التطبيق جملتك. اختر مفتاحًا لا تستعمله أي قاعدة جاهزة، مثل مفتاح يبدأ باسم تطبيقك. المعاملات إعدادات قاعدتك؛ لا تضع فيها القيمة المفحوصة أبدًا.
 
 ## قاعدة من lambda { #from-a-lambda }
 

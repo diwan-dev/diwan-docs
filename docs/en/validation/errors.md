@@ -51,6 +51,9 @@ Each `ValidationError` holds:
 | `field()` | The path of the field that failed. |
 | `rule()` | The rule object that failed. Its name is `rule().ruleName()`. |
 | `message()` | The text exactly as the rule reported it. |
+| `messageKey()` | The key of the message, empty when the rule gave none. See [Message keys](reference/message-keys.md). |
+| `parameters()` | The rule's settings by name, such as `min`. Read-only, empty when the failure has none. |
+| `ruleKey()` | The rule key as you wrote it, such as `tags.*`. It is the reported field when a rule reports under another field, and for an `after` rule. |
 | `input()` | The raw input value, or null when the field is missing or null. It is not masked, so hiding a password or a token is your job. |
 
 ## Read errors by rule
@@ -142,34 +145,95 @@ The bag has the same keys, texts and order as `errors()`, except that the same t
 appears once. Each call builds a new bag, so a change to one bag does not reach the validator or a
 later bag.
 
-## Translate messages
+## Write your own message text { #own-text }
 
-The validator never changes the text of a rule. Translate by the rule name and the field, and fall
-back to the rule's own message:
+The application owns the text its user reads. A failure gives you what you need to write it:
+`messageKey()`, `parameters()` and `ruleKey()`. The English sentence of `message()` is the fallback.
+
+Look up your template by the message key, and fill its `{name}` placeholders from the parameters:
 
 === "Java"
     ```java
-    Map<String, String> translations = new HashMap<>();
-    translations.put("required.age", "Please enter your age.");
+    import java.util.Map;
+    import java.util.regex.Matcher;
+    import java.util.regex.Pattern;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
 
-    for (ValidationError error : validator.errors().all()) {
-        String key = error.rule().ruleName() + "." + error.field();
-        String text = translations.getOrDefault(key, error.message());
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)\\}");
+
+    static String text(ValidationError error, Map<String, String> templates) {
+        String template = templates.get(error.messageKey().orElse(""));
+        if (template == null) {
+            return error.message();
+        }
+        Matcher matcher = PLACEHOLDER.matcher(template);
+        StringBuffer text = new StringBuffer();
+        while (matcher.find()) {
+            String value = error.parameters().getOrDefault(matcher.group(1), matcher.group());
+            matcher.appendReplacement(text, Matcher.quoteReplacement(value));
+        }
+        return matcher.appendTail(text).toString();
     }
     ```
 === "Kotlin"
     ```kotlin
-    val translations = mapOf("required.age" to "Please enter your age.")
+    import org.aristonis.diwan.contracts.validation.ValidationError
 
-    for (error in validator.errors().all()) {
-        val key = "${error.rule().ruleName()}.${error.field()}"
-        val text = translations[key] ?: error.message()
+    val placeholder = Regex("\\{(\\w+)\\}")
+
+    fun text(error: ValidationError, templates: Map<String, String>): String {
+        val template = templates[error.messageKey().orElse("")] ?: return error.message()
+        return placeholder.replace(template) { match ->
+            error.parameters()[match.groupValues[1]] ?: match.value
+        }
     }
     ```
 
-For a field inside a list, `field()` holds the index, such as `tags.1`.
+A failure without a key, or with a key you have no template for, keeps its sentence. Use the function
+on every error:
 
-Do not read values out of `message()`: the wording may change in a later version.
+=== "Java"
+    ```java
+    Map<String, String> templates = Map.of(
+            "required", "Please fill in this field.",
+            "min.number", "Don't go below {min}.");
+
+    for (ValidationError error : validator.errors().all()) {
+        String line = text(error, templates);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    val templates = mapOf(
+        "required" to "Please fill in this field.",
+        "min.number" to "Don't go below {min}.",
+    )
+
+    for (error in validator.errors().all()) {
+        val line = text(error, templates)
+    }
+    ```
+
+Fill all placeholders in one pass, as above. `MessageFormat` reads an apostrophe as a quotation mark:
+it drops the apostrophe and leaves a `{0}` after it unfilled. A chain of `replace` calls can also
+replace text that an earlier call has just inserted.
+
+[Message keys](reference/message-keys.md) lists every key of the built-in rules with its parameters.
+A rule of your own gives a key too; see [Rules](guides/rules.md#own-key). A wrapper that hands a rule
+its own `Failures` must override the two `fail` methods that take a key and pass them on, or the key
+and the parameters are lost. The same goes for a wrapper around `ValidationError`, for example one
+that masks `input()`: pass `messageKey()`, `parameters()` and `ruleKey()` on.
+
+To name the field in your text, look up a label by `ruleKey()`. It is `tags.*` when `tags.1` failed,
+so one label covers every item. It is the reported field when a rule reports under another field, and
+for an `after` rule. `field()` holds the path with the index, such as `tags.1`.
+
+A rule on `items.*.start` that reports `items.2.end` gives the rule key `items.2.end`, not
+`items.*.end`. For a label, replace the index segments yourself. Built-in rules always report under
+their own field.
+
+Do not read values out of `message()`: the wording may change in a later version. Use
+`parameters()`.
 
 ## The failure exception
 

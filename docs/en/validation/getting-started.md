@@ -155,4 +155,5 @@ A field name printed or shown from the errors can hold user text; see
 - [Format rules](guides/format-rules.md): email, identifiers, addresses, URLs, JSON and time zones.
 - [Rules](guides/rules.md): more about writing rules.
 - [Nested data](guides/nested-data.md): check nested maps and lists.
-- [Errors](errors.md): read and translate failures.
+- [Errors](errors.md): read failures and write your own message text.
+- [Message keys](reference/message-keys.md): every key and its parameters.

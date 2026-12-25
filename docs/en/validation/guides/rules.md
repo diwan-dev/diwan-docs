@@ -57,8 +57,61 @@ letter:
     ```
 
 `attribute` is the full field path, such as `age` or `tags.1`. The validator keeps your message as
-you wrote it, so write a finished sentence. To translate it, use `ruleName()` and the field. A rule
-can report under another field with `fail(attribute, message)`.
+you wrote it, so write a finished sentence. A rule can report under another field with
+`fail(attribute, message)`.
+
+## Give your rule a message key { #own-key }
+
+Pass a key and parameters with the sentence, so that the application can
+[write its own text](../errors.md#own-text):
+
+=== "Java"
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.validation.Failures;
+    import org.aristonis.diwan.contracts.validation.ValidationRule;
+
+    final class Sku implements ValidationRule {
+        @Override
+        public void validate(String attribute, Object value, Failures fail) {
+            if (!(value instanceof String text) || !text.startsWith("SKU-")) {
+                fail.fail(
+                        "The " + attribute + " field must be a product code.",
+                        "shop.sku",
+                        Map.of("prefix", "SKU-"));
+            }
+        }
+
+        @Override
+        public String ruleName() {
+            return "sku";
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.validation.Failures
+    import org.aristonis.diwan.contracts.validation.ValidationRule
+
+    class Sku : ValidationRule {
+        override fun validate(attribute: String, value: Any?, fail: Failures) {
+            if (value !is String || !value.startsWith("SKU-")) {
+                fail.fail(
+                    "The $attribute field must be a product code.",
+                    "shop.sku",
+                    mapOf("prefix" to "SKU-"),
+                )
+            }
+        }
+
+        override fun ruleName(): String = "sku"
+    }
+    ```
+
+`fail(attribute, message, key, parameters)` does the same under another field. A failure reported
+without a key has none, so the application shows your sentence. Choose a key that no built-in rule
+uses, such as one with the name of your application first. The parameters are your rule's settings;
+never put the validated value in them.
 
 ## A rule from a lambda { #from-a-lambda }
 

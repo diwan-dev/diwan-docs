@@ -482,6 +482,6 @@ rule of its own. To get the whole map back, give the parent no rules below it.
 
 A type rule reports a failure like any other rule; `validate()` and `validated()` then raise
 `VALIDATION_FAILED`. Two type rules in one rule list raise `VALIDATION_TYPE_RULE_DUPLICATE` from
-`make` and `sometimes`. The messages never hold the value. To translate one, use `ruleName()` and
-the field. `integer`, `numeric` and `array_keys` each have two messages under one
-`ruleName()`; compare `message()` when they need different translations. See [Error codes](../reference/error-codes.md) and [Errors](../errors.md).
+`make` and `sometimes`. The messages never hold the value. To write your own text,
+use the [message key](../reference/message-keys.md) of the failure. `integer`, `numeric` and
+`array_keys` each have two messages under one `ruleName()`, and each has its own key. See [Error codes](../reference/error-codes.md) and [Errors](../errors.md).

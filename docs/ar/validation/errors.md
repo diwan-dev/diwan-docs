@@ -45,6 +45,9 @@
 | `field()` | مسار الحقل الذي فشل. |
 | `rule()` | كائن القاعدة التي فشلت. اسمها `rule().ruleName()`. |
 | `message()` | النص كما أبلغت به القاعدة تمامًا. |
+| `messageKey()` | مفتاح الرسالة، وفارغ (empty) حين لم تعطِ القاعدة مفتاحًا. راجع [مفاتيح الرسائل](reference/message-keys.md). |
+| `parameters()` | إعدادات القاعدة بأسمائها، مثل `min`. للقراءة فقط، وفارغة حين لا معاملات للفشل. |
+| `ruleKey()` | مفتاح القاعدة كما كتبته، مثل `tags.*`. ويكون الحقل المبلَّغ عنه حين تبلّغ القاعدة على حقل آخر، وفي قاعدة `after`. |
 | `input()` | قيمة الإدخال الخام، أو null حين يكون الحقل مفقودًا أو null. وهي غير مقنّعة، فإخفاء كلمة مرور أو token مسؤوليتك. |
 
 ## اقرأ الأخطاء بحسب القاعدة { #read-errors-by-rule }
@@ -127,33 +130,82 @@
 
 للحقيبة مفاتيح `errors()` ونصوصها وترتيبها، إلا أن النص المكرر تحت حقل واحد يظهر مرة واحدة. يبني كل استدعاء حقيبة جديدة، فلا يصل تغيير على حقيبة إلى المدقق ولا إلى حقيبة لاحقة.
 
-## ترجم الرسائل { #translate-messages }
+## اكتب نص رسائلك { #own-text }
 
-لا يغيّر المدقق نص القاعدة أبدًا. ترجم باسم القاعدة والحقل، وارجع إلى رسالة القاعدة نفسها عند غياب الترجمة:
+التطبيق هو صاحب النص الذي يقرؤه مستخدمه. يعطيك كل فشل ما تحتاجه لكتابته: `messageKey()` و`parameters()` و`ruleKey()`. أما الجملة الإنجليزية في `message()` فهي البديل الاحتياطي.
+
+ابحث عن قالبك بمفتاح الرسالة، واملأ مواضعه `{name}` من المعاملات:
 
 === "Java"
     ```java
-    Map<String, String> translations = new HashMap<>();
-    translations.put("required.age", "Please enter your age.");
+    import java.util.Map;
+    import java.util.regex.Matcher;
+    import java.util.regex.Pattern;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
 
-    for (ValidationError error : validator.errors().all()) {
-        String key = error.rule().ruleName() + "." + error.field();
-        String text = translations.getOrDefault(key, error.message());
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)\\}");
+
+    static String text(ValidationError error, Map<String, String> templates) {
+        String template = templates.get(error.messageKey().orElse(""));
+        if (template == null) {
+            return error.message();
+        }
+        Matcher matcher = PLACEHOLDER.matcher(template);
+        StringBuffer text = new StringBuffer();
+        while (matcher.find()) {
+            String value = error.parameters().getOrDefault(matcher.group(1), matcher.group());
+            matcher.appendReplacement(text, Matcher.quoteReplacement(value));
+        }
+        return matcher.appendTail(text).toString();
     }
     ```
 === "Kotlin"
     ```kotlin
-    val translations = mapOf("required.age" to "Please enter your age.")
+    import org.aristonis.diwan.contracts.validation.ValidationError
 
-    for (error in validator.errors().all()) {
-        val key = "${error.rule().ruleName()}.${error.field()}"
-        val text = translations[key] ?: error.message()
+    val placeholder = Regex("\\{(\\w+)\\}")
+
+    fun text(error: ValidationError, templates: Map<String, String>): String {
+        val template = templates[error.messageKey().orElse("")] ?: return error.message()
+        return placeholder.replace(template) { match ->
+            error.parameters()[match.groupValues[1]] ?: match.value
+        }
     }
     ```
 
-في حقل داخل قائمة، تحمل `field()` الفهرس، مثل `tags.1`.
+الفشل الذي لا مفتاح له، أو الذي لا قالب عندك لمفتاحه، يحتفظ بجملته. استعمل الدالة على كل خطأ:
 
-لا تستخرج قيمًا من `message()`: قد تتغير صياغتها في إصدار لاحق.
+=== "Java"
+    ```java
+    Map<String, String> templates = Map.of(
+            "required", "Please fill in this field.",
+            "min.number", "Don't go below {min}.");
+
+    for (ValidationError error : validator.errors().all()) {
+        String line = text(error, templates);
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    val templates = mapOf(
+        "required" to "Please fill in this field.",
+        "min.number" to "Don't go below {min}.",
+    )
+
+    for (error in validator.errors().all()) {
+        val line = text(error, templates)
+    }
+    ```
+
+املأ كل المواضع في مرور واحد كما في المثال. فـ `MessageFormat` يقرأ الفاصلة العليا (apostrophe) علامة اقتباس، فيحذفها ويترك `{0}` بعدها دون قيمة. وسلسلة من استدعاءات `replace` قد تستبدل نصًا أدخله استدعاء سابق قبل قليل.
+
+تسرد صفحة [مفاتيح الرسائل](reference/message-keys.md) كل مفاتيح القواعد الجاهزة مع معاملاتها. وقاعدتك الخاصة تعطي مفتاحًا أيضًا؛ راجع [القواعد](guides/rules.md#own-key). والغلاف الذي يسلّم القاعدة `Failures` خاصة به يجب أن يعيد تعريف دالتي `fail` اللتين تأخذان مفتاحًا ويمررهما، وإلا ضاع المفتاح والمعاملات. وينطبق الأمر نفسه على غلاف حول `ValidationError`، كغلاف يقنّع `input()`: مرّر `messageKey()` و`parameters()` و`ruleKey()`.
+
+لتسمية الحقل في نصك، ابحث عن تسميته بـ `ruleKey()`. قيمته `tags.*` حين يفشل `tags.1`، فتكفي تسمية واحدة لكل العناصر. وقيمته الحقل المبلَّغ عنه حين تبلّغ القاعدة على حقل آخر، وفي قاعدة `after`. أما `field()` فتحمل المسار مع الفهرس، مثل `tags.1`.
+
+القاعدة على `items.*.start` التي تبلّغ على `items.2.end` تعطي مفتاح القاعدة `items.2.end`، لا `items.*.end`. ولأجل التسمية، استبدل أجزاء الفهرس بنفسك. أما القواعد الجاهزة فتبلّغ دائمًا على حقلها نفسه.
+
+لا تستخرج قيمًا من `message()`: قد تتغير صياغتها في إصدار لاحق. استعمل `parameters()`.
 
 ## استثناء الفشل { #the-failure-exception }
 

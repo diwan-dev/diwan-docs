@@ -83,7 +83,12 @@ Always:
   and `digits(3)` under `integer()` then fails it.
 - Compare a `BigDecimal` with `compareTo`: `equals` tells 5.50 from 5.5.
 - Write every other rule with `Rules.of` or as a class. Report a bad value with
-  `fail.fail(message)`, a finished sentence.
+  `fail.fail(message, messageKey, parameters)`: a finished sentence, a key and the rule's settings.
+- Build the text your user reads from `messageKey()` and `parameters()` of each error, with
+  `message()` as the fallback. Fill placeholders in one literal pass, never with `MessageFormat`
+  or chained `replace`.
+- In a wrapper with its own `Failures`, pass the two keyed `fail` methods on, or the key and the
+  parameters are lost.
 - In the condition of `onlyWhen` and the callback of `forEach`, read input values only, with `get`
   and `has`. A field they give no rule is left out of `validated()`.
 - Put `distinct()` beside `anyOf`, not inside an entry. The rules beside an `anyOf` that casts
@@ -137,6 +142,7 @@ set rules in `guides/set-rules.md`, the text format rules in `guides/text-rules.
 in `guides/date-rules.md`, the email, identifier and format rules in `guides/format-rules.md`, and
 `nullable()` and `bail()` in `guides/rules.md`, the rules that hold rules in
 `guides/holding-rules.md`, the settings in `guides/configuration.md` and the test assertions in
-`guides/testing.md`. The Javadoc is the
+`guides/testing.md`. The message keys of the built-in rules are in `reference/message-keys.md`.
+The Javadoc is the
 exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.
