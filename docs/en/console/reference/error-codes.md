@@ -8,12 +8,14 @@ they were added. For how to catch and read them, see [Errors](../errors.md). The
 | Code | Kind | Context keys | Meaning | What to do |
 |---|---|---|---|---|
 | `diwan.console.WRONG_INPUT` | `USAGE` | `command`, `inputs`, `reason`, `position`, `causeType` | Thrown as `DiwanConsoleWrongInputException`. The words given to a command do not fit its inputs. `command` holds the command name, `inputs` a list of declared input names that may be empty, `reason` a `WrongInputReason`, `position` the place of the word among those after the command name, counted from 1, or 0 when an input is missing, and `causeType` the class name of the failure of a value type, or the empty text. | Give the words that the reason asks for. When `causeType` is set, check the value type. |
-| `diwan.console.BAD_DEFINITION` | `USAGE` | `name`, `reason` | Thrown as `DiwanConsoleBadDefinitionException`. A command, an input or a kernel is defined wrongly. `name` holds the name at fault, `choice` for a choice with unusable constants, or the empty text when no name is at fault; `reason` holds a `BadDefinitionReason`. | Fix the definition in the code. |
+| `diwan.console.BAD_DEFINITION` | `USAGE` | `name`, `reason` | Thrown as `DiwanConsoleBadDefinitionException`. A command, an input or a kernel is defined wrongly. `name` holds the name at fault, `choice` for a choice with unusable constants, the command name for the choices of a question, or the empty text when no name is at fault; `reason` holds a `BadDefinitionReason`. | Fix the definition in the code. |
 | `diwan.console.COMMAND_FAILED` | `DATA` | `command` | Thrown as `DiwanConsoleCommandFailedException`. A command stopped itself with `run.fail`. `command` holds the command name; the message is the text the command gave. | Handle it as a normal case. |
 | `diwan.console.UNKNOWN_COMMAND` | `USAGE` | `command`, `reason` | Thrown as `DiwanConsoleUnknownCommandException`. No command has the asked name, or `list` is asked for a block that holds no command. `command` holds the asked name, or the empty text when it has not the form of a command name or was a word given to `help` or `list`; `reason` holds an `UnknownCommandReason`. | Check the name; `list` shows the commands. |
 | `diwan.console.CONTESTED_COMMAND` | `USAGE` | `command`, `claimants` | Thrown as `DiwanConsoleContestedCommandException`. Two different commands claim the asked name, so neither runs under it. `command` holds that name, or the empty text when it was a word given to `help`. `claimants` lists the main names of the commands that claim it, and is empty when `command` is. The message reads like `more than one command claims the name db:seed: db:seed, data:load; run console:check for details`, or `more than one command claims that name` when the name is not written; without the built-in commands it does not name `console:check`. | Rename one of the commands. `console:check` shows both. |
-| `diwan.console.CALL_TOO_DEEP` | `USAGE` | `command`, `limit` | Thrown as `DiwanConsoleCallTooDeepException`. A command call is nested deeper than the limit. `command` holds the name of the refused command, `limit` the number of levels allowed, which is 16. | Break the chain of calls, most often a command that calls itself. |
+| `diwan.console.CALL_TOO_DEEP` | `USAGE` | `command`, `limit` | Thrown as `DiwanConsoleCallTooDeepException`. A command call is nested deeper than the limit. `command` holds the name of the refused command, `limit` the number of levels allowed, which is 16 unless [configured](configuration.md). | Break the chain of calls, most often a command that calls itself. |
 | `diwan.console.REENTRANT_BOOTSTRAP` | `USAGE` | none | Thrown as `DiwanConsoleReentrantBootstrapException`. A start step calls the kernel that is running it. | Remove the call from the start step. |
+| `diwan.console.NO_ANSWER` | `USAGE` | `command`, `reason` | Thrown as `DiwanConsoleNoAnswerException`. A command needs an answer to a question and gets none. `command` holds the command name, `reason` a `NoAnswerReason`. | See [the reasons](#reasons-of-no-answer). |
+| `diwan.console.INVALID_CONFIG` | `CONFIG` | `key` | Thrown as `DiwanConsoleConfigException`. A setting is out of range, or a config file has another top key than `console`. `key` holds the full config key, such as `console.stop_timeout`, or `console`. The message reads `config [<key>] is out of range, or the config file has another top key`. | Fix the [setting](configuration.md) or the key of the file. |
 
 ## Reasons of wrong input
 
@@ -55,7 +57,9 @@ be added, so a `switch` over `BadDefinitionReason` needs a default branch.
 | `UNKNOWN_INPUT` | `run.get` asks for an input that the command does not declare. |
 | `UNKNOWN_DEFAULT_COMMAND` | The default command of a kernel is not a name of any command. |
 | `MISSING_DEFAULT_COMMAND` | A kernel without the built-in commands is given no default command. `name` is empty. |
-| `DEFAULT_NOT_OFFERED` | The default of a choice input is not one of the offered constants. |
+| `DEFAULT_NOT_OFFERED` | The default of a choice input is not one of the offered constants, or the default of a question is not one of its choices. |
+| `BAD_CHOICE_LIST` | A question has no choice, or a label is blank, has several lines or is used twice, or holds a comma in `chooseMany`. |
+| `QUESTION_NOT_ALLOWED` | `askWhenMissing` is called on an argument that is not required. |
 
 ## Reasons of an unknown command
 
@@ -68,16 +72,30 @@ can be added, so a `switch` over `UnknownCommandReason` needs a default branch.
 | `FLAG_BEFORE_COMMAND` | A word that starts with a dash stands where the command name belongs. | `unknown command; flags stand after the command name` |
 | `NO_SUCH_GROUP` | The list has no group of commands with the name. | `no command group with that name` |
 
+## Reasons of no answer { #reasons-of-no-answer }
+
+`command()` and `reason()` read the context of `DiwanConsoleNoAnswerException`. More reasons can be
+added, so a `switch` over `NoAnswerReason` needs a default branch.
+
+| Reason | What happened | Message after the code | What to do |
+|---|---|---|---|
+| `NOBODY` | Nobody can answer the run. | `command <name> needs an answer, but nobody can answer` | Run it at a terminal without `-n` and `-q`, give the value as a word, or give the question a default. |
+| `END_OF_INPUT` | The input has no more lines. | `command <name> needs an answer, but the input has ended` | Give the answer, or a default. |
+| `INTERRUPTED` | The question was interrupted, or a stop was requested. | `the question of command <name> was interrupted` | Nothing: the run is stopping. |
+| `TRIES_USED` | Every allowed try got an answer that is not valid. | `command <name> got no valid answer in the allowed tries` | Give a valid answer. |
+
 ## Codes from other Diwan packages
 
 | Code | Kind | Context keys | Meaning |
 |---|---|---|---|
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | A command or a start step threw an exception without a Diwan code, and `call`, `run.call`, `bootstrap` or `commandNames` passes it to you, or the `onFailure` receiver gets it for a failed start step. `causeType` holds its class name, and the exception is the cause. |
+| `diwan.contracts.CONFIG_VALUE_INVALID` | `CONFIG` | `key`, `type` | A [setting](configuration.md) is not a whole number, or is a group or a list that is not empty. |
 
 ## Native Java exceptions
 
 | Exception | When it is thrown |
 |---|---|
 | `NullPointerException` | An argument of a factory or a method is null. A null default is `BAD_DEFINITION` instead. |
-| `IllegalArgumentException` | `Values.decimal(maxLength)` with a limit below 1, `Values.of` with an empty or blank label, or `CommandKernel.builder` with a blank name or version. |
-| `UnsupportedOperationException` | A change to a list that Diwan handed out, such as `aliases()`, `tokens()` or `commandNames()`. |
+| `IllegalArgumentException` | `Values.decimal(maxLength)` with a limit below 1, `Values.of` with an empty or blank label, `CommandKernel.builder` with a blank name or version, or `askWhenMissing` with a blank question. |
+| `IllegalStateException` | `Reply.value()` of a reply that holds no answer. |
+| `UnsupportedOperationException` | A change to a list that Diwan handed out, such as `aliases()`, `tokens()`, `commandNames()`, the list of `chooseMany` or `questions()` of a scripted terminal. |

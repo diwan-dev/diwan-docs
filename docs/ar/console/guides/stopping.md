@@ -1,0 +1,188 @@
+# الإيقاف
+
+‏مع [`ConsoleMain.exit`](entry-point.md) يطلب Ctrl+C و`kill` من الأمر العامل أن يتوقف، ويعطيانه وقتًا لينهي عمله. ولا يُقاطَع أي خيط. ويعلم الأمر بالإيقاف حين يستعمل إحدى ثلاث دوال من `CommandRun`:
+
+| الدالة | ما تفعله |
+|---|---|
+| `isStopRequested()` | تقول هل طُلب الإيقاف. |
+| `awaitStop(timeout)` | تنتظر الإيقاف، مدة لا تزيد على المعطاة. |
+| `onStop(cleanup)` | تنفّذ كودك حين يُطلب الإيقاف. |
+
+## ما يفعله Ctrl+C { #ctrl-c }
+
+- ‏الأمر الذي لم يستعمل أيًا من الدوال الثلاث يُنهى فورًا، ولا تُنفَّذ خطوات الإنهاء. ولا تعتمد على كتل `finally` فيه أيضًا.
+- ‏الأمر الذي استعمل إحداها يُنتظر منه أن ينتهي بنفسه. تنتظره العملية، إلى [حد الإيقاف](#limit)، ثم تنتهي على كل حال.
+- ‏ما دامت خطوات الإنهاء تعمل تنتظرها العملية، إلى الحد نفسه.
+- ‏ما دام سؤال ينتظر جوابه لا تنتظر العملية إلا دوال التنظيف. فالقراءة لا يمكن إيقاظها، ولا يؤخذ أي افتراضي، ولا تُنفَّذ خطوات الإنهاء.
+- ‏تنتهي العملية بـ 130 بعد Ctrl+C و143 بعد `kill`، على Linux. وتظل خطافات الإغلاق (shutdown hooks) الأخرى في تطبيقك تعمل.
+
+‏يعمل `kill` بالطريقة نفسها. أما `kill -9` فينهي العملية فورًا: لا تعمل أي دالة تنظيف ولا خطوة إنهاء.
+
+‏لا ينتظر Ctrl+C الأمر إلا منذ أول استعمال له لإحدى الدوال الثلاث. لذلك يستدعي الأمر المستجيب للإيقاف إحداها قبل أول قطعة من عمله.
+
+## اعمل على دفعات { #await-stop }
+
+‏تحل `awaitStop` محل sleep. تُرجع `true` حالما يُطلب الإيقاف، و`false` حين تمضي المدة أولًا:
+
+=== "Java"
+    ```java
+    import java.time.Duration;
+    import org.aristonis.diwan.console.Command;
+    import org.aristonis.diwan.console.CommandSpec;
+
+    Command watch = Command.of(CommandSpec.of("queue:watch"), run -> {
+        while (!run.awaitStop(Duration.ofSeconds(5))) {
+            run.output().println("Checked");
+        }
+        return 0;
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.time.Duration
+    import org.aristonis.diwan.console.Command
+    import org.aristonis.diwan.console.CommandSpec
+
+    val watch = Command.of(CommandSpec.of("queue:watch")) { run ->
+        while (!run.awaitStop(Duration.ofSeconds(5))) {
+            run.output().println("Checked")
+        }
+        0
+    }
+    ```
+
+‏المدة صفر أو أقل لا تنتظر. وتطلق `awaitStop` ‏`InterruptedException` حين يُقاطَع الخيط.
+
+## افحص بين قطعتي عمل { #is-stop-requested }
+
+‏`files` قائمة من قوائمك:
+
+=== "Java"
+    ```java
+    Command importFiles = Command.of(CommandSpec.of("files:import"), run -> {
+        for (String file : files) {
+            if (run.isStopRequested()) {
+                break;
+            }
+            run.output().println(file);
+        }
+        return 0;
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    val importFiles = Command.of(CommandSpec.of("files:import")) { run ->
+        for (file in files) {
+            if (run.isStopRequested) {
+                break
+            }
+            run.output().println(file)
+        }
+        0
+    }
+    ```
+
+## أغلق ما ينتظره الأمر { #on-stop }
+
+‏الأمر المتوقف على انتظار، كحلقة خادم مثلًا، لا يستطيع أن يفحص. سجّل دالة تنظيف تنهي الانتظار. و`server` كائن من كائناتك:
+
+=== "Java"
+    ```java
+    Command serve = Command.of(CommandSpec.of("app:serve"), run -> {
+        run.onStop(() -> server.shutdown());
+        server.serve();
+        return 0;
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    val serve = Command.of(CommandSpec.of("app:serve")) { run ->
+        run.onStop { server.shutdown() }
+        server.serve()
+        0
+    }
+    ```
+
+- ‏دالة التنظيف المسجلة أخيرًا تعمل أولًا. ويعمل كل تسجيل مرة واحدة على الأكثر.
+- ‏حين يكون الإيقاف قد طُلب من قبل تعمل فورًا في الخيط المستدعي.
+- ‏حين ينتهي التشغيل دون إيقاف تُسقط. حرّر ما يجب تحريره دائمًا في `finally` أو بـ `use`.
+- ‏بعد Ctrl+C تعمل في خيط غير خيط الأمر.
+- ‏يجوز لها أن تغلق شيئًا أو تضبط علامة أو تكتب. ويجب ألا تسأل، ولا تستدعي أمرًا، ولا تنتظر الأمر.
+- ‏الاستثناء الذي تطلقه لا يوقف دوال التنظيف الأخرى. يأخذه المستقبِل المحدد بـ [`onFailure`](running.md#on-failure)، أو يُسجَّل باسم صنفه. ولا تُطبع رسالته أبدًا.
+
+‏تبقى دالة التنظيف مسجلة إلى أن ينتهي التشغيل. لذلك يسجل الأمر طويل العمل دالة واحدة مرة واحدة ويتركها تغلق ما هو جارٍ، لا دالة لكل مهمة. و`jobs` قائمة من قوائمك:
+
+=== "Java"
+    ```java
+    import java.util.concurrent.atomic.AtomicReference;
+
+    Command work = Command.of(CommandSpec.of("queue:work"), run -> {
+        AtomicReference<Job> current = new AtomicReference<>();
+        run.onStop(() -> {
+            Job job = current.get();
+            if (job != null) {
+                job.close();
+            }
+        });
+        for (Job job : jobs) {
+            current.set(job);
+            if (run.isStopRequested()) {
+                break;
+            }
+            job.process();
+        }
+        return 0;
+    });
+    ```
+=== "Kotlin"
+    ```kotlin
+    import java.util.concurrent.atomic.AtomicReference
+
+    val work = Command.of(CommandSpec.of("queue:work")) { run ->
+        val current = AtomicReference<Job>()
+        run.onStop { current.get()?.close() }
+        for (job in jobs) {
+            current.set(job)
+            if (run.isStopRequested) {
+                break
+            }
+            job.process()
+        }
+        0
+    }
+    ```
+
+## أوقف من الكود { #request-stop }
+
+‏تطلب `requestStop` من كل تشغيل في kernel أن يتوقف، العاملة الآن وكل ما يأتي بعدها. ويجوز لأي خيط أن يستدعيها:
+
+=== "Java"
+    ```java
+    kernel.requestStop();
+    ```
+=== "Kotlin"
+    ```kotlin
+    kernel.requestStop()
+    ```
+
+‏يبقى الطلب، فلا تستعمل kernel موقوفًا من جديد. وتعمل دوال التنظيف في الخيط المستدعي، ما لم يكن خيط آخر يشغّلها. ولا يُطرح أي سؤال بعد الإيقاف، ولا يأخذ أي سؤال افتراضيه. ولا يُمس kernel آخر.
+
+## أي الأوامر تتوقف معًا { #shared }
+
+‏الأمر المستدعى بـ `run.call` أو `run.callSilently` يشارك مستدعيه الإيقاف. والأمر الذي تصل إليه بـ `kernel.call` أو `kernel.handle` من داخل أمر له إيقافه الخاص. وتصل `requestStop` وCtrl+C و`kill` إليها كلها حين تعمل على kernel نفسه، لكن العملية لا تنتظر إلا الأمر الذي بدأه `ConsoleMain`. لذا استعمل `run.call` لأمر له دالة تنظيف.
+
+‏القراءة التي تبلّغ [طرفية من صنعك](terminal.md#own-terminal) بأنها قُوطعت توقف التشغيل الذي سأل وحده.
+
+## حد الإيقاف { #limit }
+
+‏تنتظر العملية 30 ثانية على الأكثر. اضبط [`console.stop_timeout`](../reference/configuration.md) لتغييرها. و0 يعني لا انتظار. وتُرجع `stopTimeout()` الخاصة بـ kernel القيمة.
+
+## لا تستدعِ System.exit داخل أمر { #system-exit }
+
+‏`System.exit` داخل أمر تنهي العملية بالحالة التي تعطيها هناك. وليست إيقافًا: لا تعمل أي دالة تنظيف ولا خطوة إنهاء. أرجِع حالة، أو استعمل `run.fail`.
+
+‏و`System.exit` من خيط آخر في التطبيق تُعد إيقافًا. فحين يكون الأمر ممن يستجيبون للإيقاف ولا ينتهي، ينتظر الخروج إلى حد الإيقاف.
+
+## المنصات
+
+‏الإيقاف النظيف مختبَر على Linux، مع JDK 17 و21 و25. وليس مؤكدًا على Windows ولا macOS. وبالأخص ليس مؤكدًا أن Ctrl+C عند سؤال على Windows لا يأخذ الافتراضي أبدًا.

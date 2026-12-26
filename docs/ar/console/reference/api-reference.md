@@ -7,9 +7,11 @@
 
 | الحزمة | المحتويات |
 |---|---|
-| `org.aristonis.diwan.console` | `CommandKernel`, `CommandKernel.Builder`, `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `Verbosity`, `StartStep`, `EndStep`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
+| `org.aristonis.diwan.console` | `ConsoleMain`, `CommandKernel`, `CommandKernel.Builder`, `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `Prompt`, `StyledOutput`, `Verbosity`, `StartStep`, `EndStep`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
 | `org.aristonis.diwan.console.input` | `Input`, `Argument`, `Option`, `ValueType` مع `ValueType.Reader`, `Values` |
-| `org.aristonis.diwan.console.exception` | `DiwanConsoleWrongInputException`, `DiwanConsoleBadDefinitionException`, `DiwanConsoleCommandFailedException`, `DiwanConsoleUnknownCommandException`, `DiwanConsoleContestedCommandException`, `DiwanConsoleCallTooDeepException`, `DiwanConsoleReentrantBootstrapException`, `WrongInputReason`, `BadDefinitionReason`, `UnknownCommandReason` |
+| `org.aristonis.diwan.console.terminal` | `Terminal`, `Reply`, `ScriptedTerminal` |
+| `org.aristonis.diwan.console.config` | `ConsoleConfigFile` |
+| `org.aristonis.diwan.console.exception` | `DiwanConsoleWrongInputException`, `DiwanConsoleBadDefinitionException`, `DiwanConsoleCommandFailedException`, `DiwanConsoleUnknownCommandException`, `DiwanConsoleContestedCommandException`, `DiwanConsoleCallTooDeepException`, `DiwanConsoleReentrantBootstrapException`, `WrongInputReason`, `BadDefinitionReason`, `UnknownCommandReason`, `DiwanConsoleNoAnswerException`, `DiwanConsoleConfigException`, `NoAnswerReason` |
 
 ‏الأصناف في الحزم المسماة `internal` ليست جزءًا من الـ API العام.
 
@@ -19,5 +21,10 @@
 - الوسائط والخيارات وأنواع القيم: [المدخلات](../guides/input.md)
 - تشغيل الأوامر وkernel وبانيه وخطوات البدء والإنهاء: [تشغيل الأوامر](../guides/running.md)
 - الكاتبان والمستويات والاستدعاءات: [المخرجات والاستدعاءات](../guides/output.md)
+- `ConsoleMain`: [نقطة الدخول](../guides/entry-point.md)
+- الألوان والجداول والطرفيات: [الطرفية](../guides/terminal.md)
+- الأسئلة واختبارها: [الأسئلة](../guides/questions.md)
+- Ctrl+C و`requestStop`: [الإيقاف](../guides/stopping.md)
+- الإعدادات: [مفاتيح الإعدادات](configuration.md)
 - `list` و`help` و`version` و`console:check`: [الأوامر المدمجة](../guides/built-in-commands.md)
 - الإخفاقات: [الأخطاء](../errors.md) و[رموز الأخطاء](error-codes.md)

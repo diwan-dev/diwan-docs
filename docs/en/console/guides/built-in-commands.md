@@ -141,12 +141,14 @@ The check reads each example given with `CommandSpec.example`. It splits the exa
 expects a name of the command as the first word and reads the other words like typed ones, which
 runs the functions of your value types. So write each example as a line that works, with real values
 and not placeholders such as `<days>`. An example that holds a quote is skipped, because quotes
-belong to the shell.
+belong to the shell. An example may leave out a
+[required argument that has a question](questions.md#missing-argument).
 
 ## Turn the built-ins off { #without-built-ins }
 
 `withoutBuiltIns()` removes the four commands, their dash words and the help and version flags. The
-quiet and verbose words stay. The kernel then needs a `defaultCommand`:
+quiet and verbose words stay, and so do `-n` and `--no-interaction`. The kernel then needs a
+`defaultCommand`:
 
 === "Java"
 

@@ -208,7 +208,8 @@ expanded. A word that starts with a dash and has more after it is an option; a l
 argument. Options may stand before or after the arguments.
 
 Some words belong to the run and are not read as inputs before `--`: the
-[quiet and verbose words](output.md#quiet-and-verbose) and the
+[quiet and verbose words](output.md#quiet-and-verbose), `-n` and `--no-interaction`
+([nobody to answer](questions.md#nobody)) and the
 [help and version flags](built-in-commands.md#dash-words).
 
 | The user types | Result |
@@ -235,6 +236,12 @@ These are wrong input:
 - A value that the value type does not accept.
 - A word that holds the Unicode replacement character U+FFFD: a character was lost before the word
   arrived.
+
+## Ask for a missing argument { #ask-when-missing }
+
+A required argument can carry a question, which is asked when the user typed no value:
+`Argument.required("id", Values.integer()).askWhenMissing("Which user?")`. See
+[Questions](questions.md#missing-argument).
 
 ## Reserved names
 

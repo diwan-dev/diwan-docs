@@ -32,48 +32,34 @@
 
 ## شغّل سطر الأوامر { #run-the-command-line }
 
-‏تأخذ `handle` كلمات سطر الأوامر، واسم الأمر أولها. تشغّل ذلك الأمر، وتفرّغ (flush) الكاتبين، وتُرجع حالة الخروج. ولا تغلق أي كاتب. بعدها يستدعي كود الدخول `terminate` في كتلة `finally` ويخرج بالحالة. و`args` هي مصفوفة `main`:
+‏يعطي تطبيق سطر الأوامر الـ kernel وكلمات `main` إلى [`ConsoleMain.exit`](entry-point.md). و`args` هي مصفوفة `main`:
 
 === "Java"
 
     ```java
-    import java.io.PrintWriter;
-    import java.util.Arrays;
-    import java.util.List;
+    import org.aristonis.diwan.console.ConsoleMain;
 
-    List<String> words = Arrays.asList(args);
-    PrintWriter output = new PrintWriter(System.out, true);
-    PrintWriter errors = new PrintWriter(System.err, true);
-    int status = 1;
-    try {
-        status = kernel.handle(words, output, errors);
-    } finally {
-        kernel.terminate(words, status);
-    }
-    System.exit(status);
+    ConsoleMain.exit(kernel, args);
     ```
 
 === "Kotlin"
 
     ```kotlin
-    import java.io.PrintWriter
-    import kotlin.system.exitProcess
+    import org.aristonis.diwan.console.ConsoleMain
 
-    val words = args.asList()
-    val output = PrintWriter(System.out, true)
-    val errors = PrintWriter(System.err, true)
-    var status = 1
-    try {
-        status = kernel.handle(words, output, errors)
-    } finally {
-        kernel.terminate(words, status)
-    }
-    exitProcess(status)
+    ConsoleMain.exit(kernel, args)
     ```
 
-‏تجعل `true` كل `println` في الكاتب تفرّغ (flush). ودونها ينتظر النص حتى ينتهي الأمر، ويضيع عند Ctrl+C. ولا تفرّغ `print`، فتحتاج إلى `flush()` خاصة بها.
+‏تستدعي `ConsoleMain` الدالة `handle` ثم `terminate`. تأخذ `handle` كلمات سطر الأوامر، واسم الأمر أولها. تشغّل ذلك الأمر، وتفرّغ (flush) الكاتبين، وتُرجع حالة الخروج. ولا تغلق أي كاتب. ولها صيغتان:
 
-‏لا يستدعي kernel الدالة `terminate` بنفسه أبدًا. فهي من عمل كود الدخول. ويمر `Error` من `handle`، فلا يصل التنفيذ إلى `System.exit`: تبقى `finally` تنفّذ `terminate`، وقد يُبقي خيط ليس daemon البرنامج حيًّا. أغلق مثل هذه الخيوط في خطوة إنهاء. وخطوة البدء الفاشلة لا تُنفَّذ بعدها أي خطوة إنهاء، فلتغلق ما فتحته بنفسها.
+| الصيغة | ما يستطيعه التشغيل |
+|---|---|
+| `handle(words, terminal)` | يكتب الألوان و[يسأل](questions.md)، بقدر ما تسمح [الطرفية](terminal.md). |
+| `handle(words, output, errors)` | يكتب نصًا عاديًا في كاتبيك. ولا يسأل أبدًا. |
+
+‏مع [مدخل من صنعك](entry-point.md#own-entry) استدعِ `terminate` في كتلة `finally`. والكاتب الذي تصنعه بـ `new PrintWriter(System.out, true)` يفرّغ عند كل `println`. ودون `true` ينتظر النص حتى ينتهي الأمر، ويضيع عند Ctrl+C.
+
+‏لا يستدعي kernel الدالة `terminate` بنفسه أبدًا. فهي من عمل كود الدخول. ومع مدخل من صنعك يمر `Error` من `handle`، فلا يصل التنفيذ إلى `System.exit`: تبقى `finally` تنفّذ `terminate`، وقد يُبقي خيط ليس daemon البرنامج حيًّا. أغلق مثل هذه الخيوط في خطوة إنهاء. وخطوة البدء الفاشلة لا تُنفَّذ بعدها أي خطوة إنهاء، فلتغلق ما فتحته بنفسها.
 
 ## حالة الخروج { #the-exit-status }
 
@@ -141,6 +127,8 @@
     }
     ```
 
+‏الاستدعاء عادي: لا يكتب ألوانًا ولا يسأل، ولو أُجري من داخل تشغيل في طرفية. ولا يشارك الأمرَ الذي أجراه حالة [الإيقاف](stopping.md#shared)؛ استعمل `run.call` لذلك.
+
 ‏تُقرأ كلمات الاستدعاء كالكلمات المكتوبة، فقيمة مثل `--help` تعرض المساعدة. حين يمكن أن تبدأ كلمة من بياناتك بشرطة، ضع الكلمة `--` قبلها.
 
 ‏تُرجع `commandNames` كل اسم تقبله `call`، ومنها الأسماء البديلة، في قائمة لا يمكن تغييرها.
@@ -189,6 +177,10 @@
 
 ‏دون مستقبِل يكون للتشغيل الفاشل من `handle` سطره في `errors`. والفشل الذي لا أثر آخر له، مثل خطوة إنهاء فاشلة، يُسجَّل باسم صنفه عبر `java.util.logging`، تحت المسجِّل (logger) ‏`org.aristonis.diwan.console`. وهو يكتب إلى standard error افتراضيًا.
 
+## الإعدادات { #settings }
+
+‏تقرأ `config` على الباني إعدادات الحزمة الثلاثة: عمق الاستدعاءات، وحد الإيقاف، ومحاولات السؤال. انظر [مفاتيح الإعدادات](../reference/configuration.md). والقيمة الخاطئة تُفشل الإقلاع.
+
 ## الأمر الافتراضي { #the-default-command }
 
 ‏سطر الأوامر الفارغ يشغّل الأمر الافتراضي، وهو `list`. وتحدد `defaultCommand` غيره:
@@ -233,5 +225,6 @@ diwan.console.CONTESTED_COMMAND: more than one command claims the name db:seed: 
 | `CONTESTED_COMMAND` | أمران مختلفان يطالبان بالاسم. |
 | `REENTRANT_BOOTSTRAP` | خطوة بدء تستدعي kernel نفسه. |
 | `BAD_DEFINITION` | لا تجد `build` أمرًا افتراضيًا صالحًا، أو تجد اسم أمر أو اسمًا بديلًا يبدأ بـ `console:`. |
+| `INVALID_CONFIG` | إعداد خارج المدى حين يقلع kernel. |
 
 ‏انظر [الأخطاء](../errors.md) و[رموز الأخطاء](../reference/error-codes.md).

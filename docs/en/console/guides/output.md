@@ -7,9 +7,11 @@ a command can call another command.
 
 `run.output()` is the writer for the result of the command. `run.errors()` is the writer for
 warnings and errors. Both are the writers that the caller gave, so write there and not to
-`System.out` or `System.err`. Never close them. Text can wait in a writer until it is flushed. A
-writer made with `new PrintWriter(System.out, true)` flushes at each `println`. Without the `true`
-the text waits until the command ends and is lost on Ctrl+C. `print` needs its own `flush()`.
+`System.out` or `System.err`. Never close them. Text can wait in a writer until it is flushed. At the
+[system terminal](terminal.md#system-terminal), `println` sends the line at once and `print` waits
+for a line end or `flush()`. For a writer of your own, see
+[Running commands](running.md#run-the-command-line). For colour and tables, see
+[Terminal](terminal.md).
 
 === "Java"
 
@@ -58,6 +60,9 @@ are not read as inputs of the command:
 | `-vv` | `VERY_VERBOSE` |
 | `-vvv` | `DEBUG` |
 
+A quiet run asks no [question](questions.md#nobody). The words `-n` and `--no-interaction` are not a
+level: they stop the run from asking.
+
 When more than one is typed, quiet wins, and among the verbose words the highest one wins.
 
 `run.shows(level)` is true when the level of the run is that level or one that shows more. In a
@@ -68,8 +73,9 @@ versions can add levels, so a `switch` over them needs a default branch.
 ## Call another command { #call-another-command }
 
 `run.call` runs another command and returns its status. The called command gets the writers and
-the level of the run. `run.callSilently` drops everything the called command writes, errors
-included:
+the level of the run. It also shares the colour, the asking and the [stop](stopping.md#shared).
+`run.callSilently` drops everything the called command writes, errors included. That command never
+asks, and it still shares the stop:
 
 === "Java"
 
@@ -108,8 +114,8 @@ a quiet run stays quiet, whatever its words say.
 ## The limit of nested calls { #the-limit-of-nested-calls }
 
 The first command is level 1. A kernel lets 16 levels run, and the call of a 17th is refused with
-`diwan.console.CALL_TOO_DEEP`. There is no configuration key for this limit. `maxCallDepth()` of the
-kernel returns it.
+`diwan.console.CALL_TOO_DEEP`. Set [`console.max_call_depth`](../reference/configuration.md) to
+change the limit. `maxCallDepth()` of the kernel returns it.
 
 The level belongs to the thread. A call that a command makes on another thread starts again at
 level 1.

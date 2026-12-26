@@ -5,12 +5,14 @@
 | الرمز | النوع | مفاتيح السياق | المعنى | ما يجب فعله |
 |---|---|---|---|---|
 | `diwan.console.WRONG_INPUT` | `USAGE` | `command`, `inputs`, `reason`, `position`, `causeType` | يُطلق في صورة `DiwanConsoleWrongInputException`. الكلمات المعطاة لأمر لا تناسب مدخلاته. يحمل `command` اسم الأمر، و`inputs` قائمة بأسماء مدخلات مصرّح بها قد تكون فارغة، و`reason` قيمة من `WrongInputReason`، و`position` موضع الكلمة بين الكلمات التي بعد اسم الأمر، بدءًا من 1، أو 0 حين يكون مدخل مفقودًا، و`causeType` اسم صنف فشل نوع القيمة، أو النص الفارغ. | أعط الكلمات التي يطلبها السبب. وإذا كان `causeType` غير فارغ فافحص نوع القيمة. |
-| `diwan.console.BAD_DEFINITION` | `USAGE` | `name`, `reason` | يُطلق في صورة `DiwanConsoleBadDefinitionException`. أمر أو مدخل أو kernel معرّف تعريفًا خاطئًا. يحمل `name` الاسم المخطئ، أو `choice` لاختيار ثوابته غير صالحة، أو النص الفارغ حين لا يوجد اسم مخطئ، ويحمل `reason` قيمة من `BadDefinitionReason`. | أصلح التعريف في الكود. |
+| `diwan.console.BAD_DEFINITION` | `USAGE` | `name`, `reason` | يُطلق في صورة `DiwanConsoleBadDefinitionException`. أمر أو مدخل أو kernel معرّف تعريفًا خاطئًا. يحمل `name` الاسم المخطئ، أو `choice` لاختيار ثوابته غير صالحة، أو اسم الأمر حين يتعلق باختيارات سؤال، أو النص الفارغ حين لا يوجد اسم مخطئ، ويحمل `reason` قيمة من `BadDefinitionReason`. | أصلح التعريف في الكود. |
 | `diwan.console.COMMAND_FAILED` | `DATA` | `command` | يُطلق في صورة `DiwanConsoleCommandFailedException`. أوقف الأمر نفسه بـ `run.fail`. يحمل `command` اسم الأمر، والرسالة هي النص الذي أعطاه الأمر. | تعامل معه كحالة عادية. |
 | `diwan.console.UNKNOWN_COMMAND` | `USAGE` | `command`, `reason` | يُطلق في صورة `DiwanConsoleUnknownCommandException`. لا يملك الاسمَ المطلوب أي أمر، أو طُلبت من `list` كتلة لا أمر فيها. يحمل `command` الاسم المطلوب، أو النص الفارغ حين ليس له شكل اسم أمر أو كان كلمةً أعطيت لـ `help` أو `list`، ويحمل `reason` قيمة من `UnknownCommandReason`. | تأكد من الاسم؛ `list` يعرض الأوامر. |
 | `diwan.console.CONTESTED_COMMAND` | `USAGE` | `command`, `claimants` | يُطلق في صورة `DiwanConsoleContestedCommandException`. أمران مختلفان يطالبان بالاسم المطلوب، فلا يعمل أي منهما تحته. يحمل `command` ذلك الاسم، أو النص الفارغ حين كان كلمةً أعطيت لـ `help`. ويسرد `claimants` الأسماء الأساسية للأوامر التي تطالب به، وهو فارغ حين يكون `command` فارغًا. تُقرأ الرسالة هكذا: `more than one command claims the name db:seed: db:seed, data:load; run console:check for details`، أو `more than one command claims that name` حين لا يُكتب الاسم؛ ودون الأوامر المدمجة لا تذكر `console:check`. | غيّر اسم أحد الأمرين. `console:check` يعرض الاثنين. |
-| `diwan.console.CALL_TOO_DEEP` | `USAGE` | `command`, `limit` | يُطلق في صورة `DiwanConsoleCallTooDeepException`. استدعاء أمر متداخل أعمق من الحد. يحمل `command` اسم الأمر المرفوض، و`limit` عدد المستويات المسموح، وهو 16. | اقطع سلسلة الاستدعاءات، وأغلبها أمر يستدعي نفسه. |
+| `diwan.console.CALL_TOO_DEEP` | `USAGE` | `command`, `limit` | يُطلق في صورة `DiwanConsoleCallTooDeepException`. استدعاء أمر متداخل أعمق من الحد. يحمل `command` اسم الأمر المرفوض، و`limit` عدد المستويات المسموح، وهو 16 ما لم [يُضبط](configuration.md). | اقطع سلسلة الاستدعاءات، وأغلبها أمر يستدعي نفسه. |
 | `diwan.console.REENTRANT_BOOTSTRAP` | `USAGE` | لا شيء | يُطلق في صورة `DiwanConsoleReentrantBootstrapException`. خطوة بدء تستدعي kernel الذي ينفّذها. | أزل الاستدعاء من خطوة البدء. |
+| `diwan.console.NO_ANSWER` | `USAGE` | `command`, `reason` | يُطلق في صورة `DiwanConsoleNoAnswerException`. يحتاج أمر إلى جواب سؤال ولا يحصل عليه. يحمل `command` اسم الأمر، و`reason` قيمة من `NoAnswerReason`. | انظر [الأسباب](#reasons-of-no-answer). |
+| `diwan.console.INVALID_CONFIG` | `CONFIG` | `key` | يُطلق في صورة `DiwanConsoleConfigException`. إعداد خارج المدى، أو لملف إعدادات مفتاح أعلى غير `console`. يحمل `key` مفتاح الإعداد الكامل، مثل `console.stop_timeout`، أو `console`. وتُقرأ الرسالة `config [<key>] is out of range, or the config file has another top key`. | أصلح [الإعداد](configuration.md) أو مفتاح الملف. |
 
 ## أسباب المدخل الخاطئ { #reasons-of-wrong-input }
 
@@ -49,7 +51,9 @@
 | `UNKNOWN_INPUT` | `run.get` تطلب مدخلًا لا يصرّح به الأمر. |
 | `UNKNOWN_DEFAULT_COMMAND` | الأمر الافتراضي لـ kernel ليس اسمًا لأي أمر. |
 | `MISSING_DEFAULT_COMMAND` | kernel دون الأوامر المدمجة لم يُعط أمرًا افتراضيًا. و`name` فارغ. |
-| `DEFAULT_NOT_OFFERED` | القيمة الافتراضية لمدخل اختيار ليست أحد الثوابت المعروضة. |
+| `DEFAULT_NOT_OFFERED` | القيمة الافتراضية لمدخل اختيار ليست أحد الثوابت المعروضة، أو القيمة الافتراضية لسؤال ليست أحد اختياراته. |
+| `BAD_CHOICE_LIST` | سؤال دون اختيار، أو تسمية فارغة أو متعددة السطور أو مكررة، أو تحوي فاصلة في `chooseMany`. |
+| `QUESTION_NOT_ALLOWED` | استُدعيت `askWhenMissing` على وسيط غير مطلوب. |
 
 ## أسباب الأمر المجهول { #reasons-of-an-unknown-command }
 
@@ -61,16 +65,29 @@
 | `FLAG_BEFORE_COMMAND` | كلمة تبدأ بشرطة تقف حيث ينبغي أن يكون اسم الأمر. | `unknown command; flags stand after the command name` |
 | `NO_SUCH_GROUP` | ليس في القائمة مجموعة أوامر بهذا الاسم. | `no command group with that name` |
 
+## أسباب عدم وجود جواب { #reasons-of-no-answer }
+
+‏تقرأ `command()` و`reason()` سياق `DiwanConsoleNoAnswerException`. وقد تُضاف أسباب أخرى، فيحتاج `switch` على `NoAnswerReason` إلى فرع default.
+
+| السبب | ما حدث | الرسالة بعد الرمز | ما يجب فعله |
+|---|---|---|---|
+| `NOBODY` | لا أحد يستطيع أن يجيب التشغيل. | `command <name> needs an answer, but nobody can answer` | شغّله في طرفية دون `-n` و`-q`، أو أعط القيمة كلمةً، أو أعط السؤال قيمة افتراضية. |
+| `END_OF_INPUT` | لم تبق سطور في المدخل. | `command <name> needs an answer, but the input has ended` | أعط الجواب، أو قيمة افتراضية. |
+| `INTERRUPTED` | قُوطع السؤال، أو طُلب الإيقاف. | `the question of command <name> was interrupted` | لا شيء: التشغيل يتوقف. |
+| `TRIES_USED` | كل محاولة مسموحة أعطت جوابًا غير صالح. | `command <name> got no valid answer in the allowed tries` | أعط جوابًا صالحًا. |
+
 ## رموز من حزم Diwan الأخرى { #codes-from-other-diwan-packages }
 
 | الرمز | النوع | مفاتيح السياق | المعنى |
 |---|---|---|---|
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | أطلق أمر أو خطوة بدء استثناءً لا يحمل رمز Diwan، وتمرره إليك `call` أو `run.call` أو `bootstrap` أو `commandNames`، أو يأخذه مستقبِل `onFailure` عند فشل خطوة بدء. يحمل `causeType` اسم صنفه، والاستثناء هو السبب (cause). |
+| `diwan.contracts.CONFIG_VALUE_INVALID` | `CONFIG` | `key`, `type` | [إعداد](configuration.md) ليس عددًا صحيحًا، أو هو مجموعة أو قائمة غير فارغة. |
 
 ## استثناءات Java الأصلية { #native-java-exceptions }
 
 | الاستثناء | متى يُطلق |
 |---|---|
 | `NullPointerException` | وسيط لدالة مصنع أو لدالة يساوي null. أما القيمة الافتراضية null فتكون `BAD_DEFINITION`. |
-| `IllegalArgumentException` | `Values.decimal(maxLength)` بحد أقل من 1، أو `Values.of` بتسمية فارغة أو من مسافات، أو `CommandKernel.builder` باسم أو إصدار فارغ. |
-| `UnsupportedOperationException` | تغيير قائمة سلّمتها Diwan، مثل `aliases()` أو `tokens()` أو `commandNames()`. |
+| `IllegalArgumentException` | `Values.decimal(maxLength)` بحد أقل من 1، أو `Values.of` بتسمية فارغة أو من مسافات، أو `CommandKernel.builder` باسم أو إصدار فارغ، أو `askWhenMissing` بسؤال فارغ. |
+| `IllegalStateException` | `Reply.value()` لرد لا يحمل جوابًا. |
+| `UnsupportedOperationException` | تغيير قائمة سلّمتها Diwan، مثل `aliases()` أو `tokens()` أو `commandNames()` أو قائمة `chooseMany` أو `questions()` لطرفية مكتوبة مسبقًا. |

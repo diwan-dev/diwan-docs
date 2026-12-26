@@ -5,7 +5,8 @@ body, and it is built on the console contracts of Diwan Contracts. It is for app
 libraries that offer commands.
 
 A kernel runs the commands by name, from the command line or from code. It brings the commands
-`list`, `help`, `version` and `console:check`.
+`list`, `help`, `version` and `console:check`. One line in `main` runs it at the terminal, where a
+command can write colour, ask questions and stop cleanly on Ctrl+C.
 
 ## Commands, inputs and the kernel
 
@@ -14,9 +15,11 @@ A kernel runs the commands by name, from the command line or from code. It bring
 | `CommandSpec` | The data of a command: its name, texts and inputs. |
 | `Command` | A `CommandSpec` with the code to run. |
 | `CommandBody` | The code to run. It returns the exit status. |
-| `CommandRun` | One run: the values of the inputs, the typed words, the two writers, calls to other commands and `fail`. |
+| `CommandRun` | One run: the values of the inputs, the typed words, the two writers, status lines, questions, the stop, calls to other commands and `fail`. |
 | `Argument` and `Option` | The inputs. Each one has a value type made by `Values`. |
 | `CommandKernel` | Holds the commands and runs one by its name. |
+| `ConsoleMain` | The entry of a command-line application. |
+| `Terminal` | Where a person reads and types. |
 
 The inputs are objects you keep and pass back to read their values, so the compiler knows the type
 of each value:
@@ -80,9 +83,10 @@ of each value:
     ```
 
 The one dependency is Diwan Contracts (`org.aristonis:diwan-contracts`). On the module path, the
-module is `org.aristonis.diwan.console`; it exports three packages:
-`org.aristonis.diwan.console`, `org.aristonis.diwan.console.input` and
-`org.aristonis.diwan.console.exception`.
+module is `org.aristonis.diwan.console`; it exports five packages:
+`org.aristonis.diwan.console`, `org.aristonis.diwan.console.input`,
+`org.aristonis.diwan.console.exception`, `org.aristonis.diwan.console.terminal` and
+`org.aristonis.diwan.console.config`.
 
 ## Requirements
 
@@ -95,8 +99,13 @@ module is `org.aristonis.diwan.console`; it exports three packages:
 - [Getting started](getting-started.md): define your first command and run it.
 - [Commands](guides/commands.md): names, texts, the body and the exit status.
 - [Input](guides/input.md): arguments, options, value types and how typed words are read.
+- [Entry point](guides/entry-point.md): one line in `main`.
 - [Running commands](guides/running.md): the kernel, exit statuses, start and end steps.
 - [Output and calls](guides/output.md): the two writers, quiet and verbose, calls between commands.
+- [Terminal](guides/terminal.md): colour, status lines, tables and a terminal of your own.
+- [Questions](guides/questions.md): ask the person who runs the command.
+- [Stopping](guides/stopping.md): Ctrl+C and `kill`.
 - [Built-in commands](guides/built-in-commands.md): `list`, `help`, `version` and `console:check`.
 - [Errors](errors.md): how a failure reaches you.
 - [Error codes](reference/error-codes.md): the table of shipped codes.
+- [Configuration keys](reference/configuration.md): the three settings.

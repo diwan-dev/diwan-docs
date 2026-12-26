@@ -102,12 +102,17 @@ nav:
       - Guides:
           - Commands: console/guides/commands.md
           - Input: console/guides/input.md
+          - Entry point: console/guides/entry-point.md
           - Running commands: console/guides/running.md
           - Output and calls: console/guides/output.md
+          - Terminal: console/guides/terminal.md
+          - Questions: console/guides/questions.md
+          - Stopping: console/guides/stopping.md
           - Built-in commands: console/guides/built-in-commands.md
       - Errors: console/errors.md
       - Reference:
           - Error codes: console/reference/error-codes.md
+          - Configuration keys: console/reference/configuration.md
           - API reference: console/reference/api-reference.md
       - AI agents:
           - AI agents overview: console/ai/index.md
@@ -151,6 +156,11 @@ plugins:
             Running commands: "تشغيل الأوامر"
             Output and calls: "المخرجات والاستدعاءات"
             Built-in commands: "الأوامر المدمجة"
+            Entry point: "نقطة الدخول"
+            Terminal: "الطرفية (Terminal)"
+            Questions: "الأسئلة"
+            Stopping: "الإيقاف"
+            Configuration keys: "مفاتيح الإعدادات"
             Lists: "القوائم (Lists)"
             Custom lists: "قوائم مخصّصة"
             Getting started: "البدء"

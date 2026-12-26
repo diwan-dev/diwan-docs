@@ -39,51 +39,39 @@ also brings [built-in commands](built-in-commands.md).
 
 ## Run the command line { #run-the-command-line }
 
-`handle` takes the words of the command line, the command name first. It runs that command, flushes
-both writers and returns the exit status. It never closes a writer. Your entry code then calls
-`terminate` in a `finally` block and exits with the status. `args` is the array of `main`:
+A command-line application gives its kernel and the words of `main` to
+[`ConsoleMain.exit`](entry-point.md). `args` is the array of `main`:
 
 === "Java"
 
     ```java
-    import java.io.PrintWriter;
-    import java.util.Arrays;
-    import java.util.List;
+    import org.aristonis.diwan.console.ConsoleMain;
 
-    List<String> words = Arrays.asList(args);
-    PrintWriter output = new PrintWriter(System.out, true);
-    PrintWriter errors = new PrintWriter(System.err, true);
-    int status = 1;
-    try {
-        status = kernel.handle(words, output, errors);
-    } finally {
-        kernel.terminate(words, status);
-    }
-    System.exit(status);
+    ConsoleMain.exit(kernel, args);
     ```
 
 === "Kotlin"
 
     ```kotlin
-    import java.io.PrintWriter
-    import kotlin.system.exitProcess
+    import org.aristonis.diwan.console.ConsoleMain
 
-    val words = args.asList()
-    val output = PrintWriter(System.out, true)
-    val errors = PrintWriter(System.err, true)
-    var status = 1
-    try {
-        status = kernel.handle(words, output, errors)
-    } finally {
-        kernel.terminate(words, status)
-    }
-    exitProcess(status)
+    ConsoleMain.exit(kernel, args)
     ```
 
-The `true` makes each `println` of a writer flush. Without it the text waits until the command ends
-and is lost on Ctrl+C. `print` does not flush, so it needs its own `flush()`.
+`ConsoleMain` calls `handle` and then `terminate`. `handle` takes the words of the command line, the
+command name first. It runs that command, flushes both writers and returns the exit status. It never
+closes a writer. It has two forms:
 
-The kernel never calls `terminate` itself. It belongs to the entry code. An `Error` passes through
+| Form | What the run can do |
+|---|---|
+| `handle(words, terminal)` | Write colour and [ask questions](questions.md), as far as the [terminal](terminal.md) allows. |
+| `handle(words, output, errors)` | Write plain text to your two writers. It never asks. |
+
+With [an entry of your own](entry-point.md#own-entry), call `terminate` in a `finally` block. A
+writer of your own made with `new PrintWriter(System.out, true)` flushes at each `println`. Without
+the `true` the text waits until the command ends and is lost on Ctrl+C.
+
+The kernel never calls `terminate` itself. It belongs to the entry code. With an entry of your own, an `Error` passes through
 `handle`, so `System.exit` is not reached: `finally` still runs `terminate`, and a thread that is not
 a daemon can keep the program alive. Close such threads in an end step. A failed start step is
 followed by no end step, so it closes what it opened itself.
@@ -159,6 +147,10 @@ original exception as its cause:
     }
     ```
 
+A call is plain: it writes no colour and asks no question, also when it is made from inside a run at
+a terminal. It does not share the [stop](stopping.md#shared) state of a command that makes it; use
+`run.call` for that.
+
 The words of a call are read like typed words, so a value such as `--help` shows the help. When a
 word from your data can start with a dash, put the word `--` before it.
 
@@ -223,6 +215,12 @@ Without a receiver, a failed `handle` run has its line in `errors`. A failure wi
 such as a failed end step, is logged by its class name with `java.util.logging`, under the logger
 `org.aristonis.diwan.console`. By default it writes to standard error.
 
+## Settings { #settings }
+
+`config` on the builder reads the three settings of the package: the depth of calls, the stop limit
+and the tries of a question. See [Configuration keys](../reference/configuration.md). A bad value
+fails the bootstrap.
+
 ## The default command { #the-default-command }
 
 An empty command line runs the default command, which is `list`. `defaultCommand` names another
@@ -276,5 +274,6 @@ alias starts with it.
 | `CONTESTED_COMMAND` | Two different commands claim the name. |
 | `REENTRANT_BOOTSTRAP` | A start step calls its own kernel. |
 | `BAD_DEFINITION` | `build` finds no usable default command, or a command name or alias that starts with `console:`. |
+| `INVALID_CONFIG` | A setting is out of range when the kernel boots. |
 
 See [Errors](../errors.md) and [Error codes](../reference/error-codes.md).

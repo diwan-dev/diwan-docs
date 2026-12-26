@@ -94,54 +94,33 @@
 
 ## شغّله { #run-it }
 
-‏يحمل `CommandKernel` أوامرك. أعطه كلمات سطر الأوامر، واخرج بالحالة التي يُرجعها. و`prune` هو الأمر السابق:
+‏يحمل `CommandKernel` أوامرك. أعطه مع كلمات سطر الأوامر إلى [`ConsoleMain.exit`](guides/entry-point.md)، فتشغّل الأمر وتخرج بحالته. و`prune` هو الأمر المذكور أعلاه:
 
 === "Java"
 
     ```java
-    import java.io.PrintWriter;
-    import java.util.Arrays;
-    import java.util.List;
     import org.aristonis.diwan.console.CommandKernel;
+    import org.aristonis.diwan.console.ConsoleMain;
 
     public static void main(String[] args) {
         CommandKernel kernel = CommandKernel.builder("shop", "2.4.0")
                 .add(prune)
                 .build();
-        List<String> words = Arrays.asList(args);
-        PrintWriter output = new PrintWriter(System.out, true);
-        PrintWriter errors = new PrintWriter(System.err, true);
-        int status = 1;
-        try {
-            status = kernel.handle(words, output, errors);
-        } finally {
-            kernel.terminate(words, status);
-        }
-        System.exit(status);
+        ConsoleMain.exit(kernel, args);
     }
     ```
 
 === "Kotlin"
 
     ```kotlin
-    import java.io.PrintWriter
-    import kotlin.system.exitProcess
     import org.aristonis.diwan.console.CommandKernel
+    import org.aristonis.diwan.console.ConsoleMain
 
     fun main(args: Array<String>) {
         val kernel = CommandKernel.builder("shop", "2.4.0")
             .add(prune)
             .build()
-        val words = args.asList()
-        val output = PrintWriter(System.out, true)
-        val errors = PrintWriter(System.err, true)
-        var status = 1
-        try {
-            status = kernel.handle(words, output, errors)
-        } finally {
-            kernel.terminate(words, status)
-        }
-        exitProcess(status)
+        ConsoleMain.exit(kernel, args)
     }
     ```
 
@@ -171,6 +150,10 @@ Options:
 
 - [الأوامر](guides/commands.md): قواعد الأسماء والنصوص والجسم.
 - [المدخلات](guides/input.md): كل أنواع المدخلات وأنواع القيم.
+- [نقطة الدخول](guides/entry-point.md): ما يفعله السطر الواحد في `main`.
 - [تشغيل الأوامر](guides/running.md): خطوات البدء والإنهاء، وحالات الخروج، والفشل.
+- [الأسئلة](guides/questions.md): اطلب قيمة أثناء تشغيل الأمر.
+- [الطرفية](guides/terminal.md): سطور الحالة والجداول.
+- [الإيقاف](guides/stopping.md): انتهِ بنظافة عند Ctrl+C.
 - [الأوامر المدمجة](guides/built-in-commands.md): `list` و`help` و`version` و`console:check`.
 - [الأخطاء](errors.md): ما الذي يطلقه التعريف الخاطئ أو المدخل الخاطئ.

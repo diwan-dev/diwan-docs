@@ -98,55 +98,35 @@ Everything except the body can be read without running the command:
 
 ## Run it { #run-it }
 
-A `CommandKernel` holds your commands. Give it the words of the command line, and exit with the
-status it returns. `prune` is the command from above:
+A `CommandKernel` holds your commands. Give it and the words of the command line to
+[`ConsoleMain.exit`](guides/entry-point.md), which runs the command and exits with its status.
+`prune` is the command from above:
 
 === "Java"
 
     ```java
-    import java.io.PrintWriter;
-    import java.util.Arrays;
-    import java.util.List;
     import org.aristonis.diwan.console.CommandKernel;
+    import org.aristonis.diwan.console.ConsoleMain;
 
     public static void main(String[] args) {
         CommandKernel kernel = CommandKernel.builder("shop", "2.4.0")
                 .add(prune)
                 .build();
-        List<String> words = Arrays.asList(args);
-        PrintWriter output = new PrintWriter(System.out, true);
-        PrintWriter errors = new PrintWriter(System.err, true);
-        int status = 1;
-        try {
-            status = kernel.handle(words, output, errors);
-        } finally {
-            kernel.terminate(words, status);
-        }
-        System.exit(status);
+        ConsoleMain.exit(kernel, args);
     }
     ```
 
 === "Kotlin"
 
     ```kotlin
-    import java.io.PrintWriter
-    import kotlin.system.exitProcess
     import org.aristonis.diwan.console.CommandKernel
+    import org.aristonis.diwan.console.ConsoleMain
 
     fun main(args: Array<String>) {
         val kernel = CommandKernel.builder("shop", "2.4.0")
             .add(prune)
             .build()
-        val words = args.asList()
-        val output = PrintWriter(System.out, true)
-        val errors = PrintWriter(System.err, true)
-        var status = 1
-        try {
-            status = kernel.handle(words, output, errors)
-        } finally {
-            kernel.terminate(words, status)
-        }
-        exitProcess(status)
+        ConsoleMain.exit(kernel, args)
     }
     ```
 
@@ -176,6 +156,10 @@ Options:
 
 - [Commands](guides/commands.md): the rules of names, texts and the body.
 - [Input](guides/input.md): every kind of input and value type.
+- [Entry point](guides/entry-point.md): what the one line in `main` does.
 - [Running commands](guides/running.md): start and end steps, statuses and failures.
+- [Questions](guides/questions.md): ask for a value while the command runs.
+- [Terminal](guides/terminal.md): status lines and tables.
+- [Stopping](guides/stopping.md): end cleanly on Ctrl+C.
 - [Built-in commands](guides/built-in-commands.md): `list`, `help`, `version` and `console:check`.
 - [Errors](errors.md): what a wrong definition or wrong input raises.
