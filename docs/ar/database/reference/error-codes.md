@@ -8,7 +8,7 @@
 
 كل خطأ يرفعه Diwan Database بنفسه يحمل واحدًا من هذه الرموز أو واحدًا من رموز المشغّل أدناه. خطأ الحزمة يُرمى كـ `DiwanDatabaseException` أو إحدى فئاته الفرعية؛ وفشل المشغّل يُرمى كـ `QueryException` أو `DriverException`، وكلاهما `DiwanDatabaseDriverException`.
 
-تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 138 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 86 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 4)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
+تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 140 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 86 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 3)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
 
 قيم الإعداد الغائبة أو المشوّهة هي رموز contracts: `diwan.contracts.CONFIG_KEY_MISSING` و`diwan.contracts.CONFIG_VALUE_INVALID` و`diwan.contracts.CONFIG_KEY_MALFORMED` (انظر رموز الأخطاء في diwan-contracts، و[أخطاء الإعدادات](../errors.md#configuration-errors)).
 
@@ -132,7 +132,6 @@
 | `diwan.database.INNER_SCOPE_STILL_OPEN` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. بُدئ نطاق (scope) بينما نطاق داخلي مفتوح. | أنهِ الداخلي أولًا. |
 | `diwan.database.ROOT_CONNECTION_IN_TRANSACTION` | `USAGE` | `connection` | — | يرميها `DiwanDatabaseException`. استُعمل الاتصال الجذر داخل transaction خاصة به. | استعمل اتصال الـ callback. |
 | `diwan.database.TRANSACTION_ALREADY_BOUND` | `USAGE` | `connection` | — | يرميها `DiwanDatabaseException`. لدى الخيط transaction مرتبطة أصلًا. | أنهِها أولًا. |
-| `diwan.database.TRANSACTION_ALREADY_ACTIVE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. بدأت transaction بينما واحدة مفتوحة. | أنهِها أولًا. |
 | `diwan.database.EXTERNAL_TRANSACTION_ACTIVE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. الجلسة داخل transaction لا يملكها Diwan. | أنهِها. |
 | `diwan.database.EXTERNAL_TRANSACTION_NOT_ENDED` | `USAGE` | `attempts` | — | يرميها `DiwanDatabaseException`. ترك SQL خام transaction لم تنتهِ ضمن الحد المسموح. | أصلح الـ SQL الخام. |
 | `diwan.database.TRANSACTION_WRONG_THREAD` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. أُنهيت transaction في غير الخيط الذي يملكها. | استعمل الخيط المالك. |
@@ -198,7 +197,7 @@
 | `diwan.database.INVALID_RUN_ID` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. معرّف التشغيل بشكل خاطئ. | استعمل الشكل الثابت. |
 | `diwan.database.UNSAFE_DATABASE_NAME` | `INTERNAL` | لا يوجد | — | يرميها `DiwanDatabaseException`. اسم قاعدة بيانات مولَّد فشل في فحص الأمان. | أبلغ عنها. |
 | `diwan.database.PER_DATABASE_RETURNED_NULL` | `USAGE` | `database` | — | يرميها `DiwanDatabaseException`. أعادت perDatabase قيمة null. | أعد manager. |
-| `diwan.database.PER_DATABASE_WRONG_PATH` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. لم تفتح perDatabase المسار المعطى. | افتح ذلك المسار. |
+| `diwan.database.PER_DATABASE_WRONG_PATH` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. فتحت perDatabase قاعدة بيانات أو ملفًا غير المعطى لها. لا يُحذف شيء. | افتح قاعدة البيانات أو المسار الممرَّر. |
 | `diwan.database.COPY_OUTSIDE_TEMPLATE_DIRECTORY` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. نسخة ليست في مجلد القالب. | مرّر نسخة منه. |
 | `diwan.database.TEMPLATE_FILE_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. فشلت خطوة على ملف أو مجلد القالب في القرص. | تحقق من القرص والأذونات. |
 | `diwan.database.TEMPLATE_LOCK_FAILED` | `ENVIRONMENT` | لا يوجد | — | يرميها `DiwanDatabaseException`. تعذّر إمساك ملف قفل التشغيل أو تحريره. | تحقق من القرص والأذونات. |
@@ -290,6 +289,8 @@
 | `diwan.database.ROW_KEY_MISSING` | `USAGE` | `table` | — | يرميها `DiwanDatabaseException`. جدول يراقبه [row hook](../connections.md#row-changes) (خطّاف الصفوف) بلا مفتاح صالح: الـ primary key فيه يسمح بـ null، أو لا primary key له ولا unique index صالح. وكذلك جدول غير موجود أو view. تُرفض الكتابة. | تحقق من اسم الجدول، أو أضف مفتاحًا، أو تخطَّ الجدول بـ `onRowsChangedExcept`. |
 | `diwan.database.ROW_KEY_CHANGED` | `USAGE` | `table`، `column` | — | يرميها `DiwanDatabaseException`. كتابة تضبط عمود مفتاح في جدول يراقبه row hook. تُرفض الكتابة. | أخرج المفتاح من أعمدة التحديث في `upsert`، أو احذف الصف ثم أدرجه. |
 | `diwan.database.ROW_CHANGE_UNSUPPORTED` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. لا يمكن إبلاغ الـ row hooks بالصفوف المتغيّرة: الاتصال ليس من اتصالات Diwan، أو قاعدة البيانات لا تستطيع الإبلاغ عنها، أو هذه الكتابة لا تستطيع، مثل update تخطى SQLite بعض صفوفه. ولا تبقى الكتابة. | اقرأ الرسالة؛ تخطَّ الجدول بـ `onRowsChangedExcept`، أو اكتب بطريقة أخرى. |
+| `diwan.database.TRANSACTION_ALREADY_ACTIVE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. بدأت transaction بينما واحدة مفتوحة، ويشمل ذلك اتصال `session(...)` الذي تعمل معاملته. | استخدم الاتصال الذي يستلمه callback المعاملة، أو أنهِ المفتوحة أولًا. |
+| `diwan.database.UNSUPPORTED_WRITE_CLAUSE` | `USAGE` | `clause` | — | يرميها `DiwanDatabaseException`. في `delete` أو `update` بلا limit أو join يوجد offset أكبر من 0 أو `groupBy` أو `having` أو union. لا يتغيّر أي صف. | أضف limit، أو انقل البند إلى subquery داخل `whereIn`. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | يصل كـ `QueryException` أو `DriverException`. فشل من المشغّل لم يستطع Diwan ربطه برمز. يحمل `causeType` اسم صنف السبب. | بلّغ عنه ليحصل على رمزه الخاص.
 
 ## رموز المشغّل { #driver-codes }

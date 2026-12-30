@@ -14,7 +14,7 @@
 - رسالة `ModelNotFoundException` لم تعد تسرد المعرّفات. صارت تعطي عددها. اقرأ المعرّفات بـ `getIds()`.
 - تغيّرت دوال البناء (constructors) في `ForeignKeysOffRequiredException` و`MassAssignmentException`. الأولى تأخذ الجدول والرسالة. والثانية تأخذ صنف النموذج وقائمة أسماء السمات.
 - تعيد `QueryException.error()` الـ `DiwanError` مباشرة، فيصير `((DriverException) e.getCause()).error()` هو `e.error()`.
-- أُضيفت رموز أخطاء: 288 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
+- أُضيفت رموز أخطاء: 290 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
 - كل خطأ كان Diwan يرميه كـ `IllegalArgumentException` أو `IllegalStateException` أو `UnsupportedOperationException` عادية بسبب سوء استعمال أو إعداد أو حالة أو بيئة صار الآن `DiwanDatabaseException` برمز. و`catch (IllegalArgumentException | IllegalStateException e)` لم يعد يراها. التقط `DiwanException` أو `DiwanDatabaseException` واقرأ `errorCode()`. أنواع JDK التي تبقى مسرودة في [استثناءات Java الأصلية](reference/error-codes.md#native-java-exceptions).
 - قراءة `Row` لا تتسع في النوع المطلوب ترمي `ROW_VALUE_OUT_OF_RANGE` بدل `ArithmeticException`.
 - ملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
@@ -44,7 +44,7 @@
 - كسر: لم يعد `RefreshDatabase.directory(Path)` يرمي خطأ على PostgreSQL؛ يُتجاهل هناك. ويجد وضع template الآن محرّك القوالب (template) الخاص بكل قاعدة بيانات على class path.
 - كسر: صار `RefreshDatabase.truncate` على PostgreSQL مع `search_path` فارغ يرمي `SEARCH_PATH_EMPTY`. وكان يفترض `public`. ويُقرأ الـ schema الافتراضي الآن من قاعدة البيانات.
 - كسر: يفشل `RefreshDatabase.truncate` مع `SchemaGrammar` مخصّص لا يعيد تعريف `defaultSchemaName(Connection)` بالخطأ `UNSUPPORTED_BY_DRIVER`. أعد تعريفها لتعيد الـ schema الافتراضي لقاعدة بياناتك.
-- كسر: رموز أخطاء الحزمة التي لا تستطيع رفعها إلا وحدة واحدة انتقلت من `DiwanDatabaseErrorCode` إلى enum عام خاص بتلك الوحدة: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`، 86 رمزًا)، و`TestingErrorCode` (`org.aristonis.diwan.database.testing`، 21)، و`AndroidErrorCode` (`org.aristonis.diwan.database.android`، 4)، و`SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`، 4)، و`PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`، 1: `SEARCH_PATH_EMPTY`). ويبقى في `DiwanDatabaseErrorCode` 135 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. نصوص الرموز (`diwan.database.<NAME>`) وتصنيفاتها ومفاتيح سياقها ورسائلها لم تتغير، فيبقى `errorCode().code()` ونص الرسالة مطابقين.
+- كسر: رموز أخطاء الحزمة التي لا تستطيع رفعها إلا وحدة واحدة انتقلت من `DiwanDatabaseErrorCode` إلى enum عام خاص بتلك الوحدة: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`، 86 رمزًا)، و`TestingErrorCode` (`org.aristonis.diwan.database.testing`، 21)، و`AndroidErrorCode` (`org.aristonis.diwan.database.android`، 3)، و`SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`، 4)، و`PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`، 1: `SEARCH_PATH_EMPTY`). ويبقى في `DiwanDatabaseErrorCode` 140 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. نصوص الرموز (`diwan.database.<NAME>`) وتصنيفاتها ومفاتيح سياقها ورسائلها لم تتغير، فيبقى `errorCode().code()` ونص الرسالة مطابقين.
 - كسر: الشيفرة التي تقارن ثابت Java، مثل `e.errorCode() == DiwanDatabaseErrorCode.MODEL_NOT_FOUND`، يجب أن تقارن بثابت enum الوحدة، مثل `EloquentErrorCode.MODEL_NOT_FOUND`.
 - كسر: الاستثناء الذي سلسله إصدار أقدم ويحمل رمزًا منقولًا لا يمكن قراءته من جديد.
 - كسر: حُذفت `manager.migrator(name)`. استعمل `Migrator.of(manager, name)` (`org.aristonis.diwan.database.migrations.Migrator`) التي تعيد `Migrator.Builder` نفسه مع قفل الاتصال.
@@ -482,6 +482,111 @@ DB_PASSWORD=secret
 | كانت `fresh()` على قائمة فيها صنفان من النماذج تنفذ استعلامًا. | ترمي `MODEL_CLASS_MISMATCH` قبل أي استعلام. | استدعها على صنف واحد في كل مرة. |
 
 جديد في هذا الإصدار، على قوائم النماذج: تعطي `filter` وبقية الدوال التي تعيد جزءًا من القائمة قائمة نماذج، فتعمل `contains(key)` على الناتج وتقبله `setRelation`. وتحوّل `create` و`fillAndInsert` في الاستعلام التواريخ بحسب [المنطقة الزمنية](models.md#time-zone) لاتصال الاستعلام.
+
+### معاملة ثانية على اتصال session مرفوضة (كسر) { #a-second-transaction-on-a-session-is-refused-breaking }
+
+داخل `session(...)`، بدء transaction على اتصال الـ session بينما تعمل transaction لهذا الاتصال يرمي الآن `diwan.database.TRANSACTION_ALREADY_ACTIVE` على كل منصة. وعلى JDBC كان يثبّت كتابات المعاملة الخارجية. استخدم للتداخل الاتصال الذي يستلمه callback المعاملة، فيكوّن savepoint:
+
+Java:
+
+=== "قبل"
+    ```java
+    db.session(s -> s.transaction(outer -> {
+        outer.update("update accounts set balance = balance - 10 where id = ?", 1);
+        return s.transaction(inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2));
+    }));
+    ```
+=== "بعد"
+    ```java
+    db.session(s -> s.transaction(outer -> {
+        outer.update("update accounts set balance = balance - 10 where id = ?", 1);
+        return outer.transaction(inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2));
+    }));
+    ```
+
+ونفسه في Kotlin:
+
+=== "قبل"
+    ```kotlin
+    db.session { s ->
+        s.transaction { outer ->
+            outer.update("update accounts set balance = balance - 10 where id = ?", 1)
+            s.transaction { inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2)
+            }
+        }
+    }
+    ```
+=== "بعد"
+    ```kotlin
+    db.session { s ->
+        s.transaction { outer ->
+            outer.update("update accounts set balance = balance - 10 where id = ?", 1)
+            outer.transaction { inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2)
+            }
+        }
+    }
+    ```
+
+ويشمل الرفض نفسه الاستدعاء الذي يمر عبر اتصال الـ session داخل تلك المعاملة ويفتح transaction بنفسه: الكتابة في جدول يراقبه row change hook، و`truncate` أو تغيير schema يحتاج عدة جمل، و`saveOrFail()` على نموذج مرتبط باتصال الـ session، وكتابة pivot من عدة جمل مثل `sync()`. أما الاستدعاء من جملة واحدة، مثل `truncate` بجملة واحدة أو `attach()`، فيعمل داخل المعاملة الخارجية ويتراجع معها. نفّذ كل استدعاء عبر الاتصال الذي يستلمه الـ callback. وبعد انتهاء المعاملة، وفي callbacks ‏`afterCommit` الخاصة بها، يستطيع اتصال الـ session بدء المعاملة التالية.
+
+### ‏`delete` و`update` يرفضان بنودًا لا يستطيعان كتابتها (كسر) { #delete-and-update-refuse-clauses-breaking }
+
+بلا limit أو join لا تستطيع جملة `delete` أو `update` حمل offset أكبر من 0 ولا `groupBy` ولا `having` ولا union. كان Diwan يتجاهلها ويغيّر صفوفًا أكثر مما يطابقه الاستعلام. وهو الآن يرمي `diwan.database.UNSUPPORTED_WRITE_CLAUSE`، واسم البند تحت `clause`، ولا يغيّر أي صف. أما `orderBy` وحده و`offset(0)` والاستعلام الذي فيه limit أو join فتعمل كما كانت. وينطبق هذا أيضًا على الحذف الناعم و`increment` و`touch`.
+
+القاعدة المخصصة (custom grammar) التي ترث `QueryGrammar` وتكتب هذه البنود بنفسها يجب أن تعيد `true` من `writesFullSelect`. والتي تتجاوز `compileDelete` أو `compileUpdate` دون استدعاء `super` لا تحصل على هذا الفحص.
+
+لتخطي صفوف بـ offset أضف limit:
+
+=== "قبل"
+    ```java
+    query.table("orders").where("status", "draft")
+            .orderBy("id").offset(100).delete();
+    ```
+=== "بعد"
+    ```java
+    query.table("orders").where("status", "draft")
+            .orderBy("id").offset(100).limit(500).delete();
+    ```
+
+ونفسه في Kotlin:
+
+=== "قبل"
+    ```kotlin
+    query.table("orders").where("status", "draft")
+        .orderBy("id").offset(100).delete()
+    ```
+=== "بعد"
+    ```kotlin
+    query.table("orders").where("status", "draft")
+        .orderBy("id").offset(100).limit(500).delete()
+    ```
+
+وفي حالة `groupBy` أو `having` أو union، انقل البند إلى subquery داخل `whereIn` لتبقى شروط الكتابة نفسها بسيطة. يحدّث هذا طلبات كل زبون له أكثر من خمسة طلبات:
+
+=== "Java"
+    ```java
+    query.table("orders")
+            .whereIn("customer_id", sub -> sub.from("orders")
+                    .select("customer_id")
+                    .groupBy("customer_id")
+                    .havingRaw("count(*) > ?", List.of(5)))
+            .update(Map.of("flagged", true));
+    ```
+=== "Kotlin"
+    ```kotlin
+    query.table("orders")
+        .whereIn("customer_id") { sub ->
+            sub.from("orders")
+                .select("customer_id")
+                .groupBy("customer_id")
+                .havingRaw("count(*) > ?", listOf(5))
+        }
+        .update(mapOf("flagged" to true))
+    ```
 
 ## من 0.6.0 إلى 0.7.0 { #060-to-070 }
 

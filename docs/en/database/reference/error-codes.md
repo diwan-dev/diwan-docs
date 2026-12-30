@@ -14,7 +14,7 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 `DiwanDatabaseException` or one of its subclasses; a driver failure is thrown as `QueryException` or
 `DriverException`, both `DiwanDatabaseDriverException`.
 
-The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 138 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 86 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 4), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
+The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 140 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 86 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 3), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
 
 Missing or malformed configuration values are the contracts codes `diwan.contracts.CONFIG_KEY_MISSING`, `diwan.contracts.CONFIG_VALUE_INVALID` and `diwan.contracts.CONFIG_KEY_MALFORMED` (see the diwan-contracts error codes, and [Configuration errors](../errors.md#configuration-errors)).
 
@@ -138,7 +138,6 @@ JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE
 | `diwan.database.INNER_SCOPE_STILL_OPEN` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A scope was begun while an inner one is open. | End the inner one first. |
 | `diwan.database.ROOT_CONNECTION_IN_TRANSACTION` | `USAGE` | `connection` | — | Thrown as `DiwanDatabaseException`. The root connection was used inside its own transaction. | Use the callback connection. |
 | `diwan.database.TRANSACTION_ALREADY_BOUND` | `USAGE` | `connection` | — | Thrown as `DiwanDatabaseException`. The thread already has a bound transaction. | End it first. |
-| `diwan.database.TRANSACTION_ALREADY_ACTIVE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A transaction was begun while one is open. | End it first. |
 | `diwan.database.EXTERNAL_TRANSACTION_ACTIVE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. The session is inside a transaction Diwan does not own. | End it. |
 | `diwan.database.EXTERNAL_TRANSACTION_NOT_ENDED` | `USAGE` | `attempts` | — | Thrown as `DiwanDatabaseException`. Raw SQL left a transaction that would not end within the bound. | Fix the raw SQL. |
 | `diwan.database.TRANSACTION_WRONG_THREAD` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A transaction was ended off its owner thread. | Use the owner thread. |
@@ -204,7 +203,7 @@ JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE
 | `diwan.database.INVALID_RUN_ID` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A run id has the wrong shape. | Use the fixed shape. |
 | `diwan.database.UNSAFE_DATABASE_NAME` | `INTERNAL` | none | — | Thrown as `DiwanDatabaseException`. A generated database name failed the safety check. | Report it. |
 | `diwan.database.PER_DATABASE_RETURNED_NULL` | `USAGE` | `database` | — | Thrown as `DiwanDatabaseException`. perDatabase returned null. | Return a manager. |
-| `diwan.database.PER_DATABASE_WRONG_PATH` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. perDatabase did not open the given path. | Open that path. |
+| `diwan.database.PER_DATABASE_WRONG_PATH` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. perDatabase opened another database or file than the one it was given. Nothing is dropped. | Open the database or path that is passed in. |
 | `diwan.database.COPY_OUTSIDE_TEMPLATE_DIRECTORY` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A copy is not in the template directory. | Pass a copy from it. |
 | `diwan.database.TEMPLATE_FILE_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. A template file or directory step failed on disk. | Check disk and permissions. |
 | `diwan.database.TEMPLATE_LOCK_FAILED` | `ENVIRONMENT` | none | — | Thrown as `DiwanDatabaseException`. The run lock file could not be held or released. | Check disk and permissions. |
@@ -296,6 +295,8 @@ JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE
 | `diwan.database.ROW_KEY_MISSING` | `USAGE` | `table` | — | Thrown as `DiwanDatabaseException`. A table watched by a [row hook](../connections.md#row-changes) has no usable key: its primary key allows null, or it has no primary key and no usable unique index. Also a table that does not exist, or a view. The write is refused. | Check the table name, add a key, or skip the table with `onRowsChangedExcept`. |
 | `diwan.database.ROW_KEY_CHANGED` | `USAGE` | `table`, `column` | — | Thrown as `DiwanDatabaseException`. A write sets a key column of a table watched by a row hook. The write is refused. | Leave the key out of the update columns of `upsert`, or delete and insert the row. |
 | `diwan.database.ROW_CHANGE_UNSUPPORTED` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. The changed rows cannot be reported to the row hooks: the connection is not one of Diwan's own, the database cannot report them, or this write cannot, for example an update that SQLite partly skipped. The write is not kept. | Read the message; skip the table with `onRowsChangedExcept`, or write it another way. |
+| `diwan.database.TRANSACTION_ALREADY_ACTIVE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A transaction was started while one is open, also on a `session(...)` connection whose transaction is running. | Use the connection the transaction callback receives, or end the open one first. |
+| `diwan.database.UNSUPPORTED_WRITE_CLAUSE` | `USAGE` | `clause` | — | Thrown as `DiwanDatabaseException`. A `delete` or `update` without a limit or a join has an offset above 0, `groupBy`, `having` or a union. No row changes. | Add a limit, or move the clause into a `whereIn` subquery. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | Thrown as `QueryException` or `DriverException`. A driver failure Diwan could not map to a code. `causeType` holds the class name of the cause. | Report it so it can get its own code.
 
 ## Driver codes

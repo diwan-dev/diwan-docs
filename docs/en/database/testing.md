@@ -295,6 +295,7 @@ The test kit names no database. Each database brings its own template engine, an
 - Each test gets one copy, named `diwan_t_<hash8>_<run>_<n>`. The copy is removed after the test.
 - The template is migrated through its own manager, which is closed before the first copy. Runs that
   start together build it once.
+- `perDatabase` must open the database it is given. On PostgreSQL and SQLite the extension checks this on the write side, when it builds the template and on each copy, before anything is dropped. Another database fails with `PER_DATABASE_WRONG_PATH`.
 - The root data source gives the run one connection, held until the run ends, and the run's locks
   live on it. Give the root a plain driver data source or a pool in session mode, not a pooler in
   transaction mode.

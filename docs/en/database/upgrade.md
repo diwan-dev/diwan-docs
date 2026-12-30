@@ -15,7 +15,7 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - The message of `ModelNotFoundException` no longer lists the ids. It gives their count. Read the ids with `getIds()`.
 - The constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed. The first takes the table and the message. The second takes the model class and the list of attribute names.
 - `QueryException.error()` returns the `DiwanError` directly, so `((DriverException) e.getCause()).error()` becomes `e.error()`.
-- Error codes were added: 288 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
+- Error codes were added: 290 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
 - Every error Diwan raised as a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException` for misuse, configuration, state or environment is now a `DiwanDatabaseException` with a code. `catch (IllegalArgumentException | IllegalStateException e)` no longer sees them. Catch `DiwanException` or `DiwanDatabaseException` and read `errorCode()`. The JDK types that stay are listed under [Native Java exceptions](reference/error-codes.md#native-java-exceptions).
 - A `Row` read that does not fit the asked type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`.
 - A SQLite database file that cannot be created or deleted throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`.
@@ -45,7 +45,7 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - BREAKING: `RefreshDatabase.directory(Path)` no longer throws on PostgreSQL; it is ignored there. Template mode now finds the template engine of each database on the class path.
 - BREAKING: `RefreshDatabase.truncate` on PostgreSQL with an empty `search_path` now throws `SEARCH_PATH_EMPTY`. It assumed `public` before. The default schema is read from the database.
 - BREAKING: `RefreshDatabase.truncate` with a custom `SchemaGrammar` that does not override `defaultSchemaName(Connection)` fails with `UNSUPPORTED_BY_DRIVER`. Override it to return the default schema of your database.
-- BREAKING: the package error codes that only one module can raise moved out of `DiwanDatabaseErrorCode` into that module's own public enum: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`, 86 codes), `TestingErrorCode` (`org.aristonis.diwan.database.testing`, 21), `AndroidErrorCode` (`org.aristonis.diwan.database.android`, 4), `SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`, 4) and `PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`, 1: `SEARCH_PATH_EMPTY`). `DiwanDatabaseErrorCode` keeps the 135 codes any database or module can raise. The code strings (`diwan.database.<NAME>`), kinds, context keys and messages are unchanged, so `errorCode().code()` and the message text still match.
+- BREAKING: the package error codes that only one module can raise moved out of `DiwanDatabaseErrorCode` into that module's own public enum: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`, 86 codes), `TestingErrorCode` (`org.aristonis.diwan.database.testing`, 21), `AndroidErrorCode` (`org.aristonis.diwan.database.android`, 3), `SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`, 4) and `PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`, 1: `SEARCH_PATH_EMPTY`). `DiwanDatabaseErrorCode` keeps the 140 codes any database or module can raise. The code strings (`diwan.database.<NAME>`), kinds, context keys and messages are unchanged, so `errorCode().code()` and the message text still match.
 - BREAKING: code that compares the Java constant, such as `e.errorCode() == DiwanDatabaseErrorCode.MODEL_NOT_FOUND`, must compare with the constant of the module enum, such as `EloquentErrorCode.MODEL_NOT_FOUND`.
 - BREAKING: an exception serialized by an older version that carries a moved code cannot be read back.
 - BREAKING: `manager.migrator(name)` is removed. Use `Migrator.of(manager, name)` (`org.aristonis.diwan.database.migrations.Migrator`), which returns the same `Migrator.Builder` with the connection's lock.
@@ -483,6 +483,111 @@ The connection rules in the first row are also in 0.7.1. How they work: [Compari
 | `fresh()` on a list of two model classes ran a query. | It throws `MODEL_CLASS_MISMATCH` before any query. | Call it on one class at a time. |
 
 New in this release, on model lists: `filter` and the other methods that return a part of the list give a model list, so `contains(key)` works on the result and `setRelation` accepts it. A query's `create` and `fillAndInsert` convert dates in the [time zone](models.md#time-zone) of the query's connection.
+
+### A second transaction on a session connection is refused (breaking)
+
+Inside `session(...)`, starting a transaction on the session connection while a transaction of that connection is running now throws `diwan.database.TRANSACTION_ALREADY_ACTIVE` on every platform. On JDBC it committed the outer writes before. Nest with the connection the transaction callback receives, which makes a savepoint:
+
+Java:
+
+=== "Before"
+    ```java
+    db.session(s -> s.transaction(outer -> {
+        outer.update("update accounts set balance = balance - 10 where id = ?", 1);
+        return s.transaction(inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2));
+    }));
+    ```
+=== "After"
+    ```java
+    db.session(s -> s.transaction(outer -> {
+        outer.update("update accounts set balance = balance - 10 where id = ?", 1);
+        return outer.transaction(inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2));
+    }));
+    ```
+
+The same in Kotlin:
+
+=== "Before"
+    ```kotlin
+    db.session { s ->
+        s.transaction { outer ->
+            outer.update("update accounts set balance = balance - 10 where id = ?", 1)
+            s.transaction { inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2)
+            }
+        }
+    }
+    ```
+=== "After"
+    ```kotlin
+    db.session { s ->
+        s.transaction { outer ->
+            outer.update("update accounts set balance = balance - 10 where id = ?", 1)
+            outer.transaction { inner ->
+                inner.update("update accounts set balance = balance + 10 where id = ?", 2)
+            }
+        }
+    }
+    ```
+
+The same refusal reaches a call made through the session connection inside that transaction that opens a transaction itself: a write to a table watched by a row change hook, a `truncate` or schema change that takes several statements, `saveOrFail()` on a model bound to the session connection, and a pivot write of several statements such as `sync()`. A call of one statement, such as a one-statement `truncate` or `attach()`, runs in the outer transaction and rolls back with it. Make every call through the connection the callback receives. After the transaction ends, and in its `afterCommit` callbacks, the session connection can start the next one.
+
+### `delete` and `update` refuse clauses they cannot write (breaking)
+
+Without a limit or a join, a `delete` or `update` statement cannot carry an offset above 0, `groupBy`, `having` or a union. Diwan ignored them and changed more rows than the query matched. It now throws `diwan.database.UNSUPPORTED_WRITE_CLAUSE`, with the clause name under `clause`, and changes no row. `orderBy` alone, `offset(0)` and a query with a limit or a join work as before. This also holds for soft deletes, `increment` and `touch`.
+
+A custom grammar that extends `QueryGrammar` and writes these clauses itself must return `true` from `writesFullSelect`. One that overrides `compileDelete` or `compileUpdate` without calling `super` does not get the check.
+
+To skip rows with an offset, add a limit:
+
+=== "Before"
+    ```java
+    query.table("orders").where("status", "draft")
+            .orderBy("id").offset(100).delete();
+    ```
+=== "After"
+    ```java
+    query.table("orders").where("status", "draft")
+            .orderBy("id").offset(100).limit(500).delete();
+    ```
+
+The same in Kotlin:
+
+=== "Before"
+    ```kotlin
+    query.table("orders").where("status", "draft")
+        .orderBy("id").offset(100).delete()
+    ```
+=== "After"
+    ```kotlin
+    query.table("orders").where("status", "draft")
+        .orderBy("id").offset(100).limit(500).delete()
+    ```
+
+For `groupBy`, `having` or a union, move the clause into a `whereIn` subquery, so the write itself has plain conditions. This updates the orders of every customer with more than five:
+
+=== "Java"
+    ```java
+    query.table("orders")
+            .whereIn("customer_id", sub -> sub.from("orders")
+                    .select("customer_id")
+                    .groupBy("customer_id")
+                    .havingRaw("count(*) > ?", List.of(5)))
+            .update(Map.of("flagged", true));
+    ```
+=== "Kotlin"
+    ```kotlin
+    query.table("orders")
+        .whereIn("customer_id") { sub ->
+            sub.from("orders")
+                .select("customer_id")
+                .groupBy("customer_id")
+                .havingRaw("count(*) > ?", listOf(5))
+        }
+        .update(mapOf("flagged" to true))
+    ```
 
 ## 0.6.0 to 0.7.0
 

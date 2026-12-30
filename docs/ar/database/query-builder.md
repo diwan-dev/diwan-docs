@@ -424,6 +424,33 @@
 
 يجوز أن يربط التحديث أو الحذف جداول أخرى. على SQLite هذا يتطلب جدولًا له rowid. الكتابة تحتاج جدولًا، لا استعلامًا فرعيًا ولا `from` خامًا.
 
+### المفاتيح و`orWhere` والبنود التي لا تحملها الكتابة { #keys-orwhere-and-write-clauses }
+
+`find` و`delete(id)` و`chunkById` و`lazyById` و`cursorPaginate` و`updateOrInsert` تطبّق شرط المفتاح على كل ما كُتب قبله: بعد `where(a).orWhere(b)` تطابق `(a or b) and key`. وكذلك model query builder، ويشمل `findMany` و`firstOrNew` و`firstOrCreate` و`createOrFirst`. أما `or` المكتوب داخل نص `whereRaw` فلا يوضع بين أقواس، فضع أقواسك حوله.
+
+بلا limit أو join يرمي `delete` و`update` الخطأ `diwan.database.UNSUPPORTED_WRITE_CLAUSE` عند وجود offset أكبر من 0 أو `groupBy` أو `having` أو union، ولا يغيّران أي صف. و`orderBy` وحده و`offset(0)` مقبولان. لتخطي صفوف بـ offset أضف limit. وللبنود الأخرى انقلها إلى subquery داخل `whereIn`:
+
+=== "Java"
+    ```java
+    query.table("orders")
+            .whereIn("customer_id", sub -> sub.from("orders")
+                    .select("customer_id")
+                    .groupBy("customer_id")
+                    .havingRaw("count(*) > ?", List.of(5)))
+            .update(Map.of("flagged", true));
+    ```
+=== "Kotlin"
+    ```kotlin
+    query.table("orders")
+        .whereIn("customer_id") { sub ->
+            sub.from("orders")
+                .select("customer_id")
+                .groupBy("customer_id")
+                .havingRaw("count(*) > ?", listOf(5))
+        }
+        .update(mapOf("flagged" to true))
+    ```
+
 ### insertOrIgnore وupsert وupdateOrInsert { #insertorignore-upsert-and-updateorinsert }
 
 === "Java"

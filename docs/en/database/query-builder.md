@@ -465,6 +465,33 @@ The next insert gets the id that follows the highest committed id, or the start 
 An update or delete may join other tables. On SQLite that needs a table with a rowid. Writes need a
 table, not a subquery or raw `from`.
 
+### Keys, `orWhere` and clauses a write cannot carry
+
+`find`, `delete(id)`, `chunkById`, `lazyById`, `cursorPaginate` and `updateOrInsert` apply their key condition to everything written before it: after `where(a).orWhere(b)` they match `(a or b) and key`. The model query builder does the same, also in `findMany`, `firstOrNew`, `firstOrCreate` and `createOrFirst`. An `or` written inside the text of `whereRaw` is not bracketed, so put your own parentheses around it.
+
+Without a limit or a join, `delete` and `update` throw `diwan.database.UNSUPPORTED_WRITE_CLAUSE` for an offset above 0, `groupBy`, `having` or a union, and change no row. `orderBy` alone and `offset(0)` are accepted. To skip rows with an offset, add a limit. For the other clauses, move them into a `whereIn` subquery:
+
+=== "Java"
+    ```java
+    query.table("orders")
+            .whereIn("customer_id", sub -> sub.from("orders")
+                    .select("customer_id")
+                    .groupBy("customer_id")
+                    .havingRaw("count(*) > ?", List.of(5)))
+            .update(Map.of("flagged", true));
+    ```
+=== "Kotlin"
+    ```kotlin
+    query.table("orders")
+        .whereIn("customer_id") { sub ->
+            sub.from("orders")
+                .select("customer_id")
+                .groupBy("customer_id")
+                .havingRaw("count(*) > ?", listOf(5))
+        }
+        .update(mapOf("flagged" to true))
+    ```
+
 ### insertOrIgnore, upsert and updateOrInsert
 
 === "Java"

@@ -97,6 +97,8 @@ adds the relation's own wheres as one group after the parent condition whenever 
 That holds on lazy reads, eager loads, `has` and `whereHas`, and the `withCount` family, so the query
 is `... and ("published" = ? or "pinned" = ?)` and stays inside the parent's rows.
 
+A relation whose parent has no key (a null foreign key or local key, or a `morphTo` without a type or an id) matches no row. Reading it returns nothing, and `update`, `rawUpdate` and `delete` through it or its `getQuery()` change no row. An `or` you add through `getQuery()` is not grouped, so it can still leave the relation's own condition; write `or` conditions on the relation itself or inside `where(q -> ...)`.
+
 `withDefault()` on a `hasOne` or `belongsTo` returns an empty model when nothing is found.
 
 ## Eager loading

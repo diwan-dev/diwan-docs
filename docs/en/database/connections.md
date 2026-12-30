@@ -1001,6 +1001,8 @@ With the binding off and strict transactions on (the default), the root connecti
 
 `session(callback)` holds one physical connection for a block, so a session setting such as SQLite's `PRAGMA foreign_keys` stays in force even with a pool. It starts no transaction.
 
+Start a transaction inside the session with `transaction(...)`. While it runs, nest with the connection its callback receives, which makes a [savepoint](#savepoints). Another transaction started on the session connection itself throws `diwan.database.TRANSACTION_ALREADY_ACTIVE`. So does a call made through the session connection there that opens a transaction itself: a write to a [watched table](#row-changes), a `truncate` or schema change that takes several statements, `saveOrFail()` on a model bound to the session connection, and a pivot write of several statements such as `sync()`. A call of one statement, such as a one-statement `truncate` or `attach()`, runs in the outer transaction and rolls back with it. Make every call through the connection the callback receives.
+
 When the callback returns normally, a session that still holds a transaction the library did not begin, such as a raw `BEGIN` sent inside the session, is dropped instead of going back to the pool. On PostgreSQL the connection is aborted, so the server rolls the transaction back. On Android the transaction is ended without a commit. A transaction that was open before the session started is never touched. SQLite over JDBC cannot see a raw `BEGIN`, so there the session is handed back as usual.
 
 This rule covers `session(...)` only. A raw `BEGIN` sent through a plain root statement is not caught, and its connection goes back to the pool with the transaction still open. Do not send `BEGIN` as raw SQL; use `transaction(...)`.
@@ -1328,6 +1330,7 @@ The write, the hook's rows and the commit are one transaction. If the app stops 
 - Rows the database changes by itself are not reported: `on delete cascade`, `set null`, triggers and `truncate ... cascade`. A key that a trigger or a generated column changes is not noticed.
 - Raw SQL is seen only when you report it. Writes made directly on the driver are not seen.
 - What you write inside the hook is not reported, and neither is anything a query listener writes while the hook runs.
+- A watched write opens a transaction. Inside a transaction started on a [session](#sessions) connection, make it through the connection the callback receives.
 - Data migrations written with the builder call the hooks.
 - A watched write costs a transaction or a savepoint and a key read. [Transaction listeners](#events-and-the-query-log) see that extra transaction or savepoint, and query listeners and the query log see the extra statements.
 - All keys of one bulk write are in memory while the hook runs.
