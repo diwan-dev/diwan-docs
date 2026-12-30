@@ -18,7 +18,7 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 
 | Topic | How Diwan does it |
 |---|---|
-| Transactions | Calls on the root inside its own `transaction(...)` join it (thread binding is on by default). With `threadBoundTransactions(false)` or inside a `beginTransaction()` scope, strict mode refuses them; use the `tx` you are given |
+| Transactions | Calls on the root inside its own `transaction(...)` join it (thread binding is on by default). With `threadBoundTransactions(false)` inside a `beginTransaction()` scope or inside a transaction started on a `session(...)` connection, strict mode refuses them; use the `tx` you are given |
 | Binding values in errors | Hidden by default; turn on `showBindingsInErrors` |
 | `upsert` with an empty update list | Leaves a conflicting row as it is |
 | Lock modes | Typed `LockStrength` and `LockWait` only, no raw lock string |

@@ -67,7 +67,7 @@
     }
     ```
 
-المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN` و`DATA_EXCEPTION` و`READ_ONLY` و`INSUFFICIENT_RESOURCES` و`LOCK_WAIT_TIMEOUT` و`ACCESS_DENIED` و`IO_ERROR` و`CORRUPTION`. وانتهاء مهلة انتظار القفل يحمل `CONCURRENCY` أيضًا، فتُعاد محاولته كأي فشل تزامن. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). واضبط [سياسة إعادة المحاولة](connections.md#retry-policy) لإيقاف إعادة المحاولة أو تضييقها. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
+المشغّل (driver) هو من يصنّف الفشل. والتصنيفات هي `DriverFailureKind.UNIQUE_VIOLATION` و`FOREIGN_KEY_VIOLATION` و`CHECK_VIOLATION` و`NOT_NULL_VIOLATION` و`CONCURRENCY` و`CANCELLED` و`CONNECTION_LOST` و`COMMIT_OUTCOME_UNKNOWN` و`DATA_EXCEPTION` و`READ_ONLY` و`INSUFFICIENT_RESOURCES` و`LOCK_WAIT_TIMEOUT` و`ACCESS_DENIED` و`IO_ERROR` و`CORRUPTION` و`CONNECTION_UNAVAILABLE`. وانتهاء مهلة انتظار القفل يحمل `CONCURRENCY` أيضًا، فتُعاد محاولته كأي فشل تزامن. القراءة خارج المعاملة التي تفشل بـ `CONNECTION_LOST` تُنفَّذ مرة أخرى، أما الكتابة فلا تتكرر (انظر [الاتصالات المفقودة](connections.md#lost-connections)). واضبط [سياسة إعادة المحاولة](connections.md#retry-policy) لإيقاف إعادة المحاولة أو تضييقها. إذا فشل `COMMIT` بسبب انقطاع الاتصال فقد يكون التثبيت تمّ. افحص قاعدة البيانات قبل أن تعيد المحاولة أو تتراجع.
 
 الـ `getCause()` في `QueryException` هو `DriverException`. ورسالته تبدأ بالرمز ثم تأتي بصيغة ثابتة:
 
@@ -102,7 +102,7 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 - سطر سجل يطبع سلسلة الأسباب كلها (cause chain) يُظهر نص القاعدة مهما كان الإعداد. أرسل `getMessage()` وحدها إلى السجلات المشتركة.
 - فواصل الأسطر والرموز التحكمية في SQL تُهرَّب (escaped)، وSQL الطويل يُقطع بعد 1000 حرف، وقيمة `byte[]` تظهر كـ `<n bytes>`.
 - كلمات المرور لا تظهر أبدًا. `ConnectionConfig` تطبع `***`، و`DatabaseConfigException` تذكر المفتاح ولا تذكر القيمة.
-- الأحداث تحمل القيم الخام. استدعِ `redacted()` على `QueryExecuted` أو `QueryFailed` قبل أن تسجّله.
+- الأحداث تحمل القيم الخام. استدعِ `redacted()` على `QueryExecuted` أو `QueryFailed` قبل أن تسجّله. وعلى `QueryFailed` تحجب الاستثناء أيضًا؛ أما نص الـ SQL وأسماء القيود والجداول والأعمدة فلا تُحجب (انظر [الأحداث وسجل الاستعلامات](connections.md#events-and-the-query-log)).
 - `QueryException` المُسلسلة (serialized) تحذف الـ bindings المخفية.
 
 ## أسباب المشغّل المُعقَّمة (sanitized driver causes) { #sanitized-driver-causes }
@@ -195,7 +195,7 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
     }
     ```
 
-قد يحمل الفشل أكثر من تصنيف. ورمزه هو أول ما يلي يملك الفشل تصنيفه: unique، ثم foreign key، ثم check، ثم not null، ثم commit outcome unknown، ثم lock wait timeout، ثم concurrency، ثم connection lost، ثم cancelled، ثم corruption، ثم io error، ثم insufficient resources، ثم read-only، ثم access denied، ثم data exception. مثلًا، فشل يحمل `CONCURRENCY` و`CONNECTION_LOST` معًا يبلّغ `DWN-TXN-0001`.
+قد يحمل الفشل أكثر من تصنيف. ورمزه هو أول ما يلي يملك الفشل تصنيفه: unique، ثم foreign key، ثم check، ثم not null، ثم commit outcome unknown، ثم lock wait timeout، ثم concurrency، ثم connection lost، ثم cancelled، ثم corruption، ثم io error، ثم connection unavailable، ثم insufficient resources، ثم read-only، ثم access denied، ثم data exception. مثلًا، فشل يحمل `CONCURRENCY` و`CONNECTION_LOST` معًا يبلّغ `DWN-TXN-0001`.
 
 الرموز جزء من الـ API العام. الرمز المنشور (اسمه ونوعه ومفاتيح سياقه) لا يتغيّر ولا يُزال إلا عن قصد، وبوصفه تغييرًا `BREAKING`: رفع للإصدار الثانوي ما دام الإصدار 0.x، ورفع للإصدار الرئيسي من 1.0. والرمز المُزال لا يُعاد استعماله بمعنى آخر. الفشل الجديد يأخذ رمزًا جديدًا، والمشغّل الجديد يربط أخطاءه هو فقط بالرموز الموجودة. وتُضاف رموز Diwan الجديدة في نهاية القائمة. اكتب الشيفرة اعتمادًا على `code()`، لا على نص الرسالة ولا على رمز المورّد (vendor code).
 
@@ -227,7 +227,8 @@ SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, ve
 
 | الاستثناء | المعنى |
 |---|---|
-| `DiwanDatabaseException` (المعاملات الصارمة) | استُعمل الاتصال الجذر من داخل معاملته، وذلك لا يحدث إلا مع `threadBoundTransactions(false)` أو داخل نطاق `beginTransaction()`. أما مع ربط الخيط (وهو الافتراضي) فتنضم استدعاءات الجذر داخل `transaction(...)` إليها. استعمل `tx`، أو ابنِ بـ `strictTransactions(false)`. |
+| `DiwanDatabaseException` (المعاملات الصارمة) | استُعمل الاتصال الجذر من داخل معاملة له لا يرتبط بها الخيط (`ROOT_CONNECTION_IN_TRANSACTION`): معاملة بدأت على اتصال `session(...)`، أو نطاق `beginTransaction()`، أو أي معاملة مع `threadBoundTransactions(false)`. والـ `transaction(...)` على الجذر يربط خيطه افتراضيًا، فتنضم إليه استدعاءات الجذر. استعمل `tx`، أو ابنِ بـ `strictTransactions(false)`. |
+| `DiwanDatabaseException` (callback على جلسة) | استُدعيت `afterCommit` أو `afterRollback` على اتصال `session(...)` ومعاملته الخاصة تعمل (`CALLBACK_ON_WRONG_CONNECTION`). سجّلها على `tx`. |
 | `MultipleColumnsSelectedException` | قرأت `scalar` صفًا بأعمدة كثيرة. |
 | `ListenerFailedException` | رمى مستمع بعد نجاح العبارة. العبارة لا تُلغى. والسبب هو أول فشل في المستمعين. |
 | `DatabaseConfigException` | إعداد يخالف قاعدة من قواعد Diwan. الرمز `INVALID_CONFIG`. انظر [أخطاء الإعدادات](#configuration-errors). |

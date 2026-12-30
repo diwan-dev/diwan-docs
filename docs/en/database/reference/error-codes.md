@@ -14,7 +14,7 @@ Every error Diwan Database raises itself carries one of these codes or one of th
 `DiwanDatabaseException` or one of its subclasses; a driver failure is thrown as `QueryException` or
 `DriverException`, both `DiwanDatabaseDriverException`.
 
-The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 140 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 86 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 3), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
+The package codes are split by who can raise them. `DiwanDatabaseErrorCode` holds the 141 codes any database or module can raise. The 20 migration and seeding codes are constants of `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`, in the core artifact). A code that only one module can raise is a constant of that module's public enum: `EloquentErrorCode` (Eloquent, 86 codes), `TestingErrorCode` (testing, 21), `AndroidErrorCode` (Android, 3), `SqliteErrorCode` (SQLite, 4) and `PostgresErrorCode` (PostgreSQL, 1). The code strings are all `diwan.database.<NAME>`, whichever enum holds the constant.
 
 Missing or malformed configuration values are the contracts codes `diwan.contracts.CONFIG_KEY_MISSING`, `diwan.contracts.CONFIG_VALUE_INVALID` and `diwan.contracts.CONFIG_KEY_MALFORMED` (see the diwan-contracts error codes, and [Configuration errors](../errors.md#configuration-errors)).
 
@@ -136,7 +136,7 @@ JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE
 | `diwan.database.TRANSACTION_ROLLBACK_ONLY` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. The transaction can only roll back. | Let the failure reach the outermost. |
 | `diwan.database.AFTER_COMMIT_IN_EXTERNAL_TRANSACTION` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. afterCommit was used in an externally owned transaction. | Begin through Diwan. |
 | `diwan.database.INNER_SCOPE_STILL_OPEN` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A scope was begun while an inner one is open. | End the inner one first. |
-| `diwan.database.ROOT_CONNECTION_IN_TRANSACTION` | `USAGE` | `connection` | — | Thrown as `DiwanDatabaseException`. The root connection was used inside its own transaction. | Use the callback connection. |
+| `diwan.database.ROOT_CONNECTION_IN_TRANSACTION` | `USAGE` | `connection` | — | Thrown as `DiwanDatabaseException`. The root connection was used inside a transaction of it that the thread is not bound to, in [strict mode](../connections.md#strict-transactions). | Use the callback connection, or the scope. |
 | `diwan.database.TRANSACTION_ALREADY_BOUND` | `USAGE` | `connection` | — | Thrown as `DiwanDatabaseException`. The thread already has a bound transaction. | End it first. |
 | `diwan.database.EXTERNAL_TRANSACTION_ACTIVE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. The session is inside a transaction Diwan does not own. | End it. |
 | `diwan.database.EXTERNAL_TRANSACTION_NOT_ENDED` | `USAGE` | `attempts` | — | Thrown as `DiwanDatabaseException`. Raw SQL left a transaction that would not end within the bound. | Fix the raw SQL. |
@@ -233,7 +233,7 @@ JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE
 | `diwan.database.NO_CONNECTION_FOR_MODEL` | `CONFIG` | `model` | — | Thrown as `DiwanDatabaseException`. No connection is bound or installed for the model. | Bind one or install a resolver. |
 | `diwan.database.RESOLVER_READ_ONLY` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A write operation was called on a read-through resolver. | Change the manager. |
 | `diwan.database.ATTRIBUTE_OUT_OF_RANGE` | `DATA` | none | — | Thrown as `DiwanDatabaseException`. A stored number is outside int range. | Read it as long or fix the data. |
-| `diwan.database.AFTER_COMMIT_UNAVAILABLE` | `USAGE` | `model` | — | Thrown as `DiwanDatabaseException`. After-commit listeners cannot run on an externally owned transaction. | Bind to a connection that owns it. |
+| `diwan.database.AFTER_COMMIT_UNAVAILABLE` | `USAGE` | `model` | — | Thrown as `DiwanDatabaseException`. The model has after-commit listeners and its connection cannot wait for the commit: an external transaction, a session connection whose transaction runs, or the root in strict mode inside a transaction the thread is not bound to. Nothing is written; the message gives the reason. | Bind the model to the connection that owns the transaction. |
 | `diwan.database.AFTER_COMMIT_EVENT_UNSUPPORTED` | `USAGE` | `event` | — | Thrown as `DiwanDatabaseException`. The event cannot wait for commit. | Use a supported event. |
 | `diwan.database.RELATION_NOT_LOADED` | `USAGE` | `model`, `relation` | — | Thrown as `DiwanDatabaseException`. A relation was read before it was loaded. | Load it first. |
 | `diwan.database.INVALID_RELATION_VALUE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A relation value is not a model, a model collection or null. | Pass a supported value. |
@@ -297,11 +297,12 @@ JSON write errors are the contracts codes `diwan.contracts.JSON_UNSUPPORTED_TYPE
 | `diwan.database.ROW_CHANGE_UNSUPPORTED` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. The changed rows cannot be reported to the row hooks: the connection is not one of Diwan's own, the database cannot report them, or this write cannot, for example an update that SQLite partly skipped. The write is not kept. | Read the message; skip the table with `onRowsChangedExcept`, or write it another way. |
 | `diwan.database.TRANSACTION_ALREADY_ACTIVE` | `USAGE` | none | — | Thrown as `DiwanDatabaseException`. A transaction was started while one is open, also on a `session(...)` connection whose transaction is running. | Use the connection the transaction callback receives, or end the open one first. |
 | `diwan.database.UNSUPPORTED_WRITE_CLAUSE` | `USAGE` | `clause` | — | Thrown as `DiwanDatabaseException`. A `delete` or `update` without a limit or a join has an offset above 0, `groupBy`, `having` or a union. No row changes. | Add a limit, or move the clause into a `whereIn` subquery. |
+| `diwan.database.CALLBACK_ON_WRONG_CONNECTION` | `USAGE` | `connection` | — | Thrown as `DiwanDatabaseException`. `afterCommit` or `afterRollback` was called on a `session(...)` connection while its own transaction runs. | Register it on the connection the transaction callback receives. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | Thrown as `QueryException` or `DriverException`. A driver failure Diwan could not map to a code. `causeType` holds the class name of the cause. | Report it so it can get its own code.
 
 ## Driver codes
 
-A driver failure maps to one of these fifteen codes. They are the constants of `DiwanDatabaseDriverErrorCode`,
+A driver failure maps to one of these sixteen codes. They are the constants of `DiwanDatabaseDriverErrorCode`,
 a separate enum in the same namespace (`diwan.database`) as the package codes above, which are the constants
 of `DiwanDatabaseErrorCode` or of a module enum. `code()` gives the `diwan.database.` text, and the DWN column gives `dwnCode()`.
 
@@ -317,11 +318,12 @@ of `DiwanDatabaseErrorCode` or of a module enum. `code()` gives the `diwan.datab
 | `diwan.database.QUERY_CANCELLED` | `USAGE` | none | `DWN-QRY-0001` | Thrown as `QueryException` or `DriverException`. The database cancelled a statement, after a timeout or a cancel request. | Narrow the query or raise the timeout; Diwan does not retry it on its own. |
 | `diwan.database.DATA_EXCEPTION` | `DATA` | none | `DWN-DAT-0001` | Thrown as `QueryException` or `DriverException`. The database refused a value by its shape or size: too long, out of range, divided by zero or of the wrong form. `dataReason()` names the reason where the driver gives one. | Change the value; running the same data again fails again. |
 | `diwan.database.READ_ONLY` | `ENVIRONMENT` | none | `DWN-ACC-0001` | Thrown as `QueryException` or `DriverException`. A write was refused because the connection or the database is read-only. | Use a writable connection; a retry does not help. |
-| `diwan.database.INSUFFICIENT_RESOURCES` | `ENVIRONMENT` | none | `DWN-RES-0001` | Thrown as `QueryException` or `DriverException`. The database ran out of memory, disk space or connection slots. | Free the resource or raise the limit, then run the work again. |
+| `diwan.database.INSUFFICIENT_RESOURCES` | `ENVIRONMENT` | none | `DWN-RES-0001` | Thrown as `QueryException` or `DriverException`. The database ran out of memory or disk space, or another resource it needs. A server with no free connection slot reports `CONNECTION_UNAVAILABLE`. | Free the resource or raise the limit, then run the work again. |
 | `diwan.database.LOCK_WAIT_TIMEOUT` | `TRANSIENT` | none | `DWN-TXN-0002` | Thrown as `QueryException` or `DriverException`. A lock was not free in time: a busy SQLite database after its busy timeout, or a PostgreSQL lock timeout (SQL state 55P03). It is also a concurrency failure, so a retry works as for `CONCURRENCY_FAILURE`. | Run the work again with `transaction(callback, attempts)`. |
 | `diwan.database.ACCESS_DENIED` | `CONFIG` | none | `DWN-ACC-0002` | Thrown as `QueryException` or `DriverException`. The role or the connection lacks a permission the statement needs. | Grant the permission or fix the file permissions; a retry does not help. |
 | `diwan.database.IO_ERROR` | `ENVIRONMENT` | none | `DWN-STO-0001` | Thrown as `QueryException` or `DriverException`. The storage under the database failed while it read or wrote, such as a disk error. | Check the disk; a retry may fail again until it is checked. |
 | `diwan.database.CORRUPTION` | `ENVIRONMENT` | none | `DWN-STO-0002` | Thrown as `QueryException` or `DriverException`. The database file or an index is damaged, or the file is not a database. | Restore the database from a backup; a retry does not help. |
+| `diwan.database.CONNECTION_UNAVAILABLE` | `TRANSIENT` | none | `DWN-CNX-0002` | Thrown as `QueryException` or `DriverException`. No connection could be handed out in time, usually because the server or the pool is full, so no statement ran. Diwan does not retry it by itself; see [Pooling](../connections.md#pooling). | Wait, then run the work again. |
 
 ## Native Java exceptions
 

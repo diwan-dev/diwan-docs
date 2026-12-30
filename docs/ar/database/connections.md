@@ -74,7 +74,24 @@
 - `setDefaultConnection(name)` لا تنقل أي نموذج محمَّل مسبقًا؛ النماذج والاستعلامات الجديدة تتبعها.
 - `setConnection` و`on(...)` تتقدمان على ما سبق. وفيما عدا ذلك يستخدم الصنف الذي يعرّف `connectionName()` ذلك الاسم دائمًا.
 - الابن الجديد المحفوظ عبر علاقة لأب مربوط بـ `on(...)` يُكتب على اتصال الأب ويبقى مربوطًا به. إن كان اتصال معاملة، فحمّل الابن من جديد لتحفظه بعد انتهاء المعاملة. والأب الذي له محلّل خاص (`using(resolver)`) يعطي المحلّل لهذا الابن أيضًا. أما الأب الذي يحدد صنفه `connectionName()` فلا يمرر شيئًا: أعط الصنف المرتبط `connectionName()` نفسه.
+- النموذج المرتبط الذي يعرّف صنفه `connectionName()` يُبحث عن اسمه في محلّل (resolver) أبيه. ومع أب من `using(resolver)` يشمل هذا قراءات العلاقات وكتاباتها على أي عمق، و`fresh()` و`load()`، وكذلك بعد `using(resolver).on(tx)`، و`setConnection` يبقي المحلّل. واسم لا يعرفه ذلك المحلّل يرمي `UNKNOWN_CONNECTION`. و`using(resolver).on(factory)` يبقي المحلّل أيضًا. أما الأب الذي لم يكن له محلّل قط، أي المربوط بـ `on(factory)` وحدها، فليس له محلّل، فتستعمل هذه النماذج المرتبطة المحلّل الافتراضي.
 - إن لم يعرف محلّل ثُبّت لاحقًا هذا الاسم، رمى النموذج `DiwanDatabaseException` بالرمز `UNKNOWN_CONNECTION`.
+
+=== "Java"
+
+    ```java
+    // Invoice declares connectionName() "billing"
+    User ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1);
+    ada.load("invoices");     // reads "billing" of tenantDb, not of the default resolver
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    // Invoice declares connectionName() "billing"
+    val ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1)
+    ada.load("invoices")      // reads "billing" of tenantDb, not of the default resolver
+    ```
 
 ### مفاتيح الإعداد { #configuration-keys }
 
@@ -91,7 +108,7 @@
 | `username` و`password` | كلمة المرور تُقنَّع (masked) أينما طُبعت الإعدادات. |
 | `prefix` | بادئة الجداول، فارغة افتراضيًا. |
 | `thread_bound_transactions` | `true` افتراضيًا. القيمة `false` تمنع استدعاءات الاتصال الجذر من الانضمام إلى معاملة الخيط. انظر [الخيوط](#threads). |
-| `strict_transactions` | `true` افتراضيًا. لا يهم إلا حين تكون `thread_bound_transactions` قيمتها `false`. |
+| `strict_transactions` | `true` افتراضيًا. تُرفض استدعاءات الاتصال الجذر من داخل معاملة لا يرتبط بها الخيط. انظر [المعاملات الصارمة](#strict-transactions). |
 | `sqlite`: `foreign_keys` و`busy_timeout` و`transaction_mode` | الملف المشحون يشغّل المفاتيح الأجنبية؛ والنسخة التي بلا `foreign_keys` تعمل وهي مطفأة. و`busy_timeout` هو مدة انتظار الجلسة للقفل بالميلي ثانية. و`transaction_mode` قيمته `deferred` (الافتراضية) أو `immediate` أو `exclusive`. انظر [خيارات SQLite](#sqlite-options). |
 | `lock_wait` | مدة انتظار الجملة للقفل بالميلي ثانية كاملة (`5000` تعني 5 ثوانٍ). انظر [انتظار القفل](#lock-wait). |
 | `pgsql`: `sslmode` و`search_path` (أو `schema`) | تُمرَّر إلى العنوان باسم `sslmode` و`currentSchema`. |
@@ -351,7 +368,7 @@ DB_LOCK_WAIT=5000
 - `close()` يُنهي كل شيء. بعده يرمي كل استدعاء `DiwanDatabaseException`. استعمل الـ manager داخل try-with-resources (بنية Java لإغلاق المورد تلقائيًا) في الاختبارات.
 - لا تفعل purge لاتصال يشغّل عبارة الآن.
 - الاتصال الذي بناه الـ manager لا يمسك اتصال قراءة بين الاستدعاءات، فلا يبقى لـ `purge(name)` و`close()` ما يغلقانه في جانب القراءة. أما الـ pool الذي مرّرته إلى `readDataSource` في `Connection` بنيته بنفسك فتغلقه أنت.
-- قاعدة SQLite في الذاكرة تستعمل اتصالًا حقيقيًا واحدًا يُعار لجلسة واحدة في كل مرة. والجلسة الثانية على الخيط نفسه تنتظر `busy_timeout` كاملًا ثم تفشل.
+- قاعدة SQLite في الذاكرة تستعمل اتصالًا حقيقيًا واحدًا يُعار لجلسة واحدة في كل مرة. والجلسة الثانية على الخيط نفسه تنتظر `busy_timeout` كاملًا ثم تفشل بالرمز `diwan.database.CONNECTION_UNAVAILABLE`.
 
 ## بدون manager { #without-a-manager }
 
@@ -384,7 +401,7 @@ DB_LOCK_WAIT=5000
 | `tablePrefix(String)` | حروف وأرقام وشرطة سفلية فقط. لا يُعاد كتابة SQL الخام أبدًا. |
 | `showBindingsInErrors(boolean)` | مُطفأ افتراضيًا. انظر [الأخطاء](errors.md). |
 | `threadBoundTransactions(boolean)` | مُفعّل افتراضيًا: استدعاءات الاتصال الجذر من خيط داخل معاملة تنضم إليها. انظر [الخيوط](#threads). |
-| `strictTransactions(boolean)` | مُفعّل افتراضيًا. لا يهم إلا حين تكون المعاملات المرتبطة بالخيط مُطفأة. انظر [المعاملات الصارمة](#strict-transactions). |
+| `strictTransactions(boolean)` | مفعّل افتراضيًا. يرفض استدعاءات الجذر من خيط داخل معاملة لهذا الاتصال لا يرتبط بها. انظر [المعاملات الصارمة](#strict-transactions). |
 | `listener(ConnectionListener)` | يضيف مستمعًا (listener). |
 | `queryLogLimit(int)` | حجم سجل الاستعلامات، 1000 افتراضيًا. |
 | `onCleanupFailure(Consumer<Throwable>)` | يستلم فشل إرجاع الاتصال بعد نجاح العمل. الافتراضي يكتب تحذيرًا في السجل. |
@@ -536,7 +553,7 @@ DB_LOCK_WAIT=5000
 - الخيوط الأخرى لا تنضم إلى المعاملة ولا تُرفض. استدعاءاتها على الاتصال الجذر تعمل على جلساتها الخاصة، خارج المعاملة.
 - العمل المسلَّم إلى executor أو إلى parallel stream أو إلى coroutine في Kotlin تستأنف على خيط آخر يعمل خارج المعاملة. مرّر `tx` صراحةً هناك.
 - أبقِ نقاط التعليق (suspension points) خارج كتلة المعاملة في Kotlin. فالـ coroutine التي تتعلّق داخل الكتلة قد تستأنف على خيط مختلف، فيصبح الكود الذي بعد التعليق خارج المعاملة.
-- المعاملة المفتوحة على اتصال حصلت عليه من `session(...)` لا تربط الخيط.
+- المعاملة المفتوحة على اتصال حصلت عليه من `session(...)` لا تربط الخيط. ومع تفعيل المعاملات الصارمة تُرفض استدعاءات الجذر من ذلك الخيط إلى أن تنتهي.
 - الاتصال الثاني (باسم آخر) لا يُنضَم إليه أبدًا. استدعاءاته تعمل في معاملاتها الخاصة.
 
 === "Java"
@@ -920,11 +937,22 @@ public interface RetryPolicy {
 - تعمل الـ callbacks بعد أن تنتهي المعاملة تمامًا. استعمل الاتصال الجذر (root) بداخلها، لا `tx`.
 - callback يرمي استثناءً لا يلغي شيئًا. أول فشل يصل إلى المستدعي.
 - إذا انقطع الاتصال أثناء `COMMIT` تصبح النتيجة مجهولة وتعمل `afterRollback` رغم ذلك. افحص قاعدة البيانات قبل أن تتراجع عن شيء كدفعة مالية.
-- داخل معاملة فُتحت خارج المكتبة ترمي `afterCommit` الاستثناء `DiwanDatabaseException`.
+- حيث لا يستطيع الاتصال رؤية الـ commit يرمي التسجيل `DiwanDatabaseException` وتعيد `canDeferUntilCommit()` القيمة `false`:
+    - داخل معاملة فُتحت خارج المكتبة ترمي `afterCommit` الرمز `AFTER_COMMIT_IN_EXTERNAL_TRANSACTION`؛
+    - على اتصال `session(...)` ومعاملته الخاصة تعمل ترمي `afterCommit` و`afterRollback` الرمز `CALLBACK_ON_WRONG_CONNECTION`، صارمًا كان أو لا. سجّلهما على `tx`؛
+    - على الاتصال الجذر داخل معاملة لا يرتبط بها الخيط ترمي الاثنتان `ROOT_CONNECTION_IN_TRANSACTION` في [الوضع الصارم](#strict-transactions). ومع إطفاء الوضع الصارم يعامل الجذر الاستدعاء كأنه خارج المعاملة: تعمل `afterCommit` فورًا.
 
 ### المعاملات الصارمة (strict transactions) { #strict-transactions }
 
-المعاملات المرتبطة بالخيط مفعّلة افتراضيًا، فاستدعاء الاتصال الجذر من خيط داخل معاملة ينضم إليها، ولا يبقى للمعاملات الصارمة ما ترفضه. وهي لا تنطبق إلا حين يُطفئ الاتصال الربط:
+مع تفعيل المعاملات الصارمة (الافتراضي) يرفض الاتصال الجذر استدعاءً من خيط داخل معاملة لهذا الاتصال لا يرتبط بها. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. وهو يرمي `diwan.database.ROOT_CONNECTION_IN_TRANSACTION`، للجمل، ومنها القراءات، ولـ `session` و`transaction` و`afterCommit` و`afterRollback`. ولا يكون الخيط مرتبطًا:
+
+- في معاملة بدأت على اتصال `session(...)`، وهو ما تستعمله أيضًا `schema.withoutForeignKeyConstraints(...)` على SQLite؛
+- في نطاق `beginTransaction()`؛
+- في callback ‏`transaction(...)` حين يكون `threadBoundTransactions(false)`.
+
+الـ `transaction(...)` على الجذر يربط خيطه افتراضيًا، فتنضم إليه استدعاءات الجذر. وفيما عدا ذلك استعمل الاتصال الذي يستلمه الـ callback، أو النطاق (انظر المثال في [الجلسات](#sessions)). ولتشغيل query factory أو schema داخل المعاملة اربطها بـ `queryFactory.on(tx)` أو `schema.on(tx)`.
+
+هذا يطفئ الربط:
 
 === "Java"
 
@@ -948,7 +976,7 @@ public interface RetryPolicy {
 
 في الإعدادات يكون المفتاح `database.connections.<name>.thread_bound_transactions`. وليس له اسم بيئة: اضبطه على `false` في [نسختك من ملف الإعداد](configuration.md#changing-the-config).
 
-مع إطفاء الربط وتفعيل المعاملات الصارمة (الافتراضي) يرفض الاتصال الجذر الاستدعاءات القادمة من خيط داخل إحدى معاملاته. فمثل هذا الاستدعاء يستعير اتصالًا ثانيًا ويكتب خارج الـ rollback وقد يجمّد pool صغيرًا. والفشل هو `DiwanDatabaseException` يطلب منك استعمال الاتصال الممرَّر إلى callback المعاملة، أو نطاق المعاملة، بدل الاتصال الجذر، أو بناء الاتصال بـ `strictTransactions(false)`. وداخل المعاملة استعمل `tx`؛ ولتشغيل query factory أو schema عليها اربطها بـ `queryFactory.on(tx)` أو `schema.on(tx)`. أطفئ المعاملات الصارمة أيضًا فقط للكتابة المقصودة خارج المعاملة، كسجل التدقيق:
+أطفئ المعاملات الصارمة فقط للكتابة المقصودة خارج المعاملة، كسجل التدقيق. عندئذ يشغّل الاتصال الجذر مثل هذه الاستدعاءات على جلسة خاصة بها:
 
 === "Java"
 
@@ -975,6 +1003,35 @@ public interface RetryPolicy {
 `session(callback)` يمسك اتصالًا فيزيائيًا واحدًا طوال الكتلة، فيبقى إعداد الجلسة مثل `PRAGMA foreign_keys` في SQLite ساريًا حتى مع وجود pool. ولا تبدأ معاملة.
 
 ابدأ transaction داخل الـ session بـ`transaction(...)`. وأثناء عملها استخدم للتداخل الاتصال الذي يستلمه الـ callback، فيكوّن [savepoint](#savepoints). أما بدء transaction أخرى على اتصال الـ session نفسه فيرمي `diwan.database.TRANSACTION_ALREADY_ACTIVE`. وكذلك الاستدعاء الذي يمر هناك عبر اتصال الـ session ويفتح transaction بنفسه: الكتابة في [جدول مراقَب](#row-changes)، و`truncate` أو تغيير schema يحتاج عدة جمل، و`saveOrFail()` على نموذج مرتبط باتصال الـ session، وكتابة pivot من عدة جمل مثل `sync()`. أما الاستدعاء من جملة واحدة، مثل `truncate` بجملة واحدة أو `attach()`، فيعمل داخل المعاملة الخارجية ويتراجع معها. نفّذ كل استدعاء عبر الاتصال الذي يستلمه الـ callback.
+
+وأثناء عمل تلك المعاملة يقوم اتصال الـ session أيضًا بما يلي:
+
+- يرفض `afterCommit` و`afterRollback` (`diwan.database.CALLBACK_ON_WRONG_CONNECTION`)، وتعيد `canDeferUntilCommit()` القيمة `false`؛
+- يبلّغ عن تغيّر الجدول لكتابة تمت عليه بعد الـ commit، ولا يبلّغ عنه أبدًا بعد الـ rollback؛
+- ومع تفعيل المعاملات الصارمة يجعل الاتصال الجذر يرفض استدعاءات ذلك الخيط (انظر [المعاملات الصارمة](#strict-transactions)).
+
+استعمل الاتصال الذي يستلمه الـ callback:
+
+=== "Java"
+
+    ```java
+    db.session(session -> session.transaction(tx -> {
+        tx.update("update orders set paid = 1 where id = ?", orderId);   // not db or session
+        tx.afterCommit(() -> mailer.sendReceipt(orderId));
+        return null;
+    }));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.session { session ->
+        session.transaction { tx ->
+            tx.update("update orders set paid = 1 where id = ?", orderId)   // not db or session
+            tx.afterCommit { mailer.sendReceipt(orderId) }
+        }
+    }
+    ```
 
 عند عودة الكتلة بشكل طبيعي، تُسقط الجلسة التي ما زالت فيها معاملة لم يبدأها المكتبة، مثل `BEGIN` خام يُرسل داخل الجلسة، بدلًا من إعادتها إلى الـ pool. على PostgreSQL يُجهَض الاتصال فيتراجع الخادم عن المعاملة. وعلى Android تنتهي المعاملة دون commit. والمعاملة التي كانت مفتوحة قبل بدء الجلسة لا تُمسّ أبدًا. وSQLite عبر JDBC لا يرى `BEGIN` الخام، فتُعاد الجلسة هناك كالمعتاد.
 
@@ -1016,9 +1073,11 @@ public interface RetryPolicy {
 
 كل تسجيل يعيد `Registration`، و`remove()` يلغيه. ولإرفاق مستمع بكل اتصال يبنيه الـ manager استعمل `DatabaseManager.builder().listener(...)`. وللاستماع إلى بناء الـ manager للاتصالات سجّل `ManagerListener` بـ `DatabaseManager.builder().managerListener(...)`؛ وهو يسمع `connectionEstablished` كلما بُني اتصال، بما في ذلك بعد `purge`.
 
-يحمل حدث `QueryExecuted` نص SQL والـ bindings والمدة `Duration` واسم الاتصال و`QueryKind` ومستوى المعاملة. قد تحمل الـ bindings كلمات مرور وأسماء. استدعِ `event.redacted()` قبل أن ترسل الحدث إلى أي مكان.
+يحمل حدث `QueryExecuted` الـ SQL والقيم المربوطة (bindings) و`Duration` واسم الاتصال و`QueryKind` ومستوى المعاملة. وقد تحمل القيم المربوطة كلمات سر وأسماء. استدعِ `event.redacted()` قبل أن ترسل حدثًا إلى أي مكان: فهي تستبدل كل قيمة بـ `?`. وعلى `QueryFailed` تحجب استثناء النسخة أيضًا، فلا تحمل رسالته وأسبابه واستثناءاته المكبوتة أي قيم ولا أي نص من قاعدة البيانات. أما نص الـ SQL فلا يُحجب. وتبقى أسماء القيود والجداول والأعمدة. وتبقى رسالة فشل المشغّل، فالمشغّل الخارجي الذي يضع القيم فيها يبقيها.
 
 مستمع يرمي بعد عبارة ناجحة يسبب `ListenerFailedException`، ولا تُلغى العبارة. ومستمع `queryFailed` الذي يفشل يُضاف كاستثناء suppressed ولا يحجب `QueryException` أبدًا.
+
+على SQLite وAndroid يُرفض مستمع الاستعلام الذي يستعمل الاتصال الجذر بالرمز `ROOT_CONNECTION_IN_TRANSACTION` (مع تفعيل المعاملات الصارمة) أثناء إعادة بناء جدول أو truncate لجداول مرتبطة، لأن المكتبة تفتح له معاملة جلسة. وعلى PostgreSQL ينضم الاستدعاء إلى المعاملة.
 
 ### سجل الاستعلامات { #query-log }
 
@@ -1075,7 +1134,7 @@ public interface RetryPolicy {
 | أين تجري الكتابة | متى يُطلق الحدث |
 |---|---|
 | خارج transaction | مباشرة بعد العبارة. |
-| داخل `transaction()` | حدث واحد بعد commit الخارجي الأخير، يحمل كل الجداول المتغيّرة. |
+| داخل `transaction()`، وكذلك المعاملة التي بدأت على اتصال `session(...)` | حدث واحد بعد commit الخارجي الأخير، يحمل كل الجداول المتغيّرة. |
 | transaction جرى عليها rollback | لا شيء. |
 | savepoint جرى عليها rollback | تُستبعد جداولها. |
 | إعادة محاولة transaction | تُحتسب فقط المحاولة التي نجح commit فيها. |
@@ -1387,6 +1446,36 @@ public interface RetryPolicy {
 
 اجعل حجم الـ pool يكفي على الأقل لعدد الخيوط التي تشغّل معاملات في الوقت نفسه. الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) يمسك اتصاله حتى يُغلق، فـ pool من اتصال واحد يتجمّد إذا كتبت داخل الحلقة.
 
+حين لا يمكن تسليم اتصال في الوقت المحدد، يرمي الاستدعاء `QueryException` بالرمز `diwan.database.CONNECTION_UNAVAILABLE` (`DWN-CNX-0002`، النوع `TRANSIENT`). والمعتاد أن الخادم لا خانة اتصال فيه (حالة SQL ‏53300 في PostgreSQL) أو أن الـ pool لا يملك اتصالًا يعيره. وخلف pool قد يبدو الخادم البطيء أو الذي لا يمكن الوصول إليه بالشكل نفسه في المحاولة الأولى، ثم تبلّغ محاولة لاحقة عن الفشل الحقيقي. لم تُنفَّذ أي جملة، وDiwan لا يعيد المحاولة من نفسه:
+
+=== "Java"
+
+    ```java
+    try {
+        db.select("select id from orders");
+    } catch (QueryException e) {
+        if (!"DWN-CNX-0002".equals(e.error().code())) {
+            throw e;
+        }
+        // no statement ran: wait, then run the work again
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    try {
+        db.select("select id from orders")
+    } catch (e: QueryException) {
+        if (e.error().code() != "DWN-CNX-0002") {
+            throw e
+        }
+        // no statement ran: wait, then run the work again
+    }
+    ```
+
+قاعدة الـ pool مصنوعة لـ HikariCP، فقد يبلّغ pool آخر `diwan.core.UNKNOWN` (`DWN-UNK-0000`). وقاعدة SQLite في الذاكرة تبلّغ `CONNECTION_UNAVAILABLE` حين تكون مشغولة، وAndroid لا يرفعه أبدًا. أما `HikariDataSource` الذي يبدأ عند أول استعمال (`new HikariDataSource()` مع setters) فيرمي `RuntimeException` خاصًا به حين لا يستطيع البدء.
+
 ## مرجع الدوال { #method-reference }
 
 الدوال العامة التي لا تغطيها الأقسام السابقة، بصف واحد لكل اسم دالة (الـ overloads في صف واحد).
@@ -1395,7 +1484,7 @@ public interface RetryPolicy {
 |---|---|---|---|
 | `getName` `getTablePrefix` `getDriverInfo` | `Connection` | معلومات الاتصال: الاسم الذي بُني به، والبادئة المضافة لأسماء الجداول، ووصف قاعدة البيانات خلفه. | `conn.getTablePrefix()` |
 | `stickyWrites` | `Connection` | تشغّل callback تبقى فيه القراءات التي تلي كتابة ناجحة على جانب الكتابة، فيرى الحفظ ثم التحديث الصف المحفوظ. بلا جانب قراءة تشغّل الـ callback فقط. انظر [مضيفا القراءة والكتابة](#read-and-write-hosts). | `db.stickyWrites(scope -> scope.selectOne(sql))` |
-| `canDeferUntilCommit` | `Connection` | تخبر هل يمكن لـ `afterCommit(Runnable)` الانتظار حتى commit على هذا الاتصال. | `conn.canDeferUntilCommit()` |
+| `canDeferUntilCommit` | `Connection` | تخبر هل يمكن لـ `afterCommit(Runnable)` الانتظار حتى commit على هذا الاتصال؛ وتعيد `false` حيث ترفض الـ callback. انظر [afterCommit و afterRollback](#aftercommit-and-afterrollback). | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | تعيد اسم الاتصال الذي تستخدمه `connection()` في هذا الـ thread. | `db.getDefaultConnection()` |
 | `Seeding.run` | `Seeding` | تشغّل seeder على الاتصال الافتراضي، خارج transaction. انظر [الـ Seeders](migrations.md#seeders). | `Seeding.run(db, UserSeeder::new)` |
 | `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | تضبط مستوى العزل للـ transaction الخارجية. `isolation(level)` تبدأ خيارات جديدة، و`withIsolation(level)` تغيّر نسخة. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |

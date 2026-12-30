@@ -56,7 +56,7 @@ class runs on Android.
     val users: ModelQuery<User> = User.query.on(manager.query())
     ```
 
-`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, a model bound to the root connection joins the transaction on the same thread; see [Models inside a transaction](#models-inside-a-transaction). With thread-bound transactions switched off, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction.
+`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, a model bound to the root connection joins the transaction on the same thread; see [Models inside a transaction](#models-inside-a-transaction). With thread-bound transactions switched off, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction. A related model whose class has `connectionName()` is looked up in its parent's resolver; see [A model stays on its connection](connections.md#a-model-stays-on-its-connection).
 
 ## Configure a model
 
@@ -612,7 +612,7 @@ How `is` decides:
 
 - A model is always itself, saved or not. Two models without a key never match. Two unsaved models with the same key set by hand match.
 - Other attributes do not count. Whole numbers compare by value, so `1` and `1L` match. `1` and `"1"` differ, as do the `BigDecimal` values `1.0` and `1.00`. `byte[]` keys never match.
-- The connection is the one the model really uses (see [A model stays on its connection](connections.md#a-model-stays-on-its-connection)). Two connections given the same name count as one, so name them differently. `is` runs no SQL and opens no connection.
+- The connection is the one the model really uses (see [A model stays on its connection](connections.md#a-model-stays-on-its-connection)). `is` and the set operations of a model list compare the connection name only, so equal rows of two tenants (two resolvers) with equal connection names count as the same row: name them differently. A model you keep also keeps its resolver alive. `is` runs no SQL and opens no connection.
 
 `equals` and `hashCode` compare objects on purpose: a model has no key before its insert, so a hash
 made from the key would change while the model sits in a `HashSet`. So `HashSet`, `HashMap`,
@@ -626,7 +626,7 @@ On a `ModelCollection`:
 - `diff` and `intersection` take models, not keys. For keys, use `reject(user -> ids.contains(user.getKey()))`.
 - `filter`, `reject`, `sortBy`, `take`, `skip`, the `where` methods, `concat`, `partition`, `chunk`, the groups of `groupBy` and `subList` return a model list too. The declared type stays `EnumerableList`. A `concat` with a `null` gives a plain list.
 - `map`, `flatMap` and `pluck` return plain lists, which compare with `equals`.
-- `fresh`, `load`, `loadMissing`, `loadMorph` and the aggregates such as `loadCount` run once per connection, so in a list with models of two databases each model gets the rows of its own. A callback given to them runs once per connection too. On a list of two model classes, both throw `DiwanDatabaseException` with `MODEL_CLASS_MISMATCH` before any query.
+- `fresh`, `load`, `loadMissing`, `loadMorph` and the aggregates such as `loadCount` run once per connection, so in a list with models of two databases each model gets the rows of its own. The list is grouped by database: the resolver and connection name of each model, or the connection it is bound to. So equal names of two resolvers run apart, and two resolvers of one manager count as one. A callback given to them runs once per connection too. On a list of two model classes, both throw `DiwanDatabaseException` with `MODEL_CLASS_MISMATCH` before any query.
 
 ## Composite keys
 
@@ -1049,7 +1049,7 @@ The events are `retrieved`, `saving`, `saved`, `creating`, `created`, `updating`
 halts; `true` lets the next listener run.
 
 `events().afterCommit()` and `ModelObserver.afterCommit()` hold a listener until the outermost
-transaction commits. A rollback drops it. Skip events with `Model.withoutEvents(() -> ...)` (this
+transaction commits. A rollback drops it. Where the model's connection cannot wait for the commit (see [afterCommit and afterRollback](connections.md#aftercommit-and-afterrollback)), a write to a model with such listeners throws `diwan.database.AFTER_COMMIT_UNAVAILABLE` before any row is written, and the message gives the reason. Bind the model to the connection that owns the transaction, such as `posts.on(tx)`. Skip events with `Model.withoutEvents(() -> ...)` (this
 thread only) or `saveQuietly()`, `deleteQuietly()`. A listener that saves its own model must use
 `saveQuietly()`, or it calls itself again. Builder writes such as `query().update(...)` load no
 model and fire no event.

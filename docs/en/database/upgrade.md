@@ -15,7 +15,7 @@ This release changes the exception types (breaking). Every Diwan error now carri
 - The message of `ModelNotFoundException` no longer lists the ids. It gives their count. Read the ids with `getIds()`.
 - The constructors of `ForeignKeysOffRequiredException` and `MassAssignmentException` changed. The first takes the table and the message. The second takes the model class and the list of attribute names.
 - `QueryException.error()` returns the `DiwanError` directly, so `((DriverException) e.getCause()).error()` becomes `e.error()`.
-- Error codes were added: 290 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
+- Error codes were added: 292 `diwan.database.*` codes, plus `diwan.core.UNKNOWN` for a driver failure with no code of its own. They are listed on the [Error codes](reference/error-codes.md) page.
 - Every error Diwan raised as a plain `IllegalArgumentException`, `IllegalStateException` or `UnsupportedOperationException` for misuse, configuration, state or environment is now a `DiwanDatabaseException` with a code. `catch (IllegalArgumentException | IllegalStateException e)` no longer sees them. Catch `DiwanException` or `DiwanDatabaseException` and read `errorCode()`. The JDK types that stay are listed under [Native Java exceptions](reference/error-codes.md#native-java-exceptions).
 - A `Row` read that does not fit the asked type throws `ROW_VALUE_OUT_OF_RANGE` instead of `ArithmeticException`.
 - A SQLite database file that cannot be created or deleted throws `DATABASE_FILE_FAILED`, instead of `UncheckedIOException`.
@@ -534,6 +534,59 @@ The same in Kotlin:
 
 The same refusal reaches a call made through the session connection inside that transaction that opens a transaction itself: a write to a table watched by a row change hook, a `truncate` or schema change that takes several statements, `saveOrFail()` on a model bound to the session connection, and a pivot write of several statements such as `sync()`. A call of one statement, such as a one-statement `truncate` or `attach()`, runs in the outer transaction and rolls back with it. Make every call through the connection the callback receives. After the transaction ends, and in its `afterCommit` callbacks, the session connection can start the next one.
 
+### Callbacks and root calls inside a session transaction (breaking)
+
+1. `afterCommit` and `afterRollback` on a `session(...)` connection while its own transaction runs now throw `diwan.database.CALLBACK_ON_WRONG_CONNECTION`. Register them on `tx`.
+2. With strict transactions on (the default), a transaction started on a session connection counts as the thread's transaction. Root statements, reads included, `session`, `transaction`, `afterCommit` and `afterRollback` on the root inside it throw `ROOT_CONNECTION_IN_TRANSACTION`. So do root `afterCommit` and `afterRollback` inside a `beginTransaction()` scope. With strict transactions off the root runs the callback at once, as before.
+3. An SQLite migration that rebuilds a table other tables point to runs in such a transaction. Read and write through the connection the migration is given ([Migrations](migrations.md)).
+4. On SQLite and Android, a query listener that uses the root connection is refused while a table rebuild or a truncate of linked tables runs, because the library opens a session transaction for it. On PostgreSQL it joins the transaction.
+5. A model with after-commit listeners is refused there with `AFTER_COMMIT_UNAVAILABLE`, before any row is written.
+
+=== "Java"
+
+    ```java
+    db.session(session -> session.transaction(tx -> {
+        tx.update("update orders set paid = 1 where id = ?", orderId);   // not db or session
+        tx.afterCommit(() -> mailer.sendReceipt(orderId));
+        return null;
+    }));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.session { session ->
+        session.transaction { tx ->
+            tx.update("update orders set paid = 1 where id = ?", orderId)   // not db or session
+            tx.afterCommit { mailer.sendReceipt(orderId) }
+        }
+    }
+    ```
+
+### A related model with `connectionName()` follows its parent's resolver (breaking)
+
+A related model whose class names a connection was looked up in the default resolver. It is now looked up in the resolver of its parent, for a parent from `using(resolver)`. A name that resolver does not have throws `UNKNOWN_CONNECTION`: add the connection to that resolver.
+
+=== "Java"
+
+    ```java
+    // Invoice declares connectionName() "billing"
+    User ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1);
+    ada.load("invoices");     // reads "billing" of tenantDb, not of the default resolver
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    // Invoice declares connectionName() "billing"
+    val ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1)
+    ada.load("invoices")      // reads "billing" of tenantDb, not of the default resolver
+    ```
+
+### Factories write nested models to the outer connection (breaking)
+
+With a factory built on `using(resolver)` or `on(factory)`, the models it creates along the way (`has`, `hasAttached`, `forParent`, nested values) that had no connection of their own were written to the default one. They are now written to the factory's connection. To keep a model elsewhere, give its factory `connection(connection)`.
+
 ### `delete` and `update` refuse clauses they cannot write (breaking)
 
 Without a limit or a join, a `delete` or `update` statement cannot carry an offset above 0, `groupBy`, `having` or a union. Diwan ignored them and changed more rows than the query matched. It now throws `diwan.database.UNSUPPORTED_WRITE_CLAUSE`, with the clause name under `clause`, and changes no row. `orderBy` alone, `offset(0)` and a query with a limit or a join work as before. This also holds for soft deletes, `increment` and `touch`.
@@ -673,7 +726,7 @@ behaviour, and no method is removed:
    on its own session. Values of `attempts` above 1 are ignored, so only the outermost transaction
    retries.
 6. A root `session(cb)` called from inside a transaction runs on the transaction's session.
-7. A root `afterCommit(...)` called from inside a transaction waits for the outermost commit instead
+7. A root `afterCommit(...)` called from inside a transaction that binds the thread waits for the outermost commit instead
    of running at once.
 
 To keep the old behaviour, turn binding off with `thread_bound_transactions=false` under
@@ -710,6 +763,8 @@ Migration steps when you keep binding on:
 5. In Kotlin, keep suspension points out of a transaction block.
 6. Root calls inside a `beginTransaction()` scope still follow the old rules: strict mode refuses
    them, so pass the scope. Move such code to `transaction(cb)` if you want implicit joining.
+   From 0.8.0 the refusal also covers root `afterCommit` and `afterRollback`, and transactions started
+   on a `session(...)` connection; see the 0.7.0 to 0.8.0 section.
 
 ### Search overloads with a boolean flag are removed (breaking)
 

@@ -320,7 +320,7 @@ checked by the terminals that run them.
 ## Connection
 
 A nested factory (a child, a related model, a parent or a nested value) builds and saves on the
-connection of the factory that created it, unless it was given its own with `connection(connection)`.
+connection of the factory that created it, also one from `on(...)` or `using(resolver)`, unless it was given its own with `connection(connection)`. A class with `connectionName()` keeps its name and looks it up in that factory's resolver, or in the default resolver when it has none.
 A model you pass to `forParent` or to `hasAttached(List, ...)` keeps its own connection.
 
 === "Java"

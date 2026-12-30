@@ -468,6 +468,24 @@
 
 - لا يلتقط `pretendRun()` الكتابات التي تُجرى عبر `QueryFactory` محفوظ. تُنفَّذ تلك الكتابات فعلًا، حتى في تشغيل pretend، فلا تُشغّل في وضع pretend migration تكتب بهذه الطريقة.
 - يحتاج النمط إلى transactions مرتبطة بالـ thread، وهذا هو الافتراضي. مع `threadBoundTransactions(false)` تخرج الكتابات من transaction الـ migration، فلا تُثبَّت ولا تُتراجع مع سجلها بعد الآن.
+- على SQLite، الـ migration التي تعيد بناء جدول تشير إليه جداول أخرى تعمل والمفاتيح الأجنبية مطفأة، داخل معاملة على اتصال session لا تربط الخيط. واستدعاء عبر المصنع المحتفَظ به أو الاتصال الجذر هناك، ومنه القراءات، يرمي `ROOT_CONNECTION_IN_TRANSACTION` مع تفعيل المعاملات الصارمة. استعمل الاتصال المعطى للـ migration:
+
+=== "Java"
+
+    ```java
+    @Override
+    public void up(Schema schema) {
+        query.on(schema.connection()).table("countries").insertOrIgnore(countries.rows());
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    override fun up(schema: Schema) {
+        query.on(schema.connection()).table("countries").insertOrIgnore(countries.rows())
+    }
+    ```
 
 ## مرجع الدوال { #method-reference }
 

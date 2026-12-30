@@ -8,7 +8,7 @@
 
 كل خطأ يرفعه Diwan Database بنفسه يحمل واحدًا من هذه الرموز أو واحدًا من رموز المشغّل أدناه. خطأ الحزمة يُرمى كـ `DiwanDatabaseException` أو إحدى فئاته الفرعية؛ وفشل المشغّل يُرمى كـ `QueryException` أو `DriverException`، وكلاهما `DiwanDatabaseDriverException`.
 
-تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 140 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 86 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 3)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
+تتوزع رموز الحزمة بحسب من يستطيع رفعها. يحمل `DiwanDatabaseErrorCode` 141 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. ورموز الـ migrations والـ seeding العشرون ثوابت في `MigrationErrorCode` (`org.aristonis.diwan.database.migrations`، في وحدة النواة). أما الرمز الذي لا تستطيع رفعه إلا وحدة واحدة فهو ثابت في enum عام لتلك الوحدة: `EloquentErrorCode` (Eloquent، 86 رمزًا)، و`TestingErrorCode` (الاختبار، 21)، و`AndroidErrorCode` (Android، 3)، و`SqliteErrorCode` (SQLite، 4)، و`PostgresErrorCode` (PostgreSQL، 1). نصوص الرموز كلها `diwan.database.<NAME>` أيًّا كان الـ enum الذي يحمل الثابت.
 
 قيم الإعداد الغائبة أو المشوّهة هي رموز contracts: `diwan.contracts.CONFIG_KEY_MISSING` و`diwan.contracts.CONFIG_VALUE_INVALID` و`diwan.contracts.CONFIG_KEY_MALFORMED` (انظر رموز الأخطاء في diwan-contracts، و[أخطاء الإعدادات](../errors.md#configuration-errors)).
 
@@ -130,7 +130,7 @@
 | `diwan.database.TRANSACTION_ROLLBACK_ONLY` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. لا تستطيع الـ transaction إلا التراجع. | دع الفشل يصل إلى الأخيرة الخارجية. |
 | `diwan.database.AFTER_COMMIT_IN_EXTERNAL_TRANSACTION` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. استُعمل afterCommit في transaction يملكها طرف خارجي. | ابدأها عبر Diwan. |
 | `diwan.database.INNER_SCOPE_STILL_OPEN` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. بُدئ نطاق (scope) بينما نطاق داخلي مفتوح. | أنهِ الداخلي أولًا. |
-| `diwan.database.ROOT_CONNECTION_IN_TRANSACTION` | `USAGE` | `connection` | — | يرميها `DiwanDatabaseException`. استُعمل الاتصال الجذر داخل transaction خاصة به. | استعمل اتصال الـ callback. |
+| `diwan.database.ROOT_CONNECTION_IN_TRANSACTION` | `USAGE` | `connection` | — | يرميها `DiwanDatabaseException`. استُعمل الاتصال الجذر داخل معاملة له لا يرتبط بها الخيط، في [الوضع الصارم](../connections.md#strict-transactions). | استعمل اتصال الـ callback أو النطاق. |
 | `diwan.database.TRANSACTION_ALREADY_BOUND` | `USAGE` | `connection` | — | يرميها `DiwanDatabaseException`. لدى الخيط transaction مرتبطة أصلًا. | أنهِها أولًا. |
 | `diwan.database.EXTERNAL_TRANSACTION_ACTIVE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. الجلسة داخل transaction لا يملكها Diwan. | أنهِها. |
 | `diwan.database.EXTERNAL_TRANSACTION_NOT_ENDED` | `USAGE` | `attempts` | — | يرميها `DiwanDatabaseException`. ترك SQL خام transaction لم تنتهِ ضمن الحد المسموح. | أصلح الـ SQL الخام. |
@@ -227,7 +227,7 @@
 | `diwan.database.NO_CONNECTION_FOR_MODEL` | `CONFIG` | `model` | — | يرميها `DiwanDatabaseException`. لا اتصال مربوط أو مثبّت للنموذج. | اربط واحدًا أو ثبّت resolver. |
 | `diwan.database.RESOLVER_READ_ONLY` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. استُدعيت عملية كتابة على resolver للقراءة فقط. | غيّر الـ manager. |
 | `diwan.database.ATTRIBUTE_OUT_OF_RANGE` | `DATA` | لا يوجد | — | يرميها `DiwanDatabaseException`. رقم مخزّن خارج نطاق int. | اقرأه كـ long أو أصلح البيانات. |
-| `diwan.database.AFTER_COMMIT_UNAVAILABLE` | `USAGE` | `model` | — | يرميها `DiwanDatabaseException`. لا تستطيع مستمعات after-commit العمل على transaction يملكها طرف خارجي. | اربط باتصال يملكها. |
+| `diwan.database.AFTER_COMMIT_UNAVAILABLE` | `USAGE` | `model` | — | يرميها `DiwanDatabaseException`. للنموذج مستمعات after-commit واتصاله لا يستطيع انتظار الـ commit: معاملة خارجية، أو اتصال جلسة تعمل معاملته، أو الجذر في الوضع الصارم داخل معاملة لا يرتبط بها الخيط. لا يُكتب شيء، وتذكر الرسالة السبب. | اربط النموذج بالاتصال الذي يملك المعاملة. |
 | `diwan.database.AFTER_COMMIT_EVENT_UNSUPPORTED` | `USAGE` | `event` | — | يرميها `DiwanDatabaseException`. لا يستطيع الحدث انتظار الـ commit. | استعمل حدثًا مدعومًا. |
 | `diwan.database.RELATION_NOT_LOADED` | `USAGE` | `model`, `relation` | — | يرميها `DiwanDatabaseException`. قُرئت علاقة قبل تحميلها. | حمّلها أولًا. |
 | `diwan.database.INVALID_RELATION_VALUE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. قيمة علاقة ليست نموذجًا ولا مجموعة نماذج ولا null. | مرّر قيمة مدعومة. |
@@ -291,11 +291,12 @@
 | `diwan.database.ROW_CHANGE_UNSUPPORTED` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. لا يمكن إبلاغ الـ row hooks بالصفوف المتغيّرة: الاتصال ليس من اتصالات Diwan، أو قاعدة البيانات لا تستطيع الإبلاغ عنها، أو هذه الكتابة لا تستطيع، مثل update تخطى SQLite بعض صفوفه. ولا تبقى الكتابة. | اقرأ الرسالة؛ تخطَّ الجدول بـ `onRowsChangedExcept`، أو اكتب بطريقة أخرى. |
 | `diwan.database.TRANSACTION_ALREADY_ACTIVE` | `USAGE` | لا يوجد | — | يرميها `DiwanDatabaseException`. بدأت transaction بينما واحدة مفتوحة، ويشمل ذلك اتصال `session(...)` الذي تعمل معاملته. | استخدم الاتصال الذي يستلمه callback المعاملة، أو أنهِ المفتوحة أولًا. |
 | `diwan.database.UNSUPPORTED_WRITE_CLAUSE` | `USAGE` | `clause` | — | يرميها `DiwanDatabaseException`. في `delete` أو `update` بلا limit أو join يوجد offset أكبر من 0 أو `groupBy` أو `having` أو union. لا يتغيّر أي صف. | أضف limit، أو انقل البند إلى subquery داخل `whereIn`. |
+| `diwan.database.CALLBACK_ON_WRONG_CONNECTION` | `USAGE` | `connection` | — | يرميها `DiwanDatabaseException`. استُدعيت `afterCommit` أو `afterRollback` على اتصال `session(...)` ومعاملته الخاصة تعمل. | سجّلها على الاتصال الذي يستلمه callback المعاملة. |
 | `diwan.core.UNKNOWN` | `INTERNAL` | `causeType` | `DWN-UNK-0000` | يصل كـ `QueryException` أو `DriverException`. فشل من المشغّل لم يستطع Diwan ربطه برمز. يحمل `causeType` اسم صنف السبب. | بلّغ عنه ليحصل على رمزه الخاص.
 
 ## رموز المشغّل { #driver-codes }
 
-تقع أخطاء المشغّل في خمسة عشر رمزًا. هي ثوابت `DiwanDatabaseDriverErrorCode`، وهو enum منفصل في النطاق نفسه (`diwan.database`) الذي فيه رموز الحزمة أعلاه، وهي ثوابت `DiwanDatabaseErrorCode` أو ثوابت enum وحدة. يعطي `code()` نص `diwan.database.`، ويعطي عمود DWN القيمة `dwnCode()`.
+تقع أخطاء المشغّل في ستة عشر رمزًا. هي ثوابت `DiwanDatabaseDriverErrorCode`، وهو enum منفصل في النطاق نفسه (`diwan.database`) الذي فيه رموز الحزمة أعلاه، وهي ثوابت `DiwanDatabaseErrorCode` أو ثوابت enum وحدة. يعطي `code()` نص `diwan.database.`، ويعطي عمود DWN القيمة `dwnCode()`.
 
 | الرمز | التصنيف | مفاتيح السياق | DWN | المعنى | ماذا تفعل |
 |---|---|---|---|---|---|
@@ -309,11 +310,12 @@
 | `diwan.database.QUERY_CANCELLED` | `USAGE` | لا يوجد | `DWN-QRY-0001` | تصل كـ `QueryException` أو `DriverException`. ألغت قاعدة البيانات جملة بعد انتهاء المهلة أو طلب إلغاء. | ضيّق الاستعلام أو ارفع المهلة؛ لا يعيده Diwan من تلقاء نفسه. |
 | `diwan.database.DATA_EXCEPTION` | `DATA` | لا يوجد | `DWN-DAT-0001` | تصل كـ `QueryException` أو `DriverException`. رفضت قاعدة البيانات قيمة بسبب شكلها أو حجمها: أطول من المسموح، أو خارج المدى، أو قسمة على صفر، أو بصيغة غير صحيحة. يسمّي `dataReason()` السبب حين يعطيه المشغّل. | غيّر القيمة؛ إعادة تنفيذ البيانات نفسها تفشل مرة أخرى. |
 | `diwan.database.READ_ONLY` | `ENVIRONMENT` | لا يوجد | `DWN-ACC-0001` | تصل كـ `QueryException` أو `DriverException`. رُفضت كتابة لأن الاتصال أو قاعدة البيانات للقراءة فقط. | استخدم اتصالًا يقبل الكتابة؛ إعادة المحاولة لا تفيد. |
-| `diwan.database.INSUFFICIENT_RESOURCES` | `ENVIRONMENT` | لا يوجد | `DWN-RES-0001` | تصل كـ `QueryException` أو `DriverException`. نفدت من قاعدة البيانات الذاكرة أو مساحة القرص أو خانات الاتصال. | حرّر المورد أو ارفع الحد، ثم أعد تنفيذ العمل. |
+| `diwan.database.INSUFFICIENT_RESOURCES` | `ENVIRONMENT` | لا يوجد | `DWN-RES-0001` | تصل كـ `QueryException` أو `DriverException`. نفدت من قاعدة البيانات الذاكرة أو مساحة القرص أو مورد آخر تحتاجه. والخادم الذي لا خانة اتصال فيه يبلّغ `CONNECTION_UNAVAILABLE`. | حرّر المورد أو ارفع الحد، ثم أعد تنفيذ العمل. |
 | `diwan.database.LOCK_WAIT_TIMEOUT` | `TRANSIENT` | لا يوجد | `DWN-TXN-0002` | تصل كـ `QueryException` أو `DriverException`. قفل لم يصبح متاحًا في الوقت المسموح: قاعدة SQLite مشغولة بعد مهلة الانتظار، أو مهلة قفل في PostgreSQL (SQL state 55P03). وهو أيضًا فشل تزامن، فإعادة المحاولة تعمل كما مع `CONCURRENCY_FAILURE`. | أعد العمل بـ `transaction(callback, attempts)`. |
 | `diwan.database.ACCESS_DENIED` | `CONFIG` | لا يوجد | `DWN-ACC-0002` | تصل كـ `QueryException` أو `DriverException`. الدور أو الاتصال لا يملك صلاحية يحتاجها الاستعلام. | امنح الصلاحية أو أصلح صلاحيات الملف؛ إعادة المحاولة لا تفيد. |
 | `diwan.database.IO_ERROR` | `ENVIRONMENT` | لا يوجد | `DWN-STO-0001` | تصل كـ `QueryException` أو `DriverException`. فشل التخزين تحت قاعدة البيانات أثناء القراءة أو الكتابة، مثل خطأ في القرص. | افحص القرص؛ قد تفشل إعادة المحاولة مجددًا حتى يُفحص. |
 | `diwan.database.CORRUPTION` | `ENVIRONMENT` | لا يوجد | `DWN-STO-0002` | تصل كـ `QueryException` أو `DriverException`. ملف قاعدة البيانات أو فهرس فيه تلف، أو الملف ليس ملف قاعدة بيانات. | استعد قاعدة البيانات من نسخة احتياطية؛ إعادة المحاولة لا تفيد. |
+| `diwan.database.CONNECTION_UNAVAILABLE` | `TRANSIENT` | لا يوجد | `DWN-CNX-0002` | تصل كـ `QueryException` أو `DriverException`. لم يمكن تسليم اتصال في الوقت المحدد، والمعتاد أن الخادم أو الـ pool ممتلئ، فلم تُنفَّذ أي جملة. وDiwan لا يعيد المحاولة من نفسه؛ انظر [التجميع](../connections.md#pooling). | انتظر ثم أعد تنفيذ العمل. |
 
 ## استثناءات Java الأصلية { #native-java-exceptions }
 

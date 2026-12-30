@@ -279,7 +279,7 @@ sequence with different keys in each entry) fails with `DiwanDatabaseException`.
 
 `afterMaking(hook)` runs for each model after it is built, by `make`, `makeMany`, `create` and
 `createMany`. `afterCreating(hook)` runs for each model after it is saved, by `create`,
-`createMany` and the quiet forms. Hooks run in the order you add them.
+`createMany` and the quiet forms. Hooks run in the order you add them. When the model is going to be created, `afterMaking` hooks and states already see the connection it will be saved on.
 
 === "Java"
     ```java
@@ -300,7 +300,7 @@ them still runs. `insert` and `raw` run no hook.
 ## Connection
 
 `connection(connection)` builds and saves on another connection. Without it, the factory uses the
-connection the model entry was bound to:
+connection the model entry was bound to, with `on(...)` or `using(resolver)`, and so do the models it creates along the way (see [Factory relations](factory-relations.md#connection)):
 
 === "Java"
     ```java

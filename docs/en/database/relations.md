@@ -176,7 +176,7 @@ nested reads stay batched:
 `ModelQuery.automaticallyEagerLoadsRelationships()` returns whether the switch is on.
 `withRelationshipAutoloading()` groups the models of one collection whatever the switch says; a
 one-model collection still batches the nested reads of its related models. A result that was grouped
-keeps batching after the switch is turned off. Models of different connections are batched apart, so
+keeps batching after the switch is turned off. Models of different databases are batched apart, so
 each database gives its own rows.
 
 Batched reads are results of more than one model from `get`, `chunk`, `chunkById`, `lazy` pages,

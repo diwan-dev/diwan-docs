@@ -197,7 +197,7 @@ A connection is `database.connections.<name>.<key>`. The `<name>` is how you ask
 
 - `lock_wait` is how long a session waits for a lock. See [Lock wait](connections.md#lock-wait).
 - `timezone` is the zone the database's wall times are in. Models write and read date-times in it (see [Time zone](models.md#time-zone)). On `pgsql` it also sets the session zone of every connection.
-- `strict_transactions` refuses a call from a thread that is inside a transaction it opened but goes through the root connection, when `thread_bound_transactions` is off (with binding on, the thread's root calls join the transaction instead). Switch it off only for code that writes outside the transaction on purpose.
+- `strict_transactions` refuses a root call from a thread inside a transaction of the connection that it is not bound to: one started on a `session(...)` connection, a `beginTransaction()` scope, or any transaction when `thread_bound_transactions` is off. See [Strict transactions](connections.md#strict-transactions). Switch it off only for code that writes outside the transaction on purpose.
 - `thread_bound_transactions`: a root `transaction(...)` binds the thread that called it, so every other call that thread makes on the root (models, queries, relations) runs inside the transaction. Other threads are not joined. Switch it off to give the thread's root calls their own session again.
 
 Any other key directly under a connection is an option. A connector reads it when the connection opens, and an option that no connector reads is ignored. The sections below list the options the built-in connectors read.
@@ -672,7 +672,7 @@ These are not config keys. You set them on `Connection.builder()` when you assem
 |---|---|---|---|
 | `name(...)` | text | none, required | The connection name shown in every `QueryException`. A blank name throws. |
 | `tablePrefix(...)` | text | empty | Same as the `prefix` key. Anything but ASCII letters, digits and underscores throws `DiwanDatabaseException`. |
-| `strictTransactions(...)` | `boolean` | `true` | Same as the `strict_transactions` key. |
+| `strictTransactions(...)` | `boolean` | `true` | Same as the `strict_transactions` key: refuses root calls, `afterCommit` and `afterRollback` included, inside a transaction the thread is not bound to. |
 | `threadBoundTransactions(...)` | `boolean` | `true` | Same as the `thread_bound_transactions` key. |
 | `showBindingsInErrors(...)` | `boolean` | `false` | Appends binding values to `QueryException` messages. Bindings can hold personal data, so it is off; the exception carries them in `getBindings()` either way. |
 | `onCleanupFailure(...)` | `Consumer<Throwable>` | logs a warning through `java.util.logging` | Receives a failure to give a session back after the work already succeeded. Such a failure never fails the call. May be called from any thread. |

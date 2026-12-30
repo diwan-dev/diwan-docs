@@ -67,7 +67,7 @@ The subclasses extend `QueryException`, so one `catch` covers all of them. Catch
     }
     ```
 
-The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST`, `COMMIT_OUTCOME_UNKNOWN`, `DATA_EXCEPTION`, `READ_ONLY`, `INSUFFICIENT_RESOURCES`, `LOCK_WAIT_TIMEOUT`, `ACCESS_DENIED`, `IO_ERROR` and `CORRUPTION`. A lock-wait timeout also carries `CONCURRENCY`, so it is retried like any concurrency failure. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). Set a [retry policy](connections.md#retry-policy) to stop or narrow a retry. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
+The driver classifies the failure. The classes are `DriverFailureKind.UNIQUE_VIOLATION`, `FOREIGN_KEY_VIOLATION`, `CHECK_VIOLATION`, `NOT_NULL_VIOLATION`, `CONCURRENCY`, `CANCELLED`, `CONNECTION_LOST`, `COMMIT_OUTCOME_UNKNOWN`, `DATA_EXCEPTION`, `READ_ONLY`, `INSUFFICIENT_RESOURCES`, `LOCK_WAIT_TIMEOUT`, `ACCESS_DENIED`, `IO_ERROR`, `CORRUPTION` and `CONNECTION_UNAVAILABLE`. A lock-wait timeout also carries `CONCURRENCY`, so it is retried like any concurrency failure. A read outside a transaction that fails with `CONNECTION_LOST` is run once more; a write is not repeated (see [Lost connections](connections.md#lost-connections)). Set a [retry policy](connections.md#retry-policy) to stop or narrow a retry. If `COMMIT` fails with a lost connection, the commit may have landed. Check the database before you retry or undo.
 
 The `getCause()` of a `QueryException` is a `DriverException`. Its message starts with the code and then has a fixed form:
 
@@ -106,7 +106,7 @@ By default it holds no binding values and no database error text, because both c
 - A log line that prints the whole cause chain shows the database's text whatever the setting. Send `getMessage()` to shared logs.
 - Line breaks and control characters in the SQL are escaped, long SQL is cut after 1000 characters, and a `byte[]` shows as `<n bytes>`.
 - Passwords never appear. `ConnectionConfig` prints `***`, and `DatabaseConfigException` names the key but never the value.
-- Events carry raw values. Call `redacted()` on a `QueryExecuted` or `QueryFailed` before you log it.
+- Events carry raw values. Call `redacted()` on a `QueryExecuted` or `QueryFailed` before you log it. On a `QueryFailed` it masks the exception too; the SQL text and constraint, table and column names are not masked (see [Events and the query log](connections.md#events-and-the-query-log)).
 - A serialized `QueryException` leaves out hidden bindings.
 
 ## Sanitized driver causes
@@ -207,7 +207,7 @@ A data failure, `DWN-DAT-0001`, can also name why the database refused the value
     }
     ```
 
-A failure can have more than one kind. Its code is the first of these whose kind it has: unique, foreign key, check, not null, commit outcome unknown, lock wait timeout, concurrency, connection lost, cancelled, corruption, I/O error, insufficient resources, read-only, access denied, data exception. For example, a failure with both
+A failure can have more than one kind. Its code is the first of these whose kind it has: unique, foreign key, check, not null, commit outcome unknown, lock wait timeout, concurrency, connection lost, cancelled, corruption, I/O error, connection unavailable, insufficient resources, read-only, access denied, data exception. For example, a failure with both
 `CONCURRENCY` and `CONNECTION_LOST` reports `DWN-TXN-0001`.
 
 Codes are public API. A shipped code (its name, kind and context keys) changes or is removed only
@@ -252,7 +252,8 @@ unchanged.
 
 | Exception | Meaning |
 |---|---|
-| `DiwanDatabaseException` (strict transactions) | The root connection was used from inside its own transaction, which happens only with `threadBoundTransactions(false)` or inside a `beginTransaction()` scope. With thread binding on (the default), root calls inside a `transaction(...)` join it. Use `tx`, or build with `strictTransactions(false)`. |
+| `DiwanDatabaseException` (strict transactions) | The root connection was used from inside a transaction of it that the thread is not bound to (`ROOT_CONNECTION_IN_TRANSACTION`): one started on a `session(...)` connection, a `beginTransaction()` scope, or any transaction with `threadBoundTransactions(false)`. A root `transaction(...)` binds its thread by default, so its root calls join it. Use `tx`, or build with `strictTransactions(false)`. |
+| `DiwanDatabaseException` (callback on a session) | `afterCommit` or `afterRollback` was called on a `session(...)` connection while its own transaction runs (`CALLBACK_ON_WRONG_CONNECTION`). Register it on `tx`. |
 | `MultipleColumnsSelectedException` | `scalar` read a row with several columns. |
 | `ListenerFailedException` | A listener threw after the statement succeeded. The statement is not undone. The cause is the first listener failure. |
 | `DatabaseConfigException` | A configuration breaks a rule of Diwan. Code `INVALID_CONFIG`. See [Configuration errors](#configuration-errors). |

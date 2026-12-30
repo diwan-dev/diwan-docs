@@ -245,7 +245,7 @@
 
 ## الـ Hooks { #hooks }
 
-يعمل `afterMaking(hook)` لكل نموذج بعد بنائه، عبر `make` و`makeMany` و`create` و`createMany`. ويعمل `afterCreating(hook)` لكل نموذج بعد حفظه، عبر `create` و`createMany` وصيغ quiet. وتعمل الـ hooks بترتيب إضافتها.
+يعمل `afterMaking(hook)` لكل نموذج بعد بنائه، عبر `make` و`makeMany` و`create` و`createMany`. ويعمل `afterCreating(hook)` لكل نموذج بعد حفظه، عبر `create` و`createMany` وصيغ quiet. وتعمل الـ hooks بترتيب إضافتها. وحين يكون النموذج مُعدًّا للإنشاء ترى خطافات `afterMaking` والحالات (states) الاتصال الذي سيُحفظ عليه.
 
 === "Java"
     ```java
@@ -264,7 +264,7 @@
 
 ## الاتصال (connection) { #connection }
 
-تبني `connection(connection)` وتحفظ على اتصال آخر. ومن دونها يستعمل المصنع الاتصال الذي رُبط به مدخل النموذج:
+تبني `connection(connection)` وتحفظ على اتصال آخر. ومن دونها يستعمل المصنع الاتصال الذي رُبط به مدخل النموذج، بـ `on(...)` أو `using(resolver)`، وكذلك النماذج التي ينشئها معه (انظر [علاقات المصانع](factory-relations.md#connection)):
 
 === "Java"
     ```java

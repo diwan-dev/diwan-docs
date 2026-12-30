@@ -197,7 +197,7 @@
 
 - `lock_wait` هو المدة التي تنتظرها الجلسة على قفل. انظر [انتظار القفل](connections.md#lock-wait).
 - `timezone` هي المنطقة التي تكون بها أوقات الجدار في قاعدة البيانات. تكتب النماذج التواريخ وتقرؤها بها (انظر [المنطقة الزمنية](models.md#time-zone)). وعلى `pgsql` تضبط أيضًا منطقة الجلسة لكل اتصال.
-- `strict_transactions` يرفض استدعاءً من thread داخل transaction فتحه لكنه يمر عبر اتصال الجذر، حين يكون `thread_bound_transactions` مطفأً (ومع تشغيل الربط تنضم استدعاءات الـ thread على الجذر إلى الـ transaction بدلًا من ذلك). أطفئه فقط للكود الذي يكتب خارج الـ transaction عمدًا.
+- `strict_transactions` يرفض استدعاءً على الجذر من thread داخل transaction للاتصال لا يرتبط بها: معاملة بدأت على اتصال `session(...)`، أو نطاق `beginTransaction()`، أو أي transaction حين يكون `thread_bound_transactions` مطفأً. انظر [المعاملات الصارمة](connections.md#strict-transactions). أطفئه فقط للكود الذي يكتب خارج الـ transaction عمدًا.
 - `thread_bound_transactions`: استدعاء `transaction(...)` على الجذر يربط الـ thread الذي استدعاه، فيعمل كل استدعاء آخر يجريه ذلك الـ thread على الجذر (النماذج والاستعلامات والعلاقات) داخل الـ transaction. ولا تنضم الـ threads الأخرى. أطفئه لتعود استدعاءات الـ thread على الجذر إلى جلسة خاصة بها.
 
 أي مفتاح آخر مباشرة تحت الاتصال هو خيار. ويقرؤه الـ connector حين يُفتح الاتصال، والخيار الذي لا يقرؤه أي connector يُتجاهل. وتسرد الأقسام التالية الخيارات التي تقرؤها الـ connectors المدمجة.
@@ -672,7 +672,7 @@ new ConfigSourceContract(MapSource::new).verifyAll();
 |---|---|---|---|
 | `name(...)` | نص | لا يوجد، مطلوب | اسم الاتصال الظاهر في كل `QueryException`. الاسم الفارغ يرمي خطأ. |
 | `tablePrefix(...)` | نص | فارغ | مثل المفتاح `prefix`. أي حرف غير ASCII أو رقم أو شرطة سفلية يرمي `DiwanDatabaseException`. |
-| `strictTransactions(...)` | `boolean` | `true` | مثل المفتاح `strict_transactions`. |
+| `strictTransactions(...)` | `boolean` | `true` | مثل المفتاح `strict_transactions`: يرفض استدعاءات الجذر، ومنها `afterCommit` و`afterRollback`، داخل معاملة لا يرتبط بها الخيط. |
 | `threadBoundTransactions(...)` | `boolean` | `true` | مثل المفتاح `thread_bound_transactions`. |
 | `showBindingsInErrors(...)` | `boolean` | `false` | يُلحق قيم الـ bindings برسائل `QueryException`. قد تحمل الـ bindings بيانات شخصية فلذلك هو مغلق؛ والاستثناء يحملها في `getBindings()` في الحالتين. |
 | `onCleanupFailure(...)` | `Consumer<Throwable>` | يسجّل تحذيرًا عبر `java.util.logging` | يستقبل فشل إعادة الجلسة بعد أن نجح العمل فعلًا. هذا الفشل لا يُفشل الاستدعاء أبدًا. وقد يُستدعى من أي خيط. |

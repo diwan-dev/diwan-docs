@@ -543,6 +543,27 @@ Two caveats apply:
 - The pattern needs thread-bound transactions, which are the default. With
   `threadBoundTransactions(false)` the writes leave the migration's transaction, so they no longer
   commit or roll back with its record.
+- On SQLite, a migration that rebuilds a table other tables point to runs with foreign keys off, in
+  a transaction on a session connection, which does not bind the thread. A call through the kept
+  factory or the root connection there, reads included, throws `ROOT_CONNECTION_IN_TRANSACTION`
+  with strict transactions on. Use the connection the migration is given:
+
+=== "Java"
+
+    ```java
+    @Override
+    public void up(Schema schema) {
+        query.on(schema.connection()).table("countries").insertOrIgnore(countries.rows());
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    override fun up(schema: Schema) {
+        query.on(schema.connection()).table("countries").insertOrIgnore(countries.rows())
+    }
+    ```
 
 ## Method reference
 

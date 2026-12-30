@@ -74,7 +74,24 @@ Since 0.7.1, a [model](models.md) that gets its connection from a `ConnectionRes
 - `setDefaultConnection(name)` moves no model that is already loaded; new models and queries follow it.
 - `setConnection` and `on(...)` win over all of this. Otherwise a class with `connectionName()` always uses that name.
 - A new child saved through a relation of a parent bound with `on(...)` is written to the parent's connection and stays bound to it. If that is a transaction's connection, load the child again to save it after the transaction ends. A parent with its own resolver (`using(resolver)`) gives the resolver to such a child too. A parent whose class has `connectionName()` passes nothing on: give the related class the same `connectionName()`.
+- A related model whose class has `connectionName()` is looked up in the resolver of its parent. With a parent from `using(resolver)` this covers relation reads and writes at any depth, `fresh()` and `load()`, also after `using(resolver).on(tx)`, and `setConnection` keeps the resolver. A name that resolver does not have throws `UNKNOWN_CONNECTION`. `using(resolver).on(factory)` keeps the resolver too. A parent that never had a resolver, bound only with `on(factory)`, has none, so these related models use the default one.
 - If a resolver installed later does not know the name, the model throws `DiwanDatabaseException` with `UNKNOWN_CONNECTION`.
+
+=== "Java"
+
+    ```java
+    // Invoice declares connectionName() "billing"
+    User ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1);
+    ada.load("invoices");     // reads "billing" of tenantDb, not of the default resolver
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    // Invoice declares connectionName() "billing"
+    val ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1)
+    ada.load("invoices")      // reads "billing" of tenantDb, not of the default resolver
+    ```
 
 ### Configuration keys
 
@@ -91,7 +108,7 @@ All keys: [Configuration](configuration.md)
 | `username`, `password` | The password is masked wherever the configuration prints. |
 | `prefix` | Table prefix, empty by default. |
 | `thread_bound_transactions` | `true` by default. `false` stops root calls from joining a thread's transaction. See [Threads](#threads). |
-| `strict_transactions` | `true` by default. Matters only when `thread_bound_transactions` is `false`. |
+| `strict_transactions` | `true` by default. Root calls from inside a transaction the thread is not bound to are refused. See [Strict transactions](#strict-transactions). |
 | `sqlite`: `foreign_keys`, `busy_timeout`, `transaction_mode` | The shipped file turns foreign keys on; a copy without `foreign_keys` runs with them off. `busy_timeout` is how long a session waits for a lock, in milliseconds. `transaction_mode` is `deferred` (the default), `immediate` or `exclusive`. See [SQLite options](#sqlite-options). |
 | `lock_wait` | How long a statement waits for a lock, in whole milliseconds (`5000` is 5 seconds). See [Lock wait](#lock-wait). |
 | `pgsql`: `sslmode`, `search_path` (or `schema`) | Passed to the URL as `sslmode` and `currentSchema`. |
@@ -370,7 +387,7 @@ option, this configuration key, the database default.
 - `close()` retires everything. Afterwards every call throws `DiwanDatabaseException`. Use the manager in try-with-resources in tests.
 - Do not purge a connection that is running a statement.
 - A connection the manager built holds no read connection between calls, so `purge(name)` and `close()` have nothing more to close on its read side. A pool you passed to `readDataSource` on a `Connection` you built yourself is yours to close.
-- An in-memory SQLite database uses one real connection, lent to one session at a time. A second session on the same thread waits the full `busy_timeout` and then fails.
+- An in-memory SQLite database uses one real connection, lent to one session at a time. A second session on the same thread waits the full `busy_timeout` and then fails with `diwan.database.CONNECTION_UNAVAILABLE`.
 
 ## Without a manager
 
@@ -403,7 +420,7 @@ option, this configuration key, the database default.
 | `tablePrefix(String)` | Letters, digits and underscores only. Raw SQL is never rewritten. |
 | `showBindingsInErrors(boolean)` | Off by default. See [Errors](errors.md). |
 | `threadBoundTransactions(boolean)` | On by default: root calls from a thread inside a transaction join it. See [Threads](#threads). |
-| `strictTransactions(boolean)` | On by default. Matters only when thread-bound transactions are off. See [Strict transactions](#strict-transactions). |
+| `strictTransactions(boolean)` | On by default. Refuses root calls from a thread inside a transaction of this connection that it is not bound to. See [Strict transactions](#strict-transactions). |
 | `listener(ConnectionListener)` | Attaches a listener. |
 | `queryLogLimit(int)` | Size of the query log, 1000 by default. |
 | `onCleanupFailure(Consumer<Throwable>)` | Receives a failure to return a connection after the work succeeded. The default logs a warning. |
@@ -555,7 +572,7 @@ A transaction belongs to the thread that opened it. The sharp edges:
 - Other threads are not joined to the transaction and are not refused. Their calls on the root connection run on their own sessions, outside the transaction.
 - Work handed to an executor, a parallel stream, or a Kotlin coroutine that resumes on another thread runs outside the transaction. Pass `tx` explicitly there.
 - Keep suspension points out of a transaction block in Kotlin. A coroutine that suspends inside the block may resume on a different thread, and the code after the suspension is then outside the transaction.
-- A transaction opened on a connection you got from `session(...)` does not bind the thread.
+- A transaction opened on a connection you got from `session(...)` does not bind the thread. With strict transactions on, root calls from that thread are refused until it ends.
 - A second connection (another name) is never joined. Its calls run in their own transactions.
 
 === "Java"
@@ -947,11 +964,22 @@ Not available:
 - Callbacks run after the transaction has fully ended. Use the root connection inside them, not `tx`.
 - A callback that throws never rolls anything back. The first failure reaches the caller.
 - If the connection drops during `COMMIT`, the outcome is unknown and `afterRollback` still runs. Check the database before you undo anything such as a payment.
-- Inside a transaction opened outside the library, `afterCommit` throws `DiwanDatabaseException`.
+- Where the connection cannot see the commit, registering throws `DiwanDatabaseException` and `canDeferUntilCommit()` returns `false`:
+    - inside a transaction opened outside the library, `afterCommit` throws `AFTER_COMMIT_IN_EXTERNAL_TRANSACTION`;
+    - on a `session(...)` connection while its own transaction runs, `afterCommit` and `afterRollback` throw `CALLBACK_ON_WRONG_CONNECTION`, strict or not. Register them on `tx`;
+    - on the root connection, inside a transaction the thread is not bound to, both throw `ROOT_CONNECTION_IN_TRANSACTION` in [strict mode](#strict-transactions). With strict mode off the root treats the call as outside a transaction: `afterCommit` runs at once.
 
 ### Strict transactions
 
-Thread-bound transactions are on by default, so a root call from a thread inside a transaction joins it and strict transactions have nothing to refuse. They apply only when the connection turns the binding off:
+With strict transactions on (the default), the root connection refuses a call from a thread that is inside a transaction of this connection it is not bound to. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. It throws `diwan.database.ROOT_CONNECTION_IN_TRANSACTION`, for statements, reads included, `session`, `transaction`, `afterCommit` and `afterRollback`. The thread is not bound:
+
+- in a transaction started on a `session(...)` connection, which `schema.withoutForeignKeyConstraints(...)` on SQLite also uses;
+- in a `beginTransaction()` scope;
+- in a `transaction(...)` callback, when `threadBoundTransactions(false)`.
+
+A root `transaction(...)` binds its thread by default, so its root calls join it. Otherwise use the connection the callback receives, or the scope (see the example in [Sessions](#sessions)). To run a query factory or a schema inside the transaction, bind it with `queryFactory.on(tx)` or `schema.on(tx)`.
+
+This turns the binding off:
 
 === "Java"
 
@@ -975,7 +1003,7 @@ Thread-bound transactions are on by default, so a root call from a thread inside
 
 In the configuration, the key is `database.connections.<name>.thread_bound_transactions`. It has no env name: set it to `false` in your [copy of the config file](configuration.md#changing-the-config).
 
-With the binding off and strict transactions on (the default), the root connection refuses calls from a thread that is inside one of its own transactions. Such a call would borrow a second connection, write outside the rollback and can deadlock a small pool. The failure is a `DiwanDatabaseException` that tells you to use the connection passed to the transaction callback, or the transaction scope, instead of the root connection, or to build the connection with `strictTransactions(false)`. Inside the transaction, use `tx`; to run a query factory or a schema on it, bind it with `queryFactory.on(tx)` or `schema.on(tx)`. Turn strict transactions off as well only for deliberate writes outside, like an audit log:
+Turn strict transactions off only for deliberate writes outside the transaction, like an audit log. The root connection then runs such calls on their own session:
 
 === "Java"
 
@@ -1002,6 +1030,35 @@ With the binding off and strict transactions on (the default), the root connecti
 `session(callback)` holds one physical connection for a block, so a session setting such as SQLite's `PRAGMA foreign_keys` stays in force even with a pool. It starts no transaction.
 
 Start a transaction inside the session with `transaction(...)`. While it runs, nest with the connection its callback receives, which makes a [savepoint](#savepoints). Another transaction started on the session connection itself throws `diwan.database.TRANSACTION_ALREADY_ACTIVE`. So does a call made through the session connection there that opens a transaction itself: a write to a [watched table](#row-changes), a `truncate` or schema change that takes several statements, `saveOrFail()` on a model bound to the session connection, and a pivot write of several statements such as `sync()`. A call of one statement, such as a one-statement `truncate` or `attach()`, runs in the outer transaction and rolls back with it. Make every call through the connection the callback receives.
+
+While that transaction runs, the session connection also:
+
+- refuses `afterCommit` and `afterRollback` (`diwan.database.CALLBACK_ON_WRONG_CONNECTION`), and `canDeferUntilCommit()` returns `false`;
+- reports a table change of a write made on it after the commit, and not at all after a rollback;
+- with strict transactions on, makes the root connection refuse calls from that thread (see [Strict transactions](#strict-transactions)).
+
+Use the connection the callback receives:
+
+=== "Java"
+
+    ```java
+    db.session(session -> session.transaction(tx -> {
+        tx.update("update orders set paid = 1 where id = ?", orderId);   // not db or session
+        tx.afterCommit(() -> mailer.sendReceipt(orderId));
+        return null;
+    }));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.session { session ->
+        session.transaction { tx ->
+            tx.update("update orders set paid = 1 where id = ?", orderId)   // not db or session
+            tx.afterCommit { mailer.sendReceipt(orderId) }
+        }
+    }
+    ```
 
 When the callback returns normally, a session that still holds a transaction the library did not begin, such as a raw `BEGIN` sent inside the session, is dropped instead of going back to the pool. On PostgreSQL the connection is aborted, so the server rolls the transaction back. On Android the transaction is ended without a commit. A transaction that was open before the session started is never touched. SQLite over JDBC cannot see a raw `BEGIN`, so there the session is handed back as usual.
 
@@ -1043,9 +1100,11 @@ Register listeners on the connection's `events()`:
 
 Every registration returns a `Registration`; `remove()` undoes it. To attach a listener to every connection a manager builds, use `DatabaseManager.builder().listener(...)`. To hear when the manager builds a connection, register a `ManagerListener` with `DatabaseManager.builder().managerListener(...)`; it hears `connectionEstablished` each time a connection is built, including after `purge`.
 
-A `QueryExecuted` event holds the SQL, the bindings, the `Duration`, the connection name, the `QueryKind` and the transaction level. Bindings can hold passwords and names. Call `event.redacted()` before you send an event anywhere.
+A `QueryExecuted` event holds the SQL, the bindings, the `Duration`, the connection name, the `QueryKind` and the transaction level. Bindings can hold passwords and names. Call `event.redacted()` before you send an event anywhere: it replaces each binding with `?`. On a `QueryFailed` it masks the exception of the copy too, so its message, causes and suppressed exceptions hold no values and no database text. The SQL text is not masked. Constraint, table and column names are kept. The message of the driver failure is kept, so a third-party driver that puts values in it keeps them.
 
 A listener that throws after a successful statement raises `ListenerFailedException`; the statement is not undone. A failing `queryFailed` listener is added as a suppressed exception and never hides the `QueryException`.
+
+On SQLite and Android a query listener that uses the root connection is refused with `ROOT_CONNECTION_IN_TRANSACTION` (strict transactions on) while a table rebuild or a truncate of linked tables runs, because the library opens a session transaction for it. On PostgreSQL the call joins the transaction.
 
 ### Query log
 
@@ -1102,7 +1161,7 @@ The handler with a table list runs only when one of those tables changed. The ha
 | Where the write runs | When the event fires |
 |---|---|
 | Outside a transaction | Right after the statement. |
-| Inside `transaction()` | One event after the outermost commit, with every changed table. |
+| Inside `transaction()`, also one started on a `session(...)` connection | One event after the outermost commit, with every changed table. |
 | A rolled-back transaction | Nothing. |
 | A rolled-back savepoint | Its tables are left out. |
 | A transaction retry | Only the attempt that committed counts. |
@@ -1414,6 +1473,36 @@ The connection's `url`, `host`, `port`, `database`, `username`, `password`, `ssl
 
 Size the pool for at least the threads that run transactions at once. A cursor holds its connection until it is closed, so a pool of one deadlocks if you write inside the loop.
 
+When no connection can be handed out in time, the call throws `QueryException` coded `diwan.database.CONNECTION_UNAVAILABLE` (`DWN-CNX-0002`, kind `TRANSIENT`). Usually the server has no free connection slot (PostgreSQL SQL state 53300) or the pool has none to lend. Behind a pool, a slow or unreachable server can look the same on the first try, and a later try then reports the real failure. No statement ran, and Diwan does not retry by itself:
+
+=== "Java"
+
+    ```java
+    try {
+        db.select("select id from orders");
+    } catch (QueryException e) {
+        if (!"DWN-CNX-0002".equals(e.error().code())) {
+            throw e;
+        }
+        // no statement ran: wait, then run the work again
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    try {
+        db.select("select id from orders")
+    } catch (e: QueryException) {
+        if (e.error().code() != "DWN-CNX-0002") {
+            throw e
+        }
+        // no statement ran: wait, then run the work again
+    }
+    ```
+
+The pool rule is made for HikariCP, so another pool may report `diwan.core.UNKNOWN` (`DWN-UNK-0000`). The in-memory SQLite database reports `CONNECTION_UNAVAILABLE` when it is busy, and Android never raises it. A `HikariDataSource` that starts on first use (`new HikariDataSource()` with setters) throws its own `RuntimeException` when it cannot start.
+
 ## Method reference
 
 Public methods that the sections above do not cover, one row per method name (overloads share a row).
@@ -1422,7 +1511,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 |---|---|---|---|
 | `getName` `getTablePrefix` `getDriverInfo` | `Connection` | Connection facts: the name the connection was built with, the prefix added to table names, and a description of the database behind it. | `conn.getTablePrefix()` |
 | `stickyWrites` | `Connection` | Runs a callback in a scope where, after the first successful write, reads stay on the write side. See [Read and write hosts](#read-and-write-hosts). | `db.stickyWrites(c -> handle(request))` |
-| `canDeferUntilCommit` | `Connection` | Tells whether `afterCommit(Runnable)` can wait for a commit on this connection. | `conn.canDeferUntilCommit()` |
+| `canDeferUntilCommit` | `Connection` | Tells whether `afterCommit(Runnable)` can wait for a commit on this connection; `false` where it refuses the callback. See [afterCommit and afterRollback](#aftercommit-and-afterrollback). | `conn.canDeferUntilCommit()` |
 | `getDefaultConnection` | `DatabaseManager` | Returns the name of the connection `connection()` uses on this thread. | `db.getDefaultConnection()` |
 | `Seeding.run` | `Seeding` | Runs a seeder on the manager's default connection, outside a transaction. See [Seeders](migrations.md#seeders). | `Seeding.run(db, UserSeeder::new)` |
 | `TransactionOptions.isolation` `withIsolation` | `TransactionOptions` | Sets the isolation level of the outermost transaction. `isolation(level)` starts new options; `withIsolation(level)` changes a copy. | `TransactionOptions.isolation(TransactionIsolation.SERIALIZABLE)` |

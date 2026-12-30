@@ -14,7 +14,7 @@
 - رسالة `ModelNotFoundException` لم تعد تسرد المعرّفات. صارت تعطي عددها. اقرأ المعرّفات بـ `getIds()`.
 - تغيّرت دوال البناء (constructors) في `ForeignKeysOffRequiredException` و`MassAssignmentException`. الأولى تأخذ الجدول والرسالة. والثانية تأخذ صنف النموذج وقائمة أسماء السمات.
 - تعيد `QueryException.error()` الـ `DiwanError` مباشرة، فيصير `((DriverException) e.getCause()).error()` هو `e.error()`.
-- أُضيفت رموز أخطاء: 290 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
+- أُضيفت رموز أخطاء: 292 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
 - كل خطأ كان Diwan يرميه كـ `IllegalArgumentException` أو `IllegalStateException` أو `UnsupportedOperationException` عادية بسبب سوء استعمال أو إعداد أو حالة أو بيئة صار الآن `DiwanDatabaseException` برمز. و`catch (IllegalArgumentException | IllegalStateException e)` لم يعد يراها. التقط `DiwanException` أو `DiwanDatabaseException` واقرأ `errorCode()`. أنواع JDK التي تبقى مسرودة في [استثناءات Java الأصلية](reference/error-codes.md#native-java-exceptions).
 - قراءة `Row` لا تتسع في النوع المطلوب ترمي `ROW_VALUE_OUT_OF_RANGE` بدل `ArithmeticException`.
 - ملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
@@ -533,6 +533,59 @@ Java:
 
 ويشمل الرفض نفسه الاستدعاء الذي يمر عبر اتصال الـ session داخل تلك المعاملة ويفتح transaction بنفسه: الكتابة في جدول يراقبه row change hook، و`truncate` أو تغيير schema يحتاج عدة جمل، و`saveOrFail()` على نموذج مرتبط باتصال الـ session، وكتابة pivot من عدة جمل مثل `sync()`. أما الاستدعاء من جملة واحدة، مثل `truncate` بجملة واحدة أو `attach()`، فيعمل داخل المعاملة الخارجية ويتراجع معها. نفّذ كل استدعاء عبر الاتصال الذي يستلمه الـ callback. وبعد انتهاء المعاملة، وفي callbacks ‏`afterCommit` الخاصة بها، يستطيع اتصال الـ session بدء المعاملة التالية.
 
+### الـ callbacks واستدعاءات الجذر داخل معاملة جلسة (كسر) { #session-transaction-calls-breaking }
+
+1. `afterCommit` و`afterRollback` على اتصال `session(...)` ومعاملته الخاصة تعمل ترميان الآن `diwan.database.CALLBACK_ON_WRONG_CONNECTION`. سجّلهما على `tx`.
+2. مع تفعيل المعاملات الصارمة (الافتراضي) تُعدّ المعاملة التي بدأت على اتصال جلسة معاملة الخيط. فجمل الجذر، ومنها القراءات، و`session` و`transaction` و`afterCommit` و`afterRollback` على الجذر بداخلها ترمي `ROOT_CONNECTION_IN_TRANSACTION`. وكذلك `afterCommit` و`afterRollback` على الجذر داخل نطاق `beginTransaction()`. ومع إطفاء المعاملات الصارمة يشغّل الجذر الـ callback فورًا كما كان.
+3. الـ migration في SQLite التي تعيد بناء جدول تشير إليه جداول أخرى تعمل داخل معاملة كهذه. اقرأ واكتب عبر الاتصال المعطى للـ migration ([Migrations](migrations.md)).
+4. على SQLite وAndroid يُرفض مستمع الاستعلام الذي يستعمل الاتصال الجذر أثناء إعادة بناء جدول أو truncate لجداول مرتبطة، لأن المكتبة تفتح له معاملة جلسة. وعلى PostgreSQL ينضم إلى المعاملة.
+5. النموذج الذي له مستمعات after-commit يُرفض هناك بـ `AFTER_COMMIT_UNAVAILABLE` قبل كتابة أي صف.
+
+=== "Java"
+
+    ```java
+    db.session(session -> session.transaction(tx -> {
+        tx.update("update orders set paid = 1 where id = ?", orderId);   // not db or session
+        tx.afterCommit(() -> mailer.sendReceipt(orderId));
+        return null;
+    }));
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    db.session { session ->
+        session.transaction { tx ->
+            tx.update("update orders set paid = 1 where id = ?", orderId)   // not db or session
+            tx.afterCommit { mailer.sendReceipt(orderId) }
+        }
+    }
+    ```
+
+### النموذج المرتبط الذي له `connectionName()` يتبع محلّل أبيه (كسر) { #related-model-resolver-breaking }
+
+كان النموذج المرتبط الذي يسمّي صنفه اتصالًا يُبحث عنه في المحلّل الافتراضي. وهو الآن يُبحث عنه في محلّل أبيه، إن كان الأب من `using(resolver)`. واسم لا يعرفه ذلك المحلّل يرمي `UNKNOWN_CONNECTION`: أضف الاتصال إلى ذلك المحلّل.
+
+=== "Java"
+
+    ```java
+    // Invoice declares connectionName() "billing"
+    User ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1);
+    ada.load("invoices");     // reads "billing" of tenantDb, not of the default resolver
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    // Invoice declares connectionName() "billing"
+    val ada = User.query.using(ConnectionResolver.of(tenantDb)).findOrFail(1)
+    ada.load("invoices")      // reads "billing" of tenantDb, not of the default resolver
+    ```
+
+### المصانع تكتب النماذج المتداخلة على الاتصال الخارجي (كسر) { #factories-nested-connection-breaking }
+
+مع مصنع مبني على `using(resolver)` أو `on(factory)` كانت النماذج التي ينشئها معه (`has` و`hasAttached` و`forParent` والقيم المتداخلة) ولا اتصال خاص لها تُكتب على الاتصال الافتراضي. وهي الآن تُكتب على اتصال المصنع. ولإبقاء نموذج في مكان آخر أعطِ مصنعه `connection(connection)`.
+
 ### ‏`delete` و`update` يرفضان بنودًا لا يستطيعان كتابتها (كسر) { #delete-and-update-refuse-clauses-breaking }
 
 بلا limit أو join لا تستطيع جملة `delete` أو `update` حمل offset أكبر من 0 ولا `groupBy` ولا `having` ولا union. كان Diwan يتجاهلها ويغيّر صفوفًا أكثر مما يطابقه الاستعلام. وهو الآن يرمي `diwan.database.UNSUPPORTED_WRITE_CLAUSE`، واسم البند تحت `clause`، ولا يغيّر أي صف. أما `orderBy` وحده و`offset(0)` والاستعلام الذي فيه limit أو join فتعمل كما كانت. وينطبق هذا أيضًا على الحذف الناعم و`increment` و`touch`.
@@ -668,7 +721,7 @@ Java:
    (savepoint). خيار مهلة القفل في هذا الاستدعاء يرمي `IllegalStateException`. كان الاستدعاء سابقًا
    يعمل على جلسته الخاصة. قيم `attempts` الأكبر من 1 تُتجاهل، فلا تعيد المحاولة إلا المعاملة الخارجية الأخيرة.
 6. استدعاء `session(cb)` على الجذر من داخل معاملة يعمل على جلسة المعاملة.
-7. استدعاء `afterCommit(...)` على الجذر من داخل معاملة ينتظر تثبيت المعاملة الخارجية الأخيرة بدلًا من
+7. استدعاء `afterCommit(...)` على الجذر من داخل معاملة تربط الخيط ينتظر تثبيت المعاملة الخارجية الأخيرة بدلًا من
    التنفيذ فورًا.
 
 للإبقاء على السلوك القديم، أوقف الربط بـ `thread_bound_transactions=false` تحت
@@ -704,6 +757,8 @@ Java:
 5. في Kotlin، أبقِ نقاط التعليق (suspension points) خارج كتلة المعاملة.
 6. استدعاءات الجذر داخل نطاق `beginTransaction()` ما زالت تتبع القواعد القديمة: الوضع الصارم يرفضها،
    لذا مرّر النطاق. انقل هذا الكود إلى `transaction(cb)` إن أردت الانضمام الضمني.
+   ومن 0.8.0 يشمل الرفض أيضًا `afterCommit` و`afterRollback` على الجذر، والمعاملات التي بدأت
+   على اتصال `session(...)`؛ انظر قسم 0.7.0 إلى 0.8.0.
 
 ### إزالة دوال البحث التي تأخذ علَم boolean (كسر) { #search-overloads-with-a-boolean-flag-are-removed-breaking }
 
