@@ -8,7 +8,7 @@ three methods of `CommandRun`:
 |---|---|
 | `isStopRequested()` | Tells whether a stop was requested. |
 | `awaitStop(timeout)` | Waits for a stop, at most for the given time. |
-| `onStop(cleanup)` | Runs your code when a stop is requested. |
+| `onStop(cleanup)` | Runs your code when a stop is requested. Returns a `Registration` that takes the code back. |
 
 ## What Ctrl+C does { #ctrl-c }
 
@@ -124,49 +124,70 @@ the wait. `server` is your own object:
   [`onFailure`](running.md#on-failure) receiver gets it, or it is logged by its class name. Its
   message is never printed.
 
-A cleanup stays registered until the run ends. A long-running command therefore registers one
-cleanup once and lets it close what is current, not one cleanup for each job. `jobs` is a list of
-your own:
+A cleanup stays registered until it is removed or the run ends. `onStop` returns a `Registration`,
+and its `remove()` takes back that one cleanup. A long-running command therefore registers one
+cleanup for each job and removes it when the job is done. `jobs` is a list of your own. `Job` is your
+own type: it implements `AutoCloseable`, and its `close` throws no checked exception:
 
 === "Java"
     ```java
-    import java.util.concurrent.atomic.AtomicReference;
+    import org.aristonis.diwan.console.Registration;
 
     Command work = Command.of(CommandSpec.of("queue:work"), run -> {
-        AtomicReference<Job> current = new AtomicReference<>();
-        run.onStop(() -> {
-            Job job = current.get();
-            if (job != null) {
-                job.close();
-            }
-        });
         for (Job job : jobs) {
-            current.set(job);
             if (run.isStopRequested()) {
                 break;
             }
-            job.process();
+            try (job) {
+                // A stop that came before this registration closes the job at once.
+                Registration cleanup = run.onStop(job::close);
+                try {
+                    if (!run.isStopRequested()) {
+                        job.process();
+                    }
+                } finally {
+                    cleanup.remove();
+                }
+            }
         }
         return 0;
     });
     ```
 === "Kotlin"
     ```kotlin
-    import java.util.concurrent.atomic.AtomicReference
+    import org.aristonis.diwan.console.Registration
 
     val work = Command.of(CommandSpec.of("queue:work")) { run ->
-        val current = AtomicReference<Job>()
-        run.onStop { current.get()?.close() }
         for (job in jobs) {
-            current.set(job)
             if (run.isStopRequested) {
                 break
             }
-            job.process()
+            job.use {
+                // A stop that came before this registration closes the job at once.
+                val cleanup: Registration = run.onStop { job.close() }
+                try {
+                    if (!run.isStopRequested) {
+                        job.process()
+                    }
+                } finally {
+                    cleanup.remove()
+                }
+            }
         }
         0
     }
     ```
+
+- `remove` takes back only that cleanup and never runs it.
+- Calling it twice, or from any thread, is safe.
+- It does not wait. A cleanup that a stop has started on another thread may still run after `remove`
+  returns, so do not reuse what it uses yet. When `isStopRequested` is `false` after `remove`
+  returned, the cleanup has not run and never will.
+- A cleanup removed after the stop was requested but before its turn does not run. Do not put work
+  that is needed at every stop in a cleanup that you remove.
+- A job of this loop can be closed by the cleanup and by the loop, also at the same time on two
+  threads, so its `close` must allow that.
+- The command still takes part in the stop after it removed its last cleanup.
 
 ## Stop from code { #request-stop }
 

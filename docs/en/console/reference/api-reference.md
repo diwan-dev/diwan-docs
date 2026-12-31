@@ -7,7 +7,7 @@ The group is `org.aristonis`, and the module is `org.aristonis.diwan.console`.
 
 | Package | Contents |
 |---|---|
-| `org.aristonis.diwan.console` | `ConsoleMain`, `CommandKernel`, `CommandKernel.Builder`, `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `Prompt`, `StyledOutput`, `Verbosity`, `StartStep`, `EndStep`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
+| `org.aristonis.diwan.console` | `ConsoleMain`, `CommandKernel`, `CommandKernel.Builder`, `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `Registration`, `Prompt`, `StyledOutput`, `Verbosity`, `StartStep`, `EndStep`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
 | `org.aristonis.diwan.console.input` | `Input`, `Argument`, `Option`, `ValueType` with `ValueType.Reader`, `Values` |
 | `org.aristonis.diwan.console.terminal` | `Terminal`, `Reply`, `ScriptedTerminal` |
 | `org.aristonis.diwan.console.config` | `ConsoleConfigFile` |

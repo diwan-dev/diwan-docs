@@ -14,6 +14,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Hand the commands to the builder as objects or as a list. | There are no annotations and no class scan. | [Running commands](../guides/running.md) |
 | Call `ConsoleMain.exit` in `main`; code with its own entry calls `terminate` in a `finally` block after `handle`. | The end steps run and the process exits with the status. | [Entry point](../guides/entry-point.md) |
 | Watch for a stop in a long-running command. | Ctrl+C then waits for the command to end by itself. | [Stopping](../guides/stopping.md) |
+| In a command that handles many jobs, register an `onStop` cleanup for each job, check `isStopRequested` after `onStop`, and call `remove()` when the job is done. | A cleanup stays registered until it is removed or the run ends. | [Stopping](../guides/stopping.md#on-stop) |
 | Test questions with `Terminal.scripted`. | The test gives the answers and reads the text, with no person. | [Questions](../guides/questions.md) |
 | Make every example a line that works. | `console:check` reads each one with the inputs of its command. | [Built-in commands](../guides/built-in-commands.md) |
 | Run `console:check` in the tests or in the build pipeline. | It finds contested names and examples that do not work before a user does. | [Built-in commands](../guides/built-in-commands.md) |

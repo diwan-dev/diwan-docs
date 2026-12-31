@@ -7,7 +7,7 @@
 
 | الحزمة | المحتويات |
 |---|---|
-| `org.aristonis.diwan.console` | `ConsoleMain`, `CommandKernel`, `CommandKernel.Builder`, `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `Prompt`, `StyledOutput`, `Verbosity`, `StartStep`, `EndStep`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
+| `org.aristonis.diwan.console` | `ConsoleMain`, `CommandKernel`, `CommandKernel.Builder`, `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `Registration`, `Prompt`, `StyledOutput`, `Verbosity`, `StartStep`, `EndStep`, `DiwanConsoleException`, `DiwanConsoleErrorCode` |
 | `org.aristonis.diwan.console.input` | `Input`, `Argument`, `Option`, `ValueType` مع `ValueType.Reader`, `Values` |
 | `org.aristonis.diwan.console.terminal` | `Terminal`, `Reply`, `ScriptedTerminal` |
 | `org.aristonis.diwan.console.config` | `ConsoleConfigFile` |

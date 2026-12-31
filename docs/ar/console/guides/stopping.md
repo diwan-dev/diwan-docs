@@ -6,7 +6,7 @@
 |---|---|
 | `isStopRequested()` | تقول هل طُلب الإيقاف. |
 | `awaitStop(timeout)` | تنتظر الإيقاف، مدة لا تزيد على المعطاة. |
-| `onStop(cleanup)` | تنفّذ كودك حين يُطلب الإيقاف. |
+| `onStop(cleanup)` | تنفّذ كودك حين يُطلب الإيقاف. وتُرجع `Registration` يسحب ذلك الكود. |
 
 ## ما يفعله Ctrl+C { #ctrl-c }
 
@@ -110,47 +110,63 @@
 - ‏يجوز لها أن تغلق شيئًا أو تضبط علامة أو تكتب. ويجب ألا تسأل، ولا تستدعي أمرًا، ولا تنتظر الأمر.
 - ‏الاستثناء الذي تطلقه لا يوقف دوال التنظيف الأخرى. يأخذه المستقبِل المحدد بـ [`onFailure`](running.md#on-failure)، أو يُسجَّل باسم صنفه. ولا تُطبع رسالته أبدًا.
 
-‏تبقى دالة التنظيف مسجلة إلى أن ينتهي التشغيل. لذلك يسجل الأمر طويل العمل دالة واحدة مرة واحدة ويتركها تغلق ما هو جارٍ، لا دالة لكل مهمة. و`jobs` قائمة من قوائمك:
+‏تبقى دالة التنظيف مسجلة إلى أن تُزال أو ينتهي التشغيل. تُرجع `onStop` كائن `Registration`، وتسحب دالته `remove()` دالة التنظيف تلك وحدها. لذلك يسجل الأمر طويل العمل دالة تنظيف لكل مهمة ويزيلها حين تنتهي المهمة. و`jobs` قائمة من قوائمك. و`Job` نوع من أنواعك: ينفّذ `AutoCloseable`، ودالته `close` لا تطلق أي checked exception:
 
 === "Java"
     ```java
-    import java.util.concurrent.atomic.AtomicReference;
+    import org.aristonis.diwan.console.Registration;
 
     Command work = Command.of(CommandSpec.of("queue:work"), run -> {
-        AtomicReference<Job> current = new AtomicReference<>();
-        run.onStop(() -> {
-            Job job = current.get();
-            if (job != null) {
-                job.close();
-            }
-        });
         for (Job job : jobs) {
-            current.set(job);
             if (run.isStopRequested()) {
                 break;
             }
-            job.process();
+            try (job) {
+                // A stop that came before this registration closes the job at once.
+                Registration cleanup = run.onStop(job::close);
+                try {
+                    if (!run.isStopRequested()) {
+                        job.process();
+                    }
+                } finally {
+                    cleanup.remove();
+                }
+            }
         }
         return 0;
     });
     ```
 === "Kotlin"
     ```kotlin
-    import java.util.concurrent.atomic.AtomicReference
+    import org.aristonis.diwan.console.Registration
 
     val work = Command.of(CommandSpec.of("queue:work")) { run ->
-        val current = AtomicReference<Job>()
-        run.onStop { current.get()?.close() }
         for (job in jobs) {
-            current.set(job)
             if (run.isStopRequested) {
                 break
             }
-            job.process()
+            job.use {
+                // A stop that came before this registration closes the job at once.
+                val cleanup: Registration = run.onStop { job.close() }
+                try {
+                    if (!run.isStopRequested) {
+                        job.process()
+                    }
+                } finally {
+                    cleanup.remove()
+                }
+            }
         }
         0
     }
     ```
+
+- ‏تسحب `remove` دالة التنظيف تلك وحدها ولا تشغّلها أبدًا.
+- ‏استدعاؤها مرتين، أو من أي خيط، آمن.
+- ‏هي لا تنتظر. فدالة التنظيف التي بدأها إيقاف في خيط آخر قد تظل تعمل بعد رجوع `remove`، فلا تُعد استعمال ما تستعمله بعد. وإن أعادت `isStopRequested` القيمة `false` بعد رجوع `remove`، فدالة التنظيف لم تعمل ولن تعمل أبدًا.
+- ‏دالة التنظيف المزالة بعد طلب الإيقاف وقبل أن يحين دورها لا تعمل. لا تضع عملًا مطلوبًا عند كل إيقاف في دالة تنظيف تزيلها.
+- ‏قد تُغلق المهمة في هذه الحلقة من دالة التنظيف ومن الحلقة، وقد يحدث ذلك في الوقت نفسه من خيطين، فيجب أن تسمح `close` بذلك.
+- ‏يظل الأمر مستجيبًا للإيقاف بعد إزالة آخر دالة تنظيف له.
 
 ## أوقف من الكود { #request-stop }
 

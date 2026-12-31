@@ -23,7 +23,7 @@ line or from code. `ConsoleMain` is the one line of `main`.
 
 - `org.aristonis.diwan.console`: `ConsoleMain`, `CommandKernel` (with `CommandKernel.Builder`),
   `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `StyledOutput`, `Prompt`, `StartStep`,
-  `EndStep`, `Verbosity` and the abstract `DiwanConsoleException`.
+  `EndStep`, `Registration`, `Verbosity` and the abstract `DiwanConsoleException`.
 - `org.aristonis.diwan.console.input`: `Argument`, `Option`, `Values` and `ValueType`.
 - `org.aristonis.diwan.console.terminal`: `Terminal`, `ScriptedTerminal` and `Reply`.
 - `org.aristonis.diwan.console.config`: `ConsoleConfigFile`.
@@ -47,6 +47,9 @@ Always:
 - In `main`, call `ConsoleMain.exit(kernel, args)`. Code with its own entry calls
   `kernel.terminate(words, status)` in a `finally` block after `kernel.handle`.
 - In a long-running command, watch for a stop with `run.awaitStop`, `isStopRequested` or `onStop`.
+- In a command that handles many jobs, register an `onStop` cleanup for each job, check
+  `isStopRequested` after `onStop`, and call `remove()` on its `Registration` when the job is done
+  (`guides/stopping.md`).
 - Test questions with `Terminal.scripted`.
 - Make every `example` of a command a line that works, with real values and no placeholders.
 - Run `console:check` in the tests or in the build pipeline.
