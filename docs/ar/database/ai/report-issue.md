@@ -15,7 +15,7 @@
 
 ```markdown
 **Diwan version:**
-**Module:** (core, sqlite, pgsql, eloquent or android)
+**Module:** (core, sqlite, sqlite-jdbc, pgsql, eloquent, android or testing)
 **Database and version:** (for example SQLite 3.45, PostgreSQL 16)
 **Java version or Android API level:**
 

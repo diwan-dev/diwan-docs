@@ -23,6 +23,8 @@ For the schema, use builder methods only, with the same fallback.
 | Use `tx` inside `db.transaction(tx -> ...)`. | A call on the root connection would run outside the rollback. For the query factory or schema, call `db.on(tx)`. | [Connections](../connections.md) |
 | On Android, name tables and relation keys explicitly, or keep model names. | R8 can rename classes, and defaults come from class names. | [Android](../android.md) |
 | Keep an Android transaction and cursor on one thread. | Android ties them to the thread that opened them. Diwan refuses a commit from another thread. | [Android](../android.md) |
+| Import exceptions from `org.aristonis.diwan.database.exception`, `org.aristonis.diwan.database.eloquent.exception` and, for migrations, `org.aristonis.diwan.database.migrations`. Never import from an `internal` package. | `internal` classes are `@Internal`, not exported from the Java module, and may change in any release. | [API reference](../api-reference.md) |
+| Branch on `errorCode()` or `error().code()`, never on message text. Catch `DiwanException` or `DiwanDatabaseException`. | Package errors extend `DiwanDatabaseException` and driver failures (`QueryException` and its subtypes) extend `DiwanDatabaseDriverException`, both under `DiwanException`. Misuse, configuration and state errors are coded too; JDK types remain only for `null` arguments, read-only results, `NoSuchElementException` and `IndexOutOfBoundsException`. | [Errors and exceptions](../errors.md) |
 
 ## Never
 

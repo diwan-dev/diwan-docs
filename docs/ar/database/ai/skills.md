@@ -7,6 +7,7 @@
 | المهارة | تُفعَّل عندما |
 |---|---|
 | `diwan-usage` | تضيف Diwan، أو تبني `Connection`، أو تختار SQLite أو PostgreSQL، أو تلفّ عملًا في transaction (معاملة)، أو تنقل طبقة JDBC أو SQL قائمة إلى Diwan. |
+| `diwan-change-events` | تحدّث شاشة أو cache عند تغيّر البيانات، أو تحتفظ بسجل تغييرات أو outbox، أو تريد أن يرى المستمعون (listeners) جمل SQL الخام. |
 | `diwan-query-builder` | تكتب أو تراجع استعلامًا بـ `table(...)`: فلاتر، joins، ترقيم صفحات، limit وoffset، قراءة على دفعات، cursors، upsert، row locks (أقفال صفوف)، تعبيرات raw. |
 | `diwan-migrations` | تنشئ جدولًا، أو تعدّل عمودًا، أو تضيف migration (تهجيرًا)، أو تملأ قاعدة ببيانات البداية (seeder)، أو تشغّل وتتراجع، أو يظهر خطأ checksum. |
 | `diwan-models-relations` | تضيف model (نموذجًا) أو relation (علاقة) أو casts أو scopes أو eager loading، أو تعالج N+1، أو تقارن بين الـ models، أو تكتب الـ models بصيغة JSON. |
