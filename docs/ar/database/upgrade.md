@@ -10,11 +10,12 @@
 - حُذف `DatabaseException` و`EloquentException`. التقط `DiwanException` لكل خطأ من Diwan، أو أحد الجذرين: `DiwanDatabaseException` لأخطاء الحزمة و`DiwanDatabaseDriverException` لأخطاء المشغّل (`QueryException` وفئاتها الفرعية و`DriverException`).
 - `DatabaseConfigException` و`InvalidCastException` و`MigrationChecksumException` و`MissingMigrationsException` و`ForeignKeysOffRequiredException` و`InvalidRelationException` و`UnregisteredModelException` لم تعد ترث `IllegalArgumentException` ولا `IllegalStateException`. فـ `catch` لنوعي JDK هذين لم يعد يلتقطها؛ التقط الاستثناء نفسه أو أحد الجذرين.
 - كسر: النماذج وcasts الـ JSON تكتب JSON بكاتب جديد، والنص المخزَّن يتغيّر. اقرأ [نص JSON](#json-text-breaking).
+- كسر: حيث يعطي accessor أو cast أو قيمة خاصية نموذجًا، وحده أو داخل قائمة أو خريطة، صارت `toMap()` تحمل خريطة بدل النموذج الحيّ. وتنطبق قائمة الإخفاء الخاصة بذلك النموذج. الشيفرة التي تحوّل القيمة عائدةً إلى نموذج يجب أن تتغير.
 - كل رسالة تبدأ برمزها، مثل `diwan.database.MODEL_NOT_FOUND: ...`. الشيفرة التي تطابق بداية الرسالة يجب أن تتغيّر؛ اقرأ `errorCode().code()` بدلًا منها.
 - رسالة `ModelNotFoundException` لم تعد تسرد المعرّفات. صارت تعطي عددها. اقرأ المعرّفات بـ `getIds()`.
 - تغيّرت دوال البناء (constructors) في `ForeignKeysOffRequiredException` و`MassAssignmentException`. الأولى تأخذ الجدول والرسالة. والثانية تأخذ صنف النموذج وقائمة أسماء السمات.
 - تعيد `QueryException.error()` الـ `DiwanError` مباشرة، فيصير `((DriverException) e.getCause()).error()` هو `e.error()`.
-- أُضيفت رموز أخطاء: 292 رمزًا من `diwan.database.*`، إضافة إلى `diwan.core.UNKNOWN` لفشل مشغّل بلا رمز خاص. وهي مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
+- رموز الأخطاء جديدة. لكل خطأ رمز `diwan.database.*`، ولفشل المشغّل الذي لا رمز خاصًا له `diwan.core.UNKNOWN`. يحمل `DiwanDatabaseErrorCode` الرموز التي يمكن لأي قاعدة بيانات أو وحدة رفعها. والرموز التي لا يرفعها إلا جزء واحد في `EloquentErrorCode` و`TestingErrorCode` و`AndroidErrorCode` و`SqliteErrorCode` و`PostgresErrorCode` و`MigrationErrorCode` (الـ migrations والـ seeding). ويحمل `DiwanDatabaseDriverErrorCode` رموز المشغّل. وكلها مسرودة في صفحة [رموز الأخطاء](reference/error-codes.md).
 - كل خطأ كان Diwan يرميه كـ `IllegalArgumentException` أو `IllegalStateException` أو `UnsupportedOperationException` عادية بسبب سوء استعمال أو إعداد أو حالة أو بيئة صار الآن `DiwanDatabaseException` برمز. و`catch (IllegalArgumentException | IllegalStateException e)` لم يعد يراها. التقط `DiwanException` أو `DiwanDatabaseException` واقرأ `errorCode()`. أنواع JDK التي تبقى مسرودة في [استثناءات Java الأصلية](reference/error-codes.md#native-java-exceptions).
 - قراءة `Row` لا تتسع في النوع المطلوب ترمي `ROW_VALUE_OUT_OF_RANGE` بدل `ArithmeticException`.
 - ملف قاعدة بيانات SQLite تعذّر إنشاؤه أو حذفه يرمي `DATABASE_FILE_FAILED`، بدل `UncheckedIOException`.
@@ -23,15 +24,17 @@
 - اتصالات SQLite وAndroid صارت تتحقق من `timezone` وترمي عند قيمة سيئة.
 - على PostgreSQL الإزاحة مثل `+03:00` تعني الآن UTC+3. وكانت تعطي UTC-3 قبل ذلك.
 - كسر: فشل الانتظار على قفل حين ينتهي يبلّغ `DWN-TXN-0002` بدل `DWN-TXN-0001`، ورمزه `diwan.database.LOCK_WAIT_TIMEOUT`. ويشمل ذلك قاعدة SQLite المشغولة ومهلة قفل في PostgreSQL (SQL state `55P03`). و`isConcurrencyFailure()` وإعادة المحاولة في المعاملة لم يتغيّرا، فالأثر يقع فقط على الشيفرة التي تطابق الرمز نفسه.
+- كسر: أُزيل الثابت `DiwanErrorCodes.LOCK_WAIT_RESERVED`. اقرأ الرمز من `DiwanDatabaseDriverErrorCode.LOCK_WAIT_TIMEOUT.dwnCode()`.
 - كسر: أُزيلت من النواة قواعد الأخطاء والقدرات الخاصة بـ MySQL/MariaDB وSQL Server وOracle. تدعم Diwan SQLite وPostgreSQL وAndroid. مع قواعد البيانات الثلاث الأخرى تُترجم الأخطاء بمعيار SQLSTATE القياسي وحده، فراجع أي معالجة أخطاء لها تعتمد على رموز خاصة بالمورّد.
-- كسر: اتصال `DataSource` عادي مع PostgreSQL يحتاج الوحدة `diwan-database-pgsql` على الـ class path أو الـ module path. بدونها يفشل أول استخدام بالخطأ `diwan.database.DIALECT_MODULE_MISSING`.
-- كسر: الصنف الداخلي `org.aristonis.diwan.database.jdbc.PostgresJdbcDialect` استُبدل بالصنف `org.aristonis.diwan.database.pgsql.PostgresDialect`، وهو عام باسم `PostgresDialect.INSTANCE`.
-- كسر: الدالتان الداخليتان `ConstraintDetails.postgres(...)` و`ConstraintDetails.hasServerError(...)` أُزيلتا. تقرأ اللهجة الأسماء بنفسها وتمررها إلى `ConstraintDetails.of(...)`، التي تُسقط الآن اسمًا فارغًا أو أطول من 128 حرفًا أو يحوي محارف تحكم.
+- كسر: اتصال `DataSource` عادي مع PostgreSQL يحتاج الوحدة `diwan-database-pgsql` على الـ class path أو الـ module path. بدونها يفشل أول استخدام بالخطأ `diwan.database.DIALECT_MODULE_MISSING`. واللهجة هي `org.aristonis.diwan.database.pgsql.PostgresDialect` (`PostgresDialect.INSTANCE`).
+- كسر: أُزيلت `ConstraintDetails.postgres(...)` و`ConstraintDetails.sqlite(String)` و`ConstraintDetails.hasServerError(...)`. تقرأ اللهجة الأسماء بنفسها وتمررها إلى `ConstraintDetails.of(...)`، التي تُسقط الآن اسمًا فارغًا أو أطول من 128 حرفًا أو يحوي محارف تحكم.
+- كسر: أُزيلت `DriverFailureMessages.sqliteCodeName(int)`.
+- كسر: أُزيل المُنشئ (constructor) `JsonException(String)`. الشيفرة التي تنشئ هذا الاستثناء يجب أن تتغير.
 - كسر: المشغّل المخصص الذي يبلّغ حالة إيقاف أو إعادة تشغيل في PostgreSQL (`57P01` و`57P02` و`57P03` و`57P05`) يجب أن يضبط `DriverFailureKind.CONNECTION_LOST` ليحصل على إعادة المحاولة التلقائية. تعامل النواة وحدها الفئة `08` من SQL state كاتصال مفقود فقط؛ ولهجة PostgreSQL تعلّم هذه الحالات لاتصالات JDBC. ومع `DataSource` عادي، يتبع الفشل في أول اتصال، قبل معرفة قاعدة البيانات، القواعد العامة (الفئة `08` فقط).
-- كسر: التطبيقات على JVM التي تستعمل SQLite تستبدل `diwan-database-sqlite` بـ `diwan-database-sqlite-jdbc`. الـ artifact الجديد يعتمد على `diwan-database-sqlite` ويجلب مشغّل xerial `org.xerial:sqlite-jdbc` بالإصدار 3.54.1.0 اعتماديةً لوقت التشغيل، فيمكنك حذف سطر `sqlite-jdbc` الخاص بك. تطبيقات Android لا تتغير: تبقى على `diwan-database-android` و`diwan-database-sqlite`.
+- كسر: التطبيقات على JVM التي تستعمل SQLite تستبدل `diwan-database-sqlite` بـ `diwan-database-sqlite-jdbc`. الـ artifact الجديد يعتمد على `diwan-database-sqlite` ويجلب مشغّل xerial `org.xerial:sqlite-jdbc` بالإصدار 3.54.1.0 اعتماديةً لوقت التشغيل، فيمكنك حذف سطر `sqlite-jdbc` الخاص بك. ويأتي `SQLiteConnector` الآن من `diwan-database-sqlite-jdbc`. تطبيقات Android لا تتغير: تبقى على `diwan-database-android` و`diwan-database-sqlite`.
 - كسر: ينتقل `SQLiteConnector` إلى `org.aristonis.diwan.database.sqlite.jdbc`. غيّر الاستيراد من `org.aristonis.diwan.database.sqlite.SQLiteConnector` إلى `org.aristonis.diwan.database.sqlite.jdbc.SQLiteConnector`. يتغير اسم المسجِّل (logger) في `java.util.logging` بالطريقة نفسها، فالإعداد الذي يذكر المسجِّل القديم يجب أن يذكر الجديد.
 - كسر: ينتقل `FileMigrationLock` إلى `org.aristonis.diwan.database.sqlite` ويأتي في `diwan-database-sqlite`. غيّر الاستيراد من `org.aristonis.diwan.database.migrations.FileMigrationLock`.
-- كسر: تنتقل الأنواع الداخلية لـ SQLite، أي `SQLiteText` و`SQLiteScripts` و`SqliteResultCodes`، إلى `org.aristonis.diwan.database.sqlite`. يتأثر فقط الكود الذي استعملها، وهي ليست جزءًا من الواجهة العامة.
+- كسر: ينتقل نوعا SQLite، أي `SQLiteText` و`SQLiteScripts`، من `org.aristonis.diwan.database.driver.sqlite` إلى `org.aristonis.diwan.database.sqlite`. يتأثر فقط الكود الذي استعملهما.
 - كسر: يحتاج `DataSource` عادي على SQLite إلى الوحدة `diwan-database-sqlite-jdbc` على الـ class path أو الـ module path. بدونها يفشل أول استخدام بالخطأ `diwan.database.DIALECT_MODULE_MISSING`، وتسمّي الرسالة هذه الوحدة. لهجة SQLite هي `org.aristonis.diwan.database.sqlite.jdbc.XerialDialect`.
 - كسر: يقبل الـ builder فقط العوامل التي تدعمها قاعدة بيانات الاتصال (اقرأ [منشئ الاستعلامات](query-builder.md)). العامل المجهول أو غير المدعوم في `where` و`whereColumn` و`on` في الـ join و`having` وشروط التاريخ و`whereAll` و`whereAny` و`whereNone` وصيغ الاستعلام الفرعي و`whereRowValues` يرمي `diwan.database.INVALID_WHERE_OPERATOR` قبل إضافة الشرط. لم يعد يُعامل كأنه القيمة. أما `where(column, value)` فلم تتغيّر.
 - كسر: القيمة `null` تُستعمل فقط مع `=` و`<>` و`!=`. أي عامل آخر مع `null` يرمي `INVALID_WHERE_OPERATOR`، ومنه `like` الذي كان يتحوّل إلى `is not null`. العامل `<=>` ليس عاملًا: استعمل `whereNullSafeEquals`.
@@ -44,17 +47,21 @@
 - كسر: لم يعد `RefreshDatabase.directory(Path)` يرمي خطأ على PostgreSQL؛ يُتجاهل هناك. ويجد وضع template الآن محرّك القوالب (template) الخاص بكل قاعدة بيانات على class path.
 - كسر: صار `RefreshDatabase.truncate` على PostgreSQL مع `search_path` فارغ يرمي `SEARCH_PATH_EMPTY`. وكان يفترض `public`. ويُقرأ الـ schema الافتراضي الآن من قاعدة البيانات.
 - كسر: يفشل `RefreshDatabase.truncate` مع `SchemaGrammar` مخصّص لا يعيد تعريف `defaultSchemaName(Connection)` بالخطأ `UNSUPPORTED_BY_DRIVER`. أعد تعريفها لتعيد الـ schema الافتراضي لقاعدة بياناتك.
-- كسر: رموز أخطاء الحزمة التي لا تستطيع رفعها إلا وحدة واحدة انتقلت من `DiwanDatabaseErrorCode` إلى enum عام خاص بتلك الوحدة: `EloquentErrorCode` (`org.aristonis.diwan.database.eloquent.exception`، 86 رمزًا)، و`TestingErrorCode` (`org.aristonis.diwan.database.testing`، 21)، و`AndroidErrorCode` (`org.aristonis.diwan.database.android`، 3)، و`SqliteErrorCode` (`org.aristonis.diwan.database.sqlite`، 4)، و`PostgresErrorCode` (`org.aristonis.diwan.database.pgsql`، 1: `SEARCH_PATH_EMPTY`). ويبقى في `DiwanDatabaseErrorCode` 140 رمزًا يمكن لأي قاعدة بيانات أو وحدة رفعها. نصوص الرموز (`diwan.database.<NAME>`) وتصنيفاتها ومفاتيح سياقها ورسائلها لم تتغير، فيبقى `errorCode().code()` ونص الرسالة مطابقين.
-- كسر: الشيفرة التي تقارن ثابت Java، مثل `e.errorCode() == DiwanDatabaseErrorCode.MODEL_NOT_FOUND`، يجب أن تقارن بثابت enum الوحدة، مثل `EloquentErrorCode.MODEL_NOT_FOUND`.
-- كسر: الاستثناء الذي سلسله إصدار أقدم ويحمل رمزًا منقولًا لا يمكن قراءته من جديد.
 - كسر: حُذفت `manager.migrator(name)`. استعمل `Migrator.of(manager, name)` (`org.aristonis.diwan.database.migrations.Migrator`) التي تعيد `Migrator.Builder` نفسه مع قفل الاتصال.
 - كسر: حُذفت `DatabaseManager.Builder.migrationListener(...)`. أضف الـ listener على الـ migrator: `Migrator.of(manager, name).listener(...)`.
 - كسر: حُذفت `manager.seed(supplier)` و`manager.seed(supplier, options)`. استعمل `Seeding.run(manager, supplier)` و`Seeding.run(manager, supplier, options)` (`org.aristonis.diwan.database.seeding.Seeding`).
+- كسر: لم يعد `org.aristonis.diwan.database.seeding.SeedRunner` عامًا. استعمل `Seeding.run(manager, supplier)`.
 - كسر: ينتقل `MigrationLock` من `org.aristonis.diwan.database.migrations` إلى `org.aristonis.diwan.database.manager`. وتنتقل `MigrationFailedException` و`MigrationChecksumException` و`MissingMigrationsException` من `org.aristonis.diwan.database.exception` إلى `org.aristonis.diwan.database.migrations`. غيّر الـ imports. والاستثناء الذي سلسله إصدار أقدم لا يمكن قراءته من جديد.
-- كسر: رموز الـ migrations والـ seeding العشرون (`MIGRATION_FAILED` و`MIGRATIONS_MISSING` و`SEEDER_CYCLE` وغيرها) تنتقل من `DiwanDatabaseErrorCode` إلى `MigrationErrorCode` الجديد (`org.aristonis.diwan.database.migrations`). نصوص الرموز لا تتغيّر. الشيفرة التي تقارن `e.errorCode() == DiwanDatabaseErrorCode.MIGRATION_FAILED` يجب أن تقارن بـ `MigrationErrorCode.MIGRATION_FAILED`. وتبقى رموز القفل في `DiwanDatabaseErrorCode`.
 - كسر: حدّ اسم جدول الـ migrations يتبع قاعدة البيانات بدل 63 ثابتة: PostgreSQL ‏63 بايت وSQLite بلا حد. واسم الـ migration حتى 191 حرفًا تُعدّ بنقاط Unicode. وتُنفَّذ الـ migrations بترتيب النص العادي لأسمائها.
 - كسر: حُذف `DatabaseFamily` (enum عام في `org.aristonis.diwan.database.driver`). اقرأ اسم المنتج من `DriverInfo.databaseName()` واسم اللهجة من `DriverInfo.dialect()`.
 - تبقى الـ migrations والـ seeding في وحدة `diwan-database` ولا توجد dependency جديدة. ولا يعتمد عليها شيء آخر في النواة.
+- كسر: في النموذج الذي يحمي أي مفتاح، لم يعد الإسناد الجماعي يضبط `rowid` أو `oid`، بأي حالة أحرف، إلا إذا سمّتهما `fillable()`. يعدّهما SQLite المفتاح الأساسي. والجدول الذي فيه عمود حقيقي بهذا الاسم يجب أن يدرجه.
+- كسر: إعداد `database` في SQLite الذي يبدأ بـ `:resource:` يُرفض بـ `DatabaseConfigException`. أما `url` فيُستعمل كما كُتب.
+- كسر: يرفض الـ JSON codec القياسي رقمًا حرفيًا أطول من 10,000 محرف بالرمز `JSON_DECODE_FAILED`.
+- كسر: إعادة بناء جدول SQLite فيه `on conflict` (غير `abort`) على قيد primary key أو unique أو not null، أو فيه foreign key من نوع `deferrable initially deferred`، تُرفض بـ `UNSUPPORTED_SCHEMA_CHANGE`. ويبقى الجدول كما كان. والتغيير الذي يحذف المفتاح أو القيد أو العمود صاحب العبارة ما زال يعمل، وكذلك التغييرات التي يجريها SQLite في مكانه. وكانت إعادة البناء تُسقط العبارة.
+- كسر: عمودا نتيجة بالاسم نفسه يرميان الآن `DiwanDatabaseException` بالرمز `DUPLICATE_COLUMN_LABEL` (مفتاح السياق `column`)، لا `QueryException`، ولا يُطلَق `queryFailed`. غيّر `catch (QueryException e)` الذي كان يعالجه.
+- كسر: في SQLite وAndroid، العبارة التي يختلف فيها عدد القيم عن عدد مواضعها تُرفض قبل تنفيذها بـ `DiwanDatabaseException` و`BINDING_COUNT_MISMATCH`. وكانت القيمة الناقصة تصير `NULL`، والقيمة الزائدة ترمي `QueryException`. مرّر قيمة واحدة لكل موضع.
+- كسر: الرقم المربوط بعمود تاريخ في نموذج يخزّن تاريخًا أو نص وقت محلي (في `where`، أو `update` مجمّع، أو `setAttribute` على `created_at` أو `updated_at` بلا cast) كان يُرسَل كما هو. وصار الآن يرمي `DATE_VALUE_NOT_STORABLE`، إلا أن `Long` أو `Integer` على cast من نوع `timestamp` يُقرأ ثواني epoch. مرّر قيمة `java.time`، أو `String` بالشكل المخزَّن.
 - تقارن أسماء المخطط (الأعمدة والفهارس) الآن مع تجاهل حالة الأحرف ASCII فقط.
 - تُبلّغ `transaction_mode` غير المعروفة على Android الآن بالرسالة `must be one of deferred, immediate, exclusive`. ولا يزال `deferred` مرفوضًا على Android برسالته الخاصة.
 
@@ -349,11 +356,12 @@ DB_PASSWORD=secret
 
 - صار الاستثناءان يرثان `DiwanCollectionsException`، وهو `DiwanException`. وما زالا من `RuntimeException`، وتبدأ رسائلهما بالرمز، مثل `diwan.collections.ITEM_NOT_FOUND`.
 - تعيد `groupBy` كائن `EnumerableMap<K, EnumerableList<T>>` بدل `Map<K, List<T>>`. في Java صرّح بالنتيجة على أنها `EnumerableMap<K, EnumerableList<T>>` أو `Map<K, ? extends List<T>>`. شيفرة Kotlin التي تسندها إلى `Map<K, List<T>>` ما زالت تُترجم. والخريطة للقراءة فقط. أعد ترجمة الشيفرة المبنية على الإصدار السابق.
-- Kotlin: على قوائم النتائج، صارت `map` و`filter` و`flatMap` و`zip` و`take` و`takeWhile` و`reverse` تستدعي دوال القائمة نفسها، لا دوال Kotlin. تعيد `map` و`filter` و`flatMap` و`zip` و`take` و`takeWhile` كائن `EnumerableList` للقراءة فقط، فأي تعديل على النتيجة يرمي `UnsupportedOperationException`.
-    - لم تعد دوال lambda في هذه الدوال مضمّنة (inline). فلا تُترجَم `return` التي تخرج من الدالة المحيطة، ولا استدعاء suspend، داخل إحداها. استخدم حلقة `for`، أو استدعِ `toList()` أولاً لتعمل دوال Kotlin.
+- Kotlin: على قوائم النتائج، صارت `map` و`filter` و`flatMap` و`zip` و`take` و`takeLast` و`takeWhile` و`sortedBy` و`shuffled` و`reverse` تستدعي دوال القائمة نفسها، لا دوال Kotlin. ونتائجها `EnumerableList` للقراءة فقط، فأي تعديل على النتيجة يرمي `UnsupportedOperationException`. راجع هذه المواضع:
+    - لم تعد دوال lambda مضمّنة (inline). فلا تُترجَم `return` التي تخرج من الدالة المحيطة، ولا استدعاء suspend، داخل إحداها. استخدم حلقة `for`، أو استدعِ `toList()` أولاً لتعمل دوال Kotlin.
     - تعيد `reverse()` قائمة جديدة وتترك القائمة كما كانت. استعمل القيمة المعادة.
-    - تعيد `take(-n)` آخر `n` عنصرًا بدل رمي `IllegalArgumentException`.
-    - تستمر `zip(other) { a, b -> }` حتى نهاية الطرف الأطول، وتمرر `null` للطرف الذي انتهى.
+    - ترمي `take(-n)` و`takeLast(-n)` الاستثناء `DiwanCollectionsCountTooSmallException`، لا `IllegalArgumentException`. للحصول على آخر `n` عنصرًا استدعِ `takeLast(n)`.
+    - ترمي `sortedBy` الاستثناء `DiwanCollectionsNullSortKeyException` حين يكون مفتاحٌ `null`.
+    - تتوقف `zip(other) { a, b -> }` عند الطرف الأقصر كما كانت. ولملء الطرف الأقصر بـ `null` استدعِ `zipAll`.
 - Kotlin: تعيد `partition { }` على قائمة نتائج كائن `Partition` من `diwan-collections`، لا `Pair`. ما زال `val (passed, failed) = rows.partition { ... }` يعمل؛ ويجب تغيير الشيفرة التي تقرأ `.first` و`.second` أو تخزّن `Pair`.
 - تكسب قوائم النتائج `toJson()` و`toPrettyJson()`. السمات المخفية في النماذج تبقى خارج النص. ومع الـ codec المدمج يكون عنصر قائمة النماذج هو نص `Model.toJson()` نفسه. والقيمة التي لا يستطيع الكاتب كتابتها ترمي `DiwanContractsJsonEncodingException`. وفي الصفوف وقيم `pluck` يكون التاريخ والوقت وUUID و`byte[]` من هذه القيم.
 
@@ -469,7 +477,7 @@ DB_PASSWORD=secret
 
 ### أي صف يمثل النموذج، واتصاله (كسر) { #model-row-and-connection-breaking }
 
-قواعد الاتصال في الصف الأول موجودة أيضًا في 0.7.1. وطريقة عملها: [مقارنة النماذج](models.md#comparing-models) و[النموذج يبقى على اتصاله](connections.md#a-model-stays-on-its-connection).
+طريقة عمل قواعد الاتصال: [مقارنة النماذج](models.md#comparing-models) و[النموذج يبقى على اتصاله](connections.md#a-model-stays-on-its-connection).
 
 | قبل، في 0.7.0 | الآن | ما عليك فعله |
 |---|---|---|

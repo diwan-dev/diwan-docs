@@ -228,7 +228,7 @@
 | المفتاح | اسم البيئة | الـ getter | القيم المقبولة | الوحدة | الافتراضي | الخطأ عند القيمة السيئة |
 |---|---|---|---|---|---|---|
 | `url` | `DB_URL` | `getString` | URL يبدأ بـ `jdbc:sqlite:` بأي حالة أحرف | لا شيء | غير معيّن | URL آخر: `DatabaseConfigException`، `must start with jdbc:sqlite:`. لا يُفحص حين تقدّم data source. |
-| `database` | `DB_DATABASE` | `getString` | مسار ملف أو `:memory:`. الملف يفتح تلك القاعدة. ومع `:resource:<path>` يفتح الـ driver قاعدة محزومة داخل التطبيق، وينزّل واحدة حين يأتي بعدها URL، فلا تأخذ هذه القيمة أبدًا ممن لا تثق به. و`:memory:` (وكذلك هدف فارغ أو `file::memory:` أو `mode=memory`) يفتح قاعدة خاصة في الذاكرة تعيش بعمر الاتصال. | لا شيء | غير معيّن | من دون `url` و`database`، أو فارغ: `DatabaseConfigException`، `must name a database path or :memory:`. وجود `?` فيه: `must not contain a ? character`؛ ضع إعدادات الـ driver في `url`. |
+| `database` | `DB_DATABASE` | `getString` | مسار ملف أو `:memory:`. الملف يفتح تلك القاعدة. والقيمة التي تبدأ بـ `:resource:` تُرفض؛ أما `url` فيُستعمل كما كُتب. `:memory:` (وكذلك هدف فارغ أو `file::memory:` أو `mode=memory`) يفتح قاعدة خاصة في الذاكرة تعيش بعمر الاتصال. | لا شيء | غير معيّن | من دون `url` و`database`، أو فارغ: `DatabaseConfigException`، `must name a database path or :memory:`. وجود `?` فيه: `must not contain a ? character`؛ ضع إعدادات الـ driver في `url`. وما يبدأ بـ `:resource:`: `DatabaseConfigException`. |
 | `foreign_keys` | `DB_FOREIGN_KEYS` | `getBoolean` | `true` أو `false` بأي حالة ASCII | لا شيء | `true`. ملف بلا هذا المفتاح: المفاتيح الأجنبية مطفأة. | `CONFIG_VALUE_INVALID`. |
 | `busy_timeout` | لا يوجد | `getLong` | عدد صحيح من 0 إلى 2147483647 | ميلي ثانية (`5000` = 5 ثوان) | غير معيّن: افتراضي الـ driver (ملف)، `30000` (الذاكرة) | ليس عددًا صحيحًا: `CONFIG_VALUE_INVALID`. خارج النطاق: `DatabaseConfigException`. |
 | `transaction_mode` | لا يوجد | `getEnum` | `deferred` أو `immediate` أو `exclusive` بأي حالة ASCII | لا شيء | غير معيّن: افتراضي SQLite driver، وهو `deferred` | `CONFIG_VALUE_INVALID`. |
@@ -714,7 +714,7 @@ new ConfigSourceContract(MapSource::new).verifyAll();
 
 | الإعداد | النوع | الافتراضي | المعنى |
 |---|---|---|---|
-| `table(...)` | نص | `migrations` | جدول الترحيل، بدون `prefix` الاتصال. يجب أن يكون الاسم بعد البادئة أحرفًا صغيرة وأرقامًا وشرطات سفلية، ويبدأ بحرف أو شرطة سفلية، وطوله 63 حرفًا على الأكثر، وإلا رمى `build()` خطأ. |
+| `table(...)` | نص | `migrations` | جدول الترحيل، بدون `prefix` الاتصال. يجب أن يكون الاسم بعد البادئة أحرفًا صغيرة وأرقامًا وشرطات سفلية، ويبدأ بحرف أو شرطة سفلية، وألا يتجاوز حدّ الأسماء في قاعدة البيانات (63 بايت في PostgreSQL، وبلا حد في SQLite)، وإلا رمى `build()` خطأ. |
 | `lock(...)` | `MigrationLock` | `MigrationLock.NONE` | القفل المأخوذ حول كل تشغيل وتراجع (rollback) وإعادة ضبط (reset). |
 | `group(...)` | نص | لا يوجد | يعطي الـ migrator مجموعة سجلات ترحيل خاصة به: أحرف صغيرة وأرقام وشرطات سفلية، من 1 إلى 63 حرفًا. والـ migrator المجمَّع يقرأ ويكتب صفوف مجموعته فقط. |
 | `allowMissingOnRollback()` | لا شيء | مغلق: يُرفض التراجع وإعادة الضبط إن وُجد سجل بلا ترحيل | يسمح بهما ويبلّغ عن السجلات المجهولة بالنتيجة `NOT_FOUND`. |

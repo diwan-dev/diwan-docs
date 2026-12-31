@@ -143,6 +143,8 @@ result. It is a process-wide setting; call it once at startup:
     users.query().get()[0].relatedMany<Post>("posts")   // LazyLoadingViolationException
     ```
 
+`loadMissing` does not read again a relation that is already loaded as `null`. `preventLazyLoading(true)` still allows lazy reads on a single-row result and on a new model, and eager loads are not affected.
+
 ## Automatic eager loading
 
 When you do not know the relations up front, turn on automatic eager loading once at startup. The
@@ -186,6 +188,8 @@ query sets a limit or an offset.
 
 With `ModelQuery.preventLazyLoading(true)`, a batched read never throws; reads outside a group still
 do. `with(...)` stays the explicit way when you know the relations up front.
+
+A relation whose method puts an attribute of its parent into a condition, such as `where("title", getString("name"))`, reads `null` for it when grouped, as with `with(...)`. The condition then matches only rows without a title, usually none.
 
 One model held by the caller keeps its whole result in memory. The models of one result change each
 other when one of them loads, so do not share them across threads.

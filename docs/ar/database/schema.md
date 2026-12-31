@@ -447,6 +447,8 @@ SQLite لا تستطيع إضافة primary key (مفتاح أساسي) أو for
 
 داخل transaction فتحتها بنفسك، لا يُعاد بناء جدول تشير إليه جداول أخرى (`ForeignKeysOffRequiredException`). نفّذ هذا التغيير في [migration](migrations.md) أو داخل `schema.withoutForeignKeyConstraints(s -> ...)`.
 
+لا تستطيع إعادة البناء كتابة نوعين من العبارات من جديد: `on conflict` (غير `abort`) على قيد primary key أو unique أو not null، و`deferrable initially deferred` على foreign key. التغيير الذي يحتاج إعادة بناء جدول كهذا يُرفض بـ `diwan.database.UNSUPPORTED_SCHEMA_CHANGE` مع تسمية العبارة، ويبقى الجدول كما كان. والتغيير الذي يحذف المفتاح أو القيد أو العمود صاحب العبارة مسموح. أما التغيير الذي يجريه SQLite في مكانه، مثل إعادة التسمية، فيعمل ويُبقي العبارة.
+
 ## فحص ما هو موجود { #inspect-what-exists }
 
 === "Java"

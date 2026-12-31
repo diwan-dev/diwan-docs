@@ -8,9 +8,9 @@
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-database:0.7.0")
-        implementation("org.aristonis:diwan-database-sqlite-jdbc:0.7.0")
-        implementation("org.aristonis:diwan-database-eloquent:0.7.0")   // only if you use models
+        implementation("org.aristonis:diwan-database:0.8.0")
+        implementation("org.aristonis:diwan-database-sqlite-jdbc:0.8.0")
+        implementation("org.aristonis:diwan-database-eloquent:0.8.0")   // only if you use models
     }
     ```
 
@@ -18,9 +18,9 @@
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-database:0.7.0'
-        implementation 'org.aristonis:diwan-database-sqlite-jdbc:0.7.0'
-        implementation 'org.aristonis:diwan-database-eloquent:0.7.0'   // only if you use models
+        implementation 'org.aristonis:diwan-database:0.8.0'
+        implementation 'org.aristonis:diwan-database-sqlite-jdbc:0.8.0'
+        implementation 'org.aristonis:diwan-database-eloquent:0.8.0'   // only if you use models
     }
     ```
 
@@ -30,17 +30,17 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database</artifactId>
-      <version>0.7.0</version>
+      <version>0.8.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-sqlite-jdbc</artifactId>
-      <version>0.7.0</version>
+      <version>0.8.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-eloquent</artifactId>
-      <version>0.7.0</version>
+      <version>0.8.0</version>
     </dependency>
     ```
 

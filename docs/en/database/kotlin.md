@@ -40,6 +40,16 @@ class BookingViewModel(private val db: Connection) : ViewModel() {
 
 See [Threads](connections.md#threads) for the rules a transaction follows.
 
+## Map a cursor
+
+`map` on a `QueryCursor` returns a cursor, not a list, so it cannot be read after the block that closes it. Collect inside the `use` block:
+
+```kotlin
+val names = SQLiteQuery.of(db).table("users").cursor().use { cursor ->
+    cursor.map { it.getString("name") }.toList()
+}
+```
+
 ## Watch tables with a Flow
 
 `tableChanges` emits once for the first load and again after each change to the watched tables. `observe` runs your query on each emission.

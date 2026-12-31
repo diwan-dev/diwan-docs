@@ -8,18 +8,18 @@
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database-eloquent:0.7.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.8.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database-eloquent:0.7.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.8.0'
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     ```
 
@@ -92,6 +92,8 @@
     val user = users.make(request)   // fills; "is_admin" in request is dropped
     user.save()
     ```
+
+في النموذج الذي يحمي أي مفتاح، لا يضبط الإسناد الجماعي `rowid` و`oid`، بأي حالة أحرف، إلا إذا سمّتهما `fillable()`، لأن SQLite يعدّهما المفتاح الأساسي. والجدول الذي فيه عمود حقيقي بأحد هذين الاسمين يجب أن يدرجه. أما النموذج الذي `guarded()` فيه فارغة فيقبلهما كما يقبل المفتاح الأساسي.
 
 ## الخصائص والـ accessors والـ casts { #attributes-accessors-and-casts }
 
@@ -573,7 +575,7 @@ pivot، ونسخة `fresh()` أو `replicate()`، يستخدم المعاملة 
 - `unique()` و`duplicates()` و`diff` و`intersection` و`mode()` و`contains` و`indexOf` و`lastIndexOf` تقارن الصفوف بقاعدة `is`. تُبقي `unique()` النسخة الأولى وترتيب القائمة، ولا تحذف نموذجًا بلا مفتاح.
 - تقبل `contains` و`indexOf` و`lastIndexOf` مفتاحًا أيضًا، ويُطابَق كما تطابقه `find`: ‏`1` و`1L` و`"1"` مفتاح واحد.
 - تأخذ `diff` و`intersection` نماذج لا مفاتيح. للمفاتيح استخدم `reject(user -> ids.contains(user.getKey()))`.
-- تعيد `filter` و`reject` و`sortBy` و`take` و`skip` ودوال `where` و`concat` و`partition` و`chunk` ومجموعات `groupBy` و`subList` قائمة نماذج أيضًا. ويبقى النوع المعلن `EnumerableList`. و`concat` مع `null` تعطي قائمة عادية.
+- تعيد `filter` و`reject` و`sortedBy` و`take` و`skip` ودوال `where` و`concat` و`partition` و`chunk` ومجموعات `groupBy` و`subList` قائمة نماذج أيضًا. ويبقى النوع المعلن `EnumerableList`. و`concat` مع `null` تعطي قائمة عادية.
 - تعيد `map` و`flatMap` و`pluck` قوائم عادية تقارن بـ `equals`.
 - تعمل `fresh` و`load` و`loadMissing` و`loadMorph` ودوال التجميع مثل `loadCount` مرة لكل اتصال، فيأخذ كل نموذج صفوف قاعدة بياناته في قائمة فيها نماذج من قاعدتي بيانات. والـ callback الممرَّر إليها يعمل مرة لكل اتصال أيضًا. وتُجمَّع القائمة حسب قاعدة البيانات: محلّل كل نموذج واسم اتصاله، أو الاتصال المربوط به. فالأسماء المتساوية لمحلّلين تُنفَّذ منفصلة، ومحلّلان للـ manager نفسه يُعدّان واحدًا. وعلى قائمة فيها صنفان من النماذج ترمي الاثنتان `DiwanDatabaseException` بالرمز `MODEL_CLASS_MISMATCH` قبل أي استعلام.
 
@@ -955,6 +957,8 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 2. خيار `timezone` في الاتصال (انظر [الإعدادات](configuration.md))؛
 3. UTC.
 
+النموذج الذي حُمّل أو حُفظ يحتفظ بالمنطقة التي قُرئ أو كُتب بها، فتبقى `toMap()` و`toJson()` و`getInstant` تعمل بعد إغلاق مدير قاعدة البيانات أو إعادة ضبط المحلّل الافتراضي. وتنسخ `replicate()` و`withoutRelations()` المنطقة، ويعيدها التراجع (rollback)، وتُسقطها `setConnection`، وتأخذها `refresh()` من جديد. وخطاف `timeZone()` يغلب دائمًا. ويكتب تواريخه بتلك المنطقة أيضًا، فحمّل النموذج من جديد بعد تبديل المحلّل.
+
 النموذج بلا اتصال يستعمل UTC. اضبط الخيار على الاتصال، ثم تجاوز الدالة فقط لجدول يحتفظ بمنطقة أخرى. يقرأ `DatabaseConfigFile` هذا الخيار من `DB_TIMEZONE`:
 
 ```properties
@@ -1147,6 +1151,8 @@ SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتب�
 
 أي منطقة تعمل. في الساعة التي تتكرر عند رجوع الساعات يمثل وقت جدار واحد لحظتين ويُقرأ على أنه الأسبق. ووقت جدار داخل الساعة التي تقفزها الساعات يُدفع إلى الأمام. وللجدول الجديد فضّل UTC أو إزاحة ثابتة، أو خزّن اللحظات بـ `TimestampFormat.INSTANT` وأعمدة `timestampTz` (انظر [أنواع الأعمدة](schema.md#column-types)).
 
+في المطابقة التامة (`where` و`whereIn`)، يكتب تنسيق تاريخ بلا إزاحة (offset) لحظتَي الساعة المتكررة بالنص نفسه. فتنجح المطابقة مع الأولى، وتُرفض مع الثانية بـ `DATE_VALUE_NOT_STORABLE` مع ذكر أن الوقت المحلي يتكرر مرتين. أما التنسيق الذي يحمل إزاحة، مثل `yyyy-MM-dd HH:mm:ssxxx`، فيطابق كلًّا منهما. ولا يصلح هذا التنسيق للمدى (range).
+
 ### القيم الافتراضية في SQLite { #time-zone-sqlite-defaults }
 
 على SQLite القيمة الافتراضية `CURRENT_TIMESTAMP` هي دائمًا UTC. وعلى اتصال بمنطقة أخرى دع النموذج يملأ الطوابع بدل `useCurrent()`.
@@ -1203,6 +1209,7 @@ SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتب�
 
 الـ `JsonCodec` هو كاتب JSON وقارئه في النموذج. تعيد `encoder()` الـ `JsonEncoder` من diwan-contracts الذي يكتب، وتقرأ `decode`.
 يستعمله النموذج في `toJson()` و`toPrettyJson()` وcasts الـ JSON وفحص التغيّر (dirty check). والمدمج منه، `JsonCodec.standard()`، صارم وفق RFC 8259
+ويرفض قراءة رقم حرفي (number literal) أطول من 10,000 محرف، بالرمز `JSON_DECODE_FAILED`.
 ولا يضيف أي اعتماد JSON. لاستعمال Jackson أو Gson نفّذ `JsonCodec` وأعده من `jsonCodec()`:
 
 === "Java"

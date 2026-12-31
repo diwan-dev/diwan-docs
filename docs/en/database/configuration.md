@@ -228,7 +228,7 @@ On the JVM, the `sqlite` connector comes with `diwan-database-sqlite-jdbc`, whic
 | Key | Env name | Getter | Accepted values | Unit | Default | Error when bad |
 |---|---|---|---|---|---|---|
 | `url` | `DB_URL` | `getString` | A URL that starts with `jdbc:sqlite:`, in any letter case | none | not set | Another URL: `DatabaseConfigException`, `must start with jdbc:sqlite:`. Not checked when you supply a data source. |
-| `database` | `DB_DATABASE` | `getString` | A file path or `:memory:`. A file opens that database. With `:resource:<path>` the driver opens a database packed in the application, and it downloads one when a URL follows, so never take this value from someone you do not trust. `:memory:` (also an empty target, `file::memory:` or `mode=memory`) opens one private in-memory database that lives as long as the connection. | none | not set | Without `url` and `database`, or blank: `DatabaseConfigException`, `must name a database path or :memory:`. A `?` in it: `must not contain a ? character`; put driver settings in `url`. |
+| `database` | `DB_DATABASE` | `getString` | A file path or `:memory:`. A file opens that database. A value that starts with `:resource:` is refused; a `url` is used as written. `:memory:` (also an empty target, `file::memory:` or `mode=memory`) opens one private in-memory database that lives as long as the connection. | none | not set | Without `url` and `database`, or blank: `DatabaseConfigException`, `must name a database path or :memory:`. A `?` in it: `must not contain a ? character`; put driver settings in `url`. Starting with `:resource:`: `DatabaseConfigException`. |
 | `foreign_keys` | `DB_FOREIGN_KEYS` | `getBoolean` | `true` or `false`, any ASCII case | none | `true`. A file without the key: foreign keys off. | `CONFIG_VALUE_INVALID`. |
 | `busy_timeout` | none | `getLong` | A whole number from 0 to 2147483647 | milliseconds (`5000` = 5 seconds) | not set: driver default (file), `30000` (in-memory) | Not a whole number: `CONFIG_VALUE_INVALID`. Outside the range: `DatabaseConfigException`. |
 | `transaction_mode` | none | `getEnum` | `deferred`, `immediate` or `exclusive`, any ASCII case | none | not set: the SQLite driver default, `deferred` | `CONFIG_VALUE_INVALID`. |
@@ -715,7 +715,7 @@ The migrations settings are set in code on the `Migrator.Builder`; no config key
 
 | Setting | Type | Default | Meaning |
 |---|---|---|---|
-| `table(...)` | text | `migrations` | The migrations table, without the connection `prefix`. The prefixed name must be lowercase letters, digits and underscores, start with a letter or underscore, and be at most 63 characters, otherwise `build()` throws. |
+| `table(...)` | text | `migrations` | The migrations table, without the connection `prefix`. The prefixed name must be lowercase letters, digits and underscores, start with a letter or underscore, and fit the database's name limit (63 bytes on PostgreSQL, no limit on SQLite), otherwise `build()` throws. |
 | `lock(...)` | `MigrationLock` | `MigrationLock.NONE` | The lock taken around every run, rollback and reset. |
 | `group(...)` | text | none | Gives the migrator its own group of migration records: lowercase letters, digits and underscores, 1 to 63 characters. A grouped migrator reads and writes only the rows of its group. |
 | `allowMissingOnRollback()` | none | off: rollback and reset are refused when a record has no migration | Lets them go ahead and reports unknown records as `NOT_FOUND`. |

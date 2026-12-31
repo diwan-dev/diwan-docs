@@ -54,7 +54,7 @@
 
 ### النموذج يبقى على اتصاله { #a-model-stays-on-its-connection }
 
-منذ 0.7.1 يبقى [النموذج](models.md) الذي يأخذ اتصاله من `ConnectionResolver` على الاتصال الذي حُمّل منه، أو أُدرج عليه أول مرة. مع `ConnectionResolver.of(db)` كمحلّل افتراضي، يظل النموذج المحمَّل داخل `usingConnection` يُحفظ هناك بعد انتهاء الكتلة:
+منذ 0.8.0 يبقى [النموذج](models.md) الذي يأخذ اتصاله من `ConnectionResolver` على الاتصال الذي حُمّل منه، أو أُدرج عليه أول مرة. مع `ConnectionResolver.of(db)` كمحلّل افتراضي، يظل النموذج المحمَّل داخل `usingConnection` يُحفظ هناك بعد انتهاء الكتلة:
 
 === "Java"
     ```java
@@ -351,6 +351,8 @@ DB_LOCK_WAIT=5000
 
 الانتظار الذي تنتهي مدته يرمي `QueryException` تعيد `isConcurrencyFailure()` فيه `true`.
 
+في SQLite، يُعدّ `SQLITE_BUSY_SNAPSHOT` و`SQLITE_BUSY_RECOVERY` فشل تزامن (`diwan.database.CONCURRENCY_FAILURE`)، لا انتهاء مهلة انتظار قفل: لم يُنتظر أي قفل.
+
 الحدود:
 
 - على PostgreSQL يحدّ هذا الخيار كل انتظار قفل في الجلسة، بما فيه DDL الذي يشغّله الـ migration. أما قفل الـ migration نفسه فمستثنى. اتركه بلا ضبط على اتصال يشغّل migrations طويلة، أو أعطِ الـ migration اتصالًا خاصًا.
@@ -418,6 +420,10 @@ DB_LOCK_WAIT=5000
 | ترى SQL دون تشغيله | `pretend(callback)` |
 
 كل استدعاء خارج المعاملة يستعير اتصالًا من الـ pool (مجمّع الاتصالات) ويعيده قبل أن ينتهي الاستدعاء. وترمي `scalar` الاستثناء `MultipleColumnsSelectedException` إذا كان في الصف أكثر من عمود.
+
+النتيجة التي فيها عمودان بالاسم نفسه تُرفض بـ `DiwanDatabaseException` برمز `diwan.database.DUPLICATE_COLUMN_LABEL` (مفتاح السياق `column`). أعطِ الأعمدة أسماء مستعارة (alias) مختلفة. ولا يُطلَق حدث `queryFailed` لها.
+
+في SQLite وAndroid، العبارة التي يختلف فيها عدد القيم عن عدد مواضعها (placeholders) تُرفض قبل تنفيذها بـ `DiwanDatabaseException` برمز `diwan.database.BINDING_COUNT_MISMATCH` (مفتاحا السياق `expected` و`actual`).
 
 للحصول على الـ factories من `Connection` بنيته بنفسك، استعمل وحدة الـ grammar مباشرة: `SQLiteQuery.of(db)` و`SQLiteSchema.of(db)`، أو `PostgresQuery.of(db)` و`PostgresSchema.of(db)`.
 
@@ -937,6 +943,7 @@ public interface RetryPolicy {
 - تعمل الـ callbacks بعد أن تنتهي المعاملة تمامًا. استعمل الاتصال الجذر (root) بداخلها، لا `tx`.
 - callback يرمي استثناءً لا يلغي شيئًا. أول فشل يصل إلى المستدعي.
 - إذا انقطع الاتصال أثناء `COMMIT` تصبح النتيجة مجهولة وتعمل `afterRollback` رغم ذلك. افحص قاعدة البيانات قبل أن تتراجع عن شيء كدفعة مالية.
+- إذا نجح `COMMIT` وفشلت فقط إعادة auto-commit بعده، تُعدّ المعاملة مُتمَّة: يعود الاستدعاء وتعمل `afterCommit`. ويذهب الفشل إلى معالج فشل التنظيف (`onCleanupFailure`)، ويُتخلَّص من اتصال قاعدة البيانات.
 - حيث لا يستطيع الاتصال رؤية الـ commit يرمي التسجيل `DiwanDatabaseException` وتعيد `canDeferUntilCommit()` القيمة `false`:
     - داخل معاملة فُتحت خارج المكتبة ترمي `afterCommit` الرمز `AFTER_COMMIT_IN_EXTERNAL_TRANSACTION`؛
     - على اتصال `session(...)` ومعاملته الخاصة تعمل ترمي `afterCommit` و`afterRollback` الرمز `CALLBACK_ON_WRONG_CONNECTION`، صارمًا كان أو لا. سجّلهما على `tx`؛
@@ -1136,6 +1143,7 @@ public interface RetryPolicy {
 | خارج transaction | مباشرة بعد العبارة. |
 | داخل `transaction()`، وكذلك المعاملة التي بدأت على اتصال `session(...)` | حدث واحد بعد commit الخارجي الأخير، يحمل كل الجداول المتغيّرة. |
 | transaction جرى عليها rollback | لا شيء. |
+| commit لا تُعرف نتيجته، مثل انقطاع الاتصال أثناء `COMMIT` | يُطلَق الحدث مع ذلك، لأن الصفوف ربما تغيّرت. |
 | savepoint جرى عليها rollback | تُستبعد جداولها. |
 | إعادة محاولة transaction | تُحتسب فقط المحاولة التي نجح commit فيها. |
 | transaction فتحها كودك بنفسه على الـ driver (transaction خارجية، مثل `SQLiteDatabase.beginTransaction` على Android) | مباشرة بعد العبارة. الحدث يعني أن العبارة نُفذت، لا أنها committed. |
@@ -1326,6 +1334,7 @@ public interface RetryPolicy {
 - خارج المعاملة يكون الـ SQL الخام قد حُفظ حين يعمل الـ hook في معاملة خاصة به، فقد يتوقف التطبيق بين الاثنين.
 - إذا فشل الـ hook فدع الاستثناء يخرج من المعاملة. إن التقطته داخلها بقي الـ SQL الخام وأُلغيت كتابات الـ hook.
 - في [وضع pretend](#pretend-mode) لا يحدث شيء. والاسم الفارغ يرمي `diwan.database.INVALID_TABLE_NAME`، والاتصال الذي ليس من اتصالات Diwan يرمي `diwan.database.UNSUPPORTED_BY_DRIVER`.
+- في [الوضع الصارم](#strict-transactions)، استدعاء `tablesChanged` على الاتصال الجذر (root) داخل معاملتك أنت يرمي `diwan.database.ROOT_CONNECTION_IN_TRANSACTION`. استدعها على `tx`.
 
 #### حين يفشل الـ hook { #when-the-hook-fails }
 
@@ -1363,7 +1372,7 @@ public interface RetryPolicy {
 - لا يُرى SQL الخام إلا حين تبلّغ عنه. ولا تُرى الكتابات التي تجري مباشرة على الـ driver (مشغّل).
 - ما تكتبه داخل الـ hook لا يُبلَّغ عنه. وكذلك ما يكتبه مستمع استعلامات أثناء عمل الـ hook.
 - ترحيلات البيانات (data migrations) المكتوبة بالـ builder تستدعي الـ hooks.
-- تكلّف الكتابة المراقَبة معاملة أو savepoint وقراءةً للمفتاح. ويرى [مستمعو المعاملات](#events-and-the-query-log) تلك المعاملة أو الـ savepoint الإضافية، ويرى مستمعو الاستعلامات وسجل الاستعلامات (query log) العبارات الإضافية.
+- تكلّف الكتابة المراقَبة معاملة أو savepoint وقراءةً للمفتاح. ويرى [مستمعو المعاملات](#events-and-the-query-log) تلك المعاملة أو الـ savepoint الإضافية، ويرى مستمعو الاستعلامات وسجل الاستعلامات (query log) العبارات الإضافية. وحدث الاستعلام لكتابة مراقَبة يحمل `QueryKind` نفسه الذي يحمله بلا خطاف.
 - تبقى كل مفاتيح الكتابة المجمّعة الواحدة في الذاكرة أثناء عمل الـ hook.
 - إذا فشل معالج `onTablesChanged` أو مستمع commit بعد الـ commit رمى الاستدعاء استثناءً، مع أن الصف محفوظ.
 - في وضع pretend لا يعمل الـ hook.

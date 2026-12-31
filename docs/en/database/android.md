@@ -2,43 +2,43 @@
 
 Diwan runs on Android 9 (API 28) and later through `diwan-database-android`. It is a driver over
 Android's own `SQLiteDatabase`, so the schema builder, migrations, query builder and models work as
-on the desktop. The module is a plain JAR with no runtime dependency.
+on the desktop. The module is a plain JAR with no third-party runtime dependency.
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database:0.7.0")
-    implementation("org.aristonis:diwan-database-android:0.7.0")
-    implementation("org.aristonis:diwan-database-sqlite:0.7.0")
-    implementation("org.aristonis:diwan-database-eloquent:0.7.0")   // only if you use models
+    implementation("org.aristonis:diwan-database:0.8.0")
+    implementation("org.aristonis:diwan-database-android:0.8.0")
+    implementation("org.aristonis:diwan-database-sqlite:0.8.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.8.0")   // only if you use models
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database:0.7.0'
-    implementation 'org.aristonis:diwan-database-android:0.7.0'
-    implementation 'org.aristonis:diwan-database-sqlite:0.7.0'
-    implementation 'org.aristonis:diwan-database-eloquent:0.7.0'   // only if you use models
+    implementation 'org.aristonis:diwan-database:0.8.0'
+    implementation 'org.aristonis:diwan-database-android:0.8.0'
+    implementation 'org.aristonis:diwan-database-sqlite:0.8.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.8.0'   // only if you use models
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-android</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-sqlite</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <!-- only if you use models -->
     ```

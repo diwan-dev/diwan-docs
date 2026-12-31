@@ -8,18 +8,18 @@ Models live in `diwan-database-eloquent`:
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database-eloquent:0.7.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.8.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database-eloquent:0.7.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.8.0'
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     ```
 
@@ -94,6 +94,8 @@ is `*` and `fillable()` is empty), `fill` throws `MassAssignmentException`. `for
     val user = users.make(request)   // fills; "is_admin" in request is dropped
     user.save()
     ```
+
+On a model that guards any key, mass assignment sets `rowid` and `oid`, in any letter case, only when `fillable()` names them, because SQLite takes both for the primary key. A table with a real column of one of these names must list it. A model with an empty `guarded()` takes both, as it takes the primary key.
 
 ## Attributes, accessors and casts
 
@@ -624,7 +626,7 @@ On a `ModelCollection`:
 - `unique()`, `duplicates()`, `diff`, `intersection`, `mode()`, `contains`, `indexOf` and `lastIndexOf` compare rows with the rule of `is`. `unique()` keeps the first copy and the order of the list, and never drops a model without a key.
 - `contains`, `indexOf` and `lastIndexOf` also take a key, matched as `find` matches it: `1`, `1L` and `"1"` are the same key.
 - `diff` and `intersection` take models, not keys. For keys, use `reject(user -> ids.contains(user.getKey()))`.
-- `filter`, `reject`, `sortBy`, `take`, `skip`, the `where` methods, `concat`, `partition`, `chunk`, the groups of `groupBy` and `subList` return a model list too. The declared type stays `EnumerableList`. A `concat` with a `null` gives a plain list.
+- `filter`, `reject`, `sortedBy`, `take`, `skip`, the `where` methods, `concat`, `partition`, `chunk`, the groups of `groupBy` and `subList` return a model list too. The declared type stays `EnumerableList`. A `concat` with a `null` gives a plain list.
 - `map`, `flatMap` and `pluck` return plain lists, which compare with `equals`.
 - `fresh`, `load`, `loadMissing`, `loadMorph` and the aggregates such as `loadCount` run once per connection, so in a list with models of two databases each model gets the rows of its own. The list is grouped by database: the resolver and connection name of each model, or the connection it is bound to. So equal names of two resolvers run apart, and two resolvers of one manager count as one. A callback given to them runs once per connection too. On a list of two model classes, both throw `DiwanDatabaseException` with `MODEL_CLASS_MISMATCH` before any query.
 
@@ -1069,6 +1071,8 @@ A model finds its zone in this order:
 2. the connection's `timezone` option (see [Configuration](configuration.md));
 3. UTC.
 
+A model that was loaded or saved keeps the zone it was read or written with, so `toMap()`, `toJson()` and `getInstant` still work after the database manager is closed or the default resolver is reset. `replicate()` and `withoutRelations()` copy the zone, a rollback puts it back, `setConnection` drops it and `refresh()` takes it again. A `timeZone()` hook always wins. It also writes its dates in that zone, so load the model again after you switch resolvers.
+
 A model with no connection uses UTC. Set the option on the connection, then override the hook only
 for a table that keeps another zone. `DatabaseConfigFile` reads the option from `DB_TIMEZONE`:
 
@@ -1298,6 +1302,8 @@ and is read as the earlier one. A wall time inside the hour that clocks skip is 
 new table, prefer UTC or a fixed offset, or store moments with `TimestampFormat.INSTANT` and
 `timestampTz` columns (see [column types](schema.md#column-types)).
 
+For an exact match (`where`, `whereIn`), a date format without an offset writes both moments of the repeated hour as the same text. A match on the first one works, and a match on the second is refused with `DATE_VALUE_NOT_STORABLE`, saying that the local time occurs twice. A format that holds an offset, such as `yyyy-MM-dd HH:mm:ssxxx`, matches each of them. Such a format cannot be used for a range.
+
 ### SQLite defaults
 
 On SQLite, a `CURRENT_TIMESTAMP` default is always UTC. On a connection with another zone, let the
@@ -1355,7 +1361,7 @@ Rows and plucked values are written as the database driver returned them, so `to
 
 A `JsonCodec` is the model's JSON writer and reader: `encoder()` returns the `JsonEncoder` of diwan-contracts that writes, and `decode` reads.
 The model uses it for `toJson()`, `toPrettyJson()`, the JSON casts and the dirty check. The built-in one, `JsonCodec.standard()`, is strict RFC 8259 and
-adds no JSON dependency. To use Jackson or Gson, implement `JsonCodec` and return it from `jsonCodec()`:
+adds no JSON dependency. It refuses to read a number literal longer than 10,000 characters, with `JSON_DECODE_FAILED`. To use Jackson or Gson, implement `JsonCodec` and return it from `jsonCodec()`:
 
 === "Java"
     ```java

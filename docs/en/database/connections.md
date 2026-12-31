@@ -54,7 +54,7 @@ Other accessors: `connection(name)`, `usingConnection(name, work)`, `getConnecti
 
 ### A model stays on its connection
 
-Since 0.7.1, a [model](models.md) that gets its connection from a `ConnectionResolver` stays on the connection it was loaded on, or first inserted on. With `ConnectionResolver.of(db)` as the default resolver, a model loaded inside `usingConnection` is still saved there after the block ends:
+Since 0.8.0, a [model](models.md) that gets its connection from a `ConnectionResolver` stays on the connection it was loaded on, or first inserted on. With `ConnectionResolver.of(db)` as the default resolver, a model loaded inside `usingConnection` is still saved there after the block ends:
 
 === "Java"
     ```java
@@ -366,6 +366,8 @@ DB_LOCK_WAIT=5000
 
 A wait that runs out throws `QueryException` with `isConcurrencyFailure()` true.
 
+On SQLite, `SQLITE_BUSY_SNAPSHOT` and `SQLITE_BUSY_RECOVERY` are a concurrency failure (`diwan.database.CONCURRENCY_FAILURE`), not a lock wait timeout: nothing waited for a lock.
+
 Limits:
 
 - On PostgreSQL the option bounds every lock wait of the session, including the DDL a migration
@@ -437,6 +439,10 @@ The methods you call on it:
 | See SQL without running it | `pretend(callback)` |
 
 Each call outside a transaction borrows a pooled connection and returns it before the call ends. `scalar` throws `MultipleColumnsSelectedException` when the row has more than one column.
+
+A result with two columns of the same label is refused with `DiwanDatabaseException`, code `diwan.database.DUPLICATE_COLUMN_LABEL` (context key `column`). Give the columns distinct aliases. The `queryFailed` event does not fire for it.
+
+On SQLite and Android, a statement whose number of values differs from its placeholders is refused before it runs, with `DiwanDatabaseException`, code `diwan.database.BINDING_COUNT_MISMATCH` (context keys `expected` and `actual`).
 
 To get the factories from a `Connection` you built yourself, use the grammar module directly: `SQLiteQuery.of(db)` and `SQLiteSchema.of(db)`, or `PostgresQuery.of(db)` and `PostgresSchema.of(db)`.
 
@@ -964,6 +970,7 @@ Not available:
 - Callbacks run after the transaction has fully ended. Use the root connection inside them, not `tx`.
 - A callback that throws never rolls anything back. The first failure reaches the caller.
 - If the connection drops during `COMMIT`, the outcome is unknown and `afterRollback` still runs. Check the database before you undo anything such as a payment.
+- If `COMMIT` succeeds and only restoring auto-commit afterwards fails, the transaction counts as committed: the call returns and `afterCommit` runs. The failure goes to the cleanup failure handler (`onCleanupFailure`), and the database connection is discarded.
 - Where the connection cannot see the commit, registering throws `DiwanDatabaseException` and `canDeferUntilCommit()` returns `false`:
     - inside a transaction opened outside the library, `afterCommit` throws `AFTER_COMMIT_IN_EXTERNAL_TRANSACTION`;
     - on a `session(...)` connection while its own transaction runs, `afterCommit` and `afterRollback` throw `CALLBACK_ON_WRONG_CONNECTION`, strict or not. Register them on `tx`;
@@ -1163,6 +1170,7 @@ The handler with a table list runs only when one of those tables changed. The ha
 | Outside a transaction | Right after the statement. |
 | Inside `transaction()`, also one started on a `session(...)` connection | One event after the outermost commit, with every changed table. |
 | A rolled-back transaction | Nothing. |
+| A commit whose outcome is unknown, such as a connection lost during `COMMIT` | The event still fires, because the rows may have changed. |
 | A rolled-back savepoint | Its tables are left out. |
 | A transaction retry | Only the attempt that committed counts. |
 | A transaction your code opened itself on the driver (an external transaction, such as `SQLiteDatabase.beginTransaction` on Android) | Right after the statement. The event means the statement ran, not that it is committed. |
@@ -1353,6 +1361,7 @@ Diwan does not read raw SQL. Report the table with `tablesChanged`, in the same 
 - Outside a transaction the raw SQL is already saved when the hook runs in its own transaction, so the app can stop between the two.
 - If the hook fails, let the exception leave the transaction. If you catch it inside, the raw SQL stays and the hook's writes are undone.
 - In [pretend mode](#pretend-mode) nothing happens. A blank name throws `diwan.database.INVALID_TABLE_NAME`, and a connection that is not one of Diwan's own throws `diwan.database.UNSUPPORTED_BY_DRIVER`.
+- In [strict mode](#strict-transactions), `tablesChanged` on the root connection, called inside your own transaction, throws `diwan.database.ROOT_CONNECTION_IN_TRANSACTION`. Call it on `tx`.
 
 #### When the hook fails
 
@@ -1391,7 +1400,7 @@ The write, the hook's rows and the commit are one transaction. If the app stops 
 - What you write inside the hook is not reported, and neither is anything a query listener writes while the hook runs.
 - A watched write opens a transaction. Inside a transaction started on a [session](#sessions) connection, make it through the connection the callback receives.
 - Data migrations written with the builder call the hooks.
-- A watched write costs a transaction or a savepoint and a key read. [Transaction listeners](#events-and-the-query-log) see that extra transaction or savepoint, and query listeners and the query log see the extra statements.
+- A watched write costs a transaction or a savepoint and a key read. [Transaction listeners](#events-and-the-query-log) see that extra transaction or savepoint, and query listeners and the query log see the extra statements. A query event of a watched write reports the same `QueryKind` as without a hook.
 - All keys of one bulk write are in memory while the hook runs.
 - An `onTablesChanged` handler or a commit listener that fails after the commit makes the call throw, although the row is saved.
 - In pretend mode the hook does not run.

@@ -40,6 +40,16 @@ class BookingViewModel(private val db: Connection) : ViewModel() {
 
 انظر [الخيوط](connections.md#threads) لقواعد الـ transaction.
 
+## تحويل عناصر الـ cursor { #map-a-cursor }
+
+تعيد `map` على `QueryCursor` كائن cursor لا قائمة، فلا يمكن قراءته بعد الكتلة التي تغلقه. اجمع العناصر داخل كتلة `use`:
+
+```kotlin
+val names = SQLiteQuery.of(db).table("users").cursor().use { cursor ->
+    cursor.map { it.getString("name") }.toList()
+}
+```
+
 ## مراقبة الجداول بـ Flow { #watch-tables-with-a-flow }
 
 يُصدر `tableChanges` إشارة عند التحميل الأول، ثم إشارة بعد كل تغيير في الجداول المراقَبة. ويشغّل `observe` استعلامك عند كل إشارة.

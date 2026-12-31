@@ -484,6 +484,8 @@ Inside a transaction you opened yourself, a table that other tables point at is 
 (`ForeignKeysOffRequiredException`). Run that change in a [migration](migrations.md) or inside
 `schema.withoutForeignKeyConstraints(s -> ...)`.
 
+A rebuild cannot write back two kinds of clause: `on conflict` (other than `abort`) on a primary key, unique or not null constraint, and `deferrable initially deferred` on a foreign key. A change that needs a rebuild of such a table is refused with `diwan.database.UNSUPPORTED_SCHEMA_CHANGE`, which names the clause. The table stays as it was. A change that removes the key, constraint or column with the clause is allowed. A change SQLite makes in place, such as a rename, still works and keeps the clause.
+
 ## Inspect what exists
 
 === "Java"

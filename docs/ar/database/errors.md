@@ -92,7 +92,7 @@ The transaction was aborted by a failed statement; roll back (or roll back to th
 رسالة `QueryException` تبدو هكذا:
 
 ```text
-SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, vendor code 0)
+diwan.database.UNIQUE_VIOLATION: SQL: insert into users (email) values (?) (Connection: main, SQL state 23505, vendor code 0)
 ```
 
 افتراضيًا لا تحتوي قيم bindings ولا نص خطأ قاعدة البيانات، لأن كليهما قد يحمل بيانات شخصية. هذا النص يبقى في `getCause()`.
