@@ -18,7 +18,7 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 
 | Topic | How Diwan does it |
 |---|---|
-| Transactions | Calls on the root inside its own `transaction(...)` join it (thread binding is on by default). With `threadBoundTransactions(false)` or inside a `beginTransaction()` scope, strict mode refuses them; use the `tx` you are given |
+| Transactions | Calls on the root inside its own `transaction(...)` join it (thread binding is on by default). With `threadBoundTransactions(false)` inside a `beginTransaction()` scope or inside a transaction started on a `session(...)` connection, strict mode refuses them; use the `tx` you are given |
 | Binding values in errors | Hidden by default; turn on `showBindingsInErrors` |
 | `upsert` with an empty update list | Leaves a conflicting row as it is |
 | Lock modes | Typed `LockStrength` and `LockWait` only, no raw lock string |
@@ -39,7 +39,7 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 | `delete()` on a model not in the database | Returns `false` |
 | `increment` on a model not in the database | Refused |
 | `saveOrFail` | Saves in its own transaction and throws when a non-incrementing model has nothing to insert |
-| Write through a relation from a parent with no key | `IllegalStateException` before any SQL |
+| Write through a relation from a parent with no key | `DiwanDatabaseException` before any SQL |
 | Eager loads and null keys | Null keys are dropped |
 | `with` on the same relation twice | Runs both constraints |
 | `limit` in an eager constraint | Refused, since it would cut all parents together |
@@ -49,6 +49,9 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 | `forceDelete()` on a builder | Skips only the soft-delete scope |
 | Morph map | Required unless you call `requireMorphMap(false)` |
 | `oldestOfMany` among ties | Returns the lowest key |
+| `is` between two models without a key | `false`: such a model matches only itself |
+| `unique()` on a model list | Keeps the first copy of each row, and never drops a model without a key |
+| `unique`, `diff` and `intersection` on a model list | Compare key, table and connection, not the key alone |
 
 ## Schema inspection
 
@@ -62,9 +65,9 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 | Topic | How Diwan does it |
 |---|---|
 | `foreignIdFor` | Takes a `ForeignKeySource`; `ModelKeys.of(User.class)` builds one from a model |
-| Model key types | `ModelKeys` refuses a key that is not an integer, UUID or ULID with `IllegalArgumentException`; a key source can still say what it needs |
+| Model key types | `ModelKeys` refuses a key that is not an integer, UUID or ULID with `DiwanDatabaseException`; a key source can still say what it needs |
 | Table `comment()` | PostgreSQL writes it. SQLite and Android skip it without an error. MySQL is not supported |
-| `temporary()` | `schema.table` on a temporary table works on SQLite for plain additions; a change that needs a table rebuild is refused with `IllegalStateException` |
+| `temporary()` | `schema.table` on a temporary table works on SQLite for plain additions; a change that needs a table rebuild is refused with `DiwanDatabaseException` |
 | `createDatabase(name)` on PostgreSQL | No encoding clause. The new database takes the server's default encoding, or its template's encoding when it copies one |
 | `createDatabase(name)` on SQLite | Fails when the file exists, and never overwrites it |
 | `dropDatabaseIfExists(name)` on SQLite | Returns `false` when no file exists, and also deletes the `-wal`, `-shm` and `-journal` files |
@@ -75,7 +78,7 @@ This page lists behaviours a reader should know up front. Each one is a delibera
 - Index order and collation: `asc`, `desc` and `collate` on an index.
 - `DiwanError.table()`, the table a failure concerns.
 - `QueryFactory.restartIdentities(tables)` and `RefreshDatabase.rollback(...).restartingIdentities()`, which set PostgreSQL identity and `serial` counters back so rollback-mode tests see the same ids on every run.
-- `createDatabase(name, template)` and `createDatabase(name, template, CopyStrategy)`, which copy a database. `CopyStrategy` (`FILE_COPY` or `WAL_LOG`) picks how PostgreSQL 15 and later copy it.
+- `createDatabase(name, template)` and `createDatabase(name, template, CopyStrategy)`, which copy a database. `CopyStrategy` (`StandardCopyStrategy.FILE_COPY` or `PostgresCopyStrategy.WAL_LOG`) picks how PostgreSQL 15 and later copy it.
 - `dropDatabaseIfExists(name, force)`, which ends the sessions on the database first, on PostgreSQL 13 and later.
 - `RefreshDatabase.template(...)`, a test mode in which each test gets its own copy of a migrated template, so tests may commit and run in parallel.
 

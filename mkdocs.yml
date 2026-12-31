@@ -55,6 +55,7 @@ nav:
           - Relations: database/relations.md
           - Testing: database/testing.md
           - Android: database/android.md
+          - Kotlin coroutines and Flow: database/kotlin.md
       - Glossary: database/glossary.md
       - AI agents:
           - AI agents overview: database/ai/index.md
@@ -69,6 +70,8 @@ nav:
       - Upgrade guide: database/upgrade.md
       - Releases: database/releases.md
       - Roadmap: database/roadmap.md
+      - Reference:
+          - Error codes: database/reference/error-codes.md
   - Collections:
       - Home: collections/index.md
       - Getting started: collections/getting-started.md
@@ -247,6 +250,7 @@ plugins:
             Relations: "العلاقات"
             Testing: "الاختبار (Testing)"
             Android: "Android"
+            Kotlin coroutines and Flow: "Kotlin coroutines وFlow"
             Glossary: "المصطلحات"
             Errors: "الأخطاء"
             Config: "الإعدادات"

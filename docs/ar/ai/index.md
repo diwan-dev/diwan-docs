@@ -14,7 +14,7 @@
 
 | الحزمة | المستودع | المهارات | التفاصيل |
 |---|---|---|---|
-| Database | [diwan-database](https://github.com/diwan-dev/diwan-database) | `diwan-usage`، `diwan-query-builder`، `diwan-migrations`، `diwan-models-relations`، `diwan-android`، `diwan-report-issue` | [وكلاء الذكاء الاصطناعي](../database/ai/index.md) |
+| Database | [diwan-database](https://github.com/diwan-dev/diwan-database) | `diwan-usage`، `diwan-change-events`، `diwan-query-builder`، `diwan-migrations`، `diwan-models-relations`، `diwan-android`، `diwan-report-issue` | [وكلاء الذكاء الاصطناعي](../database/ai/index.md) |
 | Collections | [diwan-collections](https://github.com/diwan-dev/diwan-collections) | `diwan-collections-usage`، `diwan-collections-report-issue` | [وكلاء الذكاء الاصطناعي](../../en/collections/ai/index.md) |
 | Contracts | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) | `diwan-contracts-usage`، `diwan-contracts-report-issue` | [وكلاء الذكاء الاصطناعي](../contracts/ai/index.md) |
 | Config | [diwan-config](https://github.com/diwan-dev/diwan-config) | `diwan-config-usage`، `diwan-config-report-issue` | [وكلاء الذكاء الاصطناعي](../config/ai/index.md) |
@@ -47,7 +47,7 @@ your-project/
 اجلب مجلد الحزمة عند الوسم الذي تستعمله، ثم انسخ مهاراتها:
 
 ```bash
-git clone --depth 1 --branch v0.6.0 https://github.com/diwan-dev/diwan-database /tmp/diwan-database
+git clone --depth 1 --branch v0.8.0 https://github.com/diwan-dev/diwan-database /tmp/diwan-database
 mkdir -p docs/ai .claude/skills
 cp -r /tmp/diwan-database/ai docs/ai/diwan-database
 cp -r docs/ai/diwan-database/skills/* .claude/skills/

@@ -18,7 +18,7 @@
 
 | الموضوع | كيف تعمل Diwan |
 |---|---|
-| المعاملات | استدعاءات الجذر داخل `transaction(...)` الخاصة به تنضم إليها (ربط الخيط مفعّل افتراضيًا). ومع `threadBoundTransactions(false)` أو داخل نطاق `beginTransaction()` يرفضها الوضع الصارم (strict)؛ استعمل `tx` الذي أُعطيته |
+| المعاملات | استدعاءات الجذر داخل `transaction(...)` الخاصة به تنضم إليها (ربط الخيط مفعّل افتراضيًا). ومع `threadBoundTransactions(false)` أو داخل نطاق `beginTransaction()` أو داخل معاملة بدأت على اتصال `session(...)` يرفضها الوضع الصارم (strict)؛ استعمل `tx` الذي أُعطيته |
 | قيم الـ bindings في الأخطاء | مخفية افتراضيًا؛ فعّل `showBindingsInErrors` |
 | `upsert` بقائمة تحديث فارغة | تترك الصف المتعارض كما هو |
 | أوضاع القفل | `LockStrength` و`LockWait` المكتوبان فقط، بلا نص قفل خام |
@@ -39,7 +39,7 @@
 | `delete()` على نموذج غير موجود في القاعدة | تعيد `false` |
 | `increment` على نموذج غير موجود في القاعدة | مرفوضة |
 | `saveOrFail` | تحفظ في transaction (معاملة) خاصة وترمي حين لا يكون لنموذج غير تلقائي المفتاح ما يُدرَج |
-| الكتابة عبر علاقة من أب بلا مفتاح | `IllegalStateException` قبل أي SQL |
+| الكتابة عبر علاقة من أب بلا مفتاح | `DiwanDatabaseException` قبل أي SQL |
 | التحميل المسبق والمفاتيح الفارغة | تُهمَل المفاتيح الفارغة |
 | `with` على العلاقة نفسها مرتين | تنفّذ القيدين معًا |
 | `limit` في قيد التحميل المسبق | مرفوض، لأنه سيقطع صفوف كل الآباء معًا |
@@ -49,6 +49,9 @@
 | `forceDelete()` على builder | تتخطى scope الحذف الناعم فقط |
 | morph map | إلزامية ما لم تستدع `requireMorphMap(false)` |
 | `oldestOfMany` بين المتعادلين | تعيد المفتاح الأدنى |
+| `is` بين نموذجين بلا مفتاح | `false`: هذا النموذج لا يطابق إلا نفسه |
+| `unique()` على قائمة نماذج | تُبقي النسخة الأولى من كل صف، ولا تحذف نموذجًا بلا مفتاح |
+| `unique` و`diff` و`intersection` على قائمة نماذج | تقارن المفتاح والجدول والاتصال، لا المفتاح وحده |
 
 ## فحص المخطط { #schema-inspection }
 
@@ -62,9 +65,9 @@
 | الموضوع | كيف تعمل Diwan |
 |---|---|
 | `foreignIdFor` | تأخذ `ForeignKeySource`، و`ModelKeys.of(User.class)` تبني واحدًا من نموذج |
-| أنواع مفاتيح النماذج | `ModelKeys` ترفض أي مفتاح ليس عددًا صحيحًا ولا UUID ولا ULID برمي `IllegalArgumentException`؛ ويمكن لمصدر المفتاح أن يحدد ما يحتاجه |
+| أنواع مفاتيح النماذج | `ModelKeys` ترفض أي مفتاح ليس عددًا صحيحًا ولا UUID ولا ULID برمي `DiwanDatabaseException`؛ ويمكن لمصدر المفتاح أن يحدد ما يحتاجه |
 | `comment()` على الجدول | تكتبه PostgreSQL. وتتخطاه SQLite وAndroid بلا خطأ. وMySQL غير مدعومة |
-| `temporary()` | تعمل `schema.table` على جدول مؤقت في SQLite للإضافات البسيطة؛ ويُرفض التغيير الذي يحتاج إعادة بناء الجدول برمي `IllegalStateException` |
+| `temporary()` | تعمل `schema.table` على جدول مؤقت في SQLite للإضافات البسيطة؛ ويُرفض التغيير الذي يحتاج إعادة بناء الجدول برمي `DiwanDatabaseException` |
 | `createDatabase(name)` على PostgreSQL | لا توجد جملة encoding. تأخذ قاعدة البيانات الجديدة الترميز الافتراضي للخادم، أو ترميز القالب حين تنسخه |
 | `createDatabase(name)` على SQLite | تفشل إذا كان الملف موجودًا، ولا تستبدله أبدًا |
 | `dropDatabaseIfExists(name)` على SQLite | تعيد `false` حين لا يوجد ملف، وتحذف أيضًا ملفات `-wal` و`-shm` و`-journal` |
@@ -75,7 +78,7 @@
 - ترتيب الفهرس والـ collation: `asc` و`desc` و`collate` على الفهرس.
 - `DiwanError.table()`، أي الجدول الذي يخصّه الفشل.
 - `QueryFactory.restartIdentities(tables)` و`RefreshDatabase.rollback(...).restartingIdentities()`، وهما يعيدان عدّادات الهوية (identity) والـ `serial` في PostgreSQL إلى بدايتها، فترى اختبارات وضع rollback الأرقام نفسها في كل تشغيل.
-- `createDatabase(name, template)` و`createDatabase(name, template, CopyStrategy)`، وهما تنسخان قاعدة بيانات. يحدد `CopyStrategy` (`FILE_COPY` أو `WAL_LOG`) طريقة النسخ في PostgreSQL 15 وما بعده.
+- `createDatabase(name, template)` و`createDatabase(name, template, CopyStrategy)`، وهما تنسخان قاعدة بيانات. يحدد `CopyStrategy` (`StandardCopyStrategy.FILE_COPY` أو `PostgresCopyStrategy.WAL_LOG`) طريقة النسخ في PostgreSQL 15 وما بعده.
 - `dropDatabaseIfExists(name, force)`، وتنهي الجلسات المتصلة بقاعدة البيانات أولًا في PostgreSQL 13 وما بعده.
 - `RefreshDatabase.template(...)`، وهو وضع اختبار يحصل فيه كل اختبار على نسخة خاصة به من قالب طُبِّقت عليه الـ migrations، فيجوز له التثبيت الفعلي والعمل بالتوازي.
 

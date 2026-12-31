@@ -92,6 +92,8 @@
 
 عندما يحتوي القيد المضاف إلى العلاقة في تعريفها على `or`، مثل `.where("published", true).orWhere("pinned", true)`، تُضاف شروط العلاقة نفسها كمجموعة واحدة بعد شرط الأب. وهذا ينطبق على القراءة الكسولة والتحميل المسبق و`has` و`whereHas` ودوال عائلة `withCount`، فيكون الاستعلام `... and ("published" = ? or "pinned" = ?)` ويبقى داخل صفوف الأب.
 
+العلاقة التي ليس لأبيها مفتاح (foreign key أو local key قيمته null، أو `morphTo` بلا type أو id) لا تطابق أي صف. قراءتها لا تعيد شيئًا، و`update` و`rawUpdate` و`delete` عبرها أو عبر `getQuery()` الخاص بها لا تغيّر أي صف. وأي `or` تضيفه عبر `getQuery()` لا يُجمَّع، فقد يخرج عن شرط العلاقة نفسها؛ اكتب شروط `or` على العلاقة نفسها أو داخل `where(q -> ...)`.
+
 تعيد `withDefault()` على `hasOne` أو `belongsTo` نموذجًا فارغًا حين لا يوجد شيء.
 
 ## التحميل المسبق (Eager loading) { #eager-loading }
@@ -135,6 +137,54 @@
     ModelQuery.preventLazyLoading(true)
     users.query().get()[0].relatedMany<Post>("posts")   // LazyLoadingViolationException
     ```
+
+لا تعيد `loadMissing` قراءة علاقة محمّلة بالفعل بقيمة `null`. ومع `preventLazyLoading(true)` تبقى القراءة الكسولة مسموحة على نتيجة من صف واحد وعلى نموذج جديد، ولا يتأثر التحميل المسبق.
+
+## التحميل المسبق التلقائي { #automatic-eager-loading }
+
+حين لا تعرف العلاقات مسبقًا، فعّل التحميل المسبق التلقائي مرة واحدة عند بدء التشغيل. عندئذٍ تحمّل أول قراءة
+لعلاقة غير محمّلة على أي نموذج من نتيجة ما هذه العلاقة لكل نماذج النتيجة باستعلام واحد (لكل دفعة مفاتيح).
+والنماذج المرتبطة التي تحمّلها تُجمَّع بالطريقة نفسها، فتبقى القراءات المتداخلة مجمّعة:
+
+=== "Java"
+    ```java
+    ModelQuery.automaticallyEagerLoadRelationships(true);   // once, at startup
+
+    ModelCollection<User> all = users.query().get();
+    for (User user : all) {
+        user.relatedMany("posts");   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading();   // the same, for one result only
+    ```
+=== "Kotlin"
+    ```kotlin
+    ModelQuery.automaticallyEagerLoadRelationships(true)   // once, at startup
+
+    val all: ModelCollection<User> = users.query().get()
+    for (user in all) {
+        user.relatedMany<Post>("posts")   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading()   // the same, for one result only
+    ```
+
+تعيد `ModelQuery.automaticallyEagerLoadsRelationships()` ما إذا كان المفتاح مفعّلًا. وتجمّع
+`withRelationshipAutoloading()` نماذج collection واحدة مهما كان المفتاح؛ وcollection من نموذج واحد
+تجمّع قراءات النماذج المرتبطة بها المتداخلة أيضًا. والنتيجة التي جُمّعت تبقى مجمّعة بعد إطفاء المفتاح.
+وتُجمَّع نماذج قواعد البيانات المختلفة كلٌّ على حدة، فتعطي كل قاعدة بيانات صفوفها.
+
+القراءات المجمّعة هي نتائج من أكثر من نموذج تأتي من `get` و`chunk` و`chunkById` وصفحات `lazy` وصفحات
+paginator و`findMany` ونتائج العلاقات الكسولة متعددة الصفوف. وغير المجمّعة: `first` و`find` (نموذج واحد)،
+و`cursor()` و`value()` و`pluck` واستدعاءات hydrate المباشرة، والعلاقات التي يضع استعلامها `limit` أو `offset`.
+
+مع `ModelQuery.preventLazyLoading(true)` لا تُلقي القراءة المجمّعة استثناءً أبدًا؛ أما القراءات خارج المجموعة
+فتُلقيه كما كانت. وتبقى `with(...)` الطريقة الصريحة حين تعرف العلاقات مسبقًا.
+
+العلاقة التي تضع دالتها خاصيةً من الأب في شرط، مثل `where("title", getString("name"))`، تقرأ لها `null` حين تُجمَّع، كما مع `with(...)`. فلا يطابق الشرط عندئذ إلا الصفوف التي بلا عنوان، وغالبًا لا شيء.
+
+النموذج الواحد الذي يحتفظ به المستدعي يُبقي نتيجته كاملة في الذاكرة. ونماذج النتيجة الواحدة يغيّر بعضها بعضًا
+حين يحمّل أحدها، فلا تشاركها بين threads.
 
 ## has وwhereHas والتجميعات { #has-wherehas-and-aggregates }
 
@@ -191,9 +241,9 @@
 - في `has` و`whereHas` و`whereRelation` يعمل الـ closure على الاستعلام الفرعي `exists`. يجوز له إضافة `join` و`orderBy` و`limit` و`offset`
   و`groupBy` و`having`. وتشكّل شروط `where` فيه مجموعة واحدة حين تحوي `or`، فلا يستطيع `orWhere` توسيع مطابقة العلاقة نفسها.
 - مع العدّ (`whereHas("posts", q -> ..., ">", 2)`) تُسقَط الترتيبات و`limit` و`offset`، وترمي `groupBy` و`having` الاستثناء
-  `IllegalArgumentException`.
+  `DiwanDatabaseException`.
 - في `withCount` وبقية التجميعات تعمل الـ joins وشروط `where`. وتُمسح `select` و`orderBy` و`limit` و`offset`. أمّا `groupBy` و`having`
-  و`distinct` والاتحادات (unions) فترمي `IllegalArgumentException`.
+  و`distinct` والاتحادات (unions) فترمي `DiwanDatabaseException`.
 
 ## عبر وسيط، وmorph، وواحد من متعدد { #through-morph-and-one-of-many }
 
@@ -247,7 +297,7 @@
 
 ## الكتابة عبر علاقة { #write-through-a-relation }
 
-يُضبط المفتاح الأجنبي (foreign key) عنك. الأب الذي لا مفتاح له بعد يرمي `IllegalStateException` قبل أي SQL.
+يُضبط المفتاح الأجنبي (foreign key) عنك. الأب الذي لا مفتاح له بعد يرمي `DiwanDatabaseException` قبل أي SQL.
 
 === "Java"
     ```java
@@ -263,6 +313,11 @@
     post.author().associate(otherUser)                         // sets user_id and the relation
     post.author().dissociate()
     ```
+
+في `belongsToMany` و`morphToMany`، تحفظ `save` و`saveMany` و`create` و`createMany` النموذج المرتبط وتربطه
+داخل معاملة واحدة. وحين تتراجع هذه المعاملة يعود كل نموذج حُفظ فيها إلى حالته قبل الاستدعاء، بالمعرّف
+والخصائص والتغييرات غير المحفوظة نفسها، فيمكنك حفظه مرة أخرى. والنموذج الذي على اتصال غير اتصال الأب يُحفظ
+خارج المعاملة ويبقى محفوظًا. ولا يُعاد أي شيء بعد تنفيذ الـ commit، كأن يرمي مستمع after-commit استثناءً.
 
 ## الكتابة في جدول الربط (pivot) { #pivot-writes }
 
@@ -308,7 +363,7 @@
 يمكن أن تكون `ids` معرّفًا أو نموذجًا مرتبطًا أو مجموعة من أيٍّ منهما أو map من المعرّف إلى خصائص pivot (جدول الربط في علاقة متعدد لمتعدد). أنشئ فهرسًا على جدول الربط:
 فريدًا على (`user_id`, `role_id`) وآخر على `role_id`. سلسلة شروط `or` في قراءة متعدد لمتعدد لا تُجمَّع، فجمّعها بدالة
 `where(q -> ...)` الخاصة بالعلاقة. العمود المرتبط المسمّى `pivot_x` ينتقل إلى صف الربط. وpivot الخاص بـ `morphToMany` يحمل نوع العلاقة دائمًا؛
-وقيمة نوع مختلفة في الخصائص ترمي `IllegalArgumentException`.
+وقيمة نوع مختلفة في الخصائص ترمي `DiwanDatabaseException`.
 
 ## تحديث الطوابع الزمنية للأب (touch) { #touch-parent-timestamps }
 
@@ -378,9 +433,9 @@
 - `touch` و`touches`.
 - `forParent` و`has` في المصنع.
 
-القيمة null في أي جزء من المفتاح تعني أنه لا يوجد مفتاح. لا يُنفَّذ أي استعلام، وتكون العلاقة فارغة أو تعيد نموذج `withDefault`. والكتابة عبر علاقة أبوها فيه جزء مفتاح فارغ ترمي `IllegalStateException` تسمي العمود وتطلب حفظ الأب أولًا.
+القيمة null في أي جزء من المفتاح تعني أنه لا يوجد مفتاح. لا يُنفَّذ أي استعلام، وتكون العلاقة فارغة أو تعيد نموذج `withDefault`. والكتابة عبر علاقة أبوها فيه جزء مفتاح فارغ ترمي `DiwanDatabaseException` تسمي العمود وتطلب حفظ الأب أولًا.
 
-تُرفض بـ `IllegalStateException`:
+تُرفض بـ `DiwanDatabaseException`:
 
 - `latestOfMany` و`oldestOfMany` و`ofMany`؛
 - `chaperone()` بلا اسم (`chaperone("post")` يعمل)؛
@@ -430,3 +485,5 @@
 | `fromAttributes` `fromRawAttributes` `setPivotKeys` `setRelatedModel` `getRelatedModel` `getPivotParent` | `Pivot` | بناء وربط `Pivot`: `fromAttributes` و`fromRawAttributes` تبنيان واحدًا لصف قُرئ عبر نموذج أب (والثانية تضبط الخصائص خامة)، و`setPivotKeys` تضبط عمودي مفتاحي الأب والمرتبط، و`setRelatedModel`/`getRelatedModel` تضبط النموذج المرتبط وتقرؤه، و`getPivotParent` تعيد الأب الذي قُرئ عبره. | `pivot.getPivotParent()` |
 | `getCreatedAtColumn` `getUpdatedAtColumn` `fresh` `decrement` | `Pivot` | الـ `Pivot` كنموذج: عمودا طابعي الإنشاء والتحديث، ونسخة جديدة من قاعدة البيانات، وإنقاص عمود رقمي. | `pivot.fresh()` |
 | `empty` `modelClass` `names` `resolve` | `RelationMap` | `RelationMap`: `empty` تعيد map نموذج بلا علاقات، و`modelClass` الصنف الذي بُنيت له، و`names` أسماء العلاقات بترتيب إضافتها، و`resolve` تبني علاقة بالاسم لنموذج. | `model.relations().names()` |
+| `automaticallyEagerLoadRelationships` `automaticallyEagerLoadsRelationships` | `ModelQuery` | تفعّل التحميل المسبق التلقائي أو تطفئه على مستوى العملية كلها، وتعيد ما إذا كان مفعّلًا. انظر [التحميل المسبق التلقائي](#automatic-eager-loading). | `ModelQuery.automaticallyEagerLoadRelationships(true)` |
+| `withRelationshipAutoloading` | `ModelCollection` | تجمّع نماذج الـ collection فتحمّل أول قراءة لعلاقة هذه العلاقة لكلها، مهما كان المفتاح العام. | `users.query().get().withRelationshipAutoloading()` |

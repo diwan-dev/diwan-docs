@@ -13,7 +13,7 @@ Ask the `DatabaseManager` for a `QueryFactory`. It is built from the connection'
     import org.aristonis.diwan.database.query.QueryFactory;
 
     QueryFactory query = manager.query();            // the default connection
-    QueryFactory cache = manager.query("cache");     // a named connection
+    QueryFactory cache = manager.query("cache");     // a connection from your own copy of the config file
     ```
 
 === "Kotlin"
@@ -22,7 +22,7 @@ Ask the `DatabaseManager` for a `QueryFactory`. It is built from the connection'
     import org.aristonis.diwan.database.query.QueryFactory
 
     val query = manager.query()            // the default connection
-    val cache = manager.query("cache")     // a named connection
+    val cache = manager.query("cache")     // a connection from your own copy of the config file
     ```
 
 `manager` is the `DatabaseManager` from [Connections and transactions](connections.md). A builder is not thread-safe. `clone()` gives an independent copy. The examples on this page call the factory `query`.
@@ -89,9 +89,24 @@ Inside a transaction, call `query.on(c)` so the work runs on the transaction, as
 `whereContains` (see below), `whereColumn`, `whereAny`, `whereAll`, `whereNone`, grouped conditions
 with `where(q -> ...)`, and `groupBy` with `having`. `toSql()` and `getBindings()` show what a builder will run.
 
-`where(column, operator, value)` accepts the builder's operators (`=`, `<`, `>`, `<=`, `>=`, `<>`,
-`!=`, `like`, `not like`, `ilike` and others) plus the grammar's own. An unknown operator is taken
-as the value, so `where("total", "=>", 10)` compares `total` with the text `=>`.
+`where(column, operator, value)` accepts only the operators the connection's database supports.
+Operators match ignoring the case of ASCII letters and are written in lower case.
+
+- SQLite: `=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `like`, `not like`, `is`, `is not`, `&`, `|`, `<<`, `>>`.
+- PostgreSQL: `=`, `<`, `>`, `<=`, `>=`, `<>`, `!=`, `like`, `not like`, `between`, `ilike`,
+  `not ilike`, `~`, `~*`, `!~`, `!~*`, `similar to`, `not similar to`, `~~*`, `!~~*`, `&`, `|`, `<<`,
+  `>>`, `&&`, `@>`, `<@`, `||`, `-`, `@@`, `#-`, `is distinct from`, `is not distinct from`.
+
+An operator the database does not support, or an unknown one, is refused with
+`diwan.database.INVALID_WHERE_OPERATOR` before the clause is added. This holds for `where` with three
+arguments, `whereColumn`, join `on`, `having`, the date wheres, `whereAll`, `whereAny`, `whereNone`,
+subquery forms and `whereRowValues`. `where("total", "=>", 10)` therefore throws; it does not compare
+`total` with the text `=>`. `where(column, value)` is unchanged.
+
+A `null` value goes only with `=`, `<>` and `!=`; in `where` they write `is null` and `is not null`. Any other
+operator with `null` throws `INVALID_WHERE_OPERATOR`. `<=>` is not an operator: use
+`whereNullSafeEquals`. On PostgreSQL, a `where` or `having` with `&` or `|` is written as
+`(column op ?) <> 0`, so it runs on `smallint`, `integer` and `bigint` columns.
 
 ### Empty lists
 
@@ -156,7 +171,7 @@ row with typed getters:
     List<Object> names = rows.values("name");
 
     Map<Long, Row> byId = rows.toMap(r -> r.getLong("id"));
-    Map<Object, List<Row>> byRole = rows.groupBy(r -> r.get("role"));
+    EnumerableMap<Object, EnumerableList<Row>> byRole = rows.groupBy(r -> r.get("role"));
     ```
 
 === "Kotlin"
@@ -177,18 +192,20 @@ row with typed getters:
     ```
 
 - A `Row` is read-only. Its columns keep the select order, and `columns()` lists them.
-- A column that is not in the row throws `IllegalArgumentException`; `has(column)` checks first.
+- A column that is not in the row throws `DiwanDatabaseException`; `has(column)` checks first.
 - An SQL `NULL` reads as `null` from every getter.
 - The numeric getters widen across the integer classes, so `getLong` reads an `INTEGER`, a `BIGINT` or a
   `NUMERIC` without a fraction, whatever class the driver returned. A value that does not fit throws
-  `ArithmeticException`, and a value of another kind (a text read with `getLong`) throws
-  `IllegalArgumentException`. The messages name the column and the Java types, never the value.
+  `DiwanDatabaseException`, and a value of another kind (a text read with `getLong`) throws
+  `DiwanDatabaseException`. The messages name the column and the Java types, never the value.
 - `get(column)` returns the raw value, and `get(column, Class)` reads it as that type.
 - `Rows` is an `EnumerableList<Row>`: a read-only `List<Row>` that is also an `Enumerable<Row>`. Its helpers are
   `values(column)` (one column of every row), `keyed(keyColumn, valueColumn)` (a map from one column to another),
   `toMaps()`, `toList()`, `toSet()`, `toMap(key)`, `groupBy(key)`, `stream()` and `count()`. `pluck(column)` and
   `values(column)` return an `EnumerableList<Object>`. The results are unmodifiable, and any change through the
   list throws `UnsupportedOperationException`.
+- `groupBy(key)` returns a read-only `EnumerableMap` from each key to an `EnumerableList` of its items. Keys keep
+  the order in which they first appear.
 - `Row.of(map)` and `Rows.of(list)` build them from plain maps, which suits tests.
 - `Enumerable.findFirst()` returns the first element as an `Optional`. It is empty when there is no element, and
   also when the first element is `null`.
@@ -253,7 +270,7 @@ Each method takes `(column, value)` or `(column, value, options)`. The options d
 respect case. Each anchor has four forms: `whereContains`, `orWhereContains`,
 `whereNotContains` and `orWhereNotContains`, and the same for `StartsWith` and `EndsWith`.
 
-- A `null` value throws `IllegalArgumentException`.
+- A `null` value throws `DiwanDatabaseException`.
 - An empty value matches every row whose column is not null, because every text starts and ends
   with the empty text. A null column never matches.
 
@@ -448,6 +465,33 @@ The next insert gets the id that follows the highest committed id, or the start 
 An update or delete may join other tables. On SQLite that needs a table with a rowid. Writes need a
 table, not a subquery or raw `from`.
 
+### Keys, `orWhere` and clauses a write cannot carry
+
+`find`, `delete(id)`, `chunkById`, `lazyById`, `cursorPaginate` and `updateOrInsert` apply their key condition to everything written before it: after `where(a).orWhere(b)` they match `(a or b) and key`. The model query builder does the same, also in `findMany`, `firstOrNew`, `firstOrCreate` and `createOrFirst`. An `or` written inside the text of `whereRaw` is not bracketed, so put your own parentheses around it.
+
+Without a limit or a join, `delete` and `update` throw `diwan.database.UNSUPPORTED_WRITE_CLAUSE` for an offset above 0, `groupBy`, `having` or a union, and change no row. `orderBy` alone and `offset(0)` are accepted. To skip rows with an offset, add a limit. For the other clauses, move them into a `whereIn` subquery:
+
+=== "Java"
+    ```java
+    query.table("orders")
+            .whereIn("customer_id", sub -> sub.from("orders")
+                    .select("customer_id")
+                    .groupBy("customer_id")
+                    .havingRaw("count(*) > ?", List.of(5)))
+            .update(Map.of("flagged", true));
+    ```
+=== "Kotlin"
+    ```kotlin
+    query.table("orders")
+        .whereIn("customer_id") { sub ->
+            sub.from("orders")
+                .select("customer_id")
+                .groupBy("customer_id")
+                .havingRaw("count(*) > ?", listOf(5))
+        }
+        .update(mapOf("flagged" to true))
+    ```
+
 ### insertOrIgnore, upsert and updateOrInsert
 
 === "Java"
@@ -476,7 +520,7 @@ table, not a subquery or raw `from`.
   `not null` or `check` constraint, not only a unique one.
 - `upsert` needs a unique index on exactly the columns in `uniqueBy`, or the database refuses it.
   It needs SQLite 3.24 or later (Android API 30 and up). Older versions throw
-  `UnsupportedOperationException` before any SQL runs.
+  `DiwanDatabaseException` before any SQL runs.
 - With two rows that share a unique key, SQLite applies them in order and the last wins. PostgreSQL
   refuses the statement. Remove duplicates first.
 - An empty update list leaves a conflicting row as it is.
@@ -485,6 +529,8 @@ table, not a subquery or raw `from`.
 - `insertOrIgnore` and `upsert` send all rows in one statement. Rows times columns must stay under
   the driver's binding limit: 999 on SQLite before 3.32, 32766 on SQLite 3.32 and later, 65535 on
   PostgreSQL. Split larger batches yourself, inside a transaction when they must succeed together.
+
+**Note:** on a table watched by a [row change hook](connections.md#row-changes), a write must not set a key column, so leave the key out of the update columns of `upsert`.
 
 ## Row locks
 
@@ -513,11 +559,11 @@ table, not a subquery or raw `from`.
 `lockForUpdate()` and `sharedLock()` are shortcuts for `lock(LockStrength.UPDATE)` and
 `lock(LockStrength.SHARE)`. There is no raw string lock.
 
-- PostgreSQL needs a transaction for a locked select and throws `IllegalStateException` outside one.
+- PostgreSQL needs a transaction for a locked select and throws `DiwanDatabaseException` outside one.
   Run the query on the connection the `transaction(...)` callback gives you.
 - SQLite has no row locks. Every strength (`UPDATE`, `SHARE`, `NO_KEY_UPDATE` and `KEY_SHARE`) writes
   nothing there: SQLite locks the whole database, and only at a transaction's first write. `NOWAIT` and
-  `SKIP_LOCKED` throw `UnsupportedOperationException`. Code that relies on a lock for mutual
+  `SKIP_LOCKED` throw `DiwanDatabaseException`. Code that relies on a lock for mutual
   exclusion is safe only on PostgreSQL.
 - Aggregates, `exists` and the count behind `paginate` leave the lock out. A union with a lock is
   refused.
@@ -546,7 +592,7 @@ table, not a subquery or raw `from`.
 
 `lock(strength, Duration)` waits at most that long for the row lock, then throws a `QueryException` with `isConcurrencyFailure()` true.
 
-- PostgreSQL only. It needs an open transaction and throws `IllegalStateException` outside one. SQLite and Android throw `UnsupportedOperationException`.
+- PostgreSQL only. It needs an open transaction and throws `DiwanDatabaseException` outside one. SQLite and Android throw `DiwanDatabaseException`.
 - It applies to that statement only. Diwan restores the earlier `lock_timeout` after the statement.
 - On a locking cursor the limit holds only while the cursor opens. Later fetches are not bounded.
 - A statement limit wins over a transaction `lockWait` and the `lock_wait` configuration key. See [Connections](connections.md#lock-wait).
@@ -591,10 +637,10 @@ ask for any rows the query already allows.
 
 A token is URL-safe text. Keep it opaque: pass it back as you received it. Its first line gives the
 direction (`d=next` or `d=prev`), and there is no version line. A token that is malformed, too long
-or has no direction makes `Cursor.decode` throw `IllegalArgumentException`.
+or has no direction makes `Cursor.decode` throw `DiwanDatabaseException`.
 
 A held cursor session is single-threaded. While a cursor is open on a session, any other statement on
-that session fails with `IllegalStateException`, and opening a second cursor there fails the same
+that session fails with `DiwanDatabaseException`, and opening a second cursor there fails the same
 way. Do not use one held session from two threads at once; give each thread its own session.
 
 A cursor value can be `null`, a string, a number, a boolean, a `UUID`, an `Instant`, or a `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` or `OffsetTime`, so a PostgreSQL `timetz` column works as an order column.
@@ -679,7 +725,7 @@ lock, so another connection's write waits or fails as busy. Inside a transaction
 statement runs on the connection until the cursor closes.
 
 `iterator()` and `stream()` share one single use, and a second call throws
-`IllegalStateException`. Closing the stream closes the cursor, so keep it in try-with-resources:
+`DiwanDatabaseException`. Closing the stream closes the cursor, so keep it in try-with-resources:
 
 === "Java"
 
@@ -784,4 +830,4 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `parameter` `parameters` | `Cursor` | Return the value of one order column, or every order value of the cursor. | `cursor.parameter("id")` |
 | `pointsToNextItems` `pointsToPreviousItems` | `Cursor` | Tell whether the cursor leads to the rows after, or before, its position. | `cursor.pointsToNextItems()` |
 | `toString` `equals` `hashCode` | `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` | Standard text, equality and hash for page and cursor values. | - |
-| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `IllegalArgumentException` for another kind of database or a different table prefix. | `query.on(tx)` |
+| `on` | `QueryFactory` | Returns this factory bound to another connection of the same database, such as the one a transaction gives you. It throws `DiwanDatabaseException` for another kind of database or a different table prefix. | `query.on(tx)` |

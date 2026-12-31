@@ -8,10 +8,9 @@ This page takes you from an empty project to a migrated table, a query and a mod
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-database:0.7.0")
-        implementation("org.aristonis:diwan-database-sqlite:0.7.0")
-        implementation("org.aristonis:diwan-database-eloquent:0.7.0")   // only if you use models
-        runtimeOnly("org.xerial:sqlite-jdbc:3.54.1.0")                  // the JDBC driver
+        implementation("org.aristonis:diwan-database:0.8.0")
+        implementation("org.aristonis:diwan-database-sqlite-jdbc:0.8.0")
+        implementation("org.aristonis:diwan-database-eloquent:0.8.0")   // only if you use models
     }
     ```
 
@@ -19,10 +18,9 @@ This page takes you from an empty project to a migrated table, a query and a mod
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-database:0.7.0'
-        implementation 'org.aristonis:diwan-database-sqlite:0.7.0'
-        implementation 'org.aristonis:diwan-database-eloquent:0.7.0'   // only if you use models
-        runtimeOnly 'org.xerial:sqlite-jdbc:3.54.1.0'                  // the JDBC driver
+        implementation 'org.aristonis:diwan-database:0.8.0'
+        implementation 'org.aristonis:diwan-database-sqlite-jdbc:0.8.0'
+        implementation 'org.aristonis:diwan-database-eloquent:0.8.0'   // only if you use models
     }
     ```
 
@@ -32,46 +30,46 @@ This page takes you from an empty project to a migrated table, a query and a mod
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database</artifactId>
-      <version>0.7.0</version>
+      <version>0.8.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
-      <artifactId>diwan-database-sqlite</artifactId>
-      <version>0.7.0</version>
+      <artifactId>diwan-database-sqlite-jdbc</artifactId>
+      <version>0.8.0</version>
     </dependency>
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-eloquent</artifactId>
-      <version>0.7.0</version>
-    </dependency>
-    <dependency>
-      <groupId>org.xerial</groupId>
-      <artifactId>sqlite-jdbc</artifactId>
-      <version>3.54.1.0</version>
-      <scope>runtime</scope>
+      <version>0.8.0</version>
     </dependency>
     ```
 
+`diwan-database-sqlite-jdbc` brings the xerial driver `org.xerial:sqlite-jdbc` 3.54.1.0 as a runtime dependency. Diwan is tested with that version. Your app may pin another `sqlite-jdbc` version; an older SQLite engine turns off the features that need a newer one, and Diwan reports the feature and the version it needs.
+
 `diwan-collections` and `diwan-contracts` arrive through `diwan-database`, so add no extra dependency lines.
 
-For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of the SQLite pair. On Java 24 or later, use PostgreSQL JDBC driver 42.7.6 or later. An older driver cannot abort a connection there, so a dropped session's connection is rolled back and returned to the pool, and the failure is reported. On Android, see [Android](android.md).
+For PostgreSQL, use `diwan-database-pgsql` and `org.postgresql:postgresql` instead of `diwan-database-sqlite-jdbc`. On Java 24 or later, use PostgreSQL JDBC driver 42.7.6 or later. An older driver cannot abort a connection there, so a dropped session's connection is rolled back and returned to the pool, and the failure is reported. On Android, see [Android](android.md).
 
 ## Open a connection
 
-Describe the database in configuration and let `DatabaseManager` build the connection on first use. Your code never names a driver class, so moving to PostgreSQL later is a configuration change (`driver` is `pgsql`, plus a host) and the code below stays the same.
+`DatabaseConfigFile` holds every configuration key and default. You give it values under env names such as `DB_DATABASE`, and `DatabaseManager` builds the connection on first use. Moving to PostgreSQL later is a configuration change (`DB_CONNECTION=pgsql`, plus `DB_HOST`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`) once `PostgresConnector` is registered, and the code below stays the same.
+
+The example reads its values from `MapSource`, the small source class in [Your own source](configuration.md#your-own-source). The [configuration reference](configuration.md) lists every env name.
 
 === "Java"
 
     ```java
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.database.config.DatabaseConfigFile;
+    import org.aristonis.diwan.database.manager.DatabaseConfig;
     import org.aristonis.diwan.database.manager.DatabaseManager;
 
-    DatabaseConfig config = DatabaseConfig.from(MapConfigSource.of(Map.of(
-            "database.default", "main",
-            "database.connections.main.driver", "sqlite",
-            "database.connections.main.database", "app.db")));
+    ConfigSource env = new MapSource(Map.of(
+            "DB_CONNECTION", "sqlite",
+            "DB_DATABASE", "app.db"));
 
     DatabaseManager manager = DatabaseManager.builder()
-            .config(config)
+            .config(DatabaseConfig.from(new DatabaseConfigFile(), env))
             .connector(new SQLiteConnector())
             .build();
 
@@ -82,15 +80,17 @@ Describe the database in configuration and let `DatabaseManager` build the conne
 === "Kotlin"
 
     ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.database.config.DatabaseConfigFile
+    import org.aristonis.diwan.database.manager.DatabaseConfig
     import org.aristonis.diwan.database.manager.DatabaseManager
 
-    val config = DatabaseConfig.from(MapConfigSource.of(mapOf(
-        "database.default" to "main",
-        "database.connections.main.driver" to "sqlite",
-        "database.connections.main.database" to "app.db")))
+    val env: ConfigSource = MapSource(mapOf(
+        "DB_CONNECTION" to "sqlite",
+        "DB_DATABASE" to "app.db"))
 
     val manager = DatabaseManager.builder()
-        .config(config)
+        .config(DatabaseConfig.from(DatabaseConfigFile(), env))
         .connector(SQLiteConnector())
         .build()
 
@@ -208,7 +208,7 @@ Run it with a `Migrator`:
 === "Java"
 
     ```java
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .build();
 
@@ -219,7 +219,7 @@ Run it with a `Migrator`:
 === "Kotlin"
 
     ```kotlin
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .build()
 

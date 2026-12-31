@@ -12,7 +12,7 @@
     import org.aristonis.diwan.database.query.QueryFactory;
 
     QueryFactory query = manager.query();            // the default connection
-    QueryFactory cache = manager.query("cache");     // a named connection
+    QueryFactory cache = manager.query("cache");     // a connection from your own copy of the config file
     ```
 
 === "Kotlin"
@@ -21,7 +21,7 @@
     import org.aristonis.diwan.database.query.QueryFactory
 
     val query = manager.query()            // the default connection
-    val cache = manager.query("cache")     // a named connection
+    val cache = manager.query("cache")     // a connection from your own copy of the config file
     ```
 
 المتغير `manager` هو الـ `DatabaseManager` من صفحة [الاتصالات والمعاملات](connections.md). الـ builder غير آمن للاستخدام من عدة threads. الدالة `clone()` تعطيك نسخة مستقلة. تسمّي أمثلة هذه الصفحة الـ factory باسم `query`.
@@ -86,7 +86,14 @@
 
 `get()` تعيد [`Rows`](#result-rows). من المرشحات الأخرى `whereBetween` و`whereLike` و`whereContains` (انظر أدناه) و`whereColumn` و`whereAny` و`whereAll` و`whereNone`، والشروط المجمعة بـ `where(q -> ...)`، و`groupBy` مع `having`. الدالتان `toSql()` و`getBindings()` تعرضان ما سينفذه الـ builder.
 
-الدالة `where(column, operator, value)` تقبل عوامل المقارنة (operators) في الـ builder (`=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`ilike` وغيرها) وعوامل الـ grammar (قواعد توليد SQL) الخاصة بها. العامل المجهول يُعامل كأنه القيمة، فـ `where("total", "=>", 10)` يقارن `total` بالنص `=>`.
+الدالة `where(column, operator, value)` تقبل فقط العوامل (operators) التي تدعمها قاعدة بيانات الاتصال. يطابق العامل بغض النظر عن حالة أحرف ASCII، ويُكتب بأحرف صغيرة.
+
+- SQLite: `=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`is` و`is not` و`&` و`|` و`<<` و`>>`.
+- PostgreSQL: `=` و`<` و`>` و`<=` و`>=` و`<>` و`!=` و`like` و`not like` و`between` و`ilike` و`not ilike` و`~` و`~*` و`!~` و`!~*` و`similar to` و`not similar to` و`~~*` و`!~~*` و`&` و`|` و`<<` و`>>` و`&&` و`@>` و`<@` و`||` و`-` و`@@` و`#-` و`is distinct from` و`is not distinct from`.
+
+العامل الذي لا تدعمه قاعدة البيانات، أو العامل المجهول، يُرفض بالرمز `diwan.database.INVALID_WHERE_OPERATOR` قبل إضافة الشرط. ينطبق هذا على `where` بثلاث وسائط و`whereColumn` و`on` في الـ join و`having` وشروط التاريخ و`whereAll` و`whereAny` و`whereNone` وصيغ الاستعلام الفرعي و`whereRowValues`. لذلك `where("total", "=>", 10)` ترمي خطأ ولا تقارن `total` بالنص `=>`. أما `where(column, value)` فلم تتغيّر.
+
+القيمة `null` تُستعمل فقط مع `=` و`<>` و`!=`، وفي `where` تكتب `is null` و`is not null`. أي عامل آخر مع `null` يرمي `INVALID_WHERE_OPERATOR`. العامل `<=>` ليس عاملًا في Diwan: استعمل `whereNullSafeEquals`. في PostgreSQL يُكتب `where` أو `having` مع `&` أو `|` على الصورة `(column op ?) <> 0` فيعمل على أعمدة `smallint` و`integer` و`bigint`.
 
 ### القوائم الفارغة { #empty-lists }
 
@@ -146,7 +153,7 @@
     List<Object> names = rows.values("name");
 
     Map<Long, Row> byId = rows.toMap(r -> r.getLong("id"));
-    Map<Object, List<Row>> byRole = rows.groupBy(r -> r.get("role"));
+    EnumerableMap<Object, EnumerableList<Row>> byRole = rows.groupBy(r -> r.get("role"));
     ```
 
 === "Kotlin"
@@ -167,16 +174,18 @@
     ```
 
 - الـ `Row` للقراءة فقط. تحتفظ أعمدته بترتيب الـ select، وتسردها `columns()`.
-- العمود غير الموجود في الصف يرمي `IllegalArgumentException`؛ استعمل `has(column)` للتحقق أولًا.
+- العمود غير الموجود في الصف يرمي `DiwanDatabaseException`؛ استعمل `has(column)` للتحقق أولًا.
 - القيمة `NULL` في SQL تُقرأ `null` من كل دوال الجلب.
 - دوال الجلب الرقمية توسّع النوع عبر أصناف الأعداد الصحيحة، فتقرأ `getLong` عمودًا من نوع `INTEGER` أو `BIGINT` أو
-  `NUMERIC` بلا كسر، أيًّا كان الصنف الذي أعاده الـ driver. القيمة التي لا تتسع ترمي `ArithmeticException`،
-  والقيمة من نوع آخر (نص يُقرأ بـ `getLong`) ترمي `IllegalArgumentException`. تذكر الرسائل اسم العمود وأنواع Java، ولا تذكر القيمة أبدًا.
+  `NUMERIC` بلا كسر، أيًّا كان الصنف الذي أعاده الـ driver. القيمة التي لا تتسع ترمي `DiwanDatabaseException`،
+  والقيمة من نوع آخر (نص يُقرأ بـ `getLong`) ترمي `DiwanDatabaseException`. تذكر الرسائل اسم العمود وأنواع Java، ولا تذكر القيمة أبدًا.
 - `get(column)` تعيد القيمة الخام، و`get(column, Class)` تقرؤها بذلك النوع.
 - الـ `Rows` هي `EnumerableList<Row>`: قائمة `List<Row>` للقراءة فقط وهي أيضًا `Enumerable<Row>`. دوالها المساعدة هي
   `values(column)` (عمود واحد من كل الصفوف) و`keyed(keyColumn, valueColumn)` (خريطة من عمود إلى آخر)
   و`toMaps()` و`toList()` و`toSet()` و`toMap(key)` و`groupBy(key)` و`stream()` و`count()`. تعيد `pluck(column)` و`values(column)`
   كائن `EnumerableList<Object>`. النتائج غير قابلة للتعديل، وأي تغيير عبر القائمة يرمي `UnsupportedOperationException`.
+- تعيد `groupBy(key)` كائن `EnumerableMap` للقراءة فقط يربط كل مفتاح بـ `EnumerableList` من عناصره. تحتفظ المفاتيح
+  بترتيب ظهورها الأول.
 - `Row.of(map)` و`Rows.of(list)` تبنيانهما من خرائط عادية، وهذا يناسب الاختبارات.
 - تعيد `Enumerable.findFirst()` أول عنصر داخل `Optional`. وتكون فارغة حين لا يوجد عنصر، وكذلك حين يكون العنصر الأول `null`.
 - في Kotlin، لـ `Rows` و`ModelCollection` وقوائم `pluck` و`values` و`modelKeys` دالة `count()` خاصة بها تعيد `Long`
@@ -235,7 +244,7 @@
 
 تأخذ كل دالة `(column, value)` أو `(column, value, options)`. والخيارات الافتراضية هي `SearchOptions.DEFAULT`، وهي مطابقة لا تفرّق بين الأحرف، و`SearchOptions.caseSensitive()` تجعل المطابقة تراعي حالة الأحرف. ولكل مرساة أربع صيغ: `whereContains` و`orWhereContains` و`whereNotContains` و`orWhereNotContains`، وكذلك `StartsWith` و`EndsWith`.
 
-- القيمة `null` ترمي `IllegalArgumentException`.
+- القيمة `null` ترمي `DiwanDatabaseException`.
 - القيمة الفارغة تطابق كل صف عموده ليس null، لأن كل نص يبدأ وينتهي بالنص الفارغ. والعمود null لا يطابق أبدًا.
 
 تُربط القيمة معاملًا واحدًا. ويهرّبها Diwan أولًا، مع `!` كحرف تهريب: يصير `!` إلى `!!`، ثم يُضاف `!` قبل `%` و`_`. ويعتمد الـ SQL على قاعدة البيانات:
@@ -415,6 +424,33 @@
 
 يجوز أن يربط التحديث أو الحذف جداول أخرى. على SQLite هذا يتطلب جدولًا له rowid. الكتابة تحتاج جدولًا، لا استعلامًا فرعيًا ولا `from` خامًا.
 
+### المفاتيح و`orWhere` والبنود التي لا تحملها الكتابة { #keys-orwhere-and-write-clauses }
+
+`find` و`delete(id)` و`chunkById` و`lazyById` و`cursorPaginate` و`updateOrInsert` تطبّق شرط المفتاح على كل ما كُتب قبله: بعد `where(a).orWhere(b)` تطابق `(a or b) and key`. وكذلك model query builder، ويشمل `findMany` و`firstOrNew` و`firstOrCreate` و`createOrFirst`. أما `or` المكتوب داخل نص `whereRaw` فلا يوضع بين أقواس، فضع أقواسك حوله.
+
+بلا limit أو join يرمي `delete` و`update` الخطأ `diwan.database.UNSUPPORTED_WRITE_CLAUSE` عند وجود offset أكبر من 0 أو `groupBy` أو `having` أو union، ولا يغيّران أي صف. و`orderBy` وحده و`offset(0)` مقبولان. لتخطي صفوف بـ offset أضف limit. وللبنود الأخرى انقلها إلى subquery داخل `whereIn`:
+
+=== "Java"
+    ```java
+    query.table("orders")
+            .whereIn("customer_id", sub -> sub.from("orders")
+                    .select("customer_id")
+                    .groupBy("customer_id")
+                    .havingRaw("count(*) > ?", List.of(5)))
+            .update(Map.of("flagged", true));
+    ```
+=== "Kotlin"
+    ```kotlin
+    query.table("orders")
+        .whereIn("customer_id") { sub ->
+            sub.from("orders")
+                .select("customer_id")
+                .groupBy("customer_id")
+                .havingRaw("count(*) > ?", listOf(5))
+        }
+        .update(mapOf("flagged" to true))
+    ```
+
 ### insertOrIgnore وupsert وupdateOrInsert { #insertorignore-upsert-and-updateorinsert }
 
 === "Java"
@@ -440,11 +476,13 @@
     ```
 
 - `insertOrIgnore` تعيد عدد الصفوف التي أُدرجت. على SQLite تتخطى أيضًا الصف الذي يخالف قيد `not null` أو `check`، لا قيد الفرادة فقط.
-- `upsert` تحتاج unique index (فهرس فرادة) على الأعمدة الموجودة في `uniqueBy` تمامًا، وإلا ترفضها قاعدة البيانات. وتحتاج SQLite 3.24 أو أحدث (Android API 30 فما فوق). الإصدارات الأقدم ترمي `UnsupportedOperationException` قبل تنفيذ أي SQL.
+- `upsert` تحتاج unique index (فهرس فرادة) على الأعمدة الموجودة في `uniqueBy` تمامًا، وإلا ترفضها قاعدة البيانات. وتحتاج SQLite 3.24 أو أحدث (Android API 30 فما فوق). الإصدارات الأقدم ترمي `DiwanDatabaseException` قبل تنفيذ أي SQL.
 - إذا كان في الدفعة صفان بنفس مفتاح الفرادة، تطبقهما SQLite بالترتيب فيفوز الأخير. أما PostgreSQL فترفض الجملة. أزل التكرار قبل الإرسال.
 - قائمة تحديث فارغة تترك الصف المتعارض كما هو.
 - `updateOrInsert` تقرأ ثم تكتب، فهي ليست atomic (ذرّي). قد يدرج مستدعيان معًا. استخدم `upsert` على unique index حين يهمك ذلك.
 - `insertOrIgnore` و`upsert` ترسلان كل الصفوف في جملة واحدة. حاصل ضرب الصفوف في الأعمدة يجب أن يبقى تحت حد الـ bindings في الـ driver (مشغّل): 999 على SQLite قبل 3.32، و32766 على SQLite من 3.32، و65535 على PostgreSQL. قسّم الدفعات الأكبر بنفسك، داخل transaction (معاملة) إذا كان يجب أن تنجح معًا.
+
+**ملاحظة:** على جدول يراقبه [row change hook](connections.md#row-changes) (خطّاف الصفوف) يجب ألا تضبط الكتابةُ عمود مفتاح، فأخرج المفتاح من أعمدة التحديث في `upsert`.
 
 ## Row locks (أقفال الصفوف) { #row-locks }
 
@@ -472,8 +510,8 @@
 
 `lockForUpdate()` و`sharedLock()` اختصاران لـ `lock(LockStrength.UPDATE)` و`lock(LockStrength.SHARE)`. لا يوجد قفل بنص خام.
 
-- يحتاج select المقفول على PostgreSQL إلى transaction، ويرمي `IllegalStateException` خارجها. نفّذ الاستعلام على الاتصال الذي يعطيك إياه callback (دالة يستدعيها النظام) الدالة `transaction(...)`.
-- SQLite لا تدعم أقفال الصفوف. كل قوة قفل (`UPDATE` و`SHARE` و`NO_KEY_UPDATE` و`KEY_SHARE`) لا تكتب شيئًا هناك: SQLite تقفل قاعدة البيانات كلها، وعند أول كتابة في الـ transaction فقط. و`NOWAIT` و`SKIP_LOCKED` ترميان `UnsupportedOperationException`. الكود الذي يعتمد على القفل للاستبعاد المتبادل آمن على PostgreSQL فقط.
+- يحتاج select المقفول على PostgreSQL إلى transaction، ويرمي `DiwanDatabaseException` خارجها. نفّذ الاستعلام على الاتصال الذي يعطيك إياه callback (دالة يستدعيها النظام) الدالة `transaction(...)`.
+- SQLite لا تدعم أقفال الصفوف. كل قوة قفل (`UPDATE` و`SHARE` و`NO_KEY_UPDATE` و`KEY_SHARE`) لا تكتب شيئًا هناك: SQLite تقفل قاعدة البيانات كلها، وعند أول كتابة في الـ transaction فقط. و`NOWAIT` و`SKIP_LOCKED` ترميان `DiwanDatabaseException`. الكود الذي يعتمد على القفل للاستبعاد المتبادل آمن على PostgreSQL فقط.
 - الدوال التجميعية و`exists` وعدّاد `paginate` تهمل القفل. والـ union مع قفل مرفوض.
 
 ### قفل بمدة (timed lock) { #timed-lock }
@@ -500,7 +538,7 @@
 
 تنتظر `lock(strength, Duration)` قفل الصف هذه المدة كحد أقصى، ثم ترمي `QueryException` تعيد `isConcurrencyFailure()` فيه `true`.
 
-- على PostgreSQL فقط. تحتاج إلى transaction مفتوحة وترمي `IllegalStateException` خارجها. وSQLite وAndroid ترميان `UnsupportedOperationException`.
+- على PostgreSQL فقط. تحتاج إلى transaction مفتوحة وترمي `DiwanDatabaseException` خارجها. وSQLite وAndroid ترميان `DiwanDatabaseException`.
 - تسري على هذه الجملة وحدها. يعيد Diwan قيمة `lock_timeout` السابقة بعد الجملة.
 - على cursor مقفول يسري الحد أثناء فتح الـ cursor فقط. والجلبات اللاحقة بلا حد.
 - حد الجملة أقوى من `lockWait` للـ transaction ومن مفتاح الإعداد `lock_wait`. انظر [الاتصالات](connections.md#lock-wait).
@@ -541,9 +579,9 @@
 
 `cursorPaginate` تحتاج `orderBy`، ويفضل أن ترتب بأعمدة لا تحمل null أبدًا، لأن null قد يجعلها تتخطى صفوفًا. مع عمودي ترتيب أو أكثر ومع وجود cursor، يُضاف قيد بسيط على العمود الأول ليستطيع قاعدة البيانات استخدام فهرس في الصفحات العميقة؛ ولا يطابق صفوفًا إضافية. رموز الـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) غير موقّعة. الرمز المزوّر لا يستطيع حقن SQL، لكنه يستطيع طلب أي صفوف يسمح بها الاستعلام أصلًا.
 
-الرمز نص آمن للاستخدام في URL. تعامل معه كقيمة معتمة: أعده كما استلمته. سطره الأول يحدد الاتجاه (`d=next` أو `d=prev`)، ولا يوجد سطر للإصدار. الرمز التالف أو الطويل جدًا أو الذي بلا اتجاه يجعل `Cursor.decode` ترمي `IllegalArgumentException`.
+الرمز نص آمن للاستخدام في URL. تعامل معه كقيمة معتمة: أعده كما استلمته. سطره الأول يحدد الاتجاه (`d=next` أو `d=prev`)، ولا يوجد سطر للإصدار. الرمز التالف أو الطويل جدًا أو الذي بلا اتجاه يجعل `Cursor.decode` ترمي `DiwanDatabaseException`.
 
-جلسة الـ cursor المحتجزة تعمل على thread واحد. ما دام cursor مفتوحًا على جلسة، يفشل أي statement آخر على تلك الجلسة بـ `IllegalStateException`، وفتح cursor ثانٍ عليها يفشل بالطريقة نفسها. لا تستعمل جلسة محتجزة واحدة من threads اثنين في وقت واحد؛ أعطِ كل thread جلسته.
+جلسة الـ cursor المحتجزة تعمل على thread واحد. ما دام cursor مفتوحًا على جلسة، يفشل أي statement آخر على تلك الجلسة بـ `DiwanDatabaseException`، وفتح cursor ثانٍ عليها يفشل بالطريقة نفسها. لا تستعمل جلسة محتجزة واحدة من threads اثنين في وقت واحد؛ أعطِ كل thread جلسته.
 
 قيمة الـ cursor قد تكون `null` أو نصًا أو عددًا أو قيمة منطقية أو `UUID` أو `Instant` أو `LocalDate` أو `LocalTime` أو `LocalDateTime` أو `OffsetDateTime` أو `OffsetTime`، فيصلح عمود `timetz` في PostgreSQL عمودَ ترتيب.
 
@@ -619,7 +657,7 @@
 
 افتح `QueryCursor` دائمًا داخل try-with-resources (بنية Java لإغلاق المورد تلقائيًا). الـ cursor الذي لم يُقرأ حتى النهاية ولم يُغلق يحتفظ باتصاله من الـ pool (مجمّع الاتصالات) إلى الأبد، وقليل منها يستنفد الـ pool. وعلى PostgreSQL يترك جلسة الخادم idle داخل transaction، وهذا يعطل vacuum (عملية تنظيف في PostgreSQL). وعلى SQLite يحمل قفل قراءة، فتنتظر كتابة اتصال آخر أو تفشل بخطأ busy. داخل transaction لا تعمل أي جملة أخرى على الاتصال حتى يُغلق الـ cursor.
 
-الدالتان `iterator()` و`stream()` تتشاركان استخدامًا واحدًا، والاستدعاء الثاني يرمي `IllegalStateException`. إغلاق الـ stream (تدفق) يغلق الـ cursor، فضعه داخل try-with-resources:
+الدالتان `iterator()` و`stream()` تتشاركان استخدامًا واحدًا، والاستدعاء الثاني يرمي `DiwanDatabaseException`. إغلاق الـ stream (تدفق) يغلق الـ cursor، فضعه داخل try-with-resources:
 
 === "Java"
 
@@ -723,4 +761,4 @@
 | `parameter` `parameters` | `Cursor` | تعيد قيمة عمود ترتيب واحد، أو كل قيم الترتيب في الـ cursor. | `cursor.parameter("id")` |
 | `pointsToNextItems` `pointsToPreviousItems` | `Cursor` | تخبران هل يقود الـ cursor إلى الصفوف بعد موضعه أو قبله. | `cursor.pointsToNextItems()` |
 | `toString` `equals` `hashCode` | `LengthAwarePage`, `SimplePage`, `CursorPage`, `Cursor` | نص ومساواة وhash قياسية لقيم الصفحات والـ cursors. | - |
-| `on` | `QueryFactory` | تعيد هذا الـ factory مربوطًا باتصال آخر لقاعدة البيانات نفسها، مثل الاتصال الذي تعطيك إياه المعاملة. وترمي `IllegalArgumentException` مع نوع آخر من قواعد البيانات أو بادئة جداول مختلفة. | `query.on(tx)` |
+| `on` | `QueryFactory` | تعيد هذا الـ factory مربوطًا باتصال آخر لقاعدة البيانات نفسها، مثل الاتصال الذي تعطيك إياه المعاملة. وترمي `DiwanDatabaseException` مع نوع آخر من قواعد البيانات أو بادئة جداول مختلفة. | `query.on(tx)` |

@@ -9,7 +9,7 @@ change: code compiled against 0.1.0 may fail at run time on 0.2.0.
 
 Diwan Database 0.7.0 is compiled against Collections 0.1.0. With 0.2.0 it fails at run time with
 `NoClassDefFoundError: org/aristonis/diwan/collection/AbstractEnumerableList`. If your app uses that
-version, keep Collections 0.1.0 until you move to a Diwan Database release that is built on 0.2.0.
+version, keep Collections 0.1.0 until you move to Diwan Database 0.8.0, which is built on 0.2.0.
 
 ### Three types moved package, two of them renamed (breaking)
 

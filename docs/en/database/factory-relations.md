@@ -120,7 +120,7 @@ a factory or a saved model. The method is `forParent` because `for` is a Java ke
 
 A factory parent is created once for each terminal call, so `count(3).forParent(authors, "author")`
 gives three posts with one author. Two terminal calls create two authors. A model parent that is not
-saved throws `IllegalStateException`.
+saved throws `DiwanDatabaseException`.
 
 For a `MorphTo` relation the parent's morph class is written to the type column. The key and type
 columns come before the states, so `state`, `set` or a `Sequence` can still replace the key.
@@ -276,7 +276,7 @@ test that failed once can be run again. Log the seed you chose, and pass it back
 The pool lives for one terminal call. `IN_TURN` starts at the first model again on the next call, and
 a seeded run starts again from its seed. Only the pool of the factory you call the terminal on is
 used. A `recycle` on a nested factory is ignored. A model taken from the pool must be saved, or
-`IllegalStateException` follows.
+`DiwanDatabaseException` follows.
 
 ## Without parents
 
@@ -310,7 +310,7 @@ factory does not reach into it. The column must allow null.
 | `raw`, `rawMany` | never created | never run | none |
 
 `raw` never touches the database. A `Model` value or a `forParent(Model)` gives its key. A `Factory`
-value or a `forParent(Factory)` throws `IllegalStateException`, even when the recycle pool holds a
+value or a `forParent(Factory)` throws `DiwanDatabaseException`, even when the recycle pool holds a
 model of that class.
 
 Relation names and kinds are checked before the first row is written, so a wrong name or kind
@@ -320,7 +320,7 @@ checked by the terminals that run them.
 ## Connection
 
 A nested factory (a child, a related model, a parent or a nested value) builds and saves on the
-connection of the factory that created it, unless it was given its own with `connection(connection)`.
+connection of the factory that created it, also one from `on(...)` or `using(resolver)`, unless it was given its own with `connection(connection)`. A class with `connectionName()` keeps its name and looks it up in that factory's resolver, or in the default resolver when it has none.
 A model you pass to `forParent` or to `hasAttached(List, ...)` keeps its own connection.
 
 === "Java"
@@ -335,7 +335,7 @@ A model you pass to `forParent` or to `hasAttached(List, ...)` keeps its own con
 ## Depth guard
 
 Factories that create each other, an author whose posts create an author, would never end. The
-guard stops a call that nests more than 32 levels deep and throws `IllegalStateException`.
+guard stops a call that nests more than 32 levels deep and throws `DiwanDatabaseException`.
 
 There is no transaction around a tree. Rows written before the error stay in the database. When you
 need all or nothing, run the terminal call inside your own transaction.
@@ -365,16 +365,16 @@ Messages name a class or a relation, and never a value.
 
 | When | Exception |
 |---|---|
-| `has` on a relation that is not `HasOne`, `HasMany`, `MorphOne` or `MorphMany` | `IllegalArgumentException` |
-| `hasAttached` on a relation that is not `BelongsToMany` | `IllegalArgumentException` |
-| `forParent` on a relation that is not `BelongsTo` or `MorphTo` | `IllegalArgumentException` |
+| `has` on a relation that is not `HasOne`, `HasMany`, `MorphOne` or `MorphMany` | `DiwanDatabaseException` |
+| `hasAttached` on a relation that is not `BelongsToMany` | `DiwanDatabaseException` |
+| `forParent` on a relation that is not `BelongsTo` or `MorphTo` | `DiwanDatabaseException` |
 | an unknown relation name, or a bad `relations()` map | `RelationNotFoundException`, `InvalidRelationException` |
-| `forParent(Model)` with a model that is not saved | `IllegalStateException` |
-| `has` when the parent has no value for the local key | `IllegalStateException` |
-| `hasAttached` when the saved model has no key | `IllegalStateException` |
-| `hasAttached` with an empty pivot list | `IllegalArgumentException` |
-| `hasAttached` with an unsaved model in the list | `IllegalArgumentException` |
-| `raw` with a `Factory` value or a `forParent(Factory)` | `IllegalStateException` |
-| a recycled model that is not saved | `IllegalStateException` |
-| nesting deeper than 32 levels | `IllegalStateException` |
+| `forParent(Model)` with a model that is not saved | `DiwanDatabaseException` |
+| `has` when the parent has no value for the local key | `DiwanDatabaseException` |
+| `hasAttached` when the saved model has no key | `DiwanDatabaseException` |
+| `hasAttached` with an empty pivot list | `DiwanDatabaseException` |
+| `hasAttached` with an unsaved model in the list | `DiwanDatabaseException` |
+| `raw` with a `Factory` value or a `forParent(Factory)` | `DiwanDatabaseException` |
+| a recycled model that is not saved | `DiwanDatabaseException` |
+| nesting deeper than 32 levels | `DiwanDatabaseException` |
 | a `null` argument | `NullPointerException` |

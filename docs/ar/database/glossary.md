@@ -29,7 +29,7 @@
 | chunk / chunkById / lazy | قراءة على دفعات |
 | classpath | مسار الأصناف |
 | commit | تثبيت المعاملة |
-| ConfigSource | مصدر الإعدادات |
+| ConfigSource | مصدر الإعدادات: واجهة الإعدادات في contracts |
 | connection provider | مزوّد اتصالات JDBC |
 | connector | موصّل يبني الاتصال من الإعدادات |
 | DatabaseManager | مدير الاتصالات المُسمّاة |

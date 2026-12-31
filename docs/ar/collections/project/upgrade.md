@@ -6,7 +6,7 @@
 
 ### مع Diwan Database 0.7.0 ابقَ على 0.1.0
 
-صُرِّف Diwan Database 0.7.0 على Collections 0.1.0. ومع 0.2.0 يفشل وقت التشغيل بالخطأ `NoClassDefFoundError: org/aristonis/diwan/collection/AbstractEnumerableList`. إن كان تطبيقك يستعمل ذلك الإصدار فأبقِ Collections على 0.1.0 حتى تنتقل إلى إصدار من Diwan Database مبني على 0.2.0.
+صُرِّف Diwan Database 0.7.0 على Collections 0.1.0. ومع 0.2.0 يفشل وقت التشغيل بالخطأ `NoClassDefFoundError: org/aristonis/diwan/collection/AbstractEnumerableList`. إن كان تطبيقك يستعمل ذلك الإصدار فأبقِ Collections على 0.1.0 حتى تنتقل إلى Diwan Database 0.8.0، المبني على 0.2.0.
 
 ### نقل ثلاثة أنواع إلى حزمة أخرى وإعادة تسمية اثنين منها (تغيير يكسر التوافق)
 

@@ -1,43 +1,43 @@
 # Android
 
 تعمل Diwan على Android 9 (API 28) وما بعده عبر `diwan-database-android`. هو driver (مشغّل) فوق `SQLiteDatabase` الخاصة بـ Android،
-فيعمل schema builder (باني المخطط) والـ migrations وquery builder (باني الاستعلامات) والنماذج كما على سطح المكتب. الوحدة JAR عادي بلا اعتماد وقت تشغيل.
+فيعمل schema builder (باني المخطط) والـ migrations وquery builder (باني الاستعلامات) والنماذج كما على سطح المكتب. الوحدة JAR عادي بلا اعتماد خارجي وقت التشغيل.
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database:0.7.0")
-    implementation("org.aristonis:diwan-database-android:0.7.0")
-    implementation("org.aristonis:diwan-database-sqlite:0.7.0")
-    implementation("org.aristonis:diwan-database-eloquent:0.7.0")   // only if you use models
+    implementation("org.aristonis:diwan-database:0.8.0")
+    implementation("org.aristonis:diwan-database-android:0.8.0")
+    implementation("org.aristonis:diwan-database-sqlite:0.8.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.8.0")   // only if you use models
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database:0.7.0'
-    implementation 'org.aristonis:diwan-database-android:0.7.0'
-    implementation 'org.aristonis:diwan-database-sqlite:0.7.0'
-    implementation 'org.aristonis:diwan-database-eloquent:0.7.0'   // only if you use models
+    implementation 'org.aristonis:diwan-database:0.8.0'
+    implementation 'org.aristonis:diwan-database-android:0.8.0'
+    implementation 'org.aristonis:diwan-database-sqlite:0.8.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.8.0'   // only if you use models
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-android</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-sqlite</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     <!-- only if you use models -->
     ```
@@ -61,17 +61,18 @@
         @Override public void onUpgrade(SQLiteDatabase db, int from, int to) { }
     }
 
-    DatabaseConfig config = DatabaseConfig.builder()
-            .defaultConnection("app")
-            .connection(ConnectionConfig.builder("app").driver("android").build())
-            .build();
+    Map<String, String> env = new HashMap<>();
+    env.put("DB_CONNECTION", "android");
+    env.put("DB_LOCK_WAIT", "5000");
+
+    DatabaseConfig config = DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env));
 
     DatabaseManager manager = DatabaseManager.builder()
             .config(config)
             .connector(AndroidConnector.of(() -> new AppDb(context), SQLiteQuery::of, SQLiteSchema::of))
             .build();
 
-    manager.migrator("app").migrations(migrations).build().run();
+    Migrator.of(manager, "android").migrations(migrations).build().run();
     QueryFactory db = manager.query();
     ```
 === "Kotlin"
@@ -85,24 +86,32 @@
         override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { }
     }
 
-    val config = DatabaseConfig.builder()
-        .defaultConnection("app")
-        .connection(ConnectionConfig.builder("app").driver("android").build())
-        .build()
+    val env = mapOf(
+        "DB_CONNECTION" to "android",
+        "DB_LOCK_WAIT" to "5000",
+    )
+
+    val config = DatabaseConfig.from(DatabaseConfigFile(), MapSource(env))
 
     val manager = DatabaseManager.builder()
         .config(config)
         .connector(AndroidConnector.of({ AppDb(context) }, SQLiteQuery::of, SQLiteSchema::of))
         .build()
 
-    manager.migrator("app").migrations(migrations).build().run()
+    Migrator.of(manager, "android").migrations(migrations).build().run()
     val db = manager.query()
     ```
+
+يحمل `DatabaseConfigFile` كل مفتاح وقيمته الافتراضية. تكفي `DB_CONNECTION=android` للاتصال. ويأتي مسار قاعدة البيانات من `SQLiteOpenHelper` الخاص بك، فلا يُضبط مسار ولا url.
+
+تطبيق Android يضبط هذه القيم في الكود، لا في بيئة العملية (process environment). لذلك `MapSource` هنا هو `ConfigSource` الذي تكتبه بنفسك، انظر [الإعدادات](configuration.md).
+
+قيمة `DB_LOCK_WAIT` بالميلي ثانية كاملة، ويمكن تركها. وليس لـ `transaction_mode` اسم env. لضبطها انسخ `DatabaseConfigFile` إلى تطبيقك، وغيّر اتصال `android`، ومرّر نسختك إلى `from`. القيمة على Android هي `immediate` أو `exclusive`، و`deferred` مرفوضة.
 
 تفتح `of(SQLiteOpenHelper)` قاعدة البيانات عند أول استدعاء يحتاجها، وهذا الاستدعاء يشغّل `onCreate` أو `onUpgrade` في الـ helper.
 اجعل الاستدعاء الأول خارج الـ main thread (خيط تنفيذ). لا يغلق الـ driver قاعدة البيانات أبدًا؛ تطبيقك يملكها.
 
-تأخذ `AndroidConnector.of(...)` الـ factories الخاصة بالـ grammar مرة واحدة هنا. بعد ذلك يطلب كودك من الـ manager الدوال `query()` و`schema()` و`migrator(name)` ولا يذكر أي صنف grammar. ابنِ أول اتصال خارج الـ main thread.
+تأخذ `AndroidConnector.of(...)` الـ factories الخاصة بالـ grammar مرة واحدة هنا. بعد ذلك يطلب كودك من الـ manager الدوال `query()` و`schema()` و`Migrator.of(manager, name)` ولا يذكر أي صنف grammar. ابنِ أول اتصال خارج الـ main thread.
 
 بدون manager ابنِ `Connection` بـ `Connection.builder().name("app").driver(AndroidSqliteDriver.of(new AppDb(context))).build()` واستعمل `SQLiteSchema.of(connection)` و`SQLiteQuery.of(connection)`.
 
@@ -191,6 +200,7 @@
 والـ cursor (مؤشر يقرأ الصفوف واحدًا واحدًا) كذلك: استعمله من الـ thread الذي فتحه فقط.
 
 شغّل عمل قاعدة البيانات خارج الـ main thread. لا تنقله Diwan عنك.
+لمساعدات coroutines التي تفعل ذلك، انظر [Kotlin coroutines وFlow](kotlin.md).
 
 ## نوافذ الـ cursor والقراءات الكبيرة { #cursor-windows-and-large-reads }
 
@@ -214,13 +224,17 @@
 - المفتاح المعلن `DEFERRABLE INITIALLY DEFERRED` في DDL الخام لا يُفحص، لأن الفحص يعمل فقط عندما يكون `defer_foreign_keys` مفعّلًا.
 - الفحص يمسح قاعدة البيانات كلها. صف يتيم بقي من قبل المعاملة يُفشل الـ commit أيضًا.
 
+## تغييرات الصفوف { #row-changes }
+
+تعمل [row change hooks](connections.md#row-changes) (خطّافات الصفوف) على Android أيضًا. ولا ترى Diwan إلا كتاباتها: فالكتابة التي يجريها كودك مباشرة على `SQLiteDatabase` أو عبر Room لا تُرى، فأبلغ عنها بـ `tablesChanged`، انظر [SQL الخام وتغييرات الصفوف](connections.md#raw-sql-and-row-changes).
+
 ## ما يحتاج Android أحدث { #what-needs-a-newer-android }
 
 يأتي Android بنسخة SQLite خاصة به، ونسختها تتبع مستوى الـ API.
 
 | الميزة | تحتاج | على Android أقدم |
 |---|---|---|
-| `upsert` (في query builder والنماذج) | SQLite 3.24، أي API 30 | `UnsupportedOperationException` تسمّي النسخة، قبل أي SQL |
+| `upsert` (في query builder والنماذج) | SQLite 3.24، أي API 30 | `DiwanDatabaseException` تسمّي النسخة، قبل أي SQL |
 | right join | SQLite 3.39، أي API 34 | خطأ SQLite نفسه ضمن `QueryException` |
 | تفاصيل الأعمدة في `getColumns` (معلومات الأعمدة المولَّدة) | SQLite 3.26 | قائمة أعمدة عادية دون معلومات التوليد |
 | `insertOrIgnore` و`updateOrInsert` | أي نسخة | تعمل |

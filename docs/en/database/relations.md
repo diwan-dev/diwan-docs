@@ -97,6 +97,8 @@ adds the relation's own wheres as one group after the parent condition whenever 
 That holds on lazy reads, eager loads, `has` and `whereHas`, and the `withCount` family, so the query
 is `... and ("published" = ? or "pinned" = ?)` and stays inside the parent's rows.
 
+A relation whose parent has no key (a null foreign key or local key, or a `morphTo` without a type or an id) matches no row. Reading it returns nothing, and `update`, `rawUpdate` and `delete` through it or its `getQuery()` change no row. An `or` you add through `getQuery()` is not grouped, so it can still leave the relation's own condition; write `or` conditions on the relation itself or inside `where(q -> ...)`.
+
 `withDefault()` on a `hasOne` or `belongsTo` returns an empty model when nothing is found.
 
 ## Eager loading
@@ -140,6 +142,57 @@ result. It is a process-wide setting; call it once at startup:
     ModelQuery.preventLazyLoading(true)
     users.query().get()[0].relatedMany<Post>("posts")   // LazyLoadingViolationException
     ```
+
+`loadMissing` does not read again a relation that is already loaded as `null`. `preventLazyLoading(true)` still allows lazy reads on a single-row result and on a new model, and eager loads are not affected.
+
+## Automatic eager loading
+
+When you do not know the relations up front, turn on automatic eager loading once at startup. The
+first read of a relation that is not loaded, on any model of a result, then loads it for every model of
+that result in one query (per key chunk). The related models it loads are grouped the same way, so
+nested reads stay batched:
+
+=== "Java"
+    ```java
+    ModelQuery.automaticallyEagerLoadRelationships(true);   // once, at startup
+
+    ModelCollection<User> all = users.query().get();
+    for (User user : all) {
+        user.relatedMany("posts");   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading();   // the same, for one result only
+    ```
+=== "Kotlin"
+    ```kotlin
+    ModelQuery.automaticallyEagerLoadRelationships(true)   // once, at startup
+
+    val all: ModelCollection<User> = users.query().get()
+    for (user in all) {
+        user.relatedMany<Post>("posts")   // the first read loads posts for every user in one query
+    }
+
+    users.query().get().withRelationshipAutoloading()   // the same, for one result only
+    ```
+
+`ModelQuery.automaticallyEagerLoadsRelationships()` returns whether the switch is on.
+`withRelationshipAutoloading()` groups the models of one collection whatever the switch says; a
+one-model collection still batches the nested reads of its related models. A result that was grouped
+keeps batching after the switch is turned off. Models of different databases are batched apart, so
+each database gives its own rows.
+
+Batched reads are results of more than one model from `get`, `chunk`, `chunkById`, `lazy` pages,
+paginator pages, `findMany`, and multi-row lazy relation results. These are not batched: `first` and
+`find` (one model), `cursor()`, `value()`, `pluck`, direct hydrate calls, and relations whose own
+query sets a limit or an offset.
+
+With `ModelQuery.preventLazyLoading(true)`, a batched read never throws; reads outside a group still
+do. `with(...)` stays the explicit way when you know the relations up front.
+
+A relation whose method puts an attribute of its parent into a condition, such as `where("title", getString("name"))`, reads `null` for it when grouped, as with `with(...)`. The condition then matches only rows without a title, usually none.
+
+One model held by the caller keeps its whole result in memory. The models of one result change each
+other when one of them loads, so do not share them across threads.
 
 ## has, whereHas and aggregates
 
@@ -198,10 +251,10 @@ What a constraint closure may contain:
   `join`, `orderBy`, `limit`, `offset`, `groupBy` and `having`. Its `where` clauses form one
   group when they hold an `or`, so an `orWhere` cannot widen the relation's own match.
 - With a count (`whereHas("posts", q -> ..., ">", 2)`), orders, limit and offset are dropped, and
-  `groupBy` or `having` throw `IllegalArgumentException`.
+  `groupBy` or `having` throw `DiwanDatabaseException`.
 - In `withCount` and the other aggregates, joins and `where` clauses work. `select`, `orderBy`,
   `limit` and `offset` are cleared. `groupBy`, `having`, `distinct` and unions throw
-  `IllegalArgumentException`.
+  `DiwanDatabaseException`.
 
 ## Through, morph and one-of-many
 
@@ -257,7 +310,7 @@ row afterwards. Put the condition in the `ofMany` constraint to pick the latest 
 
 ## Write through a relation
 
-The foreign key is set for you. A parent with no key yet throws `IllegalStateException` before any
+The foreign key is set for you. A parent with no key yet throws `DiwanDatabaseException` before any
 SQL.
 
 === "Java"
@@ -274,6 +327,12 @@ SQL.
     post.author().associate(otherUser)                         // sets user_id and the relation
     post.author().dissociate()
     ```
+
+On `belongsToMany` and `morphToMany`, `save`, `saveMany`, `create` and `createMany` save the
+related model and link it in one transaction. When that transaction rolls back, every model saved
+in it is as it was before the call, with the same id, attributes and unsaved changes, so you can
+save it again. A model on another connection than the parent is saved outside the transaction and
+stays saved. Nothing is put back after a commit, such as when an after-commit listener throws.
 
 ## Pivot writes
 
@@ -321,7 +380,7 @@ Each related row carries its joining row as `pivot`.
 Index the joining table on a unique (`user_id`, `role_id`) and on `role_id`. A chain of `or` clauses
 on a many-to-many read is not grouped, so group it with the relation's `where(q -> ...)`. A related
 column named `pivot_x` moves into the joining row. A `morphToMany` pivot always carries the
-relation's type; a different type value in the attributes throws `IllegalArgumentException`.
+relation's type; a different type value in the attributes throws `DiwanDatabaseException`.
 
 ## Touch parent timestamps
 
@@ -401,9 +460,9 @@ What works with a key list:
 
 A null in any part of the key means there is no key. No query runs, and the relation is empty or
 gives its `withDefault` model. Writing through a relation whose parent has a null key part throws
-`IllegalStateException` that names the column and says to save the parent first.
+`DiwanDatabaseException` that names the column and says to save the parent first.
 
-Refused with `IllegalStateException`:
+Refused with `DiwanDatabaseException`:
 
 - `latestOfMany`, `oldestOfMany` and `ofMany`;
 - `chaperone()` without a name (`chaperone("post")` works);
@@ -459,3 +518,5 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `fromAttributes` `fromRawAttributes` `setPivotKeys` `setRelatedModel` `getRelatedModel` `getPivotParent` | `Pivot` | Build and wire a `Pivot`: `fromAttributes` and `fromRawAttributes` build one for a row read through a parent model (the second sets attributes raw), `setPivotKeys` sets the parent and related key columns, `setRelatedModel`/`getRelatedModel` set and read the related model, `getPivotParent` returns the parent it was read through. | `pivot.getPivotParent()` |
 | `getCreatedAtColumn` `getUpdatedAtColumn` `fresh` `decrement` | `Pivot` | `Pivot` as a model: its creation and update timestamp columns, a fresh copy from the database, and decrementing a numeric column. | `pivot.fresh()` |
 | `empty` `modelClass` `names` `resolve` | `RelationMap` | `RelationMap`: `empty` returns the map of a model with no relations, `modelClass` the class it was built for, `names` the relation names in the order they were added, and `resolve` builds a relation by name for a model. | `model.relations().names()` |
+| `automaticallyEagerLoadRelationships` `automaticallyEagerLoadsRelationships` | `ModelQuery` | Turns automatic eager loading on or off for the whole process, and returns whether it is on. See [Automatic eager loading](#automatic-eager-loading). | `ModelQuery.automaticallyEagerLoadRelationships(true)` |
+| `withRelationshipAutoloading` | `ModelCollection` | Groups the models of the collection so the first read of a relation loads it for all of them, whatever the process-wide switch says. | `users.query().get().withRelationshipAutoloading()` |

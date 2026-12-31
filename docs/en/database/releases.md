@@ -5,6 +5,21 @@ The full list of changes in each version is in the
 also has a page on [GitHub Releases](https://github.com/diwan-dev/diwan-database/releases), with the
 same notes and the release files.
 
+## 0.8.0 (2027-01-01)
+
+Error codes, one config file and change events. This release has breaking changes; see the
+[upgrade guide](upgrade.md). It adds:
+
+- **Error codes:** every exception carries a stable code. See [Errors](errors.md).
+- **Configuration:** one config file, `DatabaseConfigFile`. See [Configuration](configuration.md).
+- **Change events:** events for changed tables, and hooks for changed rows. See
+  [Connections](connections.md).
+- **Models:** automatic eager loading, and a model stays on its connection. See
+  [Relations](relations.md).
+- **Fixes:** many fixes. See the changelog.
+- **Security:** fixes for long names, mass assignment of `rowid` and `oid`, masked URLs, `:resource:`
+  database settings and very long JSON numbers. Some are breaking.
+
 ## 0.7.0 (2026-12-08)
 
 Diwan packages. There is nothing to change in your code; see the [upgrade guide](upgrade.md). It adds:

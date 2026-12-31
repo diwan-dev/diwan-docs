@@ -65,7 +65,7 @@ Three optional overrides: `withinTransaction()` to opt out of the wrapping trans
 
 ### Order
 
-Pending migrations always run sorted by name, whatever order you add them in. A list built from
+Pending migrations always run sorted by name, whatever order you add them in. The sort is plain string order of the names (`String.compareTo`), so `…_10_…` sorts before `…_2_…`; write the date or a fixed-width number first. A list built from
 several modules is one list to the migrator, so it is merged by name too: if module B's
 migrations sort before module A's and a B table refers to an A table, B's migration runs first
 and fails with an error such as `relation "accounts" does not exist`. Name migrations so the sort
@@ -82,14 +82,14 @@ first. There is no option to run in the order of the list.
 
 ## Run and undo
 
-`manager.migrator(name)` returns a `Migrator.Builder` for that connection, built from its configuration. Without a manager, use `Migrator.builder(SQLiteSchema.of(connection))` or the `PostgresSchema` equivalent.
+`Migrator.of(manager, name)` (in `org.aristonis.diwan.database.migrations`) returns a `Migrator.Builder` for that connection, built from its configuration. Without a manager, use `Migrator.builder(SQLiteSchema.of(connection))` or the `PostgresSchema` equivalent.
 
 === "Java"
 
     ```java
     import org.aristonis.diwan.database.migrations.Migrator;
 
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .add(new AddBioToUsers())
             .build();
@@ -107,7 +107,7 @@ first. There is no option to run in the order of the list.
     ```kotlin
     import org.aristonis.diwan.database.migrations.Migrator
 
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .add(AddBioToUsers())
         .build()
@@ -199,9 +199,11 @@ list, which usually means older code against a newer database. Nothing is undone
         .build()
     ```
 
-The migrations table has the columns `id`, `migration` (the name, up to 191 characters, unique),
+The migrations table has the columns `id`, `migration` (the name, up to 191 characters counted as Unicode code points, unique),
 `batch`, and `checksum` (up to 64 characters, nullable). To read the applied names, use
 `migrator.status()` or `migrator.repository().getRan()`, not SQL.
+
+The table name, with its prefix, is limited by the database: 63 bytes on PostgreSQL, no limit on SQLite.
 
 ## Migration groups
 
@@ -212,7 +214,7 @@ that group.
 === "Java"
 
     ```java
-    Migrator billing = manager.migrator("main")
+    Migrator billing = Migrator.of(manager, manager.getDefaultConnection())
             .group("billing")                 // Migrator.Builder.group(String)
             .add(new CreateInvoicesTable())
             .build();
@@ -224,7 +226,7 @@ that group.
 === "Kotlin"
 
     ```kotlin
-    val billing = manager.migrator("main")
+    val billing = Migrator.of(manager, manager.getDefaultConnection())
         .group("billing")                 // Migrator.Builder.group(String)
         .add(CreateInvoicesTable())
         .build()
@@ -259,7 +261,7 @@ A `MigrationListener` watches a migrator work. Every method is optional.
 === "Java"
 
     ```java
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateUsersTable())
             .listener(new MigrationListener() {
                 @Override
@@ -278,7 +280,7 @@ A `MigrationListener` watches a migrator work. Every method is optional.
 === "Kotlin"
 
     ```kotlin
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateUsersTable())
         .listener(object : MigrationListener {
             override fun migrationStarted(event: MigrationEvent) {
@@ -303,7 +305,7 @@ A `MigrationListener` watches a migrator work. Every method is optional.
 
 `MigrationEvent` carries the direction, name, batch, pretend flag and connection name.
 `MigrationsEvent` carries the direction, pretend flag and connection name. Listeners run in
-registration order on the calling thread. An exception from `migrationsStarted` or
+registration order on the calling thread. Add them with `Migrator.of(manager, name).listener(...)`; the manager keeps none. An exception from `migrationsStarted` or
 `migrationStarted` stops the call before that work. From the other "ended" events it propagates after
 the work is recorded. From `migrationFailed` it is added as suppressed to the
 `MigrationFailedException`. Register listeners on the builder.
@@ -317,18 +319,18 @@ Status and pretend calls take no lock. The lock depends on the database:
 | Database | Lock | Where the lock lives |
 |---|---|---|
 | PostgreSQL | `PostgresMigrationLock`, a session advisory lock, named by the connection's `migration_lock` option when the manager builds it | A session on the server. If the process dies, the server ends the session and frees the lock. |
-| SQLite or Android, file database | `FileMigrationLock` | A file beside the database named `<database>.migrate.lock`. The operating system frees the lock if the process dies. The file is left in place after each run. |
+| SQLite or Android, file database | `FileMigrationLock` (in `diwan-database-sqlite`) | A file beside the database named `<database>.migrate.lock`. The operating system frees the lock if the process dies. The file is left in place after each run. |
 | SQLite or Android, in-memory database | None | Nothing is shared with another process, so there is nothing to lock. |
 
 The manager gives each connection its lock, as in the examples below. The default wait is 60 seconds.
-On SQLite and Android, the `lock_wait` option sets it, such as `5s` or `500ms`. On PostgreSQL,
+On SQLite and Android, the `lock_wait` option (`DB_LOCK_WAIT` in `DatabaseConfigFile`) sets it in whole milliseconds, such as `5000`. On PostgreSQL,
 `lock_wait` sets the `lock_timeout` of the sessions instead, and the lock keeps its own 60-second
 wait, which you can change with `PostgresMigrationLock(dataSource, name, wait, unit)`.
 
 === "Java"
 
     ```java
-    Migrator migrator = manager.migrator("main")     // carries the PostgreSQL lock by itself
+    Migrator migrator = Migrator.of(manager, "pgsql")     // carries the PostgreSQL lock by itself
             .add(new CreateUsersTable())
             .build();
     ```
@@ -336,7 +338,7 @@ wait, which you can change with `PostgresMigrationLock(dataSource, name, wait, u
 === "Kotlin"
 
     ```kotlin
-    val migrator = manager.migrator("main")     // carries the PostgreSQL lock by itself
+    val migrator = Migrator.of(manager, "pgsql")     // carries the PostgreSQL lock by itself
         .add(CreateUsersTable())
         .build()
     ```
@@ -361,7 +363,7 @@ Without a manager, build the migrator on the grammar module and pass the lock yo
         .build()
     ```
 
-On SQLite or Android, pass `new FileMigrationLock(() -> databaseFile)` the same way.
+On SQLite or Android, pass `new FileMigrationLock(() -> databaseFile)` the same way. The class is in the `org.aristonis.diwan.database.sqlite` package, in the `diwan-database-sqlite` artifact.
 
 Some details that apply to the locks above:
 
@@ -379,7 +381,7 @@ Some details that apply to the locks above:
 - On PostgreSQL, use one lock name per migrations table. Migrators on the same table share the name.
   Migrators on different tables should use different names, or they wait for each other. Through
   the manager, every connection uses the default name `diwan-migrations` unless its `migration_lock`
-  option names another, as in `database.connections.main.migration_lock=billing`. A blank name is
+  option names another. To set it, change `migration_lock` in your own copy of `DatabaseConfigFile`, for example to `billing`. A blank name is
   refused. Without a manager, build the lock yourself with `new PostgresMigrationLock(dataSource, name)`
   to give a table its own name.
 
@@ -429,7 +431,7 @@ hashes compiled code, because that changes between compilers and shrinkers.
 
 ## Seeders
 
-A seeder fills tables with starting data. Extend `Seeder` and use the `SeedContext`.
+A seeder fills tables with starting data. Extend `Seeder` and use the `SeedContext`. `Seeding.run(manager, ...)` (`org.aristonis.diwan.database.seeding.Seeding`) runs the root seeder.
 
 === "Java"
 
@@ -442,8 +444,8 @@ A seeder fills tables with starting data. Extend `Seeder` and use the `SeedConte
         }
     }
 
-    manager.seed(DatabaseSeeder::new);                                             // a DatabaseManager
-    manager.seed(DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true));
+    Seeding.run(manager, DatabaseSeeder::new);                                             // a DatabaseManager
+    Seeding.run(manager, DatabaseSeeder::new, SeedOptions.defaults().inTransaction(true));
     ```
 
 === "Kotlin"
@@ -456,13 +458,13 @@ A seeder fills tables with starting data. Extend `Seeder` and use the `SeedConte
         }
     }
 
-    manager.seed(::DatabaseSeeder)                                             // a DatabaseManager
-    manager.seed(::DatabaseSeeder, SeedOptions.defaults().inTransaction(true))
+    Seeding.run(manager, ::DatabaseSeeder)                                             // a DatabaseManager
+    Seeding.run(manager, ::DatabaseSeeder, SeedOptions.defaults().inTransaction(true))
     ```
 
 `SeedOptions` can pick a named connection, wrap the whole run in one transaction and add a
 `SeederListener`. A seeder that calls itself, directly or through others, throws
-`IllegalStateException` that names the chain.
+`DiwanDatabaseException` that names the chain.
 
 ### Seed data that runs once
 
@@ -502,7 +504,7 @@ the writes join the migration's transaction.
         }
     }
 
-    Migrator migrator = manager.migrator("main")
+    Migrator migrator = Migrator.of(manager, manager.getDefaultConnection())
             .add(new CreateCountriesTable())                    // name sorts before the seed
             .add(new SeedCountries(manager.query(), countries))
             .build();
@@ -527,7 +529,7 @@ the writes join the migration's transaction.
         }
     }
 
-    val migrator = manager.migrator("main")
+    val migrator = Migrator.of(manager, manager.getDefaultConnection())
         .add(CreateCountriesTable())                    // name sorts before the seed
         .add(SeedCountries(manager.query(), countries))
         .build()
@@ -541,6 +543,27 @@ Two caveats apply:
 - The pattern needs thread-bound transactions, which are the default. With
   `threadBoundTransactions(false)` the writes leave the migration's transaction, so they no longer
   commit or roll back with its record.
+- On SQLite, a migration that rebuilds a table other tables point to runs with foreign keys off, in
+  a transaction on a session connection, which does not bind the thread. A call through the kept
+  factory or the root connection there, reads included, throws `ROOT_CONNECTION_IN_TRANSACTION`
+  with strict transactions on. Use the connection the migration is given:
+
+=== "Java"
+
+    ```java
+    @Override
+    public void up(Schema schema) {
+        query.on(schema.connection()).table("countries").insertOrIgnore(countries.rows());
+    }
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    override fun up(schema: Schema) {
+        query.on(schema.connection()).table("countries").insertOrIgnore(countries.rows())
+    }
+    ```
 
 ## Method reference
 

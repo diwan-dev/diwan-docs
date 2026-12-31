@@ -10,7 +10,7 @@
 
     ```kotlin
     dependencies {
-        testImplementation("org.aristonis:diwan-database-testing:0.7.0")
+        testImplementation("org.aristonis:diwan-database-testing:0.8.0")
     }
     ```
 
@@ -18,7 +18,7 @@
 
     ```groovy
     dependencies {
-        testImplementation 'org.aristonis:diwan-database-testing:0.7.0'
+        testImplementation 'org.aristonis:diwan-database-testing:0.8.0'
     }
     ```
 
@@ -28,7 +28,7 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-testing</artifactId>
-      <version>0.7.0</version>
+      <version>0.8.0</version>
       <scope>test</scope>
     </dependency>
     ```
@@ -38,6 +38,8 @@
 ## تسجيل الـ extension { #register-the-extension }
 
 الصنف `RefreshDatabase` هو extension لـ JUnit. سجّله في حقل بـ `@RegisterExtension`. يأخذ المصنع ثلاثة أشياء: supplier يعيد `QueryFactory` للاتصال الجذري، ودالة تبني `Schema` لاتصال، وقائمة الـ migrations التي تبني مخطط الاختبار.
+
+على JVM، تحتاج أمثلة SQLite إلى `diwan-database-sqlite-jdbc` في مسار الاختبار (test classpath)، وهو يجلب مشغّل SQLite JDBC.
 
 SQLite:
 
@@ -134,7 +136,8 @@ PostgreSQL:
 - تُقرأ قائمة الجداول مرة واحدة في كل تشغيل، بعد أول اختبار، فجدول ينشئه اختبار لاحقًا لا يُفرَّغ.
 - تُزال بادئة الجداول (table prefix) الخاصة بالاتصال من الأسماء المسردة، وتُفرَّغ فقط الجداول التي تحملها. وعلى PostgreSQL تُكتب الجداول خارج `current_schema()` مع اسم الـ schema.
 - الجداول الداخلية تُترك: `spatial_ref_sys` على PostgreSQL، و`android_metadata` و`room_master_table` وجداول FTS المساعدة على SQLite.
-- يفشل الـ extension بـ `IllegalStateException` تحت `ExecutionMode.CONCURRENT`. استعمل وضع rollback، أو ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)`.
+- يفشل الـ extension بـ `DiwanDatabaseException` تحت `ExecutionMode.CONCURRENT`. استعمل وضع rollback، أو ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)`.
+- يُقرأ الـ schema الافتراضي من قاعدة البيانات: `main` على SQLite و`current_schema()` على PostgreSQL. وعلى PostgreSQL يفشل `search_path` الفارغ بالخطأ `SEARCH_PATH_EMPTY`.
 
 ## وضع Template { #template-mode }
 
@@ -163,14 +166,18 @@ PostgreSQL:
             name -> postgresManager(name),        // a manager on the database `name`
             PostgresSchema::of,
             List.of(new CreateUsersTable()))
-        .strategy(CopyStrategy.FILE_COPY);
+        .strategy(StandardCopyStrategy.FILE_COPY);
 
     static DatabaseManager postgresManager(String database) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("pgsql")
-                .host("localhost").port(5432).database(database)
-                .username("test_admin").password(System.getenv("TEST_DB_PASSWORD")).build();
+        Map<String, String> env = new HashMap<>();
+        env.put("DB_CONNECTION", "pgsql");
+        env.put("DB_HOST", "localhost");
+        env.put("DB_PORT", "5432");
+        env.put("DB_DATABASE", database);
+        env.put("DB_USERNAME", "test_admin");
+        env.put("DB_PASSWORD", System.getenv("TEST_DB_PASSWORD"));
         return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env)))
                 .connector(new PostgresConnector())
                 .build();
     }
@@ -191,19 +198,26 @@ PostgreSQL:
             { name -> postgresManager(name) },    // a manager on the database `name`
             PostgresSchema::of,
             listOf(CreateUsersTable()))
-            .strategy(CopyStrategy.FILE_COPY)
+            .strategy(StandardCopyStrategy.FILE_COPY)
 
         fun postgresManager(database: String): DatabaseManager {
-            val connection = ConnectionConfig.builder("main").driver("pgsql")
-                .host("localhost").port(5432).database(database)
-                .username("test_admin").password(System.getenv("TEST_DB_PASSWORD")).build()
+            val env = mapOf(
+                "DB_CONNECTION" to "pgsql",
+                "DB_HOST" to "localhost",
+                "DB_PORT" to "5432",
+                "DB_DATABASE" to database,
+                "DB_USERNAME" to "test_admin",
+                "DB_PASSWORD" to System.getenv("TEST_DB_PASSWORD"),
+            )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(DatabaseConfigFile(), MapSource(env)))
                 .connector(PostgresConnector())
                 .build()
         }
     }
     ```
+
+يحمل `DatabaseConfigFile` كل مفتاح وقيمته الافتراضية، وهذه الـ managers تمرّر له أسماء env. و`MapSource` هو `ConfigSource` الذي تكتبه بنفسك، انظر [الإعدادات](configuration.md). وهو يعطي كل قاعدة اختبار قيمها من الكود، لا من بيئة العملية.
 
 يحتاج SQLite إلى مجلد. يبني الـ extension القالب فيه، ثم ينسخه لكل اختبار:
 
@@ -221,9 +235,11 @@ PostgreSQL:
         .directory(DIRECTORY);
 
     static DatabaseManager sqliteManager(String file) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build();
+        Map<String, String> env = new HashMap<>();
+        env.put("DB_CONNECTION", "sqlite");
+        env.put("DB_DATABASE", file);
         return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env)))
                 .connector(new SQLiteConnector())
                 .build();
     }
@@ -245,14 +261,27 @@ PostgreSQL:
             .directory(DIRECTORY)
 
         fun sqliteManager(file: String): DatabaseManager {
-            val connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build()
+            val env = mapOf(
+                "DB_CONNECTION" to "sqlite",
+                "DB_DATABASE" to file,
+            )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(DatabaseConfigFile(), MapSource(env)))
                 .connector(SQLiteConnector())
                 .build()
         }
     }
     ```
+
+### صنف اختبار واحد لكل قاعدة بيانات { #one-test-class-every-database }
+
+لا تسمّي أداة الاختبار أي قاعدة بيانات. تأتي كل قاعدة بمحرّك قوالب (template) خاص بها، ويجده الـ extension على class path. يعمل صنف الاختبار نفسه دون تغيير على SQLite وعلى PostgreSQL؛ والذي يختلف هو إعداد الاتصال فقط.
+
+- يحتاج SQLite إلى `directory(Path)`. لا يمكن نسخ قاعدة SQLite في الذاكرة، فيفشل وضع template عليها بالخطأ `TEMPLATE_DIRECTORY_REQUIRED`.
+- يتجاهل PostgreSQL الخيار `directory(Path)`.
+- قاعدة بيانات بلا محرّك قوالب تفشل بالخطأ `TEMPLATE_DRIVER_UNSUPPORTED`.
+- محرّكان يدّعيان قاعدة بيانات واحدة يفشلان بالخطأ `TEMPLATE_PROVIDER_CONFLICT`.
+- محرّك تعذّر تحميله يفشل بالخطأ `TEMPLATE_PROVIDER_FAILED`.
 
 ### كيف يعمل القالب { #how-the-template-works }
 
@@ -262,26 +291,27 @@ PostgreSQL:
 - يحتفظ التشغيل باتصال واحد من الـ root data source حتى ينتهي، وتعيش أقفاله على ذلك الاتصال. فاجعل الـ root مصدر بيانات تشغيل عادي (driver) أو pool في وضع session، لا pooler في وضع transaction.
 - يغلق الـ extension الـ manager الذي يحصل عليه لكل اختبار، فأبقِ pool كل manager صغيرًا: الحد الأقصى 2 اتصالًا يكفي معظم الاختبارات.
 - يجب أن يغلق manager الذي يعيده `perDatabase` اتصالاته فورًا عند إغلاقه. فالـ pool الذي يغلقها ببطء قد يُفشل حذف النسخة. في PostgreSQL 13 أو أحدث يستعمل الحذف `FORCE`، وفي الأقدم يترك الإغلاق البطيء النسخة لفحص التشغيل التالي.
+- يجب أن تفتح `perDatabase` قاعدة البيانات المعطاة لها. على PostgreSQL وSQLite يتحقق الـ extension من ذلك على جانب الكتابة، عند بناء القالب ومع كل نسخة، قبل حذف أي شيء. وأي قاعدة أخرى تفشل بـ`PER_DATABASE_WRONG_PATH`.
 
 ### PostgreSQL { #postgresql }
 
-- يحتاج الدور إلى `CREATEDB`. بدونه يفشل التشغيل قبل الاختبار الأول، بـ `IllegalStateException` تسمّي الدور وتذكر منحة `ALTER ROLE ... CREATEDB`.
-- لا يجوز أن يكون أي session آخر متصلًا بالقالب حين تُنشأ نسخة. يغلق الـ extension جلساته على القالب بعد بنائه. والنسخة تنتظر نحو ثانيتين لـ session يُغلق للتو؛ فإن بقي الـ session مفتوحًا فشلت النسخة بـ `IllegalStateException` تسمّي القالب.
-- يضبط `strategy(CopyStrategy)` استراتيجية كل نسخة. تنسخ `FILE_COPY` ملفات القالب وتفرض نقطتي checkpoint. وتعيد `WAL_LOG` تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. الافتراضي هو `FILE_COPY` في PostgreSQL 15 أو أحدث، وبلا جملة في الخوادم الأقدم. والاستراتيجية الصريحة على خادم أقدم تفشل حين تُنشأ أول نسخة.
+- يحتاج الدور إلى `CREATEDB`. بدونه يفشل التشغيل قبل الاختبار الأول، بـ `DiwanDatabaseException` تسمّي الدور وتذكر منحة `ALTER ROLE ... CREATEDB`.
+- لا يجوز أن يكون أي session آخر متصلًا بالقالب حين تُنشأ نسخة. يغلق الـ extension جلساته على القالب بعد بنائه. والنسخة تنتظر نحو ثانيتين لـ session يُغلق للتو؛ فإن بقي الـ session مفتوحًا فشلت النسخة بـ `DiwanDatabaseException` تسمّي القالب.
+- يضبط `strategy(CopyStrategy)` استراتيجية كل نسخة. تنسخ `StandardCopyStrategy.FILE_COPY` ملفات القالب وتفرض نقطتي checkpoint. وتعيد `PostgresCopyStrategy.WAL_LOG` (الوحدة `diwan-database-pgsql`) تشغيل القالب عبر سجل الكتابة المسبقة (WAL) بلا checkpoint، لكنها تكتب سجلًا أكبر. الافتراضي هو `FILE_COPY` في PostgreSQL 15 أو أحدث، وبلا جملة في الخوادم الأقدم. والاستراتيجية الصريحة على خادم أقدم تفشل حين تُنشأ أول نسخة.
 - تُشغّل `FILE_COPY` نقطة checkpoint قبل كل نسخة وبعدها، وهذا يكلّف أكثر على خادم مشترك مشغول. وتناسب `WAL_LOG` القوالب الصغيرة.
 - تُحذف النسخة بـ `FORCE` في PostgreSQL 13 أو أحدث، فتنهي أي session ما زال عليها.
 
 ### SQLite { #sqlite }
 
-- يسمّي `directory(Path)` مجلد القالب والنسخ. وبدونه يرفض وضع template البدء بـ `IllegalStateException`. وعلى هدف PostgreSQL يُرفض `directory(Path)` بـ `IllegalStateException`.
+- يسمّي `directory(Path)` مجلد القالب والنسخ. وبدونه يرفض وضع template البدء بـ `DiwanDatabaseException`. وعلى هدف PostgreSQL يُتجاهل `directory(Path)`.
 - تُنشئ الإضافة مجلد النسخ. أما مجلد ملف الـ DataSource الجذري نفسه فيجب أن يكون موجودًا قبل التشغيل.
 - كل قاعدة هي الملف `<directory>/<name>.db`. يتلقى `perDatabase` المسار المطلق لذلك الملف، ويجب أن يفتح هذا المسار بالضبط. وإلا فشل التشغيل، والرسالة تذكر المسار المتوقع والمسار المفتوح.
 - يُطبَّق الـ migrate على القالب في ملف خاص به، ثم يُنفَّذ عليه checkpoint ويُنقل إلى مكانه. وينسخ كل اختبار هذا الملف، ويحذف النسخة بعد الاختبار مع ملفات `-wal` و`-shm` و`-journal` الخاصة بها.
-- يطبَّق `strategy(CopyStrategy)` على PostgreSQL وحده، ويتجاهله SQLite.
+- يقبل `strategy(CopyStrategy)` على SQLite فقط `StandardCopyStrategy.FILE_COPY`، وهو نسخ الملف الذي يفعله دائمًا. وأي strategy أخرى تُرفض بالخطأ `UNSUPPORTED_BY_DRIVER`.
 
 ### الخيارات { #options }
 
-كل خيار يعيد extension جديدًا، والخيار خارج وضع template يرمي `IllegalStateException`.
+كل خيار يعيد extension جديدًا، والخيار خارج وضع template يرمي `DiwanDatabaseException`.
 
 - `strategy(CopyStrategy)`: استراتيجية النسخ في PostgreSQL. انظر أعلاه.
 - `directory(Path)`: المجلد الخاص بـ SQLite. وهو مطلوب هناك.
@@ -342,7 +372,7 @@ PostgreSQL:
 - يحتاج إلى PostgreSQL بإصدار 10 أو أحدث.
 - يضبط فقط الـ sequences التي يملكها عمود من الجداول، مثل عمود الهوية (identity) أو عمود `serial`. الـ sequence الذي لا يملكه أي عمود، مثل واحد أُنشئ وحده واستُعمل كقيمة افتراضية، يُترك كما هو.
 - يرسل قبل كل اختبار استعلامًا لسرد الـ sequences التي يملكها، ثم استعلامًا لكل sequence. ويحتاج إلى صلاحية تغيير الـ sequence، ومالك الجدول يملكها.
-- يُرفض بـ `IllegalStateException` في وضع truncate، لأنه يعيد ضبط الهويات أصلًا، وفي وضع template، لأن كل اختبار يبدأ على نسخة جديدة.
+- يُرفض بـ `DiwanDatabaseException` في وضع truncate، لأنه يعيد ضبط الهويات أصلًا، وفي وضع template، لأن كل اختبار يبدأ على نسخة جديدة.
 - يُرفض تحت `ExecutionMode.CONCURRENT`، لأن الاختبارات تشترك في الـ sequences. ضع على الصنف `@Execution(ExecutionMode.SAME_THREAD)` بدلًا من ذلك.
 - الفحص يرى JVM واحدة. لا تُكتشف forks الخاصة بـ Gradle (`maxParallelForks` أكبر من 1) التي تشترك في قاعدة بيانات واحدة. أعطِ كل fork قاعدة بيانات خاصة بها.
 - يدفع كل اختبار استعلامًا واحدًا على الـ catalog و`setval` واحدًا لكل sequence. البحث عن أعلى id يمسح الجدول كله إن لم يكن لعمود الـ id فهرس، فاستعمل الخيار في الأصناف التي تعتمد على أرقام الـ id فقط.
@@ -361,7 +391,7 @@ PostgreSQL:
 
 أول صنف اختبار يستعمل الـ extension ينفذ `Migrator.fresh()`: يحذف كل الـ views والجداول، ثم يشغّل الـ migrations. الأصناف اللاحقة التي لها نسخة الاتصال نفسها وقائمة الـ migrations نفسها تعيد استعمال ذلك المخطط. يُحفظ السجل في المخزن الجذري لتشغيل JUnit، فهو مشترك بين الأصناف.
 
-الاتصال نفسه مع قائمة migrations مختلفة في التشغيل نفسه يُرفض بـ `IllegalStateException`، لأن إعادة الـ migrate ستحذف جداول الأصناف التي عملت من قبل. تُقارن الـ migrations بالصنف والاسم، فتعديل محتوى migration داخل تشغيل واحد لا يُلاحَظ.
+الاتصال نفسه مع قائمة migrations مختلفة في التشغيل نفسه يُرفض بـ `DiwanDatabaseException`، لأن إعادة الـ migrate ستحذف جداول الأصناف التي عملت من قبل. تُقارن الـ migrations بالصنف والاسم، فتعديل محتوى migration داخل تشغيل واحد لا يُلاحَظ.
 
 ## قاعدة بيانات واحدة، طريقة migrate واحدة { #one-database-one-way-to-migrate }
 
@@ -380,7 +410,7 @@ PostgreSQL:
 | `assertSoftDeleted(model)` | الصف موجود وعمود الحذف (deleted-at) معبّأ. |
 | `assertNotSoftDeleted(model)` | الصف موجود وعمود الحذف null. |
 
-كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة. تعرض `assertHas` حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. وتعرض `assertMissing` حتى ثلاثة من الصفوف المطابقة. وتقول `assertCount` `Expected [users] to have 2 row(s), found 3.` أما `assertEmpty` فهي `assertCount` مع 0، فتقول `Expected [users] to have 0 row(s), found 3.` وترمي `assertHas` و`assertMissing` و`assertCount` و`assertEmpty` الاستثناء `IllegalArgumentException` عند اسم جدول فارغ، وترميه `assertHas` و`assertMissing` أيضًا عند خريطة قيم فارغة. قيم أعمدة الـ model المخفية لا تُطبع أبدًا. كل صف مشابه يعرض الأعمدة المقارَنة فقط، وتعرض assertions الـ model أعمدة مفتاحه معها.
+كلها ترمي `AssertionError`. تذكر الرسالة اسم الجدول والأعمدة المقارَنة. تعرض `assertHas` حتى ثلاثة صفوف مشابهة من أصل العدد الكلي، أو تقول إن الجدول فارغ. وتعرض `assertMissing` حتى ثلاثة من الصفوف المطابقة. وتقول `assertCount` `Expected [users] to have 2 row(s), found 3.` أما `assertEmpty` فهي `assertCount` مع 0، فتقول `Expected [users] to have 0 row(s), found 3.` وترمي `assertHas` و`assertMissing` و`assertCount` و`assertEmpty` الاستثناء `DiwanDatabaseException` عند اسم جدول فارغ، وترميه `assertHas` و`assertMissing` أيضًا عند خريطة قيم فارغة. قيم أعمدة الـ model المخفية لا تُطبع أبدًا. كل صف مشابه يعرض الأعمدة المقارَنة فقط، وتعرض assertions الـ model أعمدة مفتاحه معها.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.

@@ -19,14 +19,15 @@ Method names include `where`, `orderBy` and `firstOrCreate`. The API uses Java i
 
 ## Entry points
 
-Start from a `DatabaseManager`. It builds the query factory, schema and migrator from the
-connection's configuration, so your code never names a driver class and switching the database is a
-configuration change.
+Start from a `DatabaseManager`. It builds the query factory and schema from the connection's
+configuration, so your code never names a driver class and switching the database is a
+configuration change. The migrator and seeding take the manager: `Migrator.of(manager, name)` and
+`Seeding.run(manager, supplier)`.
 
 ```java
 QueryFactory db = manager.query();                 // default connection; manager.query("name") for another
 Schema schema = manager.schema();
-Migrator migrator = manager.migrator("main").add(new CreateUsersTable()).build();
+Migrator migrator = Migrator.of(manager, manager.getDefaultConnection()).add(new CreateUsersTable()).build();
 db.table("users").where("id", 1).first();
 ```
 
@@ -59,9 +60,16 @@ Always:
   names in R8.
 - Use the `tx` connection inside `db.transaction(tx -> ...)`.
 - Keep an Android transaction, and a cursor, on the thread that opened it.
-- Import exceptions from `org.aristonis.diwan.database.exception` and
-  `org.aristonis.diwan.database.eloquent.exception`. `DatabaseException` is the parent of every
-  database, driver, migration and model failure. Never import from an `internal` package: those
+- Import exceptions from `org.aristonis.diwan.database.exception`,
+  `org.aristonis.diwan.database.eloquent.exception` and, for migrations,
+  `org.aristonis.diwan.database.migrations`. Every public exception extends one of two roots
+  under `DiwanException`: `DiwanDatabaseException` (package errors) or `DiwanDatabaseDriverException`
+  (driver failures: `QueryException` and its subtypes). Branch on `errorCode()` or `error().code()`,
+  never on message text. Catch `DiwanException` or `DiwanDatabaseException`; misuse,
+  configuration and state errors are coded, not `IllegalArgumentException`, `IllegalStateException` or
+  `UnsupportedOperationException`. JDK types remain only for `NullPointerException` on null arguments,
+  `Iterator.remove` and read-only results (`UnsupportedOperationException`), `NoSuchElementException`
+  and `IndexOutOfBoundsException`. Never import from an `internal` package: those
   classes are `@Internal`, not exported from the Java module, and may change in any release.
 
 Never:
@@ -72,12 +80,13 @@ Never:
   known accident).
 - Write two versions of one rule by branching on the database driver in a migration.
 - Call `upsert` on SQLite older than 3.24 (Android API 28 and 29). It throws
-  `UnsupportedOperationException`.
+  a coded `DiwanDatabaseException`.
 - Use reflection or annotations to register models, relations or migrations. Diwan scans nothing.
-- Call the root connection from inside one of its own transactions when thread binding is off
-  (`threadBoundTransactions(false)`) or inside a `beginTransaction()` scope. Strict transactions
-  refuse it with `IllegalStateException`; with thread binding on (the default) a call inside the
-  transaction joins it.
+- Call the root connection, reads included, inside a `beginTransaction()` scope or a transaction
+  started on a session connection, or inside its own `transaction(...)` when thread binding is off
+  (`threadBoundTransactions(false)`). Strict transactions refuse it with
+  a coded `DiwanDatabaseException`; with thread binding on (the default) a call inside a root
+  `transaction(...)` joins it.
 - Put a connection string with a password, or binding values with personal data, in logs or issues.
 
 ## Docs

@@ -8,18 +8,18 @@ Models live in `diwan-database-eloquent`:
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database-eloquent:0.7.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.8.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database-eloquent:0.7.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.8.0'
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     ```
 
@@ -56,7 +56,7 @@ class runs on Android.
     val users: ModelQuery<User> = User.query.on(manager.query())
     ```
 
-`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, a model bound to the root connection joins the transaction on the same thread; see [Models inside a transaction](#models-inside-a-transaction). With thread-bound transactions switched off, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction.
+`on(...)` binds the entry to a query factory, normally `manager.query()`, so the model never names a driver class. Inside a transaction, a model bound to the root connection joins the transaction on the same thread; see [Models inside a transaction](#models-inside-a-transaction). With thread-bound transactions switched off, bind with `User.query.on(db.on(tx))` so every statement runs on the transaction. A related model whose class has `connectionName()` is looked up in its parent's resolver; see [A model stays on its connection](connections.md#a-model-stays-on-its-connection).
 
 ## Configure a model
 
@@ -68,7 +68,7 @@ Override these methods to change the defaults:
 | `primaryKey()`, `keyType()`, `incrementing()` | `id`, `int`, `true` |
 | `connectionName()` | the default connection |
 | `timestamps()`, `createdAtColumn()`, `updatedAtColumn()` | on, `created_at`, `updated_at` |
-| `timestampFormat()`, `dateFormat()` | UTC text `yyyy-MM-dd HH:mm:ss`; `TimestampFormat.INSTANT` for instant columns |
+| `timestampFormat()`, `dateFormat()` | text `yyyy-MM-dd HH:mm:ss` in the model's [time zone](#time-zone) (UTC by default); `TimestampFormat.INSTANT` for instant columns |
 | `uniqueIdKind()` | `UniqueIdKind.NONE`; `UUID` (version 7) or `ULID` generates the key on insert |
 | `perPage()` | the page size for `paginate()` with no argument |
 | `softDeletes()`, `deletedAtColumn()` | off, `deleted_at` |
@@ -94,6 +94,8 @@ is `*` and `fillable()` is empty), `fill` throws `MassAssignmentException`. `for
     val user = users.make(request)   // fills; "is_admin" in request is dropped
     user.save()
     ```
+
+On a model that guards any key, mass assignment sets `rowid` and `oid`, in any letter case, only when `fillable()` names them, because SQLite takes both for the primary key. A table with a real column of one of these names must list it. A model with an empty `guarded()` takes both, as it takes the primary key.
 
 ## Attributes, accessors and casts
 
@@ -182,6 +184,12 @@ The `collection` cast reads a JSON array as a `List` and the `object` cast reads
 value. A null column, an empty string and the JSON text `null` read as `null`, and writing `null`
 stores SQL NULL. Both results can be changed in place like a `json` result, and writes encode as
 `json` does. For typed elements, a typed map or a DTO, implement `Cast<T>` yourself, as described above.
+
+The `json`, `array`, `json:unicode`, `collection` and `object` casts store their value as JSON text, and so do their `encrypted:` forms before encryption:
+
+- Non-ASCII letters and emoji are stored as they are, as UTF-8 text. `json:unicode` behaves the same as `json`.
+- A value can hold a `Model` or any other `Jsonable`. A model is stored as a copy of its `toMap()` at that moment and reads back as a `Map`, not as a model. The copy leaves hidden attributes out, but it holds `encrypted` attributes as decrypted text, and appended values and loaded relations too. Hide what must not be stored, or use an `encrypted:json` cast. The text of a `Jsonable` of your own is stored unchecked, so a `toJson()` that returns bad text makes a row that cannot be read.
+- A value that cannot be written throws `InvalidCastException` with the code `diwan.database.CAST_FAILED`, the attribute in `key` and the cast in `cast`. Its cause is the `DiwanContractsJsonEncodingException` that says why.
 
 An `encrypted` cast stores its value as text that an encrypter produces. The cast strings are
 `encrypted` (a `String`), `encrypted:array` and `encrypted:json` (a `Map` or `List`),
@@ -428,7 +436,7 @@ checks what the column can hold:
 The spec strings work too: `decimal:6,2` and `decimal:6,2,HALF_EVEN` (the mode name in any
 case). The first number is the total digits and the second the digits after the point. Both must
 satisfy `0 <= scale <= precision`; the precision is 1 to 1000 and the scale at most 30. A bad
-declaration throws `IllegalArgumentException`.
+declaration throws `DiwanDatabaseException`.
 
 When a value is set:
 
@@ -502,8 +510,16 @@ Use the strict form so that a stored value always fits its column.
     found.delete()            // false when the model is not in the database
     ```
 
-`saveOrFail()` saves, and runs its touches, in one transaction. It throws `IllegalStateException`
+`saveOrFail()` saves, and runs its touches, in one transaction. It throws `DiwanDatabaseException`
 when a model with a non-incrementing key has nothing to insert. Plain `save()` returns `true` there.
+
+In a hook that runs inside `saveOrFail()`, a model you make, create or read through a relation of
+the saved model, a pivot, and a `fresh()` or `replicate()` copy use the transaction while it is
+open and the saved model's connection afterwards. If the transaction rolls back, these models refuse
+every query with `CALLBACK_CONNECTION_ENDED`, because they may hold values that were never stored:
+load them again, or call `replicate()` for a new row. One that the hook saved as a new row also has
+no id any more, so a relation write on it fails with `MODEL_KEY_MISSING`. A model you bound to the transaction yourself,
+with `on(...)` or `setConnection(...)`, cannot be used after it.
 
 Find or make a row:
 
@@ -563,6 +579,57 @@ limit (999 on SQLite before 3.32).
 To build models for tests and seeding, see [factories](factories.md): `Factory` makes, creates or inserts
 models from a definition you write.
 
+## Comparing models
+
+`a.is(b)` asks whether two models are the same row: the same key, table and connection. `equals`
+asks whether they are the same object.
+
+=== "Java"
+    ```java
+    User first = users.findOrFail(1);
+    User again = users.findOrFail(1);
+    first.is(again);          // true: the same row
+    first.equals(again);      // false: two objects
+
+    ModelCollection<User> all = users.all();
+    all.contains(again);      // true: the same row
+    all.filter(user -> user.getKey() != null).contains("1");   // true: a key
+    ```
+=== "Kotlin"
+    ```kotlin
+    val first = users.findOrFail(1)
+    val again = users.findOrFail(1)
+    first.`is`(again)          // true: the same row
+    first.equals(again)        // false: two objects
+
+    val all: ModelCollection<User> = users.all()
+    all.contains(again)        // true: the same row
+    (all.filter { it.key != null } as List<Any>).contains("1")   // true: a key
+    ```
+
+Kotlin types `contains` on a model list to the model class, so to ask by key, view the list as
+`List<Any>`, as above.
+
+How `is` decides:
+
+- A model is always itself, saved or not. Two models without a key never match. Two unsaved models with the same key set by hand match.
+- Other attributes do not count. Whole numbers compare by value, so `1` and `1L` match. `1` and `"1"` differ, as do the `BigDecimal` values `1.0` and `1.00`. `byte[]` keys never match.
+- The connection is the one the model really uses (see [A model stays on its connection](connections.md#a-model-stays-on-its-connection)). `is` and the set operations of a model list compare the connection name only, so equal rows of two tenants (two resolvers) with equal connection names count as the same row: name them differently. A model you keep also keeps its resolver alive. `is` runs no SQL and opens no connection.
+
+`equals` and `hashCode` compare objects on purpose: a model has no key before its insert, so a hash
+made from the key would change while the model sits in a `HashSet`. So `HashSet`, `HashMap`,
+`toSet()`, `stream().distinct()` and `List.equals` treat two loads of one row as two. To look models
+up by key, use `users.toMap(User::getKey)` on a model list.
+
+On a `ModelCollection`:
+
+- `unique()`, `duplicates()`, `diff`, `intersection`, `mode()`, `contains`, `indexOf` and `lastIndexOf` compare rows with the rule of `is`. `unique()` keeps the first copy and the order of the list, and never drops a model without a key.
+- `contains`, `indexOf` and `lastIndexOf` also take a key, matched as `find` matches it: `1`, `1L` and `"1"` are the same key.
+- `diff` and `intersection` take models, not keys. For keys, use `reject(user -> ids.contains(user.getKey()))`.
+- `filter`, `reject`, `sortedBy`, `take`, `skip`, the `where` methods, `concat`, `partition`, `chunk`, the groups of `groupBy` and `subList` return a model list too. The declared type stays `EnumerableList`. A `concat` with a `null` gives a plain list.
+- `map`, `flatMap` and `pluck` return plain lists, which compare with `equals`.
+- `fresh`, `load`, `loadMissing`, `loadMorph` and the aggregates such as `loadCount` run once per connection, so in a list with models of two databases each model gets the rows of its own. The list is grouped by database: the resolver and connection name of each model, or the connection it is bound to. So equal names of two resolvers run apart, and two resolvers of one manager count as one. A callback given to them runs once per connection too. On a list of two model classes, both throw `DiwanDatabaseException` with `MODEL_CLASS_MISMATCH` before any query.
+
 ## Composite keys
 
 Use a composite key when the table is keyed by two or more columns together, such as a price row
@@ -601,8 +668,8 @@ keyed by a product and a level. Override `compositeKey()` and return the columns
     ```
 
 The list needs at least two distinct, non-blank column names, or the model throws
-`IllegalArgumentException` when it is first used. Declare only `compositeKey()`: a model that also
-overrides `primaryKey()` to anything but `id` throws `IllegalStateException`. `getKeyNames()`
+`DiwanDatabaseException` when it is first used. Declare only `compositeKey()`: a model that also
+overrides `primaryKey()` to anything but `id` throws `DiwanDatabaseException`. `getKeyNames()`
 returns the key columns of any model (an empty list when it has no key), and `isCompositeKey()`
 tells whether the key spans several columns.
 
@@ -616,7 +683,7 @@ order of `compositeKey()`. Two keys are equal when they hold equal values in the
 
 `find`, `findOrFail`, `findMany`, `whereKey`, `whereKeyNot` and `destroy` take a `CompositeKey`, or
 a collection of them, where a single-key model takes an id. A plain value, a key of the wrong
-size or `null` throws `IllegalArgumentException`.
+size or `null` throws `DiwanDatabaseException`.
 
 === "Java"
     ```java
@@ -635,13 +702,13 @@ size or `null` throws `IllegalArgumentException`.
 
 `findMany`, `destroy` and `fresh` on a collection split a large key list into several queries that
 stay under the binding limit. `whereKey` and `whereKeyNot` send one query, so a list that needs
-more bindings than the limit throws `IllegalArgumentException` and names the limit; use
+more bindings than the limit throws `DiwanDatabaseException` and names the limit; use
 `findMany` or `destroy` for such a list.
 
 ### Write
 
 `save()` inserts a new model with no generated key, so every key column needs a value. A null key
-column throws `IllegalStateException` and names the column, never its value. An update, `delete()`,
+column throws `DiwanDatabaseException` and names the column, never its value. An update, `delete()`,
 a soft delete, `refresh()`, `fresh()`, `increment` and `touch` match each key column by the
 value it had when the model was loaded. A changed key column therefore updates the row you loaded,
 not a row that does not exist yet. `delete()` returns `false` for a model that is not stored.
@@ -697,7 +764,7 @@ builder, `chunkById`, `chunkByIdDesc`, `eachById`, `lazyById` and `lazyByIdDesc`
     ```
 
 The list needs at least one name, with no null, blank or duplicate name, or the call throws
-`IllegalArgumentException`. The second page of the query above is:
+`DiwanDatabaseException`. The second page of the query above is:
 
 ```sql
 select * from "product_level_prices" where "product_id" >= ? and ("product_id" > ? or ("product_id" = ? and ("level_id" > ?))) order by "product_id" asc, "level_id" asc limit 100
@@ -737,7 +804,7 @@ A composite key does not work with:
 - `ModelKeys` and `foreignIdFor`;
 - `getForeignKey()`.
 
-`getKeyName()` throws `IllegalStateException` on a composite model; use `getKeyNames()`. Relations
+`getKeyName()` throws `DiwanDatabaseException` on a composite model; use `getKeyNames()`. Relations
 that name explicit non-key columns still work.
 
 ### Example
@@ -892,6 +959,61 @@ These writes roll back with the transaction: `save`, `update`, `delete`, soft de
 - With thread-bound transactions switched off (`threadBoundTransactions(false)`), bind each model to
   the transaction with `User.query.on(db.on(tx))`.
 
+### After a rollback
+
+When the transaction or a savepoint rolls back, each model written in it gets back, at once, what it
+had before its first write at that level: `exists()`, `wasRecentlyCreated()`, id, attributes,
+originals, unsaved changes and connection. This covers `save`, `saveOrFail`, relation saves, `touch`,
+`increment`, `decrement`, `delete`, `forceDelete`, soft delete and `restore`. So the next `save()`
+writes the right row:
+
+=== "Java"
+    ```java
+    User ada = users.newModel();
+    ada.setAttribute("email", "ada@example.com");
+    try {
+        db.transaction(tx -> {
+            ada.save();
+            throw new IllegalStateException("payment declined");
+        });
+    } catch (IllegalStateException e) {
+        ada.exists();   // false: the insert was rolled back
+        ada.getKey();   // null
+    }
+    ada.save();         // inserts the row
+    ```
+=== "Kotlin"
+    ```kotlin
+    val ada = users.newModel()
+    ada.setAttribute("email", "ada@example.com")
+    try {
+        db.transaction {
+            ada.save()
+            throw IllegalStateException("payment declined")
+        }
+    } catch (e: IllegalStateException) {
+        ada.exists()   // false: the insert was rolled back
+        ada.key        // null
+    }
+    ada.save()         // inserts the row
+    ```
+
+A value you set after that write and did not save is dropped. With `transaction(callback, attempts)`,
+a model made outside the callback is inserted again on the next try.
+
+The limits:
+
+- A rollback by an outside owner of the transaction (Spring, a raw JDBC connection) is not seen.
+- These are not put back: a model you only read or refreshed, a copy made with `withoutRelations()`,
+  and a foreign key you set with `associate()`.
+- On a retry, a value set before the save inside the callback is still set. So
+  `set(get() + 10)` on a model made outside the callback adds 20. Load the model inside the callback.
+- A write made directly on a `session(...)` connection while its own transaction is open is not
+  tracked. Save through the connection the callback gives you.
+- A commit whose outcome is unknown counts as a rollback, as in `saveOrFail()`; the row may exist.
+- A `beginTransaction()` scope you never close is never rolled back by Diwan, so its models are not put back. Use try-with-resources.
+- A `Connection` wrapper of your own must forward every method. Kotlin's `by` skips Java default methods, so models saved through it are not put back.
+
 ## Events and observers
 
 Register listeners once, at start-up, on the model's `ModelQuery`:
@@ -929,32 +1051,401 @@ The events are `retrieved`, `saving`, `saved`, `creating`, `created`, `updating`
 halts; `true` lets the next listener run.
 
 `events().afterCommit()` and `ModelObserver.afterCommit()` hold a listener until the outermost
-transaction commits. A rollback drops it. Skip events with `Model.withoutEvents(() -> ...)` (this
+transaction commits. A rollback drops it. Where the model's connection cannot wait for the commit (see [afterCommit and afterRollback](connections.md#aftercommit-and-afterrollback)), a write to a model with such listeners throws `diwan.database.AFTER_COMMIT_UNAVAILABLE` before any row is written, and the message gives the reason. Bind the model to the connection that owns the transaction, such as `posts.on(tx)`. Skip events with `Model.withoutEvents(() -> ...)` (this
 thread only) or `saveQuietly()`, `deleteQuietly()`. A listener that saves its own model must use
 `saveQuietly()`, or it calls itself again. Builder writes such as `query().update(...)` load no
 model and fire no event.
 
+A [row change hook](connections.md#row-changes) is not a model event: it also hears `saveQuietly()`, `deleteQuietly()` and builder writes. When it fails, the save fails and nothing is written. On a table it watches, a model whose key was changed cannot be saved.
+
+## Time zone
+
+A model hands date-times to your code as `Instant`. The time zone says which moment a stored wall
+time stands for (text `yyyy-MM-dd HH:mm:ss`, a `LocalDateTime`, a `timestamp` column without zone),
+and how a moment is written back. A value that carries an offset is already a moment and is not
+affected.
+
+A model finds its zone in this order:
+
+1. the model's `timeZone()` hook;
+2. the connection's `timezone` option (see [Configuration](configuration.md));
+3. UTC.
+
+A model that was loaded or saved keeps the zone it was read or written with, so `toMap()`, `toJson()` and `getInstant` still work after the database manager is closed or the default resolver is reset. `replicate()` and `withoutRelations()` copy the zone, a rollback puts it back, `setConnection` drops it and `refresh()` takes it again. A `timeZone()` hook always wins. It also writes its dates in that zone, so load the model again after you switch resolvers.
+
+A model with no connection uses UTC. Set the option on the connection, then override the hook only
+for a table that keeps another zone. `DatabaseConfigFile` reads the option from `DB_TIMEZONE`:
+
+```properties
+DB_TIMEZONE=Asia/Dubai
+```
+
+=== "Java"
+    ```java
+    public class ImportedBooking extends Model {
+        @Override
+        protected ZoneId timeZone() { return ZoneOffset.UTC; }   // this table stores UTC
+    }
+
+    ZoneId zone = booking.getTimeZone();   // Asia/Dubai on a Booking with no override
+    ```
+=== "Kotlin"
+    ```kotlin
+    class ImportedBooking : Model() {
+        override fun timeZone(): ZoneId = ZoneOffset.UTC   // this table stores UTC
+    }
+
+    val zone: ZoneId = booking.getTimeZone()   // Asia/Dubai on a Booking with no override
+    ```
+
+With `Asia/Dubai`, a stored `2026-12-09 14:30:00` is read as `2026-12-09T10:30:00Z`, and saving that
+moment writes `2026-12-09 14:30:00` back.
+
+The zone applies to timestamps (`created_at`, `updated_at`), the soft delete `deleted_at`, the
+`datetime` and `datetime:<format>` casts (they store wall times in the zone), the `date` cast (the date in the zone), `getInstant`,
+dirty checks and eager loading by date-time keys. It does not apply to:
+
+- `toMap()` and `toJson()`, which stay UTC ISO-8601 with `Z`, including the `datetime:<format>` output;
+- the plain query builder (`toBase()`) and the moments that drivers bind;
+- models that use `TimestampFormat.INSTANT`.
+
+To show a serialized moment in the zone, convert it in your code:
+
+=== "Java"
+    ```java
+    ZonedDateTime local = Instant.parse((String) booking.toMap().get("created_at"))
+            .atZone(booking.getTimeZone());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val local = Instant.parse(booking.toMap()["created_at"] as String)
+        .atZone(booking.getTimeZone())
+    ```
+
+### Where clauses
+
+A moment you bind in a `where` on the model query, against a model date column, is converted to
+the column's stored form in the model's time zone. This holds on every driver. Model date columns
+are the timestamps (`created_at`, `updated_at`), `deleted_at`, and columns with a `datetime`,
+`timestamp`, `date` or `instant` cast.
+
+=== "Java"
+    ```java
+    Instant from = Instant.parse("2026-12-09T00:00:00Z");
+    Instant to = Instant.parse("2026-12-10T00:00:00Z");
+
+    List<Booking> recent = Booking.query.on(manager.query())
+            .where("created_at", ">=", from)
+            .get();
+
+    List<Booking> day = Booking.query.on(manager.query())
+            .whereBetween("created_at", from, to)
+            .get();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val from = Instant.parse("2026-12-09T00:00:00Z")
+    val to = Instant.parse("2026-12-10T00:00:00Z")
+
+    val recent = Booking.query.on(manager.query())
+        .where("created_at", ">=", from)
+        .get()
+
+    val day = Booking.query.on(manager.query())
+        .whereBetween("created_at", from, to)
+        .get()
+    ```
+
+With `Asia/Dubai`, the first query compares against `2026-12-09 04:00:00`.
+
+These value types are accepted:
+
+- `Instant`, `OffsetDateTime` and `ZonedDateTime`.
+- `LocalDateTime`, read in the model's zone like `save()` does. A time in a DST gap moves
+  forward. A time in an overlap takes the earlier offset.
+- `LocalDate` on a datetime column is the start of that day in the zone.
+- A `Long` or `Integer` on a `timestamp` cast is epoch seconds.
+- A `String` is sent as written, so `fromDateTime(...)` still works but is optional.
+- Any other number on a text date column throws `DATE_VALUE_NOT_STORABLE`.
+
+The conversion covers `where`, `orWhere`, `whereNot`, `orWhereNot`, `where(Map)`, the `whereIn`
+family, the `whereBetween` family, `whereRowValues`, and `whereDate`, `whereTime`, `whereDay`,
+`whereMonth` and `whereYear`. It also covers `firstWhere`, `firstOrCreate` and the other lookup
+methods, scopes, and `whereHas` and `whereRelation` (these use the related model's zone).
+
+#### Precision
+
+The stored form can be coarser than the value. The default pattern stores whole seconds, so
+`10:00:00.700` cannot be stored exactly. A value that is exact keeps its operator. Otherwise:
+
+| Operator | Becomes |
+|---|---|
+| `>=`, `>` | `>` stored |
+| `<`, `<=` | `<=` stored |
+| `between` | `>` low and `<=` high |
+| `=`, `<>`, `in`, `not in` | throws `DATE_VALUE_NOT_STORABLE` |
+
+For example, a row stored as `10:00:00` and the value `10:00:00.700`: `created_at >= value`
+becomes `created_at > '10:00:00'`, so the row is not returned, which is right because it is
+earlier than the value. `created_at <= value` becomes `created_at <= '10:00:00'` and returns it.
+
+The lookup creators (`firstOrCreate`, `updateOrCreate`, `firstOrNew`, `createOrFirst`) look up the
+value as it would be stored, so they find the row they create.
+
+Ranges need a date pattern that sorts as text. It holds the fields from year down to fraction, and
+may use quoted literals and the separators `-`, `:`, `.`, space and `/`. With any other pattern a
+range throws, and equality still works.
+
+Good to know:
+
+- A `LocalDate` on a datetime column means midnight in the model zone, so `=` matches only
+  midnight. Use `whereDate` for a whole day.
+- On an `INSTANT` form column a number is sent as written (microseconds since the epoch), not
+  converted.
+- On a `timestamp` cast a `Long` or `Integer` is epoch seconds. A value in milliseconds lands far
+  in the future.
+- A `String` is sent as written and compared as text. Pass the stored form (`fromDateTime`) or a
+  `java.time` value.
+- `firstOrCreate`, `updateOrCreate`, `firstOrNew` and `createOrFirst` match any row in the same
+  stored unit (a whole second with the default pattern).
+- `whereRowValues`: a value finer than the stored form throws for any operator. It is not
+  rewritten.
+
+#### What stays as written
+
+These are not converted:
+
+- nested `where(q -> ...)` closures;
+- `toBase()` and `whereRaw`;
+- a relation's `rawUpdate`, which uses the base query;
+- a column of another (joined) table;
+- a column name in another case, or with a JSON path.
+
+A column name is converted when it is the bare attribute name or is qualified with the model's own
+table (or the alias on an aliased query). Other qualifiers stay as written.
+
+!!! note "Daylight saving overlap"
+    When the clocks go back, the repeated hour is not ordered in wall text. A range across it can
+    miss or repeat rows. For such a table, prefer UTC, a fixed offset, or the `INSTANT` form.
+
+On PostgreSQL `timestamptz` (the `INSTANT` form), `whereDate` takes the date in the server's session
+zone.
+
+A `datetime:<format>` cast pattern only shapes output. Storage and `where` use the model's
+`dateFormat`.
+
+A model's `timeZone()` hook changes only how that model reads and writes. It does not change the
+session zone, so database defaults such as `CURRENT_TIMESTAMP` on that connection still use the
+connection's zone.
+
+#### Bulk writes
+
+`update(Map)`, the extra columns of `increment` and `decrement`, and `upsert` rows convert moments
+on model date columns like `save()` does, floored to the stored form. Values Diwan fills itself
+(`updated_at`, `deleted_at`) are unchanged. `setAttribute` on `created_at` or `updated_at` without a
+cast now stores the stored form too.
+
+### Changing the zone
+
+!!! warning "Changing the zone does not change stored rows"
+    Rows written before the change are read in the new zone, so each shifts by the difference
+    between the zones. Change the zone only together with a migration that rewrites those columns.
+
+A PostgreSQL migration that moves a `timestamp` column from UTC to Dubai wall time runs the
+conversion in SQL:
+
+=== "Java"
+    ```java
+    @Override
+    public void up(Schema schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'");
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    override fun up(schema: Schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'")
+    }
+    ```
+
+SQLite has no zone functions, so read the rows and write them back:
+
+=== "Java"
+    ```java
+    ZoneId zone = ZoneId.of("Asia/Dubai");
+    DateTimeFormatter text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    for (Row row : query.table("bookings").select("id", "created_at").get()) {
+        Instant moment = LocalDateTime.parse(row.getString("created_at"), text)
+                .toInstant(ZoneOffset.UTC);
+        connection.update("update bookings set created_at = ? where id = ?",
+                text.format(moment.atZone(zone)), row.getLong("id"));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    val zone = ZoneId.of("Asia/Dubai")
+    val text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    for (row in query.table("bookings").select("id", "created_at").get()) {
+        val moment = LocalDateTime.parse(row.getString("created_at"), text)
+            .toInstant(ZoneOffset.UTC)
+        connection.update("update bookings set created_at = ? where id = ?",
+            text.format(moment.atZone(zone)), row.getLong("id"))
+    }
+    ```
+
+### Daylight saving
+
+Any zone works. In the hour that repeats when clocks go back, one wall time stands for two moments
+and is read as the earlier one. A wall time inside the hour that clocks skip is moved forward. For a
+new table, prefer UTC or a fixed offset, or store moments with `TimestampFormat.INSTANT` and
+`timestampTz` columns (see [column types](schema.md#column-types)).
+
+For an exact match (`where`, `whereIn`), a date format without an offset writes both moments of the repeated hour as the same text. A match on the first one works, and a match on the second is refused with `DATE_VALUE_NOT_STORABLE`, saying that the local time occurs twice. A format that holds an offset, such as `yyyy-MM-dd HH:mm:ssxxx`, matches each of them. Such a format cannot be used for a range.
+
+### SQLite defaults
+
+On SQLite, a `CURRENT_TIMESTAMP` default is always UTC. On a connection with another zone, let the
+model fill the timestamps instead of using `useCurrent()`.
+
 ## Serialization
 
-`toMap()` and `toJson()` apply `visible()`, then `hidden()`, then `appends()`. Moments come out as
-ISO-8601 UTC with microseconds. Loaded relations follow the attributes, and a cycle ends.
+`toMap()`, `toJson()` and `toPrettyJson()` apply `visible()`, then `hidden()`, then `appends()`. Moments come out as
+ISO-8601 UTC with microseconds, whatever the model's [time zone](#time-zone). Loaded relations follow the attributes, and a cycle ends.
+A `Model` is a `Jsonable` (`org.aristonis.diwan.contracts.support`), so it also has `toJson(JsonEncoder)`, which writes `toMap()` with the encoder you pass.
 
 === "Java"
     ```java
     @Override
     protected List<String> hidden() { return List.of("password"); }
 
-    String json = user.toJson();
+    String json = user.toJson();              // compact
+    String pretty = user.toPrettyJson();      // indented, relations included
     ```
 === "Kotlin"
     ```kotlin
     override fun hidden(): List<String> = listOf("password")
 
-    val json = user.toJson()
+    val json = user.toJson()              // compact
+    val pretty = user.toPrettyJson()      // indented, relations included
     ```
 
-The built-in JSON codec is strict RFC 8259 and the library adds no JSON dependency. To use Jackson
-or Gson, implement `JsonCodec` and return it from `jsonCodec()`.
+`toJson()` and `toPrettyJson()` use the model's [JSON codec](#json-codec). The built-in codec and the result lists use the same writer, so
+with it `user.toJson()` equals the item of that user in `users.toJson()`. A `ModelCollection` and the other result lists have `toJson()` and
+`toPrettyJson()` too. They leave hidden attributes out. In the pretty form of a list, each model is one compact line, with its relations inside that line.
+For a fully indented text of one model, call its own `toPrettyJson()`.
+
+=== "Java"
+    ```java
+    ModelCollection<User> all = users.all();
+    String json = all.toJson();             // each item is the text of that model
+    String pretty = all.toPrettyJson();     // one compact line per model
+    ```
+=== "Kotlin"
+    ```kotlin
+    val all = users.all()
+    val json = all.toJson()             // each item is the text of that model
+    val pretty = all.toPrettyJson()     // one compact line per model
+    ```
+
+What the built-in writer does with a value:
+
+- Non-ASCII letters and emoji are written as they are. So are `/`, `<`, `>`, `&`, U+2028 and U+2029: the text is not HTML-safe, so escape it before you put it in an HTML page or a script block.
+- A value it cannot write, such as a `NaN` or infinite number, a `byte[]`, or a string with a lone surrogate, throws `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`), with a `diwan.contracts.JSON_*` code. The message does not name the model. See [JSON write errors](errors.md#json-write-errors).
+- A map or list that holds itself, and nesting past 512 levels, throws `DiwanContractsJsonTooDeepException` from both `toMap()` and `toJson()`.
+
+Rows and plucked values are written as the database driver returned them, so `toJson()` on them fails when a column holds a date, a time, a UUID or a `byte[]`. Turn such a column into text first, or read models: `toMap()` of a model gives moments as text.
+
+### JSON codec
+
+A `JsonCodec` is the model's JSON writer and reader: `encoder()` returns the `JsonEncoder` of diwan-contracts that writes, and `decode` reads.
+The model uses it for `toJson()`, `toPrettyJson()`, the JSON casts and the dirty check. The built-in one, `JsonCodec.standard()`, is strict RFC 8259 and
+adds no JSON dependency. It refuses to read a number literal longer than 10,000 characters, with `JSON_DECODE_FAILED`. To use Jackson or Gson, implement `JsonCodec` and return it from `jsonCodec()`:
+
+=== "Java"
+    ```java
+    public final class MyEncoder implements JsonEncoder {
+        @Override
+        public String encode(Object value) { return yourJson.compact(value); }
+
+        @Override
+        public String encodePretty(Object value) { return yourJson.pretty(value); }
+    }
+
+    public final class MyCodec implements JsonCodec {
+        private static final JsonEncoder ENCODER = new MyEncoder();
+
+        @Override
+        public JsonEncoder encoder() { return ENCODER; }
+
+        @Override
+        public Object decode(String text) { return yourJson.read(text); }
+    }
+
+    // in the model
+    private static final JsonCodec CODEC = new MyCodec();
+
+    @Override
+    protected JsonCodec jsonCodec() { return CODEC; }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoder : JsonEncoder {
+        override fun encode(value: Any?): String = yourJson.compact(value)
+
+        override fun encodePretty(value: Any?): String = yourJson.pretty(value)
+    }
+
+    class MyCodec : JsonCodec {
+        private val encoder = MyEncoder()
+
+        override fun encoder(): JsonEncoder = encoder
+
+        override fun decode(text: String): Any? = yourJson.read(text)
+    }
+
+    private val CODEC = MyCodec()  // one shared instance
+
+    // in the model
+    override fun jsonCodec(): JsonCodec = CODEC
+    ```
+
+Your encoder follows every rule of `JsonEncoder`: it writes a `Jsonable` and an `Arrayable`, keeps the depth limit, never returns `null`, and fails with
+the contracts JSON errors. `decode` throws `JsonException`. A JSON library used on its own does not do all of this, so check the encoder with
+`JsonEncoderContract` from `org.aristonis:diwan-contracts-testing`, in the same version as diwan-contracts, added in test scope:
+
+=== "Java"
+    ```java
+    class MyEncoderContractTest {
+
+        @Test
+        void followsTheEncoderContract() {
+            new JsonEncoderContract(MyEncoder::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoderContractTest {
+
+        @Test
+        fun followsTheEncoderContract() {
+            JsonEncoderContract { MyEncoder() }.verifyAll()
+        }
+    }
+    ```
+
+A result list does not use the model's codec: `users.all().toJson()` uses the built-in writer. Pass your encoder to write a list with it:
+
+=== "Java"
+    ```java
+    String json = users.all().toJson(new MyEncoder());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val json = users.all().toJson(MyEncoder())
+    ```
 
 ## Chunks, lazy reads, cursors and pages
 
@@ -1030,6 +1521,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `CompositeKey.of` | `CompositeKey` | Builds a key from its values in column order; `size`, `get` and `values` read it back, and equal values make equal keys. | `CompositeKey.of(7, 3)` |
 | `getTable` `getKeyName` `getKeyType` `getIncrementing` `getQualifiedKeyName` `qualifyColumn` `getForeignKey` `getPerPage` `getUniqueIdKind` | `Model` | Model settings as the model resolves them: table, primary key name and type, whether the database assigns the key, the key qualified by table (`users.id`), a column qualified by table, the foreign key name other tables use for this model, the default page size and the unique id kind. | `post.getQualifiedKeyName()` |
 | `getConnection` `getConnectionName` `setConnection` `getQueryFactory` `newBaseQuery` | `Model` | Connection access: the model's connection and its name, binding the model to a query factory (`setConnection`), the factory it uses, and a new base query builder on the model's table. | `post.newBaseQuery().where("id", 1)` |
+| `timeZone` `getTimeZone` | `Model` | The zone of the model's stored wall times: override `timeZone()` to set it; `getTimeZone()` returns it (the hook, else the connection's `timezone`, else UTC). | `booking.getTimeZone()` |
 | `Casts.instant` | `Casts` | A cast that stores an `Instant` whatever the model's timestamp format, for `Blueprint.instant` columns. Timestamp columns also need `TimestampFormat.INSTANT`. | `.put("sent_at", Casts.instant())` |
 | `Casts.encrypted` | `Casts` | The `encrypted` cast: `encrypted()` stores a string as the encrypter's text, `encrypted(Cast)` wraps another cast (`Casts.json()`, `Casts.jsonUnicode()`, `Casts.collection()`, `Casts.object()`). The model needs an `attributeEncrypter()`. | `.put("secret", Casts.encrypted())` |
 | `Casts.hashed` | `Casts` | The `hashed` cast: stores a `String` as the hasher's hash and takes a `String` only. The model needs an `attributeHasher()`. | `.put("password", Casts.hashed())` |
@@ -1042,8 +1534,8 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `freshTimestamp` `freshTimestampValue` `fromDateTime` `updateTimestamps` | `Model` | Timestamp helpers: the current moment from the model's clock, in the form the model stores, converting a moment to that form, and setting `updated_at` (and `created_at` on a new model) unless already dirty. | `post.updateTimestamps()` |
 | `withoutTimestamps` `withoutTouchingOn` `touch` `touchQuietly` `touchOwners` | `Model` | Touching: `touch` updates the timestamps and saves, `touchQuietly` does it with listeners silenced, `touchOwners` sets `updated_at` on the relations named in `touches()`, `withoutTimestamps` and `withoutTouchingOn` run a callback with timestamps or owner touches off on this thread. | `post.touch()` |
 | `decrement` | `Model`, `EloquentBuilder` | Subtracts an amount (1 by default) from a column of this model's row, as `increment` does for adding; returns the affected rows. | `post.decrement("stock")` |
-| `is` `isNot` | `Model` | Tell whether another model is the same row (same key, table and connection name), or not. | `a.is(b)` |
-| `fresh` | `Model`, `ModelCollection` | Returns a new instance loaded from the database by the key as last read (a collection returns the fresh list). | `post.fresh()` |
+| `is` `isNot` | `Model` | Tell whether another model is the same row (same key, table and connection in use), or not. A model is always itself, and two models without a key never match. See [Comparing models](#comparing-models). | `a.is(b)` |
+| `fresh` | `Model`, `ModelCollection` | Returns a new instance loaded from the database by the key as last read. A collection returns the fresh list, read with one query per connection, and refuses a list of two model classes (`MODEL_CLASS_MISMATCH`). | `post.fresh()` |
 | `newInstance` `withoutRelations` `replicate` `replicateQuietly` | `Model` | Copies: `newInstance` makes an empty instance bound to the same connection and clock, `withoutRelations` copies the model without loaded relations, `replicate` makes an unsaved copy without the key and timestamps, and `replicateQuietly` copies with the registered listeners silenced. | `post.replicate()` |
 | `forceDeleteQuietly` `restoreQuietly` `updateQuietly` | `Model` | Delete for good, restore or update a model with the registered listeners silenced. | `post.updateQuietly(Map.of("title", "x"))` |
 | `isForceDeleting` `isSoftDeletable` `wasRecentlyCreated` | `Model` | State checks: a `forceDelete()` is running, the model opts in to soft deletes, the last save inserted the row. | `post.wasRecentlyCreated()` |
@@ -1074,7 +1566,7 @@ Public methods that the sections above do not cover, one row per method name (ov
 | `whereBetween` `whereNotBetween` `orWhereBetween` `whereColumn` `orWhereColumn` `whereDate` `whereDay` `whereMonth` `whereYear` `whereTime` `whereExists` `whereNotExists` `whereIn` `whereNotIn` `orWhereIn` `orWhereNotIn` `whereLike` `whereNotLike` `orWhereLike` `whereNot` `orWhereNot` `whereNull` `orWhereNull` `whereNotNull` `orWhereNotNull` `whereRaw` `orWhereRaw` | `EloquentBuilder` | The query builder's `where` family, also available on `EloquentBuilder` with the same meaning (`or...` forms join with OR). | See [Query builder](query-builder.md) |
 | `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | Relation existence with `OR` and negation: no related model matching a constraint (`whereDoesntHave`), the `or` forms, and an or condition on a related model's column (`orWhereRelation`). | `Post.query.on(db).query().whereDoesntHave("comments")` |
 | `whereDoesntHaveMorph` `doesntHaveMorph` `orDoesntHaveMorph` `orHasMorph` `orWhereDoesntHaveMorph` `orWhereHasMorph` `whereMorphRelation` `whereMorphDoesntHaveRelation` `orWhereMorphRelation` `orWhereMorphDoesntHaveRelation` `whereNotMorphedTo` `orWhereMorphedTo` `orWhereNotMorphedTo` | `EloquentBuilder` | Morph-to existence queries: an owner of one of the given types (or none), with a constraint or a column comparison, and whether a morph-to points at a target. The `or` forms join with OR. | `q.orHasMorph("imageable", Post.class)` |
-| `contains` `modelKeys` `size` | `ModelCollection` | Collection basics: whether the list holds a model (the same row, or a model with a primary key), the primary keys in list order, and the number of models. | `posts.modelKeys()` |
+| `contains` `modelKeys` `size` | `ModelCollection` | Collection basics: whether the list holds a model (the same row, as `is`) or a key (matched as `find` does), the primary keys in list order, and the number of models. See [Comparing models](#comparing-models). | `posts.modelKeys()` |
 | `toMap` `groupBy` `toSet` `findFirst` `stream` | `ModelCollection` | `ModelCollection` is an `EnumerableList`: a read-only `List` that is also an `Enumerable`, so it offers `toMap`, `groupBy`, `toSet`, `findFirst` and `stream`. It refuses every change, even one that would change nothing, and `modelKeys()` returns an `EnumerableList<Object>`. Model `lazy` and `cursor` follow the same rules as the query builder, see [Result rows](query-builder.md#result-rows). | `posts.toMap(Model::getKey)` |
 | `hasMorePages` | `ModelPage`, `SimpleModelPage` | Returns whether a page follows this one. | `page.hasMorePages()` |
 | `currentPage` `lastPage` | `ModelPage`, `SimpleModelPage` | Page numbers on a page object: the current page from 1, and the last page. | `page.lastPage()` |

@@ -31,7 +31,7 @@
         },
         {
           "name": "0.x",
-          "title": "0.7.0",
+          "title": "0.8.0",
           "ref": "database/0.x"
         }
       ],

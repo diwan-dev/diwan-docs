@@ -8,18 +8,18 @@
 
 === "Gradle (Kotlin)"
     ```kotlin
-    implementation("org.aristonis:diwan-database-eloquent:0.7.0")
+    implementation("org.aristonis:diwan-database-eloquent:0.8.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    implementation 'org.aristonis:diwan-database-eloquent:0.7.0'
+    implementation 'org.aristonis:diwan-database-eloquent:0.8.0'
     ```
 === "Maven"
     ```xml
     <dependency>
         <groupId>org.aristonis</groupId>
         <artifactId>diwan-database-eloquent</artifactId>
-        <version>0.7.0</version>
+        <version>0.8.0</version>
     </dependency>
     ```
 
@@ -55,7 +55,7 @@
     val users: ModelQuery<User> = User.query.on(manager.query())
     ```
 
-تربط `on(...)` المدخل بـ query factory (مصنع الاستعلامات)، وعادةً `manager.query()`، فلا يذكر النموذج أي صنف driver. داخل المعاملة ينضم النموذج المربوط بالاتصال الجذر إلى المعاملة في الخيط نفسه؛ انظر [النماذج داخل المعاملة](#models-inside-a-transaction). وعند إيقاف المعاملات المرتبطة بالخيط، اربط النموذج عبر `User.query.on(db.on(tx))` حتى تعمل كل العبارات على المعاملة.
+تربط `on(...)` المدخل بـ query factory (مصنع الاستعلامات)، وعادةً `manager.query()`، فلا يذكر النموذج أي صنف driver. داخل المعاملة ينضم النموذج المربوط بالاتصال الجذر إلى المعاملة في الخيط نفسه؛ انظر [النماذج داخل المعاملة](#models-inside-a-transaction). وعند إيقاف المعاملات المرتبطة بالخيط، اربط النموذج عبر `User.query.on(db.on(tx))` حتى تعمل كل العبارات على المعاملة. والنموذج المرتبط الذي يعرّف صنفه `connectionName()` يُبحث عن اسمه في محلّل أبيه؛ انظر [النموذج يبقى على اتصاله](connections.md#a-model-stays-on-its-connection).
 
 ## ضبط النموذج { #configure-a-model }
 
@@ -67,7 +67,7 @@
 | `primaryKey()` و`keyType()` و`incrementing()` | `id` و`int` و`true` |
 | `connectionName()` | الاتصال الافتراضي |
 | `timestamps()` و`createdAtColumn()` و`updatedAtColumn()` | مفعّلة، `created_at`، `updated_at` |
-| `timestampFormat()` و`dateFormat()` | نص UTC بصيغة `yyyy-MM-dd HH:mm:ss`؛ و`TimestampFormat.INSTANT` لأعمدة instant (لحظة زمنية محددة) |
+| `timestampFormat()` و`dateFormat()` | نص بصيغة `yyyy-MM-dd HH:mm:ss` في [المنطقة الزمنية](#time-zone) للنموذج (UTC افتراضيًا)؛ و`TimestampFormat.INSTANT` لأعمدة instant (لحظة زمنية محددة) |
 | `uniqueIdKind()` | `UniqueIdKind.NONE`؛ و`UUID` (الإصدار 7) أو `ULID` يولّد المفتاح عند الإدراج |
 | `perPage()` | حجم الصفحة في `paginate()` بلا وسيط |
 | `softDeletes()` و`deletedAtColumn()` | معطّل، `deleted_at` |
@@ -92,6 +92,8 @@
     val user = users.make(request)   // fills; "is_admin" in request is dropped
     user.save()
     ```
+
+في النموذج الذي يحمي أي مفتاح، لا يضبط الإسناد الجماعي `rowid` و`oid`، بأي حالة أحرف، إلا إذا سمّتهما `fillable()`، لأن SQLite يعدّهما المفتاح الأساسي. والجدول الذي فيه عمود حقيقي بأحد هذين الاسمين يجب أن يدرجه. أما النموذج الذي `guarded()` فيه فارغة فيقبلهما كما يقبل المفتاح الأساسي.
 
 ## الخصائص والـ accessors والـ casts { #attributes-accessors-and-casts }
 
@@ -178,6 +180,12 @@
 العمود null والنص الفارغ والنص JSON `null` تُقرأ كلها `null`، وكتابة `null` تخزّن SQL NULL.
 يمكن تعديل النتيجتين في مكانهما كما في نتيجة `json`، وتُرمَّز الكتابة كما يفعل `json`.
 للعناصر المنمَّطة أو map منمَّط أو DTO، نفّذ `Cast<T>` بنفسك كما ورد أعلاه.
+
+تخزّن casts من نوع `json` و`array` و`json:unicode` و`collection` و`object` قيمتها كنص JSON، وكذلك صيغها `encrypted:` قبل التشفير:
+
+- الأحرف غير ASCII والرموز التعبيرية تُخزَّن كما هي، كنص UTF-8. ويتصرف `json:unicode` مثل `json` تمامًا.
+- يمكن أن تحمل القيمة `Model` أو أي `Jsonable` آخر. يُخزَّن النموذج كنسخة من `toMap()` الخاصة به في تلك اللحظة ويُقرأ بعدها على أنه `Map`، لا على أنه نموذج. تترك النسخة السمات المخفية، لكنها تحمل السمات `encrypted` كنص بعد فك التشفير، وكذلك القيم المضافة بـ `appends()` والعلاقات المحمّلة. أخفِ ما لا يجوز تخزينه، أو استعمل cast من نوع `encrypted:json`. ونص `Jsonable` الخاص بك يُخزَّن بلا فحص، فإذا أعادت `toJson()` نصًّا تالفًا نتج صف لا يمكن قراءته.
+- القيمة التي لا يمكن كتابتها ترمي `InvalidCastException` برمز `diwan.database.CAST_FAILED`، مع اسم الـ attribute في `key` واسم الـ cast في `cast`. وسببها (cause) هو `DiwanContractsJsonEncodingException` الذي يبيّن السبب.
 
 يخزّن cast من نوع `encrypted` قيمته نصًّا ينتجه encrypter (المشفِّر). صيغ الـ cast هي
 `encrypted` (قيمة `String`) و`encrypted:array` و`encrypted:json` (قيمة `Map` أو `List`)
@@ -394,7 +402,7 @@
     }
     ```
 
-وتعمل نصوص المواصفة (spec) أيضًا: `decimal:6,2` و`decimal:6,2,HALF_EVEN` (اسم الوضع بأي حالة أحرف). الرقم الأول هو إجمالي الخانات والثاني عدد الخانات بعد الفاصلة. يجب أن يحقق كلاهما `0 <= scale <= precision`؛ والـ precision من 1 إلى 1000 والـ scale لا يزيد على 30. والتصريح الخاطئ يرمي `IllegalArgumentException`.
+وتعمل نصوص المواصفة (spec) أيضًا: `decimal:6,2` و`decimal:6,2,HALF_EVEN` (اسم الوضع بأي حالة أحرف). الرقم الأول هو إجمالي الخانات والثاني عدد الخانات بعد الفاصلة. يجب أن يحقق كلاهما `0 <= scale <= precision`؛ والـ precision من 1 إلى 1000 والـ scale لا يزيد على 30. والتصريح الخاطئ يرمي `DiwanDatabaseException`.
 
 عند تعيين قيمة:
 
@@ -458,8 +466,15 @@
     found.delete()            // false when the model is not in the database
     ```
 
-تحفظ `saveOrFail()` وتنفّذ touches الخاصة بها داخل transaction واحدة. وترمي `IllegalStateException` حين يكون لنموذج مفتاحه غير تلقائي
+تحفظ `saveOrFail()` وتنفّذ touches الخاصة بها داخل transaction واحدة. وترمي `DiwanDatabaseException` حين يكون لنموذج مفتاحه غير تلقائي
 الزيادة لا شيء ليُدرَج. أمّا `save()` العادية فتعيد `true` هناك.
+
+داخل hook يعمل ضمن `saveOrFail()`، كل نموذج تبنيه أو تنشئه أو تقرؤه عبر علاقة للنموذج المحفوظ، وكذلك
+pivot، ونسخة `fresh()` أو `replicate()`، يستخدم المعاملة ما دامت مفتوحة، ثم اتصال النموذج المحفوظ بعدها.
+وإذا تراجعت المعاملة فإن هذه النماذج ترفض كل استعلام بالرمز `CALLBACK_CONNECTION_ENDED` لأنها قد تحمل قيمًا لم
+تُخزَّن: حمّلها من جديد، أو استدعِ `replicate()` لصف جديد. والنموذج الذي حفظه الـ hook صفًا جديدًا لم يعد له
+معرّف (id) أيضًا، لذلك تفشل الكتابة عبر علاقة عليه بالرمز `MODEL_KEY_MISSING`. أمّا النموذج
+الذي ربطته بالمعاملة بنفسك، عبر `on(...)` أو `setConnection(...)`، فلا يمكن استخدامه بعدها.
 
 البحث عن صف أو إنشاؤه:
 
@@ -513,6 +528,57 @@
 
 لبناء نماذج للاختبارات وتعبئة البيانات راجع [المصانع](factories.md): يبني `Factory` النماذج أو ينشئها أو يدرجها من تعريف تكتبه أنت.
 
+## مقارنة النماذج { #comparing-models }
+
+`a.is(b)` تسأل هل النموذجان صف واحد: المفتاح والجدول والاتصال نفسه. و`equals` تسأل هل هما الكائن
+نفسه.
+
+=== "Java"
+    ```java
+    User first = users.findOrFail(1);
+    User again = users.findOrFail(1);
+    first.is(again);          // true: the same row
+    first.equals(again);      // false: two objects
+
+    ModelCollection<User> all = users.all();
+    all.contains(again);      // true: the same row
+    all.filter(user -> user.getKey() != null).contains("1");   // true: a key
+    ```
+=== "Kotlin"
+    ```kotlin
+    val first = users.findOrFail(1)
+    val again = users.findOrFail(1)
+    first.`is`(again)          // true: the same row
+    first.equals(again)        // false: two objects
+
+    val all: ModelCollection<User> = users.all()
+    all.contains(again)        // true: the same row
+    (all.filter { it.key != null } as List<Any>).contains("1")   // true: a key
+    ```
+
+في Kotlin يكون نوع معامل `contains` في قائمة النماذج هو صنف النموذج، فللسؤال بالمفتاح تعامل مع القائمة
+على أنها `List<Any>` كما في المثال.
+
+كيف تقرر `is`:
+
+- النموذج هو نفسه دائمًا، محفوظًا كان أو لا. ولا يتطابق نموذجان بلا مفتاح. ويتطابق نموذجان غير محفوظين ضُبط لهما المفتاح نفسه يدويًا.
+- لا تُحسب بقية الخصائص. الأعداد الصحيحة تُقارن بقيمتها، فتتطابق `1` و`1L`. أما `1` و`"1"` فمختلفتان، وكذلك قيمتا `BigDecimal` `1.0` و`1.00`. ومفاتيح `byte[]` لا تتطابق أبدًا.
+- الاتصال هو الذي يستخدمه النموذج فعلًا (انظر [النموذج يبقى على اتصاله](connections.md#a-model-stays-on-its-connection)). اتصالان أُعطيا الاسم نفسه يُعدّان اتصالًا واحدًا، فأعطهما اسمين مختلفين. وتقارن `is` وعمليات المجموعات في قائمة النماذج اسم الاتصال وحده، فالصفوف المتساوية لمستأجرَين (محلّلَين) بأسماء اتصال متساوية تُعدّ الصف نفسه: أعطهما أسماء مختلفة. والنموذج الذي تحتفظ به يُبقي محلّله حيًّا أيضًا. و`is` لا تنفذ SQL ولا تفتح اتصالًا.
+
+`equals` و`hashCode` تقارنان الكائنات عن قصد: النموذج بلا مفتاح قبل إدراجه، فلو حُسب الـ hash من المفتاح
+لتغير والنموذج داخل `HashSet`. لذلك تعدّ `HashSet` و`HashMap` و`toSet()` و`stream().distinct()`
+و`List.equals` تحميلين لصف واحد عنصرين. وللبحث عن النماذج بالمفتاح استخدم
+`users.toMap(User::getKey)` على قائمة نماذج.
+
+في `ModelCollection`:
+
+- `unique()` و`duplicates()` و`diff` و`intersection` و`mode()` و`contains` و`indexOf` و`lastIndexOf` تقارن الصفوف بقاعدة `is`. تُبقي `unique()` النسخة الأولى وترتيب القائمة، ولا تحذف نموذجًا بلا مفتاح.
+- تقبل `contains` و`indexOf` و`lastIndexOf` مفتاحًا أيضًا، ويُطابَق كما تطابقه `find`: ‏`1` و`1L` و`"1"` مفتاح واحد.
+- تأخذ `diff` و`intersection` نماذج لا مفاتيح. للمفاتيح استخدم `reject(user -> ids.contains(user.getKey()))`.
+- تعيد `filter` و`reject` و`sortedBy` و`take` و`skip` ودوال `where` و`concat` و`partition` و`chunk` ومجموعات `groupBy` و`subList` قائمة نماذج أيضًا. ويبقى النوع المعلن `EnumerableList`. و`concat` مع `null` تعطي قائمة عادية.
+- تعيد `map` و`flatMap` و`pluck` قوائم عادية تقارن بـ `equals`.
+- تعمل `fresh` و`load` و`loadMissing` و`loadMorph` ودوال التجميع مثل `loadCount` مرة لكل اتصال، فيأخذ كل نموذج صفوف قاعدة بياناته في قائمة فيها نماذج من قاعدتي بيانات. والـ callback الممرَّر إليها يعمل مرة لكل اتصال أيضًا. وتُجمَّع القائمة حسب قاعدة البيانات: محلّل كل نموذج واسم اتصاله، أو الاتصال المربوط به. فالأسماء المتساوية لمحلّلين تُنفَّذ منفصلة، ومحلّلان للـ manager نفسه يُعدّان واحدًا. وعلى قائمة فيها صنفان من النماذج ترمي الاثنتان `DiwanDatabaseException` بالرمز `MODEL_CLASS_MISMATCH` قبل أي استعلام.
+
 ## المفاتيح المركبة { #composite-keys }
 
 استعمل مفتاحًا مركّبًا حين يُعرَّف الجدول بعمودين أو أكثر معًا، مثل صف سعر مفتاحه المنتج والمستوى. تجاوز `compositeKey()` وأعد الأعمدة:
@@ -549,7 +615,7 @@
     price.isCompositeKey       // true
     ```
 
-تحتاج القائمة إلى اسمي عمودين مختلفين على الأقل وغير فارغين، وإلا رمى النموذج `IllegalArgumentException` عند أول استعمال. صرّح بـ `compositeKey()` وحدها: النموذج الذي يتجاوز أيضًا `primaryKey()` إلى غير `id` يرمي `IllegalStateException`. تعيد `getKeyNames()` أعمدة مفتاح أي نموذج (قائمة فارغة إن لم يكن له مفتاح)، وتخبر `isCompositeKey()` هل يمتد المفتاح على عدة أعمدة.
+تحتاج القائمة إلى اسمي عمودين مختلفين على الأقل وغير فارغين، وإلا رمى النموذج `DiwanDatabaseException` عند أول استعمال. صرّح بـ `compositeKey()` وحدها: النموذج الذي يتجاوز أيضًا `primaryKey()` إلى غير `id` يرمي `DiwanDatabaseException`. تعيد `getKeyNames()` أعمدة مفتاح أي نموذج (قائمة فارغة إن لم يكن له مفتاح)، وتخبر `isCompositeKey()` هل يمتد المفتاح على عدة أعمدة.
 
 ### قيمة المفتاح { #the-key-value }
 
@@ -557,7 +623,7 @@
 
 ### القراءة { #read }
 
-تأخذ `find` و`findOrFail` و`findMany` و`whereKey` و`whereKeyNot` و`destroy` كائن `CompositeKey`، أو مجموعة منها، حيث يأخذ نموذج المفتاح المفرد معرّفًا. وقيمة عادية أو مفتاح بحجم خاطئ أو `null` يرمي `IllegalArgumentException`.
+تأخذ `find` و`findOrFail` و`findMany` و`whereKey` و`whereKeyNot` و`destroy` كائن `CompositeKey`، أو مجموعة منها، حيث يأخذ نموذج المفتاح المفرد معرّفًا. وقيمة عادية أو مفتاح بحجم خاطئ أو `null` يرمي `DiwanDatabaseException`.
 
 === "Java"
     ```java
@@ -574,11 +640,11 @@
     prices.destroy(CompositeKey.of(7, 3))
     ```
 
-تقسّم `findMany` و`destroy` و`fresh` على مجموعة قائمة مفاتيح كبيرة إلى عدة استعلامات تبقى تحت حد الربط. أما `whereKey` و`whereKeyNot` فترسلان استعلامًا واحدًا، فقائمة تحتاج ربطًا أكثر من الحد ترمي `IllegalArgumentException` وتذكر الحد؛ استعمل `findMany` أو `destroy` لمثل هذه القائمة.
+تقسّم `findMany` و`destroy` و`fresh` على مجموعة قائمة مفاتيح كبيرة إلى عدة استعلامات تبقى تحت حد الربط. أما `whereKey` و`whereKeyNot` فترسلان استعلامًا واحدًا، فقائمة تحتاج ربطًا أكثر من الحد ترمي `DiwanDatabaseException` وتذكر الحد؛ استعمل `findMany` أو `destroy` لمثل هذه القائمة.
 
 ### الكتابة { #write }
 
-يدرج `save()` نموذجًا جديدًا بلا مفتاح مولَّد، فيجب أن تحمل كل أعمدة المفتاح قيمة. عمود مفتاح null يرمي `IllegalStateException` ويذكر اسم العمود لا قيمته. أما التحديث و`delete()` والحذف الناعم و`refresh()` و`fresh()` و`increment` و`touch` فتطابق كل عمود مفتاح بالقيمة التي كانت له عند تحميل النموذج. لذلك يحدّث عمود المفتاح المتغيّر الصف الذي حمّلته، لا صفًّا غير موجود بعد. وتعيد `delete()` القيمة `false` لنموذج غير مخزَّن.
+يدرج `save()` نموذجًا جديدًا بلا مفتاح مولَّد، فيجب أن تحمل كل أعمدة المفتاح قيمة. عمود مفتاح null يرمي `DiwanDatabaseException` ويذكر اسم العمود لا قيمته. أما التحديث و`delete()` والحذف الناعم و`refresh()` و`fresh()` و`increment` و`touch` فتطابق كل عمود مفتاح بالقيمة التي كانت له عند تحميل النموذج. لذلك يحدّث عمود المفتاح المتغيّر الصف الذي حمّلته، لا صفًّا غير موجود بعد. وتعيد `delete()` القيمة `false` لنموذج غير مخزَّن.
 
 ### المصانع { #factories }
 
@@ -625,7 +691,7 @@
         listOf("product_id", "level_id"))
     ```
 
-تحتاج القائمة إلى اسم واحد على الأقل، بلا اسم null أو فارغ أو مكرر، وإلا رمت الدالة `IllegalArgumentException`. والصفحة الثانية من الاستعلام أعلاه هي:
+تحتاج القائمة إلى اسم واحد على الأقل، بلا اسم null أو فارغ أو مكرر، وإلا رمت الدالة `DiwanDatabaseException`. والصفحة الثانية من الاستعلام أعلاه هي:
 
 ```sql
 select * from "product_level_prices" where "product_id" >= ? and ("product_id" > ? or ("product_id" = ? and ("level_id" > ?))) order by "product_id" asc, "level_id" asc limit 100
@@ -659,7 +725,7 @@ select * from "product_level_prices" where "product_id" >= ? and ("product_id" >
 - `ModelKeys` و`foreignIdFor`؛
 - `getForeignKey()`.
 
-ترمي `getKeyName()` استثناء `IllegalStateException` على نموذج مركّب؛ استعمل `getKeyNames()`. والعلاقات التي تسمّي أعمدة صريحة ليست مفاتيح تبقى تعمل.
+ترمي `getKeyName()` استثناء `DiwanDatabaseException` على نموذج مركّب؛ استعمل `getKeyNames()`. والعلاقات التي تسمّي أعمدة صريحة ليست مفاتيح تبقى تعمل.
 
 ### مثال { #example }
 
@@ -793,6 +859,53 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 - الخيوط الأخرى لا تنضم إلى المعاملة. وللحدود انظر [الخيوط](connections.md#threads).
 - مع إيقاف المعاملات المرتبطة بالخيط (`threadBoundTransactions(false)`)، اربط كل نموذج بالمعاملة عبر `User.query.on(db.on(tx))`.
 
+### بعد التراجع (after a rollback) { #after-a-rollback }
+
+حين تتراجع المعاملة أو savepoint، يستعيد كل نموذج كُتب فيها، فورًا، ما كان عليه قبل أول كتابة له في ذلك المستوى: `exists()` و`wasRecentlyCreated()` والمعرّف (id) والخصائص والقيم الأصلية (originals) والتغييرات غير المحفوظة والاتصال. يشمل ذلك `save` و`saveOrFail` والحفظ عبر العلاقات و`touch` و`increment` و`decrement` و`delete` و`forceDelete` والحذف الناعم و`restore`. لذلك تكتب `save()` التالية الصف الصحيح:
+
+=== "Java"
+    ```java
+    User ada = users.newModel();
+    ada.setAttribute("email", "ada@example.com");
+    try {
+        db.transaction(tx -> {
+            ada.save();
+            throw new IllegalStateException("payment declined");
+        });
+    } catch (IllegalStateException e) {
+        ada.exists();   // false: the insert was rolled back
+        ada.getKey();   // null
+    }
+    ada.save();         // inserts the row
+    ```
+=== "Kotlin"
+    ```kotlin
+    val ada = users.newModel()
+    ada.setAttribute("email", "ada@example.com")
+    try {
+        db.transaction {
+            ada.save()
+            throw IllegalStateException("payment declined")
+        }
+    } catch (e: IllegalStateException) {
+        ada.exists()   // false: the insert was rolled back
+        ada.key        // null
+    }
+    ada.save()         // inserts the row
+    ```
+
+القيمة التي تضعها بعد تلك الكتابة ولا تحفظها تُهمَل. ومع `transaction(callback, attempts)` يُدرَج النموذج المبني خارج الـ callback من جديد في المحاولة التالية.
+
+الحدود:
+
+- لا يُرى تراجعٌ يجريه مالك خارجي للمعاملة (Spring، أو اتصال JDBC خام).
+- لا تُستعاد هذه: نموذج قرأته أو أعدت تحميله فقط، ونسخة صُنعت بـ `withoutRelations()`، ومفتاح أجنبي ضبطته بـ `associate()`.
+- عند إعادة المحاولة تبقى القيمة التي وُضعت قبل الحفظ داخل الـ callback. لذلك فإن `set(get() + 10)` على نموذج مبني خارج الـ callback تضيف 20. حمّل النموذج داخل الـ callback.
+- الكتابة التي تتم مباشرة على اتصال `session(...)` ومعاملته الخاصة مفتوحة لا تُتتبَّع. احفظ عبر الاتصال الذي يعطيك إياه الـ callback.
+- الـ commit مجهول النتيجة يُعدّ تراجعًا، كما في `saveOrFail()`؛ وقد يكون الصف موجودًا.
+- الـ scope من `beginTransaction()` الذي لا تغلقه أبدًا لا يجري Diwan له تراجعًا، فلا تُستعاد نماذجه. استعمل try-with-resources.
+- غلاف `Connection` الذي تكتبه بنفسك يجب أن يمرّر كل الدوال. و`by` في Kotlin لا تمرّر دوال Java الافتراضية (default methods)، فلا تُستعاد النماذج المحفوظة عبره.
+
 ## الأحداث والـ observers { #events-and-observers }
 
 سجّل الـ listeners (المستمعين) مرة واحدة عند بدء التشغيل على `ModelQuery` الخاص بالنموذج:
@@ -828,30 +941,360 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 و`restoring` و`restored` و`forceDeleting` و`forceDeleted` و`replicating`. الستة التي تعمل قبل الكتابة تستطيع إيقافها بإرجاع `false`.
 `false` وحدها توقف؛ أمّا `true` فتترك الـ listener (مستمع للأحداث) التالي يعمل.
 
-تؤجّل `events().afterCommit()` و`ModelObserver.afterCommit()` الـ listener حتى يتم commit (تثبيت المعاملة) للمعاملة الخارجية. والـ rollback (تراجع) يُسقطه.
+تؤجّل `events().afterCommit()` و`ModelObserver.afterCommit()` الـ listener حتى يتم commit (تثبيت المعاملة) للمعاملة الخارجية. والـ rollback (تراجع) يُسقطه. وحيث لا يستطيع اتصال النموذج انتظار الـ commit (انظر [afterCommit و afterRollback](connections.md#aftercommit-and-afterrollback)) ترمي الكتابة على نموذج له مثل هذه المستمعات `diwan.database.AFTER_COMMIT_UNAVAILABLE` قبل كتابة أي صف، وتذكر الرسالة السبب. اربط النموذج بالاتصال الذي يملك المعاملة، مثل `posts.on(tx)`.
 لتخطي الأحداث استعمل `Model.withoutEvents(() -> ...)` (على هذا thread (خيط تنفيذ) فقط) أو `saveQuietly()` و`deleteQuietly()`. الـ listener الذي يحفظ
 نموذجه نفسه يجب أن يستعمل `saveQuietly()` وإلا استدعى نفسه من جديد. وكتابات الـ builder مثل `query().update(...)` لا تحمّل نموذجًا ولا تُطلق حدثًا.
 
+الـ [row change hook](connections.md#row-changes) (خطّاف الصفوف) ليس حدث نموذج: فهو يسمع أيضًا `saveQuietly()` و`deleteQuietly()` وكتابات الـ builder. وحين يفشل يفشل الحفظ ولا يُكتب شيء. وعلى جدول يراقبه لا يمكن حفظ نموذج تغيّر مفتاحه.
+
+## المنطقة الزمنية { #time-zone }
+
+يسلّم النموذج التواريخ والأوقات إلى كودك كـ `Instant`. والمنطقة الزمنية تحدد أي لحظة يمثلها وقت الجدار المخزَّن (نص `yyyy-MM-dd HH:mm:ss` أو `LocalDateTime` أو عمود `timestamp` بلا منطقة)، وكيف تُكتب اللحظة عائدةً. والقيمة التي تحمل إزاحة هي لحظة أصلًا فلا تتأثر.
+
+يجد النموذج منطقته بهذا الترتيب:
+
+1. دالة النموذج `timeZone()`؛
+2. خيار `timezone` في الاتصال (انظر [الإعدادات](configuration.md))؛
+3. UTC.
+
+النموذج الذي حُمّل أو حُفظ يحتفظ بالمنطقة التي قُرئ أو كُتب بها، فتبقى `toMap()` و`toJson()` و`getInstant` تعمل بعد إغلاق مدير قاعدة البيانات أو إعادة ضبط المحلّل الافتراضي. وتنسخ `replicate()` و`withoutRelations()` المنطقة، ويعيدها التراجع (rollback)، وتُسقطها `setConnection`، وتأخذها `refresh()` من جديد. وخطاف `timeZone()` يغلب دائمًا. ويكتب تواريخه بتلك المنطقة أيضًا، فحمّل النموذج من جديد بعد تبديل المحلّل.
+
+النموذج بلا اتصال يستعمل UTC. اضبط الخيار على الاتصال، ثم تجاوز الدالة فقط لجدول يحتفظ بمنطقة أخرى. يقرأ `DatabaseConfigFile` هذا الخيار من `DB_TIMEZONE`:
+
+```properties
+DB_TIMEZONE=Asia/Dubai
+```
+
+=== "Java"
+    ```java
+    public class ImportedBooking extends Model {
+        @Override
+        protected ZoneId timeZone() { return ZoneOffset.UTC; }   // this table stores UTC
+    }
+
+    ZoneId zone = booking.getTimeZone();   // Asia/Dubai on a Booking with no override
+    ```
+=== "Kotlin"
+    ```kotlin
+    class ImportedBooking : Model() {
+        override fun timeZone(): ZoneId = ZoneOffset.UTC   // this table stores UTC
+    }
+
+    val zone: ZoneId = booking.getTimeZone()   // Asia/Dubai on a Booking with no override
+    ```
+
+مع `Asia/Dubai` يُقرأ المخزَّن `2026-12-09 14:30:00` على أنه `2026-12-09T10:30:00Z`، وحفظ تلك اللحظة يكتب `2026-12-09 14:30:00` عائدًا.
+
+تنطبق المنطقة على الطوابع (`created_at` و`updated_at`) و`deleted_at` في الحذف الناعم وعلى casts `datetime` و`datetime:<format>` (تخزّن أوقات الجدار في المنطقة) وcast `date` (التاريخ في المنطقة) و`getInstant` وفحوص التغيّر (dirty checks) والتحميل المسبق بمفاتيح التاريخ والوقت. ولا تنطبق على:
+
+- `toMap()` و`toJson()`، وهما يبقيان ISO-8601 UTC مع `Z`، بما فيها مخرجات `datetime:<format>`؛
+- الـ query builder العادي (`toBase()`) واللحظات التي تربطها الـ drivers؛
+- النماذج التي تستعمل `TimestampFormat.INSTANT`.
+
+لعرض لحظة مسلسلة في المنطقة حوّلها في كودك:
+
+=== "Java"
+    ```java
+    ZonedDateTime local = Instant.parse((String) booking.toMap().get("created_at"))
+            .atZone(booking.getTimeZone());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val local = Instant.parse(booking.toMap()["created_at"] as String)
+        .atZone(booking.getTimeZone())
+    ```
+
+### جمل where { #time-zone-where }
+
+اللحظة التي تربطها في `where` على استعلام النموذج، مقابل عمود تاريخ في النموذج، تُحوَّل إلى الصيغة المخزَّنة للعمود في منطقة النموذج. وهذا يصح على كل driver. أعمدة التاريخ في النموذج هي الطوابع (`created_at` و`updated_at`) و`deleted_at` والأعمدة التي لها cast من `datetime` أو `timestamp` أو `date` أو `instant`.
+
+=== "Java"
+    ```java
+    Instant from = Instant.parse("2026-12-09T00:00:00Z");
+    Instant to = Instant.parse("2026-12-10T00:00:00Z");
+
+    List<Booking> recent = Booking.query.on(manager.query())
+            .where("created_at", ">=", from)
+            .get();
+
+    List<Booking> day = Booking.query.on(manager.query())
+            .whereBetween("created_at", from, to)
+            .get();
+    ```
+=== "Kotlin"
+    ```kotlin
+    val from = Instant.parse("2026-12-09T00:00:00Z")
+    val to = Instant.parse("2026-12-10T00:00:00Z")
+
+    val recent = Booking.query.on(manager.query())
+        .where("created_at", ">=", from)
+        .get()
+
+    val day = Booking.query.on(manager.query())
+        .whereBetween("created_at", from, to)
+        .get()
+    ```
+
+مع `Asia/Dubai` يقارن الاستعلام الأول مع `2026-12-09 04:00:00`.
+
+أنواع القيم المقبولة:
+
+- `Instant` و`OffsetDateTime` و`ZonedDateTime`.
+- `LocalDateTime`، ويُقرأ في منطقة النموذج كما يفعل `save()`. الوقت داخل فجوة التوقيت الصيفي يُدفع إلى الأمام. والوقت داخل التداخل يأخذ الإزاحة الأسبق.
+- `LocalDate` على عمود datetime هو بداية ذلك اليوم في المنطقة.
+- `Long` أو `Integer` على cast من `timestamp` هو ثوانٍ منذ epoch.
+- `String` يُرسل كما كُتب، فيبقى `fromDateTime(...)` يعمل لكنه اختياري.
+- أي رقم آخر على عمود تاريخ نصي يرمي `DATE_VALUE_NOT_STORABLE`.
+
+يشمل التحويل `where` و`orWhere` و`whereNot` و`orWhereNot` و`where(Map)` وعائلة `whereIn` وعائلة `whereBetween` و`whereRowValues` و`whereDate` و`whereTime` و`whereDay` و`whereMonth` و`whereYear`. ويشمل أيضًا `firstWhere` و`firstOrCreate` وبقية دوال البحث، والـ scopes، و`whereHas` و`whereRelation` (وهذان يستعملان منطقة النموذج المرتبط).
+
+#### الدقة { #time-zone-where-precision }
+
+قد تكون الصيغة المخزَّنة أخشن من القيمة. النمط الافتراضي يخزّن ثواني كاملة، فلا يمكن تخزين `10:00:00.700` بدقة. القيمة الدقيقة تحتفظ بمعاملها. وإلا:
+
+| المعامل | يصبح |
+|---|---|
+| `>=`, `>` | `>` المخزَّن |
+| `<`, `<=` | `<=` المخزَّن |
+| `between` | `>` الحد الأدنى و`<=` الحد الأعلى |
+| `=`, `<>`, `in`, `not in` | يرمي `DATE_VALUE_NOT_STORABLE` |
+
+مثال: صف مخزَّن `10:00:00` والقيمة `10:00:00.700`: يصبح `created_at >= value` هو `created_at > '10:00:00'`، فلا يُرجَع الصف، وهذا صحيح لأنه أسبق من القيمة. ويصبح `created_at <= value` هو `created_at <= '10:00:00'` فيُرجِعه.
+
+دوال البحث مع الإنشاء (`firstOrCreate` و`updateOrCreate` و`firstOrNew` و`createOrFirst`) تبحث عن القيمة كما ستُخزَّن، فتجد الصف الذي تنشئه.
+
+تحتاج النطاقات إلى نمط تاريخ يُرتَّب كنص. يحوي الحقول من السنة نزولًا إلى الكسر، ويجوز فيه نصوص حرفية بين علامات اقتباس والفواصل `-` و`:` و`.` والمسافة و`/`. مع أي نمط آخر يرمي النطاق، ويبقى التساوي يعمل.
+
+يحسن أن تعرف:
+
+- `LocalDate` على عمود datetime تعني منتصف الليل في منطقة النموذج، فيطابق `=` منتصف الليل فقط. استعمل `whereDate` ليوم كامل.
+- على عمود بصيغة `INSTANT` يُرسَل الرقم كما كُتب (ميكروثواني منذ الحقبة)، ولا يُحوَّل.
+- على cast من نوع `timestamp` يكون `Long` أو `Integer` ثواني منذ الحقبة. القيمة بالمللي ثانية تقع في مستقبل بعيد.
+- `String` تُرسَل كما كُتبت وتُقارَن كنص. مرّر الصيغة المخزَّنة (`fromDateTime`) أو قيمة `java.time`.
+- `firstOrCreate` و`updateOrCreate` و`firstOrNew` و`createOrFirst` تطابق أي صف في نفس وحدة التخزين (ثانية كاملة مع النمط الافتراضي).
+- `whereRowValues`: القيمة الأدق من الصيغة المخزَّنة ترمي مع أي معامل، ولا تُعاد كتابتها.
+
+#### ما يبقى كما كُتب { #time-zone-where-unchanged }
+
+هذه لا تُحوَّل:
+
+- closures المتداخلة `where(q -> ...)`؛
+- `toBase()` و`whereRaw`؛
+- `rawUpdate` على علاقة، لأنه يستعمل الاستعلام الأساسي؛
+- عمود من جدول آخر (مضموم)؛
+- اسم عمود بحالة أحرف مختلفة، أو مع مسار JSON.
+
+يُحوَّل اسم العمود إذا كان اسم الخاصية المجرد أو مسبوقًا باسم جدول النموذج نفسه (أو الاسم المستعار في استعلام له اسم مستعار). أما المؤهِّلات الأخرى فتبقى كما كُتبت.
+
+!!! note "تداخل التوقيت الصيفي"
+    عند رجوع الساعات لا تُرتَّب الساعة المتكررة في نص الجدار. قد يفوّت النطاق الذي يعبرها صفوفًا أو يكررها. لمثل هذا الجدول فضّل UTC أو إزاحة ثابتة أو صيغة `INSTANT`.
+
+على PostgreSQL `timestamptz` (صيغة `INSTANT`) تأخذ `whereDate` التاريخ في منطقة جلسة الخادم.
+
+نمط cast من `datetime:<format>` يشكّل المخرجات فقط. التخزين و`where` يستعملان `dateFormat` للنموذج.
+
+دالة النموذج `timeZone()` تغيّر طريقة قراءة هذا النموذج وكتابته فقط؛ فهي لا تغيّر منطقة الجلسة، فتبقى القيم الافتراضية في قاعدة البيانات مثل `CURRENT_TIMESTAMP` على ذلك الاتصال بمنطقة الاتصال.
+
+#### الكتابات الجماعية { #time-zone-where-bulk }
+
+`update(Map)` والأعمدة الإضافية في `increment` و`decrement` وصفوف `upsert` تحوّل اللحظات على أعمدة التاريخ في النموذج كما يفعل `save()`، مقطوعةً إلى الصيغة المخزَّنة. القيم التي يملؤها Diwan بنفسه (`updated_at` و`deleted_at`) لا تتغير. و`setAttribute` على `created_at` أو `updated_at` بلا cast صار يخزّن الصيغة المخزَّنة أيضًا.
+
+### تغيير المنطقة { #time-zone-change }
+
+!!! warning "تغيير المنطقة لا يغيّر الصفوف المخزَّنة"
+    الصفوف المكتوبة قبل التغيير تُقرأ بالمنطقة الجديدة، فيتزحزح كل منها بفرق ما بين المنطقتين. غيّر المنطقة فقط مع ترحيل (migration) يعيد كتابة تلك الأعمدة.
+
+ترحيل PostgreSQL ينقل عمود `timestamp` من UTC إلى وقت دبي يجري التحويل في SQL:
+
+=== "Java"
+    ```java
+    @Override
+    public void up(Schema schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'");
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    override fun up(schema: Schema) {
+        schema.connection().update(
+            "update bookings set created_at = (created_at at time zone 'UTC') at time zone 'Asia/Dubai'")
+    }
+    ```
+
+SQLite ليس فيها دوال مناطق، فاقرأ الصفوف واكتبها عائدةً:
+
+=== "Java"
+    ```java
+    ZoneId zone = ZoneId.of("Asia/Dubai");
+    DateTimeFormatter text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    for (Row row : query.table("bookings").select("id", "created_at").get()) {
+        Instant moment = LocalDateTime.parse(row.getString("created_at"), text)
+                .toInstant(ZoneOffset.UTC);
+        connection.update("update bookings set created_at = ? where id = ?",
+                text.format(moment.atZone(zone)), row.getLong("id"));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    val zone = ZoneId.of("Asia/Dubai")
+    val text = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    for (row in query.table("bookings").select("id", "created_at").get()) {
+        val moment = LocalDateTime.parse(row.getString("created_at"), text)
+            .toInstant(ZoneOffset.UTC)
+        connection.update("update bookings set created_at = ? where id = ?",
+            text.format(moment.atZone(zone)), row.getLong("id"))
+    }
+    ```
+
+### التوقيت الصيفي { #time-zone-dst }
+
+أي منطقة تعمل. في الساعة التي تتكرر عند رجوع الساعات يمثل وقت جدار واحد لحظتين ويُقرأ على أنه الأسبق. ووقت جدار داخل الساعة التي تقفزها الساعات يُدفع إلى الأمام. وللجدول الجديد فضّل UTC أو إزاحة ثابتة، أو خزّن اللحظات بـ `TimestampFormat.INSTANT` وأعمدة `timestampTz` (انظر [أنواع الأعمدة](schema.md#column-types)).
+
+في المطابقة التامة (`where` و`whereIn`)، يكتب تنسيق تاريخ بلا إزاحة (offset) لحظتَي الساعة المتكررة بالنص نفسه. فتنجح المطابقة مع الأولى، وتُرفض مع الثانية بـ `DATE_VALUE_NOT_STORABLE` مع ذكر أن الوقت المحلي يتكرر مرتين. أما التنسيق الذي يحمل إزاحة، مثل `yyyy-MM-dd HH:mm:ssxxx`، فيطابق كلًّا منهما. ولا يصلح هذا التنسيق للمدى (range).
+
+### القيم الافتراضية في SQLite { #time-zone-sqlite-defaults }
+
+على SQLite القيمة الافتراضية `CURRENT_TIMESTAMP` هي دائمًا UTC. وعلى اتصال بمنطقة أخرى دع النموذج يملأ الطوابع بدل `useCurrent()`.
+
 ## التسلسل (Serialization) { #serialization }
 
-تطبّق `toMap()` و`toJson()` الدالة `visible()` ثم `hidden()` ثم `appends()`. تخرج اللحظات بصيغة ISO-8601 UTC بدقة الميكروثانية.
-وتأتي العلاقات المحمّلة بعد الخصائص، وتنتهي الدورة (cycle) عند تكرارها.
+تطبّق `toMap()` و`toJson()` و`toPrettyJson()` كلًّا من `visible()` ثم `hidden()` ثم `appends()`. وتخرج اللحظات
+بصيغة ISO-8601 UTC بالميكروثانية، مهما كانت [المنطقة الزمنية](#time-zone) للنموذج. تأتي العلاقات المحمَّلة بعد السمات، وتنتهي الحلقة (cycle).
+و`Model` هو `Jsonable` (`org.aristonis.diwan.contracts.support`)، فله أيضًا `toJson(JsonEncoder)`، التي تكتب `toMap()` بالـ encoder الذي تمرّره.
 
 === "Java"
     ```java
     @Override
     protected List<String> hidden() { return List.of("password"); }
 
-    String json = user.toJson();
+    String json = user.toJson();              // compact
+    String pretty = user.toPrettyJson();      // indented, relations included
     ```
 === "Kotlin"
     ```kotlin
     override fun hidden(): List<String> = listOf("password")
 
-    val json = user.toJson()
+    val json = user.toJson()              // compact
+    val pretty = user.toPrettyJson()      // indented, relations included
     ```
 
-الـ codec (مُرمِّز JSON) المدمج صارم وفق RFC 8259، والمكتبة لا تضيف أي اعتماد JSON. لاستعمال Jackson أو Gson نفّذ `JsonCodec` وأعده من `jsonCodec()`.
+تستعمل `toJson()` و`toPrettyJson()` [الـ JSON codec](#json-codec) الخاص بالنموذج. والـ codec المدمج وقوائم النتائج يستعملون الكاتب نفسه، فمعه
+تساوي `user.toJson()` عنصر ذلك المستخدم في `users.toJson()`. ولـ `ModelCollection` وقوائم النتائج الأخرى أيضًا `toJson()`
+و`toPrettyJson()`. وهي تترك السمات المخفية خارج النص. وفي الصيغة المنسّقة (pretty) للقائمة يكون كل نموذج سطرًا واحدًا مضغوطًا، وعلاقاته داخل ذلك السطر.
+وللحصول على نص منسّق بالكامل لنموذج واحد استدعِ `toPrettyJson()` الخاصة به.
+
+=== "Java"
+    ```java
+    ModelCollection<User> all = users.all();
+    String json = all.toJson();             // each item is the text of that model
+    String pretty = all.toPrettyJson();     // one compact line per model
+    ```
+=== "Kotlin"
+    ```kotlin
+    val all = users.all()
+    val json = all.toJson()             // each item is the text of that model
+    val pretty = all.toPrettyJson()     // one compact line per model
+    ```
+
+ما يفعله الكاتب المدمج بالقيمة:
+
+- تُكتب الأحرف غير ASCII والرموز التعبيرية كما هي. وكذلك `/` و`<` و`>` و`&` وU+2028 وU+2029: فالنص ليس آمنًا لـ HTML، لذا اعمل له escape قبل وضعه في صفحة HTML أو كتلة script.
+- القيمة التي لا يستطيع كتابتها، مثل عدد `NaN` أو لانهائي، أو `byte[]`، أو نص فيه surrogate منفرد، ترمي `DiwanContractsJsonEncodingException` (`org.aristonis.diwan.contracts.support`) برمز `diwan.contracts.JSON_*`. ولا تذكر الرسالة اسم النموذج. انظر [أخطاء كتابة JSON](errors.md#json-write-errors).
+- map أو list تحتوي نفسها، وكذلك التداخل الذي يتجاوز 512 مستوى، ترمي `DiwanContractsJsonTooDeepException` من `toMap()` ومن `toJson()` كلتيهما.
+
+أما الصفوف والقيم التي تعيدها `pluck` فتُكتب كما أعادها مشغّل قاعدة البيانات، فتفشل `toJson()` عليها إذا كان في عمود تاريخ أو وقت أو UUID أو `byte[]`. حوّل هذا العمود إلى نص أولاً، أو اقرأ نماذج: `toMap()` في النموذج تعطي اللحظات نصًا.
+
+### الـ JSON codec { #json-codec }
+
+الـ `JsonCodec` هو كاتب JSON وقارئه في النموذج. تعيد `encoder()` الـ `JsonEncoder` من diwan-contracts الذي يكتب، وتقرأ `decode`.
+يستعمله النموذج في `toJson()` و`toPrettyJson()` وcasts الـ JSON وفحص التغيّر (dirty check). والمدمج منه، `JsonCodec.standard()`، صارم وفق RFC 8259
+ويرفض قراءة رقم حرفي (number literal) أطول من 10,000 محرف، بالرمز `JSON_DECODE_FAILED`.
+ولا يضيف أي اعتماد JSON. لاستعمال Jackson أو Gson نفّذ `JsonCodec` وأعده من `jsonCodec()`:
+
+=== "Java"
+    ```java
+    public final class MyEncoder implements JsonEncoder {
+        @Override
+        public String encode(Object value) { return yourJson.compact(value); }
+
+        @Override
+        public String encodePretty(Object value) { return yourJson.pretty(value); }
+    }
+
+    public final class MyCodec implements JsonCodec {
+        private static final JsonEncoder ENCODER = new MyEncoder();
+
+        @Override
+        public JsonEncoder encoder() { return ENCODER; }
+
+        @Override
+        public Object decode(String text) { return yourJson.read(text); }
+    }
+
+    // in the model
+    private static final JsonCodec CODEC = new MyCodec();
+
+    @Override
+    protected JsonCodec jsonCodec() { return CODEC; }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoder : JsonEncoder {
+        override fun encode(value: Any?): String = yourJson.compact(value)
+
+        override fun encodePretty(value: Any?): String = yourJson.pretty(value)
+    }
+
+    class MyCodec : JsonCodec {
+        private val encoder = MyEncoder()
+
+        override fun encoder(): JsonEncoder = encoder
+
+        override fun decode(text: String): Any? = yourJson.read(text)
+    }
+
+    private val CODEC = MyCodec()  // one shared instance
+
+    // in the model
+    override fun jsonCodec(): JsonCodec = CODEC
+    ```
+
+يتبع الـ encoder الخاص بك كل قواعد `JsonEncoder`: يكتب `Jsonable` و`Arrayable`، ويلتزم بحد العمق، ولا يعيد `null` أبدًا، ويفشل
+بأخطاء JSON الخاصة بـ contracts. وترمي `decode` الاستثناء `JsonException`. ومكتبة JSON وحدها لا تفعل كل ذلك، لذا افحص الـ encoder بـ
+`JsonEncoderContract` من `org.aristonis:diwan-contracts-testing`، بإصدار diwan-contracts نفسه، مضافةً في نطاق الاختبار:
+
+=== "Java"
+    ```java
+    class MyEncoderContractTest {
+
+        @Test
+        void followsTheEncoderContract() {
+            new JsonEncoderContract(MyEncoder::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    class MyEncoderContractTest {
+
+        @Test
+        fun followsTheEncoderContract() {
+            JsonEncoderContract { MyEncoder() }.verifyAll()
+        }
+    }
+    ```
+
+قائمة النتائج لا تستعمل codec النموذج: `users.all().toJson()` تستعمل الكاتب المدمج. مرّر الـ encoder الخاص بك لتكتب القائمة به:
+
+=== "Java"
+    ```java
+    String json = users.all().toJson(new MyEncoder());
+    ```
+=== "Kotlin"
+    ```kotlin
+    val json = users.all().toJson(MyEncoder())
+    ```
 
 ## الـ chunks والقراءة الكسولة والـ cursors والصفحات { #chunks-lazy-reads-cursors-and-pages }
 
@@ -918,6 +1361,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 | `getHidden` `getVisible` `setHidden` `setVisible` `makeHidden` `makeVisible` `getAppends` `setAppends` `append` `withoutAppends` | `Model` | قوائم التسلسل: تقرأ أو تستبدل الخصائص المخفية والظاهرة والمضافة (المحسوبة)، وتضيف إليها (`makeHidden` و`append`)، أو تُظهر المخفية (`makeVisible`)، أو تزيل كل المضافة (`withoutAppends`). | `post.makeHidden("secret")` |
 | `getTable` `getKeyName` `getKeyType` `getIncrementing` `getQualifiedKeyName` `qualifyColumn` `getForeignKey` `getPerPage` `getUniqueIdKind` | `Model` | إعدادات النموذج كما يحسمها: الجدول، واسم المفتاح الأساسي ونوعه، وهل تولّد قاعدة البيانات المفتاح، والمفتاح مسبوقًا باسم الجدول (`users.id`)، وعمود مسبوق باسم الجدول، واسم المفتاح الأجنبي الذي تستخدمه الجداول الأخرى لهذا النموذج، وحجم الصفحة الافتراضي، ونوع المعرّف الفريد. | `post.getQualifiedKeyName()` |
 | `getConnection` `getConnectionName` `setConnection` `getQueryFactory` `newBaseQuery` | `Model` | الوصول للاتصال: اتصال النموذج واسمه، وربط النموذج بـ query factory (`setConnection`)، والـ factory الذي يستخدمه، وbuilder أساسي جديد على جدول النموذج. | `post.newBaseQuery().where("id", 1)` |
+| `timeZone` `getTimeZone` | `Model` | منطقة أوقات الجدار المخزَّنة في النموذج: تجاوز `timeZone()` لضبطها؛ و`getTimeZone()` تعيدها (الدالة، وإلا `timezone` الاتصال، وإلا UTC). | `booking.getTimeZone()` |
 | `Casts.instant` | `Casts` | cast يخزّن `Instant` مهما كانت صيغة طوابع النموذج، لأعمدة `Blueprint.instant`. وأعمدة الطوابع تحتاج أيضًا `TimestampFormat.INSTANT`. | `.put("sent_at", Casts.instant())` |
 | `Casts.encrypted` | `Casts` | الـ cast من نوع `encrypted`: الدالة `encrypted()` تخزّن نصًّا بصيغة ما ينتجه الـ encrypter، و`encrypted(Cast)` تغلّف cast آخر (`Casts.json()` أو `Casts.jsonUnicode()` أو `Casts.collection()` أو `Casts.object()`). يحتاج النموذج إلى `attributeEncrypter()`. | `.put("secret", Casts.encrypted())` |
 | `Casts.hashed` | `Casts` | الـ cast من نوع `hashed`: يخزّن `String` بصيغة تجزئة الـ hasher ويقبل `String` فقط. يحتاج النموذج إلى `attributeHasher()`. | `.put("password", Casts.hashed())` |
@@ -930,8 +1374,8 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 | `freshTimestamp` `freshTimestampValue` `fromDateTime` `updateTimestamps` | `Model` | دوال مساعدة للطوابع: اللحظة الحالية من ساعة النموذج بالصيغة التي يخزّنها، وتحويل لحظة إلى هذه الصيغة، وضبط `updated_at` (و`created_at` للنموذج الجديد) ما لم يكونا معدّلين. | `post.updateTimestamps()` |
 | `withoutTimestamps` `withoutTouchingOn` `touch` `touchQuietly` `touchOwners` | `Model` | التحديث بالـ touch: `touch` تحدّث الطوابع وتحفظ، و`touchQuietly` تفعل ذلك بإسكات المستمعين، و`touchOwners` تضبط `updated_at` على العلاقات المذكورة في `touches()`، و`withoutTimestamps` و`withoutTouchingOn` تشغّلان callback بإيقاف الطوابع أو touch المالكين في هذا الـ thread. | `post.touch()` |
 | `decrement` | `Model`, `EloquentBuilder` | تطرح مقدارًا (1 افتراضيًا) من عمود في صف هذا النموذج، مثل `increment` للإضافة؛ وتعيد عدد الصفوف المتأثرة. | `post.decrement("stock")` |
-| `is` `isNot` | `Model` | تخبران هل نموذج آخر هو نفس الصف (نفس المفتاح والجدول واسم الاتصال)، أو لا. | `a.is(b)` |
-| `fresh` | `Model`, `ModelCollection` | تعيد نسخة جديدة محمّلة من قاعدة البيانات بحسب المفتاح كما قُرئ آخر مرة (وللـ collection تعيد القائمة المحدّثة). | `post.fresh()` |
+| `is` `isNot` | `Model` | تخبرك هل النموذج الآخر هو الصف نفسه (المفتاح والجدول والاتصال المستخدم نفسه) أو لا. النموذج هو نفسه دائمًا، ولا يتطابق نموذجان بلا مفتاح. انظر [مقارنة النماذج](#comparing-models). | `a.is(b)` |
+| `fresh` | `Model`, `ModelCollection` | تعيد نسخة جديدة محمَّلة من قاعدة البيانات بالمفتاح كما قُرئ آخر مرة. وتعيد المجموعة القائمة الحديثة، مقروءة باستعلام واحد لكل اتصال، وترفض قائمة فيها صنفان من النماذج (`MODEL_CLASS_MISMATCH`). | `post.fresh()` |
 | `newInstance` `withoutRelations` `replicate` `replicateQuietly` | `Model` | نسخ: `newInstance` تنشئ نسخة فارغة بنفس الاتصال والساعة، و`withoutRelations` تنسخ النموذج بلا علاقات محمّلة، و`replicate` تنشئ نسخة غير محفوظة بلا المفتاح والطوابع، و`replicateQuietly` تنسخ مع إسكات المستمعين المسجّلين. | `post.replicate()` |
 | `forceDeleteQuietly` `restoreQuietly` `updateQuietly` | `Model` | حذف نهائي أو استرجاع أو تحديث لنموذج مع إسكات المستمعين المسجّلين. | `post.updateQuietly(Map.of("title", "x"))` |
 | `isForceDeleting` `isSoftDeletable` `wasRecentlyCreated` | `Model` | فحوص حالة: هل يجري `forceDelete()` الآن، وهل يستخدم النموذج الحذف الناعم، وهل أدرج آخر حفظ الصف. | `post.wasRecentlyCreated()` |
@@ -962,7 +1406,7 @@ update "product_level_prices" set "price" = ?, "updated_at" = ? where "product_i
 | `whereBetween` `whereNotBetween` `orWhereBetween` `whereColumn` `orWhereColumn` `whereDate` `whereDay` `whereMonth` `whereYear` `whereTime` `whereExists` `whereNotExists` `whereIn` `whereNotIn` `orWhereIn` `orWhereNotIn` `whereLike` `whereNotLike` `orWhereLike` `whereNot` `orWhereNot` `whereNull` `orWhereNull` `whereNotNull` `orWhereNotNull` `whereRaw` `orWhereRaw` | `EloquentBuilder` | عائلة `where` من الـ query builder، متاحة أيضًا على `EloquentBuilder` بنفس المعنى (صيغ `or...` تربط بـ OR). | انظر [Query builder](query-builder.md) |
 | `whereDoesntHave` `orWhereDoesntHave` `orDoesntHave` `orHas` `orWhereHas` `orWhereRelation` | `EloquentBuilder` | شروط وجود العلاقة مع `OR` والنفي: لا نموذج مرتبط يطابق قيدًا (`whereDoesntHave`)، وصيغ `or`، وشرط or على عمود نموذج مرتبط (`orWhereRelation`). | `Post.query.on(db).query().whereDoesntHave("comments")` |
 | `whereDoesntHaveMorph` `doesntHaveMorph` `orDoesntHaveMorph` `orHasMorph` `orWhereDoesntHaveMorph` `orWhereHasMorph` `whereMorphRelation` `whereMorphDoesntHaveRelation` `orWhereMorphRelation` `orWhereMorphDoesntHaveRelation` `whereNotMorphedTo` `orWhereMorphedTo` `orWhereNotMorphedTo` | `EloquentBuilder` | استعلامات وجود morph-to: مالك من أحد الأنواع المعطاة (أو بلا مالك)، بقيد أو بمقارنة عمود، وهل تشير morph-to إلى هدف. صيغ `or` تربط بـ OR. | `q.orHasMorph("imageable", Post.class)` |
-| `contains` `modelKeys` `size` | `ModelCollection` | أساسيات الـ collection: هل تحوي القائمة نموذجًا (نفس الصف، أو نموذجًا بمفتاح أساسي)، والمفاتيح الأساسية بترتيب القائمة، وعدد النماذج. | `posts.modelKeys()` |
+| `contains` `modelKeys` `size` | `ModelCollection` | أساسيات المجموعة: هل تحوي القائمة نموذجًا (الصف نفسه، كما في `is`) أو مفتاحًا (يُطابَق كما تفعل `find`)، والمفاتيح الأساسية بترتيب القائمة، وعدد النماذج. انظر [مقارنة النماذج](#comparing-models). | `posts.modelKeys()` |
 | `toMap` `groupBy` `toSet` `findFirst` `stream` | `ModelCollection` | الـ `ModelCollection` هي `EnumerableList`: قائمة `List` للقراءة فقط وهي أيضًا `Enumerable`، فتوفّر `toMap` و`groupBy` و`toSet` و`findFirst` و`stream`. وترفض كل تعديل حتى لو لم يغيّر شيئًا، وتعيد `modelKeys()` كائن `EnumerableList<Object>`. دالتا `lazy` و`cursor` في النموذج تتبعان قواعد منشئ الاستعلام نفسها، انظر [صفوف النتيجة](query-builder.md#result-rows). | `posts.toMap(Model::getKey)` |
 | `hasMorePages` | `ModelPage`, `SimpleModelPage` | تعيد هل تليها صفحة. | `page.hasMorePages()` |
 | `currentPage` `lastPage` | `ModelPage`, `SimpleModelPage` | أرقام الصفحات في كائن الصفحة: الصفحة الحالية بدءًا من 1، والصفحة الأخيرة. | `page.lastPage()` |

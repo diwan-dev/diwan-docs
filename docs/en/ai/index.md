@@ -17,7 +17,7 @@ version you use. Nothing in it runs at build time or is needed at run time.
 
 | Package | Repository | Skills | Details |
 |---|---|---|---|
-| Database | [diwan-database](https://github.com/diwan-dev/diwan-database) | `diwan-usage`, `diwan-query-builder`, `diwan-migrations`, `diwan-models-relations`, `diwan-android`, `diwan-report-issue` | [AI agents](../database/ai/index.md) |
+| Database | [diwan-database](https://github.com/diwan-dev/diwan-database) | `diwan-usage`, `diwan-change-events`, `diwan-query-builder`, `diwan-migrations`, `diwan-models-relations`, `diwan-android`, `diwan-report-issue` | [AI agents](../database/ai/index.md) |
 | Collections | [diwan-collections](https://github.com/diwan-dev/diwan-collections) | `diwan-collections-usage`, `diwan-collections-report-issue` | [AI agents](../collections/ai/index.md) |
 | Contracts | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) | `diwan-contracts-usage`, `diwan-contracts-report-issue` | [AI agents](../contracts/ai/index.md) |
 | Config | [diwan-config](https://github.com/diwan-dev/diwan-config) | `diwan-config-usage`, `diwan-config-report-issue` | [AI agents](../config/ai/index.md) |
@@ -55,7 +55,7 @@ your-project/
 Fetch a package's folder at the tag you use, then copy its skills:
 
 ```bash
-git clone --depth 1 --branch v0.6.0 https://github.com/diwan-dev/diwan-database /tmp/diwan-database
+git clone --depth 1 --branch v0.8.0 https://github.com/diwan-dev/diwan-database /tmp/diwan-database
 mkdir -p docs/ai .claude/skills
 cp -r /tmp/diwan-database/ai docs/ai/diwan-database
 cp -r docs/ai/diwan-database/skills/* .claude/skills/

@@ -10,7 +10,7 @@ Add it to the test scope only.
 
     ```kotlin
     dependencies {
-        testImplementation("org.aristonis:diwan-database-testing:0.7.0")
+        testImplementation("org.aristonis:diwan-database-testing:0.8.0")
     }
     ```
 
@@ -18,7 +18,7 @@ Add it to the test scope only.
 
     ```groovy
     dependencies {
-        testImplementation 'org.aristonis:diwan-database-testing:0.7.0'
+        testImplementation 'org.aristonis:diwan-database-testing:0.8.0'
     }
     ```
 
@@ -28,7 +28,7 @@ Add it to the test scope only.
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-database-testing</artifactId>
-      <version>0.7.0</version>
+      <version>0.8.0</version>
       <scope>test</scope>
     </dependency>
     ```
@@ -38,6 +38,8 @@ The module needs JUnit Jupiter 5.10 or later on your test classpath and does not
 ## Register the extension
 
 `RefreshDatabase` is a JUnit extension. Register it in a field with `@RegisterExtension`. The factory takes three things: a supplier of the `QueryFactory` of your root connection, a function that builds the `Schema` for a connection, and the list of migrations that build the test schema.
+
+On the JVM, the SQLite examples need `diwan-database-sqlite-jdbc` on the test classpath, which brings the SQLite JDBC driver.
 
 SQLite:
 
@@ -134,7 +136,8 @@ In truncate mode:
 - The list of tables is read once per run, after the first test, so a table a test creates later is not emptied.
 - The table prefix of the connection is stripped from the listed names, and only tables that carry it are emptied. On PostgreSQL, tables outside `current_schema()` are qualified by their schema.
 - Internal tables are left alone: `spatial_ref_sys` on PostgreSQL, `android_metadata`, `room_master_table` and the FTS shadow tables on SQLite.
-- The extension fails with `IllegalStateException` under `ExecutionMode.CONCURRENT`. Use rollback mode, or mark the class `@Execution(ExecutionMode.SAME_THREAD)`.
+- The extension fails with `DiwanDatabaseException` under `ExecutionMode.CONCURRENT`. Use rollback mode, or mark the class `@Execution(ExecutionMode.SAME_THREAD)`.
+- The default schema is read from the database: `main` on SQLite, `current_schema()` on PostgreSQL. On PostgreSQL, an empty `search_path` fails with `SEARCH_PATH_EMPTY`.
 
 ## Template mode
 
@@ -167,14 +170,18 @@ no commit is needed. Use truncate when the tests must run one at a time.
             name -> postgresManager(name),        // a manager on the database `name`
             PostgresSchema::of,
             List.of(new CreateUsersTable()))
-        .strategy(CopyStrategy.FILE_COPY);
+        .strategy(StandardCopyStrategy.FILE_COPY);
 
     static DatabaseManager postgresManager(String database) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("pgsql")
-                .host("localhost").port(5432).database(database)
-                .username("test_admin").password(System.getenv("TEST_DB_PASSWORD")).build();
+        Map<String, String> env = new HashMap<>();
+        env.put("DB_CONNECTION", "pgsql");
+        env.put("DB_HOST", "localhost");
+        env.put("DB_PORT", "5432");
+        env.put("DB_DATABASE", database);
+        env.put("DB_USERNAME", "test_admin");
+        env.put("DB_PASSWORD", System.getenv("TEST_DB_PASSWORD"));
         return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env)))
                 .connector(new PostgresConnector())
                 .build();
     }
@@ -195,19 +202,26 @@ no commit is needed. Use truncate when the tests must run one at a time.
             { name -> postgresManager(name) },    // a manager on the database `name`
             PostgresSchema::of,
             listOf(CreateUsersTable()))
-            .strategy(CopyStrategy.FILE_COPY)
+            .strategy(StandardCopyStrategy.FILE_COPY)
 
         fun postgresManager(database: String): DatabaseManager {
-            val connection = ConnectionConfig.builder("main").driver("pgsql")
-                .host("localhost").port(5432).database(database)
-                .username("test_admin").password(System.getenv("TEST_DB_PASSWORD")).build()
+            val env = mapOf(
+                "DB_CONNECTION" to "pgsql",
+                "DB_HOST" to "localhost",
+                "DB_PORT" to "5432",
+                "DB_DATABASE" to database,
+                "DB_USERNAME" to "test_admin",
+                "DB_PASSWORD" to System.getenv("TEST_DB_PASSWORD"),
+            )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(DatabaseConfigFile(), MapSource(env)))
                 .connector(PostgresConnector())
                 .build()
         }
     }
     ```
+
+`DatabaseConfigFile` holds every key and default, and these managers pass it env names. `MapSource` is your own `ConfigSource`, see [Configuration](configuration.md). It gives each test database its values in code, not from the process environment.
 
 SQLite needs a folder. The extension builds the template there and copies it for each test:
 
@@ -225,9 +239,11 @@ SQLite needs a folder. The extension builds the template there and copies it for
         .directory(DIRECTORY);
 
     static DatabaseManager sqliteManager(String file) {
-        ConnectionConfig connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build();
+        Map<String, String> env = new HashMap<>();
+        env.put("DB_CONNECTION", "sqlite");
+        env.put("DB_DATABASE", file);
         return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(new DatabaseConfigFile(), new MapSource(env)))
                 .connector(new SQLiteConnector())
                 .build();
     }
@@ -249,14 +265,27 @@ SQLite needs a folder. The extension builds the template there and copies it for
             .directory(DIRECTORY)
 
         fun sqliteManager(file: String): DatabaseManager {
-            val connection = ConnectionConfig.builder("main").driver("sqlite").database(file).build()
+            val env = mapOf(
+                "DB_CONNECTION" to "sqlite",
+                "DB_DATABASE" to file,
+            )
             return DatabaseManager.builder()
-                .config(DatabaseConfig.builder().defaultConnection("main").connection(connection).build())
+                .config(DatabaseConfig.from(DatabaseConfigFile(), MapSource(env)))
                 .connector(SQLiteConnector())
                 .build()
         }
     }
     ```
+
+### One test class, every database
+
+The test kit names no database. Each database brings its own template engine, and the extension finds it on the class path. The same test class runs unchanged on SQLite and on PostgreSQL; only the connection setup differs.
+
+- SQLite needs `directory(Path)`. An in-memory SQLite database cannot be copied, so template mode on it fails with `TEMPLATE_DIRECTORY_REQUIRED`.
+- PostgreSQL ignores `directory(Path)`.
+- A database with no template engine fails with `TEMPLATE_DRIVER_UNSUPPORTED`.
+- Two engines that claim one database fail with `TEMPLATE_PROVIDER_CONFLICT`.
+- An engine that cannot be loaded fails with `TEMPLATE_PROVIDER_FAILED`.
 
 ### How the template works
 
@@ -266,6 +295,7 @@ SQLite needs a folder. The extension builds the template there and copies it for
 - Each test gets one copy, named `diwan_t_<hash8>_<run>_<n>`. The copy is removed after the test.
 - The template is migrated through its own manager, which is closed before the first copy. Runs that
   start together build it once.
+- `perDatabase` must open the database it is given. On PostgreSQL and SQLite the extension checks this on the write side, when it builds the template and on each copy, before anything is dropped. Another database fails with `PER_DATABASE_WRONG_PATH`.
 - The root data source gives the run one connection, held until the run ends, and the run's locks
   live on it. Give the root a plain driver data source or a pool in session mode, not a pooler in
   transaction mode.
@@ -278,13 +308,13 @@ SQLite needs a folder. The extension builds the template there and copies it for
 ### PostgreSQL
 
 - The role needs `CREATEDB`. Without it, the run fails before the first test, with an
-  `IllegalStateException` that names the role and shows the `ALTER ROLE ... CREATEDB` grant.
+  `DiwanDatabaseException` that names the role and shows the `ALTER ROLE ... CREATEDB` grant.
 - No other session may be connected to the template when a copy is made. The extension closes its
   own sessions on the template after it builds it. A copy waits about two seconds for a session that
-  is just closing; a session that stays open makes the copy fail with an `IllegalStateException` that
+  is just closing; a session that stays open makes the copy fail with a `DiwanDatabaseException` that
   names the template.
-- `strategy(CopyStrategy)` sets the strategy of every copy. `FILE_COPY` copies the template's files
-  and forces two checkpoints. `WAL_LOG` replays the template through the write-ahead log, with no
+- `strategy(CopyStrategy)` sets the strategy of every copy. `StandardCopyStrategy.FILE_COPY` copies the template's files
+  and forces two checkpoints. `PostgresCopyStrategy.WAL_LOG` (module `diwan-database-pgsql`) replays the template through the write-ahead log, with no
   checkpoint but more log written. The default is `FILE_COPY` on PostgreSQL 15 or later and no
   clause on older servers. An explicit strategy on an older server fails when the first copy is made.
 - `FILE_COPY` runs a checkpoint before and after each copy, which costs more on a busy shared
@@ -294,8 +324,8 @@ SQLite needs a folder. The extension builds the template there and copies it for
 ### SQLite
 
 - `directory(Path)` names the folder of the template and the copies. Without it, template mode
-  refuses to start with an `IllegalStateException`. On a PostgreSQL target, `directory(Path)` is
-  refused with an `IllegalStateException`.
+  refuses to start with a `DiwanDatabaseException`. On a PostgreSQL target, `directory(Path)` is
+  ignored.
 - The extension creates the copies directory. The folder of the root data source's own file must
   exist before the run.
 - Each database is the file `<directory>/<name>.db`. `perDatabase` receives the absolute path of that
@@ -303,12 +333,12 @@ SQLite needs a folder. The extension builds the template there and copies it for
   and the opened path.
 - The template is migrated into a file of its own, checkpointed, and then moved into place. Each test
   copies that file, and after the test removes the copy with its `-wal`, `-shm` and `-journal` files.
-- `strategy(CopyStrategy)` applies to PostgreSQL only; SQLite ignores it.
+- `strategy(CopyStrategy)` accepts only `StandardCopyStrategy.FILE_COPY` on SQLite, which is the file copy it always does. Any other strategy is refused with `UNSUPPORTED_BY_DRIVER`.
 
 ### Options
 
 Each option returns a new extension, and an option outside template mode throws
-`IllegalStateException`.
+`DiwanDatabaseException`.
 
 - `strategy(CopyStrategy)`: the copy strategy on PostgreSQL. See above.
 - `directory(Path)`: the folder for SQLite. Required there.
@@ -378,7 +408,7 @@ The option has these limits:
 - It needs PostgreSQL 10 or later.
 - It sets only the sequences that a column of the tables owns, such as an identity column or a `serial` column. A sequence that no column owns, such as one created on its own and used as a default, is left alone.
 - Before each test it sends one query to list the owned sequences, then one query per sequence. It needs permission to change the sequence; the owner of the table has it.
-- It is refused with `IllegalStateException` in truncate mode, which already restarts identities, and in template mode, where every test starts on a fresh copy.
+- It is refused with `DiwanDatabaseException` in truncate mode, which already restarts identities, and in template mode, where every test starts on a fresh copy.
 - It is refused under `ExecutionMode.CONCURRENT`, because the tests share the sequences. Mark the class `@Execution(ExecutionMode.SAME_THREAD)` instead.
 - The check sees one JVM. Gradle forks (`maxParallelForks` above 1) that share one database are not detected. Give each fork its own database.
 - Each test pays one catalog query plus one `setval` per sequence. Finding the highest id scans the table when the id column has no index, so keep the option for classes that name ids.
@@ -397,7 +427,7 @@ A test method may declare these parameters, and the extension fills them:
 
 The first test class that uses the extension runs `Migrator.fresh()`: it drops every view and table, then runs your migrations. Later classes with the same connection instance and the same migration list reuse that schema. The record is kept in the root store of the JUnit run, so it is shared across classes.
 
-The same connection with a different migration list in the same run is refused with `IllegalStateException`, because migrating again would drop the tables of the classes that already ran. Migrations are compared by class and name, so editing a migration's body inside one run is not noticed.
+The same connection with a different migration list in the same run is refused with `DiwanDatabaseException`, because migrating again would drop the tables of the classes that already ran. Migrations are compared by class and name, so editing a migration's body inside one run is not noticed.
 
 ## One database, one way to migrate
 
@@ -422,7 +452,7 @@ own database.
 | `assertSoftDeleted(model)` | The row exists with its deleted-at column set. |
 | `assertNotSoftDeleted(model)` | The row exists with its deleted-at column null. |
 
-All of them throw `AssertionError`. The failure names the table and the columns compared. `assertHas` shows up to three similar rows out of the total, or says the table is empty. `assertMissing` shows up to three of the matching rows. `assertCount` says `Expected [users] to have 2 row(s), found 3.` `assertEmpty` is `assertCount` with 0, so it says `Expected [users] to have 0 row(s), found 3.` `assertHas`, `assertMissing`, `assertCount` and `assertEmpty` throw `IllegalArgumentException` for a blank table name, and `assertHas` and `assertMissing` also for an empty values map. Values of hidden model columns are never printed. Each similar row shows only the compared columns; model assertions also show the model's key columns.
+All of them throw `AssertionError`. The failure names the table and the columns compared. `assertHas` shows up to three similar rows out of the total, or says the table is empty. `assertMissing` shows up to three of the matching rows. `assertCount` says `Expected [users] to have 2 row(s), found 3.` `assertEmpty` is `assertCount` with 0, so it says `Expected [users] to have 0 row(s), found 3.` `assertHas`, `assertMissing`, `assertCount` and `assertEmpty` throw `DiwanDatabaseException` for a blank table name, and `assertHas` and `assertMissing` also for an empty values map. Values of hidden model columns are never printed. Each similar row shows only the compared columns; model assertions also show the model's key columns.
 
 ```text
 java.lang.AssertionError: No row in [users] matches {name=bob, active=true}.
