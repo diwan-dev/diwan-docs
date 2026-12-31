@@ -16,6 +16,7 @@ they were added. For how to catch and read them, see [Errors](../errors.md). The
 | `diwan.console.REENTRANT_BOOTSTRAP` | `USAGE` | none | Thrown as `DiwanConsoleReentrantBootstrapException`. A start step calls the kernel that is running it. | Remove the call from the start step. |
 | `diwan.console.NO_ANSWER` | `USAGE` | `command`, `reason` | Thrown as `DiwanConsoleNoAnswerException`. A command needs an answer to a question and gets none. `command` holds the command name, `reason` a `NoAnswerReason`. | See [the reasons](#reasons-of-no-answer). |
 | `diwan.console.INVALID_CONFIG` | `CONFIG` | `key` | Thrown as `DiwanConsoleConfigException`. A setting is out of range, or a config file has another top key than `console`. `key` holds the full config key, such as `console.stop_timeout`, or `console`. The message reads `config [<key>] is out of range, or the config file has another top key`. | Fix the [setting](configuration.md) or the key of the file. |
+| `diwan.console.HOOK_MISUSE` | `USAGE` | `command` | Thrown as `DiwanConsoleHookMisuseException`. A [hook around a command](../guides/running.md#around-command) calls it a second time, on another thread, with another run or after the hook returned. The command does not run for that call. `command` holds the main name of the command; there is no cause. | Call `command.run(run)` at most once, on the thread of the hook, with its run, before the hook returns. |
 
 ## Reasons of wrong input
 

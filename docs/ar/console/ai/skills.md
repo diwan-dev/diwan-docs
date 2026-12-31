@@ -6,7 +6,7 @@
 
 | المهارة | تُفعَّل عندما |
 |---|---|
-| `diwan-console-usage` | تضيف Diwan Console، أو تعرّف أمرًا بـ `Command` و`CommandSpec` و`CommandBody`، أو تعلن المدخلات بـ `Argument` أو `Option` أو `Values` أو `ValueType`، أو تشغّل الأوامر بـ `CommandKernel` (`handle`، `call`، `terminate`، `atBootstrap`، `atTerminate`، `onFailure`)، أو تكتب بـ `run.output()` و`run.errors()`، أو تستعمل الهادئ والمفصّل (`Verbosity`)، أو تستدعي أمرًا آخر بـ `run.call`، أو تشغّل `console:check`، أو تعالج فئات `DiwanConsoleException` ورموز الأخطاء `diwan.console`. |
+| `diwan-console-usage` | تضيف Diwan Console، أو تعرّف أمرًا بـ `Command` و`CommandSpec` و`CommandBody`، أو تعلن المدخلات بـ `Argument` أو `Option` أو `Values` أو `ValueType`، أو تشغّل الأوامر بـ `CommandKernel` (`handle`، `call`، `terminate`، `atBootstrap`، `atTerminate`، `aroundCommand`، `onFailure`)، أو تكتب بـ `run.output()` و`run.errors()`، أو تستعمل الهادئ والمفصّل (`Verbosity`)، أو تستدعي أمرًا آخر بـ `run.call`، أو تشغّل `console:check`، أو تعالج فئات `DiwanConsoleException` ورموز الأخطاء `diwan.console`. |
 | `diwan-console-report-issue` | يفشل استدعاء في Diwan Console أو يسلك سلوكًا يخالف الوثائق، أو تطلب الإبلاغ عن خلل. |
 
 ‏في مهارة الاستعمال خطوات المهمة، والواجهة الحقيقية، ومثال أدنى، ورموز الأخطاء، وقائمة مزالق.

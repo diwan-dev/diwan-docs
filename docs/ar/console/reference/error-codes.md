@@ -13,6 +13,7 @@
 | `diwan.console.REENTRANT_BOOTSTRAP` | `USAGE` | لا شيء | يُطلق في صورة `DiwanConsoleReentrantBootstrapException`. خطوة بدء تستدعي kernel الذي ينفّذها. | أزل الاستدعاء من خطوة البدء. |
 | `diwan.console.NO_ANSWER` | `USAGE` | `command`, `reason` | يُطلق في صورة `DiwanConsoleNoAnswerException`. يحتاج أمر إلى جواب سؤال ولا يحصل عليه. يحمل `command` اسم الأمر، و`reason` قيمة من `NoAnswerReason`. | انظر [الأسباب](#reasons-of-no-answer). |
 | `diwan.console.INVALID_CONFIG` | `CONFIG` | `key` | يُطلق في صورة `DiwanConsoleConfigException`. إعداد خارج المدى، أو لملف إعدادات مفتاح أعلى غير `console`. يحمل `key` مفتاح الإعداد الكامل، مثل `console.stop_timeout`، أو `console`. وتُقرأ الرسالة `config [<key>] is out of range, or the config file has another top key`. | أصلح [الإعداد](configuration.md) أو مفتاح الملف. |
+| `diwan.console.HOOK_MISUSE` | `USAGE` | `command` | يُطلق في صورة `DiwanConsoleHookMisuseException`. [خطاف حول أمر](../guides/running.md#around-command) يستدعيه مرة ثانية، أو في خيط آخر، أو مع تشغيل آخر، أو بعد أن عاد الخطاف. ولا يعمل الأمر في ذلك الاستدعاء. يحمل `command` الاسم الرئيسي للأمر؛ ولا سبب (cause) له. | استدعِ `command.run(run)` مرة واحدة على الأكثر، في خيط الخطاف، مع تشغيله، وقبل أن يعود الخطاف. |
 
 ## أسباب المدخل الخاطئ { #reasons-of-wrong-input }
 

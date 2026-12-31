@@ -218,6 +218,19 @@ cleanup.
 A read that a [terminal of your own](terminal.md#own-terminal) reports as interrupted stops only the
 run that asked.
 
+## Hooks around commands { #hooks }
+
+A [hook around commands](running.md#around-command) counts for the stop of every command it runs
+around:
+
+- A hook that calls `onStop`, `isStopRequested` or `awaitStop` makes Ctrl+C wait for every command.
+- A hook that only uses `try` and `finally` does not. With a command that takes no part in the stop,
+  the process can then end before the `finally` of the hook, so nothing is committed. While a
+  question is open, the `finally` of a hook does not run either way.
+- A cleanup must not use what the hook opened, because it can run after the hook closed it.
+- A cleanup of the command stays registered until the hooks are done. Remove one that must not run
+  while they finish.
+
 ## The stop limit { #limit }
 
 The process waits at most 30 seconds. Set

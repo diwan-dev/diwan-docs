@@ -86,6 +86,9 @@ followed by no end step, so it closes what it opened itself.
 | The command cannot be found or run, or an exception is thrown. | 1, and one line in `errors`. |
 | An `Error` is thrown. | Nothing: the `Error` passes on to you. |
 
+A [hook around the command](#around-command) can return another status, or catch the exception
+and so leave no line.
+
 The line of a failure is the message of a Diwan error, which starts with its code, on one line. For
 any other exception it is only the class name, so that no typed word or value is written.
 
@@ -198,6 +201,101 @@ words, which it cannot change, and the status. It does nothing after `call` or i
 failed end step is reported, and the next one still runs. An `Error` of an end step passes on at
 once.
 
+## Hooks around each command { #around-command }
+
+A hook binds something for the time of each command, or decides what a failure means, in one place
+instead of in every command. `aroundCommand` on the builder takes an `AroundStep`. It gets the run
+and the rest of the run, which it calls with `command.run(run)`, and returns the exit status.
+
+The example has two hooks. The first prints the fields of a refused input. The second opens what the
+command works with, and commits when the status is 0. `Work` and `Works` are your own types: `Work`
+extends `AutoCloseable` and has `<T> T call(Callable<T> body) throws Exception` and `commit()`, and
+`Works.open()` returns a `Work`:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.console.CommandKernel;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+
+    CommandKernel kernel = CommandKernel.builder("shop", "2.4.0")
+            .add(prune)
+            .aroundCommand((run, command) -> {
+                try {
+                    return command.run(run);
+                } catch (DiwanContractsValidationFailedException invalid) {
+                    run.styled().error("The input was refused:");
+                    for (ValidationError error : invalid.errors().all()) {
+                        run.styled().error(error.field() + ": " + error.message());
+                    }
+                    return 1;
+                }
+            })
+            .aroundCommand((run, command) -> {
+                try (Work work = Works.open()) {
+                    int status = work.call(() -> command.run(run));
+                    if (status == 0) {
+                        work.commit();
+                    }
+                    return status;
+                }
+            })
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.console.CommandKernel
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException
+
+    val kernel = CommandKernel.builder("shop", "2.4.0")
+        .add(prune)
+        .aroundCommand { run, command ->
+            try {
+                command.run(run)
+            } catch (invalid: DiwanContractsValidationFailedException) {
+                run.styled().error("The input was refused:")
+                for (error in invalid.errors().all()) {
+                    run.styled().error("${error.field()}: ${error.message()}")
+                }
+                1
+            }
+        }
+        .aroundCommand { run, command ->
+            Works.open().use { work ->
+                val status = work.call { command.run(run) }
+                if (status == 0) {
+                    work.commit()
+                }
+                status
+            }
+        }
+        .build()
+    ```
+
+- The first hook added is the outer one.
+- Keep this order. The failure passes through `work.call` before the printing hook catches it. In
+  the other order the printing hook is inside and turns the failure into status 1, so a hook that
+  decides by exceptions does not see it.
+- The hooks run once for a run, around the outermost command of a command line or of a
+  [call from code](#call-from-code). They do not run for a command that a command or a hook calls
+  on the same thread, for `list`, `help`, `version`, `console:check`, `--help` or `--version`, or
+  when no command runs, as for an unknown name or wrong input.
+- The words are read, and missing arguments are asked, before the first hook.
+- `run.command()` gives the main name of the command, so a hook can treat one differently, for
+  example a worker that runs all day.
+- A hook may leave the command out and return a status of its own.
+- A hook may call the command at most once, on its own thread, with the run it got and before it
+  returns. Any other call fails with `HOOK_MISUSE`, and the command does not run.
+- A failure that a hook catches is not printed, does not reach [`onFailure`](#on-failure) and does
+  not reach the caller of `kernel.call`. So catch only what you report.
+- After you catch an `InterruptedException`, set the interrupt flag of the thread again.
+- One hook object serves all runs and threads, so do not keep the state of a run in its fields.
+
+A hook also has a part in [what Ctrl+C does](stopping.md#hooks).
+
 ## Read the causes of failures { #on-failure }
 
 The receiver set with `onFailure` gets the exception of each failed `handle` run and of each failed
@@ -273,6 +371,7 @@ alias starts with it.
 | `UNKNOWN_COMMAND` | No command has the name. |
 | `CONTESTED_COMMAND` | Two different commands claim the name. |
 | `REENTRANT_BOOTSTRAP` | A start step calls its own kernel. |
+| `HOOK_MISUSE` | A hook calls its command in a way that is not allowed. |
 | `BAD_DEFINITION` | `build` finds no usable default command, or a command name or alias that starts with `console:`. |
 | `INVALID_CONFIG` | A setting is out of range when the kernel boots. |
 

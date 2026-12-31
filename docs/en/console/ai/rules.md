@@ -12,6 +12,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Give a question a default, or take the value from an argument or option, for scripts and pipelines. | There, and with `-n`, nobody answers. | [Questions](../guides/questions.md) |
 | Clear the `char[]` of a secret after use. | The secret does not stay in memory longer than needed. | [Questions](../guides/questions.md) |
 | Hand the commands to the builder as objects or as a list. | There are no annotations and no class scan. | [Running commands](../guides/running.md) |
+| Open what every command needs in an `aroundCommand` hook, not in each command; call the command at most once and catch only the failures you report. | One hook holds it for the outermost command of a run, and a failure the hook catches is reported by nobody. | [Running commands](../guides/running.md#around-command) |
 | Call `ConsoleMain.exit` in `main`; code with its own entry calls `terminate` in a `finally` block after `handle`. | The end steps run and the process exits with the status. | [Entry point](../guides/entry-point.md) |
 | Watch for a stop in a long-running command. | Ctrl+C then waits for the command to end by itself. | [Stopping](../guides/stopping.md) |
 | In a command that handles many jobs, register an `onStop` cleanup for each job, check `isStopRequested` after `onStop`, and call `remove()` when the job is done. | A cleanup stays registered until it is removed or the run ends. | [Stopping](../guides/stopping.md#on-stop) |

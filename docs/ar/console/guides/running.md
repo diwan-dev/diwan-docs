@@ -71,6 +71,8 @@
 | لا يُعثر على الأمر أو لا يمكن تشغيله، أو يُطلق استثناء. | 1، وسطر واحد في `errors`. |
 | يُطلق `Error`. | لا شيء: يمر `Error` إليك. |
 
+‏يمكن لـ [خطاف حول الأمر](#around-command) أن يُرجع حالة أخرى، أو أن يلتقط الاستثناء فلا يبقى له سطر.
+
 ‏سطر الفشل هو رسالة خطأ Diwan، وتبدأ برمزه، في سطر واحد. ولأي استثناء آخر يكون اسم صنفه فقط، حتى لا تُكتب أي كلمة مكتوبة أو قيمة.
 
 ## استدعِ أمرًا من الكود { #call-from-code }
@@ -167,6 +169,88 @@
 
 ‏تنفّذ `terminate` خطوات الإنهاء مرة واحدة، لتشغيل `handle` في الخيط نفسه. تأخذ كل خطوة الكلمات، ولا يمكنها تغييرها، والحالة. ولا تفعل شيئًا بعد `call` ولا داخل أمر. خطوة الإنهاء الفاشلة يُبلَّغ عنها، وتُنفَّذ التالية. أما `Error` من خطوة إنهاء فيمر فورًا.
 
+## خطافات حول كل أمر { #around-command }
+
+‏يربط الخطاف (hook) شيئًا مدة كل أمر، أو يقرر معنى الفشل، في مكان واحد بدلًا من كل أمر. تأخذ `aroundCommand` على الباني `AroundStep`. وهو يأخذ التشغيل وبقية التشغيل، فيستدعيها بـ `command.run(run)`، ويُرجع حالة الخروج.
+
+‏في المثال خطافان. الأول يطبع حقول الإدخال المرفوض. والثاني يفتح ما يعمل به الأمر، ويثبّته (commit) حين تكون الحالة 0. و`Work` و`Works` نوعان من صنعك: `Work` يرث `AutoCloseable` وله `<T> T call(Callable<T> body) throws Exception` و`commit()`، وتُرجع `Works.open()` كائن `Work`:
+
+=== "Java"
+
+    ```java
+    import org.aristonis.diwan.console.CommandKernel;
+    import org.aristonis.diwan.contracts.validation.ValidationError;
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException;
+
+    CommandKernel kernel = CommandKernel.builder("shop", "2.4.0")
+            .add(prune)
+            .aroundCommand((run, command) -> {
+                try {
+                    return command.run(run);
+                } catch (DiwanContractsValidationFailedException invalid) {
+                    run.styled().error("The input was refused:");
+                    for (ValidationError error : invalid.errors().all()) {
+                        run.styled().error(error.field() + ": " + error.message());
+                    }
+                    return 1;
+                }
+            })
+            .aroundCommand((run, command) -> {
+                try (Work work = Works.open()) {
+                    int status = work.call(() -> command.run(run));
+                    if (status == 0) {
+                        work.commit();
+                    }
+                    return status;
+                }
+            })
+            .build();
+    ```
+
+=== "Kotlin"
+
+    ```kotlin
+    import org.aristonis.diwan.console.CommandKernel
+    import org.aristonis.diwan.contracts.validation.exception.DiwanContractsValidationFailedException
+
+    val kernel = CommandKernel.builder("shop", "2.4.0")
+        .add(prune)
+        .aroundCommand { run, command ->
+            try {
+                command.run(run)
+            } catch (invalid: DiwanContractsValidationFailedException) {
+                run.styled().error("The input was refused:")
+                for (error in invalid.errors().all()) {
+                    run.styled().error("${error.field()}: ${error.message()}")
+                }
+                1
+            }
+        }
+        .aroundCommand { run, command ->
+            Works.open().use { work ->
+                val status = work.call { command.run(run) }
+                if (status == 0) {
+                    work.commit()
+                }
+                status
+            }
+        }
+        .build()
+    ```
+
+- ‏الخطاف المضاف أولًا هو الخارجي.
+- ‏أبقِ هذا الترتيب. يمر الفشل عبر `work.call` قبل أن يلتقطه خطاف الطباعة. وفي الترتيب الآخر يكون خطاف الطباعة في الداخل ويحوّل الفشل إلى الحالة 1، فلا يراه خطاف يقرر بحسب الاستثناءات.
+- ‏تعمل الخطافات مرة واحدة للتشغيل، حول الأمر الخارجي في سطر أوامر أو في [استدعاء من الكود](#call-from-code). ولا تعمل لأمر يستدعيه أمر أو خطاف في الخيط نفسه، ولا لـ `list` و`help` و`version` و`console:check` و`--help` و`--version`، ولا حين لا يعمل أي أمر، كما مع اسم مجهول أو إدخال خاطئ.
+- ‏تُقرأ الكلمات، ويُسأل عن الوسائط الناقصة، قبل أول خطاف.
+- ‏تعطي `run.command()` الاسم الأساسي للأمر، فيمكن للخطاف أن يعامل أمرًا بطريقة مختلفة، مثل عامل يعمل طوال اليوم.
+- ‏يجوز للخطاف أن يترك الأمر دون تشغيل ويُرجع حالة من عنده.
+- ‏يجوز للخطاف أن يستدعي الأمر مرة واحدة على الأكثر، في خيطه، مع التشغيل الذي أخذه وقبل أن يعود. وأي استدعاء آخر يفشل بـ `HOOK_MISUSE`، ولا يعمل الأمر.
+- ‏الفشل الذي يلتقطه خطاف لا يُطبع، ولا يصل إلى [`onFailure`](#on-failure) ولا إلى مستدعي `kernel.call`. فلا تلتقط إلا ما تبلّغ عنه.
+- ‏بعد أن تلتقط `InterruptedException` أعد ضبط علم المقاطعة (interrupt flag) في الخيط.
+- ‏كائن خطاف واحد يخدم كل التشغيلات والخيوط، فلا تحفظ حالة تشغيل في حقوله.
+
+‏وللخطاف دور أيضًا في [ما يفعله Ctrl+C](stopping.md#hooks).
+
 ## اقرأ أسباب الفشل { #on-failure }
 
 ‏يأخذ المستقبِل المحدد بـ `onFailure` استثناء كل تشغيل `handle` فاشل وكل خطوة إنهاء فاشلة، فتستطيع تسجيله مع تتبعه (stack trace). واستدعاء ثانٍ لـ `onFailure` يحل محل الأول.
@@ -224,6 +308,7 @@ diwan.console.CONTESTED_COMMAND: more than one command claims the name db:seed: 
 | `UNKNOWN_COMMAND` | لا يملك الاسمَ أي أمر. |
 | `CONTESTED_COMMAND` | أمران مختلفان يطالبان بالاسم. |
 | `REENTRANT_BOOTSTRAP` | خطوة بدء تستدعي kernel نفسه. |
+| `HOOK_MISUSE` | خطاف يستدعي أمره بطريقة غير مسموح بها. |
 | `BAD_DEFINITION` | لا تجد `build` أمرًا افتراضيًا صالحًا، أو تجد اسم أمر أو اسمًا بديلًا يبدأ بـ `console:`. |
 | `INVALID_CONFIG` | إعداد خارج المدى حين يقلع kernel. |
 

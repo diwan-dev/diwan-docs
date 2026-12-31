@@ -23,7 +23,7 @@ line or from code. `ConsoleMain` is the one line of `main`.
 
 - `org.aristonis.diwan.console`: `ConsoleMain`, `CommandKernel` (with `CommandKernel.Builder`),
   `Command`, `CommandSpec`, `CommandBody`, `CommandRun`, `StyledOutput`, `Prompt`, `StartStep`,
-  `EndStep`, `Registration`, `Verbosity` and the abstract `DiwanConsoleException`.
+  `EndStep`, `AroundStep`, `Registration`, `Verbosity` and the abstract `DiwanConsoleException`.
 - `org.aristonis.diwan.console.input`: `Argument`, `Option`, `Values` and `ValueType`.
 - `org.aristonis.diwan.console.terminal`: `Terminal`, `ScriptedTerminal` and `Reply`.
 - `org.aristonis.diwan.console.config`: `ConsoleConfigFile`.
@@ -44,6 +44,9 @@ Always:
 - Clear the `char[]` of a secret after use.
 - Hand the commands to the builder as objects or as a list, with `add` and `addAll`. There is no
   class scan.
+- Open what every command needs in an `aroundCommand` hook, not in each command. In the hook, call
+  the command at most once and catch only the failures you report
+  (`guides/running.md#around-command`).
 - In `main`, call `ConsoleMain.exit(kernel, args)`. Code with its own entry calls
   `kernel.terminate(words, status)` in a `finally` block after `kernel.handle`.
 - In a long-running command, watch for a stop with `run.awaitStop`, `isStopRequested` or `onStop`.

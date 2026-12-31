@@ -22,7 +22,8 @@ line or from code.
 ## Entry points
 
 - `org.aristonis.diwan.console`: `CommandKernel` (with `CommandKernel.Builder`), `Command`,
-  `CommandSpec`, `CommandBody`, `CommandRun`, `StartStep`, `EndStep`, `Registration`,
+  `CommandSpec`, `CommandBody`, `CommandRun`, `StartStep`, `EndStep`, `AroundStep`,
+  `Registration`,
   `Verbosity` and the abstract `DiwanConsoleException`.
 - `org.aristonis.diwan.console.input`: `Argument`, `Option`, `Values` and `ValueType`.
 - `org.aristonis.diwan.console.exception`: one exception class per error code, and the
@@ -38,6 +39,9 @@ Always:
 - Write results to `run.output()` and warnings and errors to `run.errors()`.
 - Hand the commands to the builder as objects or as a list, with `add` and `addAll`. There is no
   class scan.
+- Open what every command needs in an `aroundCommand` hook, not in each command. In the hook, call
+  the command at most once and catch only the failures you report
+  (`guides/running.md#around-command`).
 - In the entry code, call `kernel.terminate(words, status)` in a `finally` block after
   `kernel.handle`.
 - In a command that handles many jobs, register an `onStop` cleanup for each job, check

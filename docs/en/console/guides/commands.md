@@ -100,6 +100,7 @@ The `CommandRun` of one run gives:
 | Method | Gives |
 |---|---|
 | `get(input)` | The value of an input of this command. See [Input](input.md). |
+| `command()` | The main name of the command, also when an alias was typed. |
 | `tokens()` | Every word after the command name, unchanged, in a list that cannot be changed. |
 | `fail(message)` | Stops the command. |
 | `output()`, `errors()` | The writers of the run. See [Output and calls](output.md). |

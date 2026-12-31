@@ -1,6 +1,6 @@
 # الأخطاء
 
-‏تطلق الحزمة تسعة رموز في مساحة الأسماء `diwan.console`. كل استثناءاتها تمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق كما هو موصوف في [الأخطاء](../contracts/errors.md). الاستثناء الجذر للحزمة هو `DiwanConsoleException` المجرد، في الحزمة `org.aristonis.diwan.console`. لكل رمز صنف استثناء خاص به في `org.aristonis.diwan.console.exception`. التقط الصنف؛ والرمز للسجلات وللدعم. وتبدأ الرسالة بالرمز الكامل.
+‏تطلق الحزمة عشرة رموز في مساحة الأسماء `diwan.console`. كل استثناءاتها تمتد من `DiwanException`، فتقرأ الرمز والنوع والسياق كما هو موصوف في [الأخطاء](../contracts/errors.md). الاستثناء الجذر للحزمة هو `DiwanConsoleException` المجرد، في الحزمة `org.aristonis.diwan.console`. لكل رمز صنف استثناء خاص به في `org.aristonis.diwan.console.exception`. التقط الصنف؛ والرمز للسجلات وللدعم. وتبدأ الرسالة بالرمز الكامل.
 
 ## رموز هذه الحزمة { #codes-of-this-package }
 
@@ -15,12 +15,13 @@
 | `REENTRANT_BOOTSTRAP` | `DiwanConsoleReentrantBootstrapException` | `USAGE` | خطوة بدء تستدعي kernel نفسه. |
 | `NO_ANSWER` | `DiwanConsoleNoAnswerException` | `USAGE` | [سؤال](guides/questions.md) لا يحصل على جواب. و`reason()` تبيّن السبب. |
 | `INVALID_CONFIG` | `DiwanConsoleConfigException` | `CONFIG` | [إعداد](reference/configuration.md) خارج المدى، أو لملف الإعدادات مفتاح أعلى آخر. و`key()` تسمّيه. |
+| `HOOK_MISUSE` | `DiwanConsoleHookMisuseException` | `USAGE` | [خطاف حول أمر](guides/running.md#around-command) يستدعيه بطريقة غير مسموح بها. و`command()` يسميه. |
 
 ‏`USAGE` يعني أن الاستدعاء خاطئ: أصلح الكود الذي يعرّف الأمر أو يستدعيه، أو أعط كلمات أخرى. و`DATA` يعني أن الأمر اختار التوقف: تعامل معه كحالة عادية. و`CONFIG` يعني أن إعدادات التطبيق خاطئة. الجدول الكامل، مع مفاتيح السياق، في [رموز الأخطاء](reference/error-codes.md).
 
 ## كيف يصل إليك الفشل { #how-a-failure-reaches-you }
 
-‏لا تطلق [`handle`](guides/running.md#the-exit-status) استثناءً. تكتب سطرًا واحدًا في `errors`، وتُرجع الحالة 1، وتسلّم الاستثناء إلى المستقبِل المحدد بـ [`onFailure`](guides/running.md#on-failure). وتطلق [`call`](guides/running.md#call-from-code) الفشل إليك في صورة `DiwanException`. ويمر `Error` من الاثنتين. وتشغّل [`ConsoleMain.exit`](guides/entry-point.md) الدالة `handle`، فتعرض السطر وتخرج بالحالة 1.
+‏لا تطلق [`handle`](guides/running.md#the-exit-status) استثناءً. تكتب سطرًا واحدًا في `errors`، وتُرجع الحالة 1، وتسلّم الاستثناء إلى المستقبِل المحدد بـ [`onFailure`](guides/running.md#on-failure). وتطلق [`call`](guides/running.md#call-from-code) الفشل إليك في صورة `DiwanException`. ويمر `Error` من الاثنتين. وتشغّل [`ConsoleMain.exit`](guides/entry-point.md) الدالة `handle`، فتعرض السطر وتخرج بالحالة 1. ويمكن لـ [خطاف حول الأوامر](guides/running.md#around-command) أن يلتقط الفشل قبل أن يصل إليك.
 
 ## التقط خطأ تعريف { #catch-a-definition-error }
 

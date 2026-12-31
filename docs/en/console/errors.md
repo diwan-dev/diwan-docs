@@ -1,6 +1,6 @@
 # Errors
 
-The package raises nine codes in the `diwan.console` namespace. All of its exceptions extend
+The package raises ten codes in the `diwan.console` namespace. All of its exceptions extend
 `DiwanException`, so you read the code, the kind and the context as described in
 [Errors](../contracts/errors.md). The package root exception is the abstract
 `DiwanConsoleException`, in package `org.aristonis.diwan.console`. Every code has its own exception
@@ -20,6 +20,7 @@ support. The message starts with the full code.
 | `REENTRANT_BOOTSTRAP` | `DiwanConsoleReentrantBootstrapException` | `USAGE` | A start step calls its own kernel. |
 | `NO_ANSWER` | `DiwanConsoleNoAnswerException` | `USAGE` | A [question](guides/questions.md) gets no answer. `reason()` tells why. |
 | `INVALID_CONFIG` | `DiwanConsoleConfigException` | `CONFIG` | A [setting](reference/configuration.md) is out of range, or the config file has another top key. `key()` names it. |
+| `HOOK_MISUSE` | `DiwanConsoleHookMisuseException` | `USAGE` | A [hook around a command](guides/running.md#around-command) calls it in a way that is not allowed. `command()` names it. |
 
 `USAGE` means that the call is wrong: fix the code that defines or calls the command, or give other
 words.
@@ -34,7 +35,8 @@ settings of the application are wrong. The full table, with the context keys, is
 [`onFailure`](guides/running.md#on-failure). [`call`](guides/running.md#call-from-code) throws the
 failure to you as a `DiwanException`. An `Error` passes through both.
 [`ConsoleMain.exit`](guides/entry-point.md) runs `handle`, so it shows the line and exits with
-status 1.
+status 1. A [hook around commands](guides/running.md#around-command) can catch a failure before it
+reaches you.
 
 ## Catch a definition error
 
