@@ -14,7 +14,7 @@ for one, open a [feature request](https://github.com/diwan-dev/diwan-database/is
 | 0.5.0 | Model data: search options overload, collection, object, encrypted, hashed and binary casts, factories. | Released 2026-11-13 |
 | 0.6.0 | Results, transactions and connections: `Row` and `Rows` results, thread-bound transactions, isolation and read-only, retry after a lost connection, read and write connections, composite keys, check constraints, migration groups. | Released 2026-12-07 |
 | 0.7.0 | Diwan packages: depends on diwan-collections and diwan-contracts; `Row` and `Model` are `Arrayable`, result lists gain the collection lookups. | Released 2026-12-08 |
-| 0.8.0 | Error codes on every exception, one config file, row and table change events, automatic eager loading, models that know their connection, and many fixes. | Released RELEASE_DATE |
+| 0.8.0 | Error codes on every exception, one config file, row and table change events, automatic eager loading, models that know their connection, and many fixes. | Released 2027-01-01 |
 | Not set | Connections in production: timeouts, retries, events, query hooks. | Planned |
 | 0.9 | The command line: `diwan-database` with migrate, make and db commands. | Planned |
 | 0.10 | Build-time annotations: migration discovery, relations, scopes, `@RefreshDatabase`. | Planned |

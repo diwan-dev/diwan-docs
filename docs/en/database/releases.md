@@ -5,7 +5,7 @@ The full list of changes in each version is in the
 also has a page on [GitHub Releases](https://github.com/diwan-dev/diwan-database/releases), with the
 same notes and the release files.
 
-## 0.8.0 (RELEASE_DATE)
+## 0.8.0 (2027-01-01)
 
 Error codes, one config file and change events. This release has breaking changes; see the
 [upgrade guide](upgrade.md). It adds:
