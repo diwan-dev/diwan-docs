@@ -19,7 +19,7 @@ the root exception, `.exception` the specific errors, `.list` the list base clas
 | [`DiwanCollectionsMultipleItemsFoundException`](reference/error-codes.md) | A `DiwanCollectionsException` thrown when `sole` finds more than one item. |
 | [`DiwanCollectionsException`](reference/error-codes.md) | The root of the errors the package throws on purpose. |
 | [`DiwanCollectionsErrorCode`](reference/error-codes.md) | The error codes of the package. |
-| [`SortDirection`](guides/lists.md) | The direction of `sortBy` and `sortKeys`: `ASC` or `DESC`. |
+| [`SortDirection`](guides/lists.md) | The direction of `sortedBy` and `sortKeys`: `ASC` or `DESC`. |
 | [`Partition<T>`](guides/lists.md) | The result of `partition`: the items that passed and the items that failed. |
 | [`Arr`](guides/paths.md) and `EnumerableList.wrap` | Path helpers: `Arr` reads, writes and removes values by dot path in nested maps and lists, and copies or guards a whole tree; `wrap` puts one value in a list. |
 

@@ -208,8 +208,8 @@ interface, and a subclass that overrides neither behaves as before.
 
 ### Which operations use the hooks
 
-`newList` builds the result of `sortBy`, `sortUsing`, `unique` (both forms), `duplicates()`,
-`diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`, `take`, `skip`,
+`newList` builds the result of `sortedBy`, `sortUsing`, `unique` (both forms), `duplicates()`,
+`diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`, `take`, `takeLast`, `skip`,
 `slice`, `nth`, `forPage`, `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile`, `shuffled` (both forms), `groupBy`, `where`,
 `whereNull`, `whereNotNull` (both forms), `whereIn`, `whereNotIn`, `whereBetween`, `whereNotBetween`
 and `whereInstanceOf(Class...)`.
@@ -233,7 +233,7 @@ The outer list is a plain list and does not call it. An empty result calls it fo
 `sameness` is used by `unique()`, `duplicates()`, `diff`, `intersection` and `mode()`. `mode()`
 calls it once for each non-null element.
 
-These operations never call `newList`: `pad`, `applyWhenEmpty`, `map`, `pluck`, `flatMap`, `zip`, `duplicates(function)`
+These operations never call `newList`: `pad`, `applyWhenEmpty`, `map`, `pluck`, `flatMap`, `zip`, `zipAll`, `duplicates(function)`
 and `mode(function)`. The scalar aggregates `sum`, `sumDouble`,
 `sumDecimal`, `avg`, `median`, `min`, `max`, `percentage`, `percentageDecimal`, `reduce` and `every`
 call neither hook either.

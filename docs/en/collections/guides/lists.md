@@ -245,7 +245,7 @@ index, when the list may hold `null`.
 
 ## Sort
 
-`sortBy` orders the list by a key, smallest first. `sortUsing` takes a `Comparator` when you need a
+`sortedBy` orders the list by a key, smallest first. `sortUsing` takes a `Comparator` when you need a
 descending, multi-key or null-aware order:
 
 === "Java"
@@ -256,9 +256,9 @@ descending, multi-key or null-aware order:
 
     EnumerableList<String> words = EnumerableList.make("pear", "fig", "apple", "kiwi");
 
-    EnumerableList<String> byLength = words.sortBy(String::length);
+    EnumerableList<String> byLength = words.sortedBy(String::length);
     // [fig, pear, kiwi, apple]
-    EnumerableList<String> longestFirst = words.sortBy(String::length, SortDirection.DESC);
+    EnumerableList<String> longestFirst = words.sortedBy(String::length, SortDirection.DESC);
     // [apple, pear, kiwi, fig]
     EnumerableList<String> lengthThenName = words.sortUsing(
             Comparator.comparing(String::length).thenComparing(Comparator.naturalOrder()));
@@ -275,9 +275,9 @@ descending, multi-key or null-aware order:
 
     val words = EnumerableList.make("pear", "fig", "apple", "kiwi")
 
-    val byLength = words.sortBy { it.length }
+    val byLength = words.sortedBy { it.length }
     // [fig, pear, kiwi, apple]
-    val longestFirst = words.sortBy({ it.length }, SortDirection.DESC)
+    val longestFirst = words.sortedBy({ it.length }, SortDirection.DESC)
     // [apple, pear, kiwi, fig]
     val lengthThenName = words.sortUsing(compareBy<String>({ it.length }, { it }))
     // [fig, kiwi, pear, apple]
@@ -287,13 +287,13 @@ descending, multi-key or null-aware order:
 
 | Method | Result |
 |---|---|
-| `sortBy(key)` | A new list in ascending key order. The key type must be `Comparable`. |
-| `sortBy(key, direction)` | A new list in the key order of `direction`, `SortDirection.ASC` or `SortDirection.DESC`. |
+| `sortedBy(key)` | A new list in ascending key order. The key type must be `Comparable`. |
+| `sortedBy(key, direction)` | A new list in the key order of `direction`, `SortDirection.ASC` or `SortDirection.DESC`. |
 | `sortUsing(comparator)` | A new list in the order of `comparator`. |
 
-The sort is stable: items with equal keys keep their order, also with `SortDirection.DESC`. `sortBy`
-computes the key once per item. If the key is `null` for an item, `sortBy` throws
-`DiwanCollectionsException` with code `NULL_SORT_KEY`, and the message `sortBy key is null at index N`
+The sort is stable: items with equal keys keep their order, also with `SortDirection.DESC`. `sortedBy`
+computes the key once per item. If the key is `null` for an item, `sortedBy` throws
+`DiwanCollectionsException` with code `NULL_SORT_KEY`, and the message `sortedBy key is null at index N`
 names the index of that item. To sort `null` items, pass a
 comparator such as `Comparator.nullsFirst(Comparator.naturalOrder())` to `sortUsing`; the comparator
 decides where `null` goes.
@@ -705,7 +705,8 @@ The name is `applyWhen`, not `when`, so Kotlin calls it without backticks.
 ## Combine lists
 
 `concat` appends the items of any `Iterable` after the items of the list. `zip` pairs the list with
-another iterable and builds one result from each pair:
+another iterable and builds one result from each pair, up to the end of the shorter side. `zipAll`
+goes on to the end of the longer side:
 
 === "Java"
 
@@ -717,6 +718,8 @@ another iterable and builds one result from each pair:
     EnumerableList<String> more = names.concat(Arrays.asList("Edsger"));
     // [Ada, Grace, Alan, Edsger]
     EnumerableList<String> numbered = names.zip(Arrays.asList(1, 2), (n, i) -> n + ":" + i);
+    // [Ada:1, Grace:2]
+    EnumerableList<String> all = names.zipAll(Arrays.asList(1, 2), (n, i) -> n + ":" + i);
     // [Ada:1, Grace:2, Alan:null]
     ```
 
@@ -728,13 +731,16 @@ another iterable and builds one result from each pair:
     val more = names.concat(listOf("Edsger"))
     // [Ada, Grace, Alan, Edsger]
     val numbered = names.zip(listOf(1, 2)) { n, i -> "$n:$i" }
+    // [Ada:1, Grace:2]
+    val all = names.zipAll(listOf(1, 2)) { n, i -> "$n:$i" }
     // [Ada:1, Grace:2, Alan:null]
     ```
 
 | Method | Result |
 |---|---|
 | `concat(items)` | The items of the list, then the items of `items`. `items` is read once. |
-| `zip(other, combiner)` | `combiner(left, right)` for every pair. The longer side decides the length, and the side that has run out gives `null`. `other` is read once. |
+| `zip(other, combiner)` | `combiner(left, right)` for every pair. The shorter side decides the length, and the extra items of the longer side are left out. `other` is read once, only as far as needed. |
+| `zipAll(other, combiner)` | `combiner(left, right)` for every pair. The longer side decides the length, and the side that has run out gives `null`. `other` is read once. |
 
 A `null` item is kept. A `null` argument throws `NullPointerException`. To zip more than two lists,
 chain `zip` calls.
@@ -743,7 +749,7 @@ chain `zip` calls.
 
 `combine(values)` uses the list as keys and `values` as the values, by position. The two sizes must
 match, or it throws `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`). `zip` is different: it
-pads the shorter side with `null`. A later duplicate key keeps its first position and takes the later
+leaves out the extra items without an error. A later duplicate key keeps its first position and takes the later
 value. `null` keys and values are ordinary entries. `values` is read once, at the call.
 
 === "Java"
@@ -892,6 +898,7 @@ changes the original. A `null` item is kept.
 | Method | Result |
 |---|---|
 | `take(count)` | The first `count` items, or fewer when the list is shorter. |
+| `takeLast(count)` | The last `count` items in list order, or fewer when the list is shorter. |
 | `skip(count)` | The list without its first `count` items. |
 | `slice(offset)` | The items from `offset` to the end. |
 | `slice(offset, length)` | At most `length` items from `offset`. |
@@ -909,13 +916,12 @@ changes the original. A `null` item is kept.
 - A `length` below 0 stops that many items before the end.
 - A value past either end is clamped, so `slice` never throws for its position or length.
 
-`take` and `skip` take a negative count too: `take(-2)` gives the last two items and `skip(-2)`
-keeps only the last two. A negative `offset` in `nth` counts from the end, as in `slice`.
+A negative `offset` in `nth` counts from the end, as in `slice`. A `count` below 0 in `take`,
+`takeLast` or `skip` is an error.
 
 !!! warning
-    A computed negative number reads from the end of the list. It is not an error. If `count`,
-    `offset` or `length` comes from a calculation that can go below 0, check it first, or
-    `take(-1)` returns the last item where you expected nothing.
+    A computed negative `offset` or `length` reads from the end of the list. It is not an error. If the
+    value comes from a calculation that can go below 0, check it first.
 
 A page starts at 1. A `page` of 0 or less gives the first page, so `forPage(0, 2)` equals
 `forPage(1, 2)`. The last page may be shorter, and a page past the end is an empty list.
@@ -924,6 +930,7 @@ A page starts at 1. A `page` of 0 or less gives the first page, so `forPage(0, 2
 
 | Method | Code | Message |
 |---|---|---|
+| `take(count)`, `takeLast(count)`, `skip(count)` | `COUNT_TOO_SMALL` | `take count must be at least 0: -1` |
 | `nth(step)` | `STEP_TOO_SMALL` | `nth step must be at least 1: 0` |
 | `forPage(page, perPage)` | `SIZE_TOO_SMALL` | `forPage perPage must be at least 1: 0` |
 
@@ -1232,7 +1239,7 @@ asked number of digits.
 - A `null` key is skipped. An empty list, or a list where every key is `null`, gives an empty
   `Optional`.
 - The first of equal keys is returned.
-- The order is the one of `sortBy`: for `Double` keys `NaN` is the largest value, and `-0.0` comes
+- The order is the one of `sortedBy`: for `Double` keys `NaN` is the largest value, and `-0.0` comes
   before `0.0`. An exception thrown by `compareTo` passes through.
 
 ### Most common
@@ -1328,13 +1335,15 @@ To catch and read these errors, see [Errors](../errors.md).
   `getCount()` returns how many, and the message is `<count> items were found.`
 - `DiwanCollectionsException` with `RANGE_TOO_LARGE`: `range` has too many values.
 - `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`: `pad` size is too large.
+- `DiwanCollectionsException` with `COUNT_TOO_SMALL`: `take`, `takeLast` or `skip` got a count below 0.
+  The context key is `count`.
 - `DiwanCollectionsException` with `SIZE_TOO_SMALL`: `chunk`, `sliding` or `forPage` got a size below
   1. The message is `<method> <argument> must be at least 1: <value>`, and the context key is `size`.
 - `DiwanCollectionsException` with `STEP_TOO_SMALL`: `nth` or `sliding` got a step below 1. The
   context key is `step`.
 - `DiwanCollectionsException` with `GROUP_COUNT_TOO_SMALL`: `split` or `splitIn` got a group count
   below 1. The context key is `groups`.
-- `DiwanCollectionsException` with `NULL_SORT_KEY`: a `sortBy` key is `null`.
+- `DiwanCollectionsException` with `NULL_SORT_KEY`: a `sortedBy` key is `null`.
 - `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT`: a `flatMap` result is `null`.
 - `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`: an `applyWhen`, `applyUnless` or
   `applyWhenEmpty` callback returned `null`, a `sumDecimal` callback returned `null`, or the `newList` of a subclass
@@ -1386,8 +1395,10 @@ The Kotlin standard library functions with other names stay available and do not
 `DiwanCollectionsItemNotFoundException`. Use `firstOrFail`, `sole`, `findFirst` and `lastWhere` for the library
 behavior. The library lookups return `Optional`, not a nullable value.
 
-`sortBy` and `partition` share a name with a Kotlin function, and the library member answers. `sortBy`
-returns a sorted `EnumerableList` and does not sort in place. `partition` returns a `Partition`, which
+`sortedBy` and `partition` share a name with a Kotlin function, and the library member answers. `sortedBy`
+returns a sorted `EnumerableList`, and a `null` key throws where Kotlin sorts it first. Kotlin's in-place
+`sortBy { }` also compiles on a list, but it throws `UnsupportedOperationException` because the list is
+read-only. `partition` returns a `Partition`, which
 destructures with `component1()` and `component2()`:
 
 === "Java"
@@ -1413,16 +1424,18 @@ call returns a Kotlin `Pair` of plain lists.
 
 On a receiver typed as `EnumerableList`, Kotlin also calls the library members, not its own
 functions of the same name: `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse()`,
-`zip(other) { a, b -> ... }`, `pad`, `tap`, `applyWhen`, `applyUnless`, `applyWhenEmpty` and
+`zip(other) { a, b -> ... }`, `zipAll`, `pad`, `tap`, `applyWhen`, `applyUnless`, `applyWhenEmpty` and
 `shuffled`. They return a read-only
 `EnumerableList`. `applyWhen` is named so because `when` is a Kotlin keyword.
 
 - `reverse()` returns a new reversed list and leaves the receiver as it was. Kotlin's in-place
-  `reverse()` is not called.
+  `reverse()` is not called. Use it instead of `reversed()`: with Java 21 or later, Kotlin's own
+  `reversed()` answers and returns a plain Kotlin `List`.
 - `shuffled(random)` with a `java.util.Random` and `shuffled()` return an `EnumerableList`. A
   `kotlin.random.Random` argument goes to the Kotlin standard library `shuffled` and returns a plain
   Kotlin `List`; pass a `java.util.Random` to keep an `EnumerableList`.
-- `zip` takes a combining lambda and pads the shorter side with `null`. There is no `Pair` form.
+- `zip` with a combining lambda stops at the shorter side, as in Kotlin, and returns an
+  `EnumerableList`. `zip(other)` without a lambda is Kotlin's own and returns a plain list of `Pair`.
 - A `flatMap` lambda that returns a `Sequence` does not compile on an `EnumerableList` receiver,
   because the member takes an `Iterable`. To use Kotlin's own `flatMap`, call it through a
   `List`-typed view. The result is a plain Kotlin list:
@@ -1435,9 +1448,8 @@ val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
 
 `take(Int)` and `takeWhile { }` are members of `EnumerableList`, so on an
 `EnumerableList` receiver Kotlin calls the library members, not its own functions of the same name.
-`take(2)` and `takeWhile { }` return an `EnumerableList`. `take(-n)`
-returns the last `n` items, where Kotlin's own `take` throws, so `take(-1)` on a list gives the last
-item and does not throw. `slice(IntRange)` and `slice(Iterable)` are not members and stay on the
+`take(2)`, `takeLast(2)` and `takeWhile { }` return an `EnumerableList`. A negative count throws, as
+in Kotlin, with a Diwan error. `slice(IntRange)` and `slice(Iterable)` are not members and stay on the
 Kotlin standard library, and they return a plain Kotlin list. The other new names, `skip`,
 `takeUntil`, `skipUntil`, `skipWhile`, `nth`, `forPage`, `chunk`, `chunkWhile`, `chunkBy`, `split`, `splitIn`
 and `sliding`, have no Kotlin clash. Kotlin's `drop`, `dropWhile`, `chunked` and `windowed` are

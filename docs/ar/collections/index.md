@@ -16,7 +16,7 @@
 | [`DiwanCollectionsMultipleItemsFoundException`](reference/error-codes.md) | نوع `DiwanCollectionsException`، يُرمى حين تجد `sole` أكثر من عنصر. |
 | [`DiwanCollectionsException`](reference/error-codes.md) | أصل الأخطاء التي ترميها الحزمة عن قصد. |
 | [`DiwanCollectionsErrorCode`](reference/error-codes.md) | رموز أخطاء الحزمة. |
-| [`SortDirection`](guides/lists.md) | اتجاه `sortBy` و`sortKeys`: `ASC` أو `DESC`. |
+| [`SortDirection`](guides/lists.md) | اتجاه `sortedBy` و`sortKeys`: `ASC` أو `DESC`. |
 | [`Partition<T>`](guides/lists.md) | نتيجة `partition`: العناصر التي نجحت والعناصر التي فشلت. |
 | [`Arr`](guides/paths.md) و `EnumerableList.wrap` | دوال المسارات: يقرأ `Arr` القيم ويكتبها ويحذفها بمسار نقطي في الخرائط والقوائم المتداخلة، وينسخ شجرة كاملة أو يحميها من التغيير، و`wrap` يضع قيمة واحدة في قائمة. |
 

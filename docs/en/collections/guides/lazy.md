@@ -92,12 +92,16 @@ Only the first six numbers are read here, because `take(3)` stops asking after i
 ## Pairing with zip
 
 `zip(other, combiner)` pairs each element with the element of another iterable at the same
-position and combines the two. The longer side decides the length: the shorter side pads with
-`null`, so the combiner sees a `null` for each missing element. Building the step reads nothing.
+position and combines the two. It ends when either side is used up, so the extra elements of the
+longer side are left out and one side may be endless. `zipAll(other, combiner)` runs to the end of
+the longer side, and the combiner sees a `null` for each missing element. Building either step reads
+nothing.
 
 - The other iterable is opened at the first pull, read once per pass and never copied. A change
   to it before the pass starts is seen.
-- In each round every side that is not finished is asked once; a finished side is never asked
+- In each round `zip` asks the view first, and the other side only when the view has an element. When
+  the other side is shorter, one extra element of the view is read and dropped.
+- In each round `zipAll` asks every side that is not finished once; a finished side is never asked
   again.
 - A Diwan lazy view passed as `other` ends with the outer pass. Any other closeable iterable is
   not closed by the chain.
@@ -111,6 +115,9 @@ A `null` `other` or `combiner` throws a `NullPointerException`.
     ```java
     List<String> pairs = LazyEnumerable.range(1, 3)
         .zip(EnumerableList.make("a", "b"), (n, s) -> n + ":" + s)
+        .toList();                                   // [1:a, 2:b]
+    List<String> all = LazyEnumerable.range(1, 3)
+        .zipAll(EnumerableList.make("a", "b"), (n, s) -> n + ":" + s)
         .toList();                                   // [1:a, 2:b, 3:null]
     ```
 
@@ -119,11 +126,14 @@ A `null` `other` or `combiner` throws a `NullPointerException`.
     ```kotlin
     val pairs = LazyEnumerable.range(1, 3)
         .zip(EnumerableList.make("a", "b")) { n, s -> "$n:$s" }
+        .toList()                                    // [1:a, 2:b]
+    val all = LazyEnumerable.range(1, 3)
+        .zipAll(EnumerableList.make("a", "b")) { n, s -> "$n:$s" }
         .toList()                                    // [1:a, 2:b, 3:null]
     ```
 
-In Kotlin, a call such as `a.lazy().zip(b) { x, y -> ... }` binds to this member, so it pads with
-`null`. The Kotlin standard library `zip` on a list stops at the shorter side.
+In Kotlin, a call such as `a.lazy().zip(b) { x, y -> ... }` binds to this member. It stops at the
+shorter side, like the Kotlin standard library `zip`.
 
 ## Groups
 
@@ -455,11 +465,13 @@ keeps the setting. You close the source yourself after the last pass.
     }
     ```
 
-## Negative counts
+## The last elements
 
-`take(-n)` keeps the last `n` elements and `skip(-n)` drops the last `n`, the same result as on an
-`EnumerableList`. To find the last elements the view reads the whole source before it gives the
-first element. A source that reads rows pulls every one, and an endless source never returns.
+`takeLast(n)` keeps the last `n` elements, the same result as on an `EnumerableList`. To find them the
+view reads the whole source before it gives the first element. A source that reads rows pulls every one, and an endless source never returns.
+
+A count below 0 in `take`, `takeLast` or `skip` throws `DiwanCollectionsCountTooSmallException`
+(`COUNT_TOO_SMALL`) when the step is built.
 
 ## Errors
 
@@ -497,9 +509,6 @@ functions and return a list. The Diwan lazy steps apply only after `lazy()`.
     val eager = enumerable.filter { it > 1 }.take(2)          // Kotlin: a List, read at once
     val lazy = enumerable.lazy().filter { it > 1 }.take(2)    // Diwan: a LazyEnumerable
     ```
-
-A negative count on the Diwan lazy `take` gives the last `n` elements and reads the whole source
-before the first one.
 
 These Kotlin calls on an `Iterable` stop early and do not close the source:
 `first`, `firstOrNull`, `any`, `none`, `all`, `find`, `contains` and `elementAt`. Use

@@ -227,7 +227,7 @@
 
 ## رتّب { #sort }
 
-يرتّب `sortBy` القائمة بمفتاح، من الأصغر. وتأخذ `sortUsing` مقارنًا `Comparator` حين تحتاج ترتيبًا تنازليًا أو بأكثر من مفتاح أو يراعي `null`:
+يرتّب `sortedBy` القائمة بمفتاح، من الأصغر. وتأخذ `sortUsing` مقارنًا `Comparator` حين تحتاج ترتيبًا تنازليًا أو بأكثر من مفتاح أو يراعي `null`:
 
 === "Java"
 
@@ -237,9 +237,9 @@
 
     EnumerableList<String> words = EnumerableList.make("pear", "fig", "apple", "kiwi");
 
-    EnumerableList<String> byLength = words.sortBy(String::length);
+    EnumerableList<String> byLength = words.sortedBy(String::length);
     // [fig, pear, kiwi, apple]
-    EnumerableList<String> longestFirst = words.sortBy(String::length, SortDirection.DESC);
+    EnumerableList<String> longestFirst = words.sortedBy(String::length, SortDirection.DESC);
     // [apple, pear, kiwi, fig]
     EnumerableList<String> lengthThenName = words.sortUsing(
             Comparator.comparing(String::length).thenComparing(Comparator.naturalOrder()));
@@ -256,9 +256,9 @@
 
     val words = EnumerableList.make("pear", "fig", "apple", "kiwi")
 
-    val byLength = words.sortBy { it.length }
+    val byLength = words.sortedBy { it.length }
     // [fig, pear, kiwi, apple]
-    val longestFirst = words.sortBy({ it.length }, SortDirection.DESC)
+    val longestFirst = words.sortedBy({ it.length }, SortDirection.DESC)
     // [apple, pear, kiwi, fig]
     val lengthThenName = words.sortUsing(compareBy<String>({ it.length }, { it }))
     // [fig, kiwi, pear, apple]
@@ -268,11 +268,11 @@
 
 | الدالة | النتيجة |
 |---|---|
-| `sortBy(key)` | قائمة جديدة بترتيب المفتاح تصاعديًا. ويجب أن يكون نوع المفتاح `Comparable`. |
-| `sortBy(key, direction)` | قائمة جديدة بترتيب المفتاح وفق `direction`، أي `SortDirection.ASC` أو `SortDirection.DESC`. |
+| `sortedBy(key)` | قائمة جديدة بترتيب المفتاح تصاعديًا. ويجب أن يكون نوع المفتاح `Comparable`. |
+| `sortedBy(key, direction)` | قائمة جديدة بترتيب المفتاح وفق `direction`، أي `SortDirection.ASC` أو `SortDirection.DESC`. |
 | `sortUsing(comparator)` | قائمة جديدة بترتيب `comparator`. |
 
-الفرز مستقر: العناصر ذات المفاتيح المتساوية تحتفظ بترتيبها، حتى مع `SortDirection.DESC`. وتحسب `sortBy` المفتاح مرة واحدة لكل عنصر. وإن كان المفتاح `null` لعنصر ما ترمي `sortBy` الاستثناء `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`، وتذكر رسالته `sortBy key is null at index N` موضع ذلك العنصر. ولفرز عناصر `null` مرّر إلى `sortUsing` مقارنًا مثل `Comparator.nullsFirst(Comparator.naturalOrder())`؛ فالمقارن يقرّر أين يقع `null`.
+الفرز مستقر: العناصر ذات المفاتيح المتساوية تحتفظ بترتيبها، حتى مع `SortDirection.DESC`. وتحسب `sortedBy` المفتاح مرة واحدة لكل عنصر. وإن كان المفتاح `null` لعنصر ما ترمي `sortedBy` الاستثناء `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`، وتذكر رسالته `sortedBy key is null at index N` موضع ذلك العنصر. ولفرز عناصر `null` مرّر إلى `sortUsing` مقارنًا مثل `Comparator.nullsFirst(Comparator.naturalOrder())`؛ فالمقارن يقرّر أين يقع `null`.
 
 كل دالة في هذا القسم والأقسام التالية تعيد قائمة جديدة للقراءة فقط وتترك الأصلية دون تغيير. وعلى نوع فرعي من `EnumerableList` تكون النتيجة `EnumerableList` عادية، ولا تحتفظ بأي من الأعضاء الإضافية للنوع الفرعي.
 
@@ -639,7 +639,7 @@
 
 ## اجمع القوائم { #combine-lists }
 
-تضيف `concat` عناصر أي `Iterable` بعد عناصر القائمة. وتقرن `zip` القائمة بكائن آخر قابل للتكرار وتبني نتيجة واحدة من كل زوج:
+تضيف `concat` عناصر أي `Iterable` بعد عناصر القائمة. وتقرن `zip` القائمة بكائن آخر قابل للتكرار وتبني نتيجة واحدة من كل زوج، حتى نهاية الجانب الأقصر. وتستمر `zipAll` إلى نهاية الجانب الأطول:
 
 === "Java"
 
@@ -651,6 +651,8 @@
     EnumerableList<String> more = names.concat(Arrays.asList("Edsger"));
     // [Ada, Grace, Alan, Edsger]
     EnumerableList<String> numbered = names.zip(Arrays.asList(1, 2), (n, i) -> n + ":" + i);
+    // [Ada:1, Grace:2]
+    EnumerableList<String> all = names.zipAll(Arrays.asList(1, 2), (n, i) -> n + ":" + i);
     // [Ada:1, Grace:2, Alan:null]
     ```
 
@@ -662,19 +664,22 @@
     val more = names.concat(listOf("Edsger"))
     // [Ada, Grace, Alan, Edsger]
     val numbered = names.zip(listOf(1, 2)) { n, i -> "$n:$i" }
+    // [Ada:1, Grace:2]
+    val all = names.zipAll(listOf(1, 2)) { n, i -> "$n:$i" }
     // [Ada:1, Grace:2, Alan:null]
     ```
 
 | الدالة | النتيجة |
 |---|---|
 | `concat(items)` | عناصر القائمة، ثم عناصر `items`. يُقرأ `items` مرة واحدة. |
-| `zip(other, combiner)` | `combiner(left, right)` لكل زوج. الجانب الأطول يحدد الطول، والجانب الذي انتهى يعطي `null`. يُقرأ `other` مرة واحدة. |
+| `zip(other, combiner)` | `combiner(left, right)` لكل زوج. الجانب الأقصر يحدد الطول، وتُترك العناصر الزائدة في الجانب الأطول. يُقرأ `other` مرة واحدة، وبقدر الحاجة فقط. |
+| `zipAll(other, combiner)` | `combiner(left, right)` لكل زوج. الجانب الأطول يحدد الطول، والجانب الذي انتهى يعطي `null`. يُقرأ `other` مرة واحدة. |
 
 عنصر `null` يبقى. ووسيط `null` يرمي `NullPointerException`. ولضم أكثر من قائمتين اربط استدعاءات `zip` بعضها ببعض.
 
 ## اجمع كخريطة { #combine-as-a-map }
 
-تستعمل `combine(values)` القائمة مفاتيحَ و`values` قيمًا، بحسب الموضع. ويجب أن يتطابق الحجمان، وإلا رمت `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`). أما `zip` فتختلف: تملأ الجانب الأقصر بـ `null`. والمفتاح المكرّر اللاحق يبقى في موضعه الأول ويأخذ القيمة اللاحقة. ومفاتيح `null` وقيمها مدخلات عادية. ويُقرأ `values` مرة واحدة، عند الاستدعاء.
+تستعمل `combine(values)` القائمة مفاتيحَ و`values` قيمًا، بحسب الموضع. ويجب أن يتطابق الحجمان، وإلا رمت `DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`). أما `zip` فتختلف: تترك العناصر الزائدة دون خطأ. والمفتاح المكرّر اللاحق يبقى في موضعه الأول ويأخذ القيمة اللاحقة. ومفاتيح `null` وقيمها مدخلات عادية. ويُقرأ `values` مرة واحدة، عند الاستدعاء.
 
 === "Java"
 
@@ -810,6 +815,7 @@
 | الدالة | النتيجة |
 |---|---|
 | `take(count)` | أول `count` عنصر، أو أقل حين تكون القائمة أقصر. |
+| `takeLast(count)` | آخر `count` عنصرًا بترتيب القائمة، أو أقل إن كانت القائمة أقصر. |
 | `skip(count)` | القائمة دون أول `count` عنصر. |
 | `slice(offset)` | العناصر من `offset` إلى النهاية. |
 | `slice(offset, length)` | `length` عنصر على الأكثر بدءًا من `offset`. |
@@ -827,10 +833,10 @@
 - `length` أقل من 0 يتوقف قبل النهاية بهذا العدد من العناصر.
 - القيمة التي تتجاوز أحد الطرفين تُقصّ إلى الحد، فلا ترمي `slice` أبدًا بسبب الموضع أو الطول.
 
-وتقبل `take` و`skip` عددًا سالبًا أيضًا: `take(-2)` تعطي آخر عنصرين، و`skip(-2)` تُبقي آخر عنصرين فقط. و`offset` سالب في `nth` يُعدّ من النهاية، كما في `slice`.
+و`offset` سالب في `nth` يُعدّ من النهاية، كما في `slice`. أما `count` أقل من 0 في `take` أو `takeLast` أو `skip` فخطأ.
 
 !!! warning
-    الرقم السالب الناتج عن حساب يقرأ من نهاية القائمة، وليس خطأ. إذا كان `count` أو `offset` أو `length` ناتجًا عن حساب قد ينزل عن 0، فافحصه أولًا، وإلا أعادت `take(-1)` آخر عنصر حيث توقعت لا شيء.
+    قيمة `offset` أو `length` السالبة الناتجة عن حساب تقرأ من نهاية القائمة، وليست خطأ. إذا كانت القيمة ناتجة عن حساب قد ينزل عن 0، فافحصها أولًا.
 
 تبدأ الصفحات من 1. و`page` يساوي 0 أو أقل يعطي الصفحة الأولى، فـ `forPage(0, 2)` تساوي `forPage(1, 2)`. وقد تكون الصفحة الأخيرة أقصر، والصفحة بعد النهاية قائمة فارغة.
 
@@ -838,6 +844,7 @@
 
 | الدالة | الرمز | الرسالة |
 |---|---|---|
+| `take(count)`، `takeLast(count)`، `skip(count)` | `COUNT_TOO_SMALL` | `take count must be at least 0: -1` |
 | `nth(step)` | `STEP_TOO_SMALL` | `nth step must be at least 1: 0` |
 | `forPage(page, perPage)` | `SIZE_TOO_SMALL` | `forPage perPage must be at least 1: 0` |
 
@@ -1107,7 +1114,7 @@
 - تعمل دالة المفتاح مرة واحدة لكل عنصر. و`min(x -> x)` تعطي أصغر عنصر عندما يكون نوع العناصر `Comparable`.
 - المفتاح `null` يُتخطّى. والقائمة الفارغة، أو القائمة التي كل مفاتيحها `null`، تعطي `Optional` فارغًا.
 - يُعاد أول المفاتيح المتساوية.
-- الترتيب هو ترتيب `sortBy`: في مفاتيح `Double` تكون `NaN` أكبر قيمة، وتأتي `-0.0` قبل `0.0`. والاستثناء الذي ترميه `compareTo` يمرّ كما هو.
+- الترتيب هو ترتيب `sortedBy`: في مفاتيح `Double` تكون `NaN` أكبر قيمة، وتأتي `-0.0` قبل `0.0`. والاستثناء الذي ترميه `compareTo` يمرّ كما هو.
 
 ### الأكثر تكرارًا { #most-common }
 
@@ -1189,10 +1196,11 @@
 - `DiwanCollectionsMultipleItemsFoundException` (`MULTIPLE_ITEMS_FOUND`): وجدت `sole` أكثر من عنصر. تعيد `getCount()` عددها، والرسالة `<count> items were found.`
 - `DiwanCollectionsException` بالرمز `RANGE_TOO_LARGE`: في `range` قيم أكثر من اللازم.
 - `DiwanCollectionsException` بالرمز `PAD_SIZE_TOO_LARGE`: حجم `pad` كبير جدًا.
+- `DiwanCollectionsException` بالرمز `COUNT_TOO_SMALL`: أخذت `take` أو `takeLast` أو `skip` عددًا أقل من 0. ومفتاح السياق `count`.
 - `DiwanCollectionsException` بالرمز `SIZE_TOO_SMALL`: أخذت `chunk` أو `sliding` أو `forPage` حجمًا أقل من 1. والرسالة `<method> <argument> must be at least 1: <value>`، ومفتاح السياق `size`.
 - `DiwanCollectionsException` بالرمز `STEP_TOO_SMALL`: أخذت `nth` أو `sliding` خطوة أقل من 1. ومفتاح السياق `step`.
 - `DiwanCollectionsException` بالرمز `GROUP_COUNT_TOO_SMALL`: أخذت `split` أو `splitIn` عدد مجموعات أقل من 1. ومفتاح السياق `groups`.
-- `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`: مفتاح `sortBy` يساوي `null`.
+- `DiwanCollectionsException` بالرمز `NULL_SORT_KEY`: مفتاح `sortedBy` يساوي `null`.
 - `DiwanCollectionsException` بالرمز `NULL_FLAT_MAP_RESULT`: نتيجة `flatMap` تساوي `null`.
 - `DiwanCollectionsException` بالرمز `NULL_CALLBACK_RESULT`: أعادت دالة `applyWhen` أو `applyUnless` أو `applyWhenEmpty` القيمة `null`، أو أعادت دالة `sumDecimal` القيمة `null`، أو أعادت `newList` في صنف فرعي القيمة `null` لـ `mode()`.
 - `DiwanCollectionsException` بالرمز `SUM_OVERFLOW`: المجموع الدقيق في `sum` لا يتسع في `long`. وليس له مفتاح سياق.
@@ -1230,7 +1238,7 @@
 
 وتبقى دوال مكتبة Kotlin القياسية ذات الأسماء الأخرى متاحة ولا تستدعي المكتبة: `first()` و`last()` و`single()` و`firstOrNull()` و`find { }`، وصيغ الـ lambda `count { }` و`findLast { }`. وترمي `first()` على قائمة فارغة `NoSuchElementException` لا `DiwanCollectionsItemNotFoundException`. استعمل `firstOrFail` و`sole` و`findFirst` و`lastWhere` لسلوك المكتبة. وتعيد دوال البحث في المكتبة `Optional` لا قيمة nullable.
 
-ولـ `sortBy` و`partition` اسم يشاركهما فيه دالة في Kotlin، وتجيب دالة المكتبة العضو. وتعيد `sortBy` قائمة `EnumerableList` مرتّبة ولا ترتّب في مكانها. وتعيد `partition` كائن `Partition`، ويُفكَّك بـ `component1()` و`component2()`:
+ولـ `sortedBy` و`partition` اسم يشاركهما فيه دالة في Kotlin، وتجيب دالة المكتبة العضو. وتعيد `sortedBy` قائمة `EnumerableList` مرتّبة، ومفتاح `null` يرمي استثناءً بينما يضعه Kotlin أولًا. أما `sortBy { }` في Kotlin، التي تعمل في المكان، فتُترجَم على القائمة لكنها ترمي `UnsupportedOperationException` لأن القائمة للقراءة فقط. وتعيد `partition` كائن `Partition`، ويُفكَّك بـ `component1()` و`component2()`:
 
 === "Java"
 
@@ -1249,11 +1257,11 @@
 
 تسمّي المكتبة عمليات المجموعات `intersection` و`unique`، فتبقى `intersect` في Kotlin (وتعيد `Set`) و`distinct` (وتعيد `List`) تجيبان. ولاستدعاء نسخة مكتبة Kotlin القياسية من اسم مشترك استورده باسم آخر، مثل `import kotlin.collections.partition as kotlinPartition`، ثم استدعِ `list.kotlinPartition { }`. ويعيد هذا الاستدعاء `Pair` من Kotlin بقائمتين عاديتين.
 
-على مستقبِل من نوع `EnumerableList` يستدعي Kotlin أيضًا أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها: `filter` و`reject` و`map` و`flatMap` و`concat` و`reverse()` و`zip(other) { a, b -> ... }` و`pad` و`tap` و`applyWhen` و`applyUnless` و`applyWhenEmpty` و`shuffled`. وتعيد هذه الدوال `EnumerableList` للقراءة فقط. واسم `applyWhen` بهذا الشكل لأن `when` كلمة محجوزة في Kotlin.
+على مستقبِل من نوع `EnumerableList` يستدعي Kotlin أيضًا أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها: `filter` و`reject` و`map` و`flatMap` و`concat` و`reverse()` و`zip(other) { a, b -> ... }` و`zipAll` و`pad` و`tap` و`applyWhen` و`applyUnless` و`applyWhenEmpty` و`shuffled`. وتعيد هذه الدوال `EnumerableList` للقراءة فقط. واسم `applyWhen` بهذا الشكل لأن `when` كلمة محجوزة في Kotlin.
 
-- تعيد `reverse()` قائمة جديدة معكوسة وتترك المستقبِل كما كان. ولا تُستدعى `reverse()` في Kotlin التي تعمل في المكان.
+- تعيد `reverse()` قائمة جديدة معكوسة وتترك المستقبِل كما كان. ولا تُستدعى `reverse()` في Kotlin التي تعمل في المكان. استعملها بدلًا من `reversed()`: مع Java 21 وما بعدها تجيب `reversed()` الخاصة بـ Kotlin وتعيد `List` عادية من Kotlin.
 - تعيد `shuffled(random)` مع `java.util.Random` و`shuffled()` قيمة `EnumerableList`. أما وسيط `kotlin.random.Random` فيذهب إلى `shuffled` في مكتبة Kotlin القياسية ويعيد `List` عادية من Kotlin؛ فمرّر `java.util.Random` لتحتفظ بـ `EnumerableList`.
-- تأخذ `zip` دالة lambda للدمج وتملأ الجانب الأقصر بـ `null`. ولا توجد صيغة `Pair`.
+- تتوقف `zip` مع دالة lambda للدمج عند الجانب الأقصر، كما في Kotlin، وتعيد `EnumerableList`. أما `zip(other)` دون lambda فهي دالة Kotlin نفسها وتعيد قائمة عادية من `Pair`.
 - لا تُترجَم دالة lambda في `flatMap` تعيد `Sequence` على مستقبِل `EnumerableList`، لأن العضو يأخذ `Iterable`. ولاستعمال `flatMap` الخاصة بـ Kotlin استدعِها عبر عرض من نوع `List`. والنتيجة قائمة Kotlin عادية:
 
 ```kotlin
@@ -1262,7 +1270,7 @@ val asList: List<String> = names
 val letters = asList.flatMap { it.asSequence() } // a plain Kotlin list
 ```
 
-`take(Int)` و`takeWhile { }` عضوان في `EnumerableList`، فعلى مستقبِل من نوع `EnumerableList` يستدعي Kotlin أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها. و`take(2)` و`takeWhile { }` تعيدان `EnumerableList`. وتعيد `take(-n)` آخر `n` عنصر، بينما ترمي `take` الخاصة بـ Kotlin، فـ `take(-1)` على قائمة تعطي آخر عنصر ولا ترمي. أما `slice(IntRange)` و`slice(Iterable)` فليستا عضوين وتبقيان على مكتبة Kotlin القياسية، وتعيدان قائمة Kotlin عادية. والأسماء الجديدة الأخرى، وهي `skip` و`takeUntil` و`skipUntil` و`skipWhile` و`nth` و`forPage` و`chunk` و`chunkWhile` و`chunkBy` و`split` و`splitIn` و`sliding`، لا تتعارض مع شيء في Kotlin. و`drop` و`dropWhile` و`chunked` و`windowed` في Kotlin أسماء مختلفة وتبقى متاحة.
+`take(Int)` و`takeWhile { }` عضوان في `EnumerableList`، فعلى مستقبِل من نوع `EnumerableList` يستدعي Kotlin أعضاء المكتبة لا دوالّه التي تحمل الأسماء نفسها. و`take(2)` و`takeLast(2)` و`takeWhile { }` تعيد `EnumerableList`. والعدد السالب يرمي استثناءً كما في Kotlin، لكنه خطأ من Diwan. أما `slice(IntRange)` و`slice(Iterable)` فليستا عضوين وتبقيان على مكتبة Kotlin القياسية، وتعيدان قائمة Kotlin عادية. والأسماء الجديدة الأخرى، وهي `skip` و`takeUntil` و`skipUntil` و`skipWhile` و`nth` و`forPage` و`chunk` و`chunkWhile` و`chunkBy` و`split` و`splitIn` و`sliding`، لا تتعارض مع شيء في Kotlin. و`drop` و`dropWhile` و`chunked` و`windowed` في Kotlin أسماء مختلفة وتبقى متاحة.
 
 `sum` و`avg` و`min` و`max` و`reduce` أعضاء بعدد وسائط يختلف عن دوال Kotlin التي تحمل الأسماء نفسها: فـ `sum()` و`min()` و`max()` و`reduce(operation)` في Kotlin لا تأخذ مفتاحًا أو لا تأخذ قيمة أولية، و`average()` اسم آخر. وتبقى دوال Kotlin هذه متاحة. أما `sumDouble` و`sumDecimal` و`median` و`mode` و`percentage` و`every` فليس لها اسم في Kotlin. ولا تُوسَّع دالة lambda من نوع `Int` في Kotlin لتناسب `ToLongFunction` في `sum`، فاكتب `{ it.toLong() }` أو أعد `Long`.
 
