@@ -10,11 +10,12 @@ They live in package `org.aristonis.diwan.contracts.config`. They were added in 
 
 | Type | What it is |
 |---|---|
-| `ConfigSource` | A read-only source of values. An implementation writes two methods, `get` and `keys`. Every typed read is built on them. |
+| `ConfigSource` | A read-only source of values. An implementation writes three methods, `get`, `keys` and `snapshot`. Every typed read is built on `get` and `keys`. |
 | `ConfigRepository` | A `ConfigSource` that can also be changed at run time while other threads read it. It adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap`. |
-| `ConfigKeys` | Static checks for keys, prefixes and list indexes. Implementations call them first. |
+| `ConfigKeys` | Static checks for keys, prefixes and list indexes, and `join` and `joinPrefix` for a snapshot. Implementations call them first. |
 | `ConfigValues` | The value rules every repository calls: check and copy a written value, and give the native text of a scalar. It is for the author of a repository. |
-| `ConfigException` | The error of the config area. It carries a `DiwanContractsErrorCode` and is built only through its static factories. |
+| `ConfigFile` | The config definition of one package: its key and one nested map of every key with its default. |
+| `DiwanContractsConfigException` | The abstract base of the config errors. Each error code has its own public final class in `org.aristonis.diwan.contracts.config.exception`. |
 
 ## Keys
 
@@ -35,15 +36,99 @@ gives `x` and `y`.
 
 A source built from flat keys keeps both a key's value and the keys below it: with `a` = `x` and `a.b` = `y`, `get("a")` returns `x` and `keys("a")` lists `b`. A repository refuses that shape, and `setAll` reports `CONFIG_KEYS_CLASH`. `require` on a key that has only children and no value, or that holds a list, fails with `CONFIG_KEY_MISSING`, although `has` on a repository is `true` for the same key, so the two answers differ on purpose.
 
+### Snapshot of a branch
+
+`snapshot(prefix)` returns a read-only `ConfigSource` over one branch, so a package can take its own
+part of the settings and read it without the prefix:
+
+- The keys of the result are relative to the prefix. `snapshot(p).get(k)` acts like `get(p + "." + k)`
+  on the source, and so does every other read, the typed reads and their errors included.
+- An error names the full key, such as `database.connections.main.host`, never the relative key.
+- `prefix()` gives the full dot-separated path of the branch. A root source has the empty prefix, and
+  a snapshot of a snapshot joins the two prefixes.
+- The result has the same `maxKeyDepth()` as the source. A key counts the prefix plus the key, so a
+  prefix at the limit is valid and every key below it is too deep.
+- The empty prefix gives the whole source. A `null` prefix fails with a `NullPointerException`, and a
+  malformed or too deep prefix fails like the prefix of `keys`.
+- A prefix that is missing, holds only a value or holds a stored `null` gives an empty source. No
+  error code is added for it.
+- The value of the prefix itself stays on the parent: with `a` = `x` and `a.b` = `y`, the snapshot of
+  `a` has `b` and the value `x` is read with `get("a")` on the source.
+- The values are fixed at the call. A later change of the source never shows in the result. To see
+  it, take a new snapshot. Take the snapshot where its values are used, not once at startup.
+
+=== "Java"
+    ```java
+    ConfigSource main = source.snapshot("database.connections.main");
+
+    String prefix = main.prefix();            // database.connections.main
+    String host = main.require("host");       // reads database.connections.main.host
+    // main.require("port") fails with a message that names database.connections.main.port
+    ```
+=== "Kotlin"
+    ```kotlin
+    val main: ConfigSource = source.snapshot("database.connections.main")
+
+    val prefix: String = main.prefix()        // database.connections.main
+    val host: String = main.require("host")   // reads database.connections.main.host
+    // main.require("port") fails with a message that names database.connections.main.port
+    ```
+
+### Key depth
+
+A key or prefix holds at most `maxKeyDepth()` segments. `ConfigSource.DEFAULT_MAX_KEY_DEPTH` is 32,
+and an implementation can set another value from 3 to 1024 in its own configuration. Every read and
+write refuses a longer key or prefix with `CONFIG_KEY_TOO_DEEP` before it reads anything. A key of
+exactly the limit works. A list index counts as a segment: a list's elements are read as `key.0`,
+`key.1` and so on, so `set(key, List)` is refused when `key` already has the limit's segments. A
+malformed key is still reported first, as `CONFIG_KEY_MALFORMED`.
+
+=== "Java"
+    ```java
+    import java.util.Collections;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException;
+
+    static void readDeep(ConfigSource source) {
+        String deep = String.join(".", Collections.nCopies(source.maxKeyDepth() + 1, "a"));
+        try {
+            source.get(deep);
+        } catch (DiwanContractsConfigKeyTooDeepException e) {
+            System.out.println("limit " + source.maxKeyDepth());
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.exception.DiwanContractsConfigKeyTooDeepException
+
+    fun readDeep(source: ConfigSource) {
+        val deep: String = List(source.maxKeyDepth() + 1) { "a" }.joinToString(".")
+        try {
+            source.get(deep)
+        } catch (e: DiwanContractsConfigKeyTooDeepException) {
+            println("limit " + source.maxKeyDepth())
+        }
+    }
+    ```
+
 ## Read typed values
 
 `get(key)` returns the stored text as an `Optional<String>`. A missing key gives an empty result.
-An empty string is a value, so it is returned as `Optional.of("")`. The text of a key that has
-children is empty.
+An empty string is a value, so it is returned as `Optional.of("")`. A key that has only children
+and no value of its own is empty, and `keys` still lists those children.
 
 The named getters turn the text into a typed value. Each returns an `Optional`, empty when the key
 has no value. `require(key)` returns the text and throws when there is none. Use the named getters
 first. From Kotlin, call `getInt("x")`, not `get("x", Int::class.java)`.
+
+In a package these reads live inside its `ConfigFile`, which reads the environment by exact name; the
+literal in `orElse` is the key's one default (see [Config file](#config-file)). Code that reads the
+package's copied map adds no default of its own.
+
+A value that only one connection or store needs is the exception: it may stay text in the map, and the
+typed getters convert it when it is used. A bad value then never stops an application that does not use it.
 
 === "Java"
     ```java
@@ -53,15 +138,15 @@ first. From Kotlin, call `getInt("x")`, not `get("x", Int::class.java)`.
 
     enum LogLevel { DEBUG, INFO, WARN }
 
-    static void read(ConfigSource config) {
-        String host = config.require("database.host");
-        int port = config.getInt("database.port").orElse(5432);
-        long maxRows = config.getLong("database.maxRows").orElse(1000L);
-        double ratio = config.getDouble("pool.ratio").orElse(0.5);
-        boolean isEnabled = config.getBoolean("cache.enabled").orElse(false);
-        Duration timeout = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5));
-        LogLevel level = config.getEnum("log.level", LogLevel.class).orElse(LogLevel.INFO);
-        List<String> servers = config.getStringList("cache.servers");
+    static void read(ConfigSource env) {
+        String host = env.getString("database.host").orElse("localhost");
+        int port = env.getInt("database.port").orElse(5432);
+        long maxRows = env.getLong("database.maxRows").orElse(1000L);
+        double ratio = env.getDouble("pool.ratio").orElse(0.5);
+        boolean isEnabled = env.getBoolean("cache.enabled").orElse(false);
+        Duration timeout = env.getDuration("database.timeout").orElse(Duration.ofSeconds(5));
+        LogLevel level = env.getEnum("log.level", LogLevel.class).orElse(LogLevel.INFO);
+        List<String> servers = env.getStringList("cache.servers");
     }
     ```
 === "Kotlin"
@@ -71,15 +156,15 @@ first. From Kotlin, call `getInt("x")`, not `get("x", Int::class.java)`.
 
     enum class LogLevel { DEBUG, INFO, WARN }
 
-    fun read(config: ConfigSource) {
-        val host: String = config.require("database.host")
-        val port: Int = config.getInt("database.port").orElse(5432)
-        val maxRows: Long = config.getLong("database.maxRows").orElse(1000L)
-        val ratio: Double = config.getDouble("pool.ratio").orElse(0.5)
-        val isEnabled: Boolean = config.getBoolean("cache.enabled").orElse(false)
-        val timeout: Duration = config.getDuration("database.timeout").orElse(Duration.ofSeconds(5))
-        val level: LogLevel = config.getEnum("log.level", LogLevel::class.java).orElse(LogLevel.INFO)
-        val servers: List<String> = config.getStringList("cache.servers")
+    fun read(env: ConfigSource) {
+        val host: String = env.getString("database.host").orElse("localhost")
+        val port: Int = env.getInt("database.port").orElse(5432)
+        val maxRows: Long = env.getLong("database.maxRows").orElse(1000L)
+        val ratio: Double = env.getDouble("pool.ratio").orElse(0.5)
+        val isEnabled: Boolean = env.getBoolean("cache.enabled").orElse(false)
+        val timeout: Duration = env.getDuration("database.timeout").orElse(Duration.ofSeconds(5))
+        val level: LogLevel = env.getEnum("log.level", LogLevel::class.java).orElse(LogLevel.INFO)
+        val servers: List<String> = env.getStringList("cache.servers")
     }
     ```
 
@@ -132,10 +217,10 @@ Diwan does not read decimals as a typed value.
 
 ### Lists
 
-A list is stored as indexed children: `servers.0`, `servers.1`, up to `servers.n-1`, with no gap
-and each index in canonical form. `getStringList("servers")` returns the element texts in numeric
-index order, so `servers.10` comes after `servers.2`. The result is never `null` and is
-unmodifiable.
+A list reads as indexed children: `servers.0`, `servers.1`, up to `servers.n-1`, with no gap and
+each index in canonical form. `getStringList("servers")` returns the element texts in numeric index
+order, so `servers.10` comes after `servers.2`. The result is never `null` and is unmodifiable. A
+repository stores a list as a `List`.
 
 - The text of each child is one element. It is never split on commas, so `a,b` is one element.
 - A key with neither a value nor children gives an empty list.
@@ -145,22 +230,24 @@ unmodifiable.
 
 ## Errors
 
-`ConfigException` extends `DiwanException`, so it carries the code, the kind and the context
-described in [Errors](errors.md). Its codes belong to `DiwanContractsErrorCode`, namespace
-`diwan.contracts`.
+`DiwanContractsConfigException` is abstract and extends `DiwanException`, so it carries the code,
+the kind and the context described in [Errors](errors.md). Each code has its own public final class
+in `org.aristonis.diwan.contracts.config.exception`, built with `new`, and a catch of the base
+covers all of them. The codes belong to `DiwanContractsErrorCode`, namespace `diwan.contracts`.
 
-| Code | Kind | When |
-|---|---|---|
-| `CONFIG_KEY_MISSING` | `CONFIG` | `require` found no value. |
-| `CONFIG_VALUE_INVALID` | `CONFIG` | The stored text does not fit the asked type. |
-| `CONFIG_NOT_A_LIST` | `CONFIG` | The key does not hold a well-formed list. |
-| `CONFIG_SET_CONFLICT` | `CONFIG` | A write would put a key below a single value, or over a key with children. |
-| `CONFIG_UNSUPPORTED_TYPE` | `USAGE` | The asked class is not supported. |
-| `CONFIG_UNSUPPORTED_VALUE` | `USAGE` | A write gave a value outside the accepted forms. |
-| `CONFIG_KEY_MALFORMED` | `USAGE` | The key or prefix is empty or has an empty segment. |
-| `CONFIG_KEYS_CLASH` | `USAGE` | Two keys of one `setAll` map lie on one path, such as `a` and `a.b`. |
-| `CONFIG_ENUM_AMBIGUOUS` | `USAGE` | An enum type has two constants whose names differ only by case. |
-| `CONFIG_ENUM_UNAVAILABLE` | `CONFIG` | The constants of an enum type cannot be listed, because a shrinker removed `values()`. |
+| Code | Class | Kind | When |
+|---|---|---|---|
+| `CONFIG_KEY_MISSING` | `DiwanContractsConfigKeyMissingException` | `CONFIG` | `require` found no value. |
+| `CONFIG_VALUE_INVALID` | `DiwanContractsConfigValueInvalidException` | `CONFIG` | The stored text does not fit the asked type. |
+| `CONFIG_NOT_A_LIST` | `DiwanContractsConfigNotAListException` | `CONFIG` | The key does not hold a well-formed list. |
+| `CONFIG_SET_CONFLICT` | `DiwanContractsConfigSetConflictException` | `CONFIG` | A write would put a key below a single value or a stored `null`, or write a list index that is negative, not canonical or past the end of the list. |
+| `CONFIG_UNSUPPORTED_TYPE` | `DiwanContractsConfigUnsupportedTypeException` | `USAGE` | The asked class is not supported. |
+| `CONFIG_UNSUPPORTED_VALUE` | `DiwanContractsConfigUnsupportedValueException` | `USAGE` | A write gave a value outside the accepted forms. |
+| `CONFIG_KEY_TOO_DEEP` | `DiwanContractsConfigKeyTooDeepException` | `USAGE` | A key, prefix or written tree has more segments than `maxKeyDepth()`. |
+| `CONFIG_KEY_MALFORMED` | `DiwanContractsConfigKeyMalformedException` | `USAGE` | The key or prefix is empty or has an empty segment. |
+| `CONFIG_KEYS_CLASH` | `DiwanContractsConfigKeysClashException` | `USAGE` | Two keys of one `setAll` map lie on one path, such as `a` and `a.b`. |
+| `CONFIG_ENUM_AMBIGUOUS` | `DiwanContractsConfigEnumAmbiguousException` | `USAGE` | An enum type has two constants whose names differ only by case. |
+| `CONFIG_ENUM_UNAVAILABLE` | `DiwanContractsConfigEnumUnavailableException` | `CONFIG` | The constants of an enum type cannot be listed, because a shrinker removed `values()`. |
 
 A `CONFIG` error means the settings are wrong, so fix the config. A `USAGE` error means the calling
 code is wrong, so fix the code.
@@ -171,13 +258,16 @@ the text of a parse failure quotes its input.
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.config.ConfigException;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.DiwanContractsConfigException;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigValues;
 
-    static int readPort(ConfigSource config) {
+    static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
         try {
-            return config.getInt("database.port").orElse(5432);
-        } catch (ConfigException e) {
+            return ConfigValues.copyTree(file.values(env));
+        } catch (DiwanContractsConfigException e) {
             String code = e.errorCode().caseName();
             Object key = e.context().get("key");
             throw new IllegalStateException("Bad setting " + key + " (" + code + ")");
@@ -186,13 +276,15 @@ the text of a parse failure quotes its input.
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.config.ConfigException
+    import org.aristonis.diwan.contracts.config.DiwanContractsConfigException
+    import org.aristonis.diwan.contracts.config.ConfigFile
     import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigValues
 
-    fun readPort(config: ConfigSource): Int {
+    fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
         try {
-            return config.getInt("database.port").orElse(5432)
-        } catch (e: ConfigException) {
+            return ConfigValues.copyTree(file.values(env))
+        } catch (e: DiwanContractsConfigException) {
             val code = e.errorCode().caseName()
             val key = e.context()["key"]
             throw IllegalStateException("Bad setting $key ($code)")
@@ -208,12 +300,13 @@ A `ConfigRepository` is every read of a `ConfigSource` plus these methods:
 |---|---|
 | `has(key)` | Tells whether anything is stored under the key: a value, a stored `null`, a list or children. After `set("a.b", 1)`, `has("a")` is `true`. |
 | `set(key, value)` | Stores one value and replaces what was there. The path is created when missing. |
-| `setAll(map)` | Stores many values in one call, all or nothing. The keys are dot keys, so `servers.0` and `servers.1` write a list. |
+| `setAll(map)` | Stores many values in one call, all or nothing. The keys are dot keys, so `servers.0` and `servers.1`, given in that order, write a list. It is the same as calling `set` for each entry in the map's order. |
 | `prepend(key, value)` | Puts a scalar first in the list under the key. A missing key gets a new list. |
 | `push(key, value)` | Puts a scalar last in the list under the key. |
-| `toMap()` | Returns the content as a nested, unmodifiable snapshot with keys in sorted order. |
+| `toMap()` | Returns the content as a nested, unmodifiable copy with keys in write order. |
+| `snapshot(prefix)` | Returns a read-only source over one branch, fixed at the call. A repository reads one root for it, so the result is never a mix of two writes. |
 
-`prepend` and `push` copy the list, so each costs time in proportion to the list length. Building a long list by repeated `push` takes quadratic time. To load many elements, build the list and call `set`, or call `setAll` with the keys `key.0` to `key.n-1`: one call, linear time. A repository sets no limit on the length of a list or the number of keys, so the caller bounds its own input.
+`prepend` and `push` copy the list, so each costs time in proportion to the list length. Building a long list by repeated `push` takes quadratic time. An index write such as `servers.1` copies the list too, so its cost grows with the list length, and `setAll` with index keys is no cheaper. To load many elements, build the list and call `set(key, List)`. A repository sets no limit on the length of a list or the number of keys, so the caller bounds its own input.
 
 A repository accepts these values:
 
@@ -233,9 +326,33 @@ cut.
 A stored `null` reads as empty in `get` and in every typed read, never as the text `null`, while
 `has` is `true` for it. A `null` is a value, so setting a key below it is a conflict.
 
+In a tree a repository is built from, a `null` leaf and an empty map mean not set: `has` is `false`
+and a key below can be set. An empty list is a stored empty list. This differs from
+`set(key, null)`, which stores a `null`.
+
 `set` copies a list, so changing the caller's list afterwards changes nothing in the repository.
-A conflict (a key below a single value, a stored `null` or a stored list, or a key that already has
-children) fails with `CONFIG_SET_CONFLICT` and changes nothing. A write that fails changes nothing.
+`set` on a key that has children replaces the whole branch, a list included. A conflict stays only
+below a single value or a stored `null`: `set("a.b", 1)` fails with `CONFIG_SET_CONFLICT` when `a`
+holds a single value or a stored `null`. A write that fails changes nothing.
+
+A key below a stored list is a write by index. An index from `0` to `size-1` replaces that element
+and an index equal to the size appends. A larger index, a negative index, a segment that is not an
+index and a bad form such as `01` or `+1` fail with `CONFIG_SET_CONFLICT`. The value goes
+through the list item check first, so `null`, a `List` or a `Map` fails with
+`CONFIG_UNSUPPORTED_VALUE`.
+
+A node written through indexed keys becomes a `List` only when its keys arrive as `0` to `n-1` in
+that order. Otherwise it is a map in write order. `setAll` is the same as calling `set` for each
+entry in the iteration order of the map you give, all or nothing, with no numeric sort, so pass an
+ordered map such as `LinkedHashMap`. A `HashMap` or `Map.of` gives no defined order. So
+`setAll(w.0, w.2)` fails with `CONFIG_SET_CONFLICT`, and `setAll(w.1, w.0)` makes a map.
+
+A list never holds a map. A key below a list index, such as `redis.0.host` or `s.0.a`, is refused
+with `CONFIG_UNSUPPORTED_VALUE` by `set`, `setAll`, `prepend` and `push`. Use a name such as
+`redis.primary.host`. `prepend` and `push` accept a stored list or a map whose keys are exactly
+`0` to `n-1`, and store the result as a `List`; any other map fails with `CONFIG_NOT_A_LIST`. They
+never write by index: `push("servers.2", x)` on a stored list fails with `CONFIG_UNSUPPORTED_VALUE`,
+because a list holds no list.
 
 === "Java"
     ```java
@@ -279,12 +396,13 @@ children) fails with `CONFIG_SET_CONFLICT` and changes nothing. A write that fai
 A repository is safe to read and write from several threads with no locking by the caller. A read
 that runs during a write sees the state before the write or the state after it, never a mix and
 never an error. Writes are applied one after the other and none is lost: `push` from four threads
-keeps every element. `getStringList` and `toMap` each read one snapshot, and a later write never
-changes a map or list already returned.
+keeps every element. `getStringList`, `toMap` and `snapshot` each read one root, and a later write
+never changes a map, list or snapshot already returned. A snapshot of a source is fixed at the call,
+so it is safe to read from several threads.
 
 ### Implement a repository
 
-A `ConfigRepository` adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap` to the two methods of a
+A `ConfigRepository` adds `has`, `set`, `setAll`, `prepend`, `push` and `toMap` to the three methods of a
 source, and its writes have no default. `ConfigValues` holds the value rules, so every repository
 applies the same ones. It has three static calls:
 
@@ -331,9 +449,14 @@ and after JDK 19. The number reads back the same.
 
 ## Implement a source
 
-A `ConfigSource` needs two methods, `get` and `keys`. Call `ConfigKeys.requireKey` or
+A `ConfigSource` needs three methods, `get`, `keys` and `snapshot`. Call `ConfigKeys.requireKey` or
 `ConfigKeys.requirePrefix` first in each, so a malformed key is one error everywhere. Return empty
 results, never `null`. Return the children in an unmodifiable sorted set.
+
+For `snapshot`, check the prefix, share the map, keep the prefix, and return a source
+over it. Build the full key with `ConfigKeys.join(prefix(), key)` and the full prefix with
+`ConfigKeys.joinPrefix(prefix(), child)`, and name the full key in every error. The prefix of the
+result is the full path of the branch.
 
 This source reads flat dot keys from a map. A `null` value in the map is a stored `null` and reads
 as empty:
@@ -351,21 +474,29 @@ as empty:
 
     public final class MapSource implements ConfigSource {
         private final Map<String, String> values;
+        private final String prefix;
 
         public MapSource(Map<String, String> values) {
-            this.values = new LinkedHashMap<>(values);
+            this(Collections.unmodifiableMap(new LinkedHashMap<>(values)), "");
+        }
+
+        private MapSource(Map<String, String> values, String prefix) {
+            this.values = values;
+            this.prefix = prefix;
         }
 
         @Override
         public Optional<String> get(String key) {
-            ConfigKeys.requireKey(key);
-            return Optional.ofNullable(values.get(key));
+            String full = ConfigKeys.join(prefix, key);
+            ConfigKeys.requireKey(full, maxKeyDepth());
+            return Optional.ofNullable(values.get(full));
         }
 
         @Override
-        public Set<String> keys(String prefix) {
-            ConfigKeys.requirePrefix(prefix);
-            String start = prefix.isEmpty() ? "" : prefix + ".";
+        public Set<String> keys(String child) {
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            String start = full.isEmpty() ? "" : full + ".";
             Set<String> names = new TreeSet<>();
             for (String stored : values.keySet()) {
                 if (stored.startsWith(start)) {
@@ -375,6 +506,18 @@ as empty:
                 }
             }
             return Collections.unmodifiableSet(names);
+        }
+
+        @Override
+        public ConfigSource snapshot(String child) {
+            String full = ConfigKeys.joinPrefix(prefix, child);
+            ConfigKeys.requirePrefix(full, maxKeyDepth());
+            return new MapSource(values, full);
+        }
+
+        @Override
+        public String prefix() {
+            return prefix;
         }
 
         @Override
@@ -391,17 +534,26 @@ as empty:
     import org.aristonis.diwan.contracts.config.ConfigKeys
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    class MapSource(values: Map<String, String?>) : ConfigSource {
-        private val values: Map<String, String?> = LinkedHashMap(values)
+    class MapSource private constructor(
+        private val values: Map<String, String?>,
+        private val prefix: String,
+    ) : ConfigSource {
+
+        constructor(values: Map<String, String?>) : this(
+            Collections.unmodifiableMap(LinkedHashMap(values)),
+            "",
+        )
 
         override fun get(key: String): Optional<String> {
-            ConfigKeys.requireKey(key)
-            return Optional.ofNullable(values[key])
+            val full = ConfigKeys.join(prefix, key)
+            ConfigKeys.requireKey(full, maxKeyDepth())
+            return Optional.ofNullable(values[full])
         }
 
         override fun keys(prefix: String): Set<String> {
-            ConfigKeys.requirePrefix(prefix)
-            val start = if (prefix.isEmpty()) "" else "$prefix."
+            val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+            ConfigKeys.requirePrefix(full, maxKeyDepth())
+            val start = if (full.isEmpty()) "" else "$full."
             val names = TreeSet<String>()
             for (stored in values.keys) {
                 if (stored.startsWith(start)) {
@@ -413,6 +565,14 @@ as empty:
             return Collections.unmodifiableSet(names)
         }
 
+        override fun snapshot(prefix: String): ConfigSource {
+            val full = ConfigKeys.joinPrefix(this.prefix, prefix)
+            ConfigKeys.requirePrefix(full, maxKeyDepth())
+            return MapSource(values, full)
+        }
+
+        override fun prefix(): String = prefix
+
         override fun toString(): String = "MapSource"
     }
     ```
@@ -422,39 +582,225 @@ Rules for every implementation:
 - `toString` never contains a configuration value.
 - The instance is safe for concurrent reads with no locking by the caller.
 - A stored `null` reads as empty everywhere.
-- Every typed read derives from `get`, so a source that stores text needs no other method.
+- Every typed read derives from `get`, so a source that stores text needs no other read method.
+- A snapshot is fixed at the call and reports the full path of its branch from `prefix()`. This source shares its
+  private copy of the values, so every snapshot is already fixed.
 
 ### Override `getStringList` in a changing source
 
 The default `getStringList` makes one call to `get` for the key, one to `keys` and one to `get` per
 element, so `n + 1` reads for `n` elements. That is correct only when the source does not change
-between those calls. A source that can change, including one that wraps a repository, must override `getStringList` and build the list from
-one snapshot, so the list is never a mix of two writes. A source that wraps a repository is a changing source. `ConfigRepository` declares the method again
-without a default for this reason.
+between those calls. A source that can change, including one that wraps a repository, must override
+`getStringList` and build the list from one consistent state, so the list is never a mix of two writes. A source
+that wraps a repository is a changing source. `ConfigRepository` declares the method again without a default for
+this reason.
+
+## Config file
+
+A `ConfigFile` is the config definition of one package. It is a class the package ships, and it
+holds every key the package reads together with the default of each key, in one place, written as
+code. An application can read the class and copy it.
+
+```java
+public interface ConfigFile {
+    String key();
+    Map<String, Object> values(ConfigSource env);
+}
+```
+
+- `key()` is the package prefix, one plain name such as `database`. It has no dot, no whitespace and
+  no control character, and it gives the same text on every call.
+- `values(env)` builds one nested map of every key the package reads. The map has the shape of
+  `ConfigRepository.toMap()`: the keys are the first segments, a branch is a nested map, a list is a
+  `List`, and the leaves are the types a repository accepts.
+
+### Write a ConfigFile
+
+Write one public, non-final class per package and build the whole map inside `values`.
+
+- A default is a literal written in the class, such as `env.getInt("DB_PORT").orElse(5432)`. The
+  literal is the one place the default lives.
+- No value comes from a constant, a limit included: every value is written in the map, so a
+  reader finds all of them in one place.
+- The names you pass to `env` (`DB_PORT`) are lookups. The class reads each one by its exact name.
+  They are not config keys, and the typed getters of `ConfigSource` are the only way the class reads
+  the environment.
+- A key with no default is left out of the map, or put as `null` in a `LinkedHashMap`, because
+  `Map.of` cannot hold `null`.
+- A correct `ConfigFile` never throws on an empty environment. It never calls `env.require()`. A
+  required key fails in the package that is built from the file, not in the file itself.
+
+=== "Java"
+    ```java
+    import java.util.List;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public class DatabaseConfigFile implements ConfigFile {
+
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                "host", env.getString("DB_HOST").orElse("localhost"),
+                "port", env.getInt("DB_PORT").orElse(5432),
+                "pool", Map.of("max", env.getInt("DB_POOL_MAX").orElse(10)),
+                "options", List.of("ssl", "pooled"),
+                "maxRows", env.getInt("DB_MAX_ROWS").orElse(1000));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    open class DatabaseConfigFile : ConfigFile {
+
+        override fun key(): String = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to env.getString("DB_HOST").orElse("localhost"),
+            "port" to env.getInt("DB_PORT").orElse(5432),
+            "pool" to mapOf("max" to env.getInt("DB_POOL_MAX").orElse(10)),
+            "options" to listOf("ssl", "pooled"),
+            "maxRows" to env.getInt("DB_MAX_ROWS").orElse(1000),
+        )
+    }
+    ```
+
+Config classes live in the `config` folder of the package root. This is organisation only, and
+nothing checks it.
+
+### Take a ConfigFile in a package
+
+The package that takes a `ConfigFile` does two things. It checks that `file.key()` is its own prefix,
+and it copies the tree once and reads only the copy:
+
+=== "Java"
+    ```java
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+    import org.aristonis.diwan.contracts.config.ConfigValues;
+
+    static Map<String, Object> readTree(ConfigFile file, ConfigSource env) {
+        if (!"database".equals(file.key())) {
+            throw new IllegalArgumentException("This is not the database config file");
+        }
+        return ConfigValues.copyTree(file.values(env));
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+    import org.aristonis.diwan.contracts.config.ConfigValues
+
+    fun readTree(file: ConfigFile, env: ConfigSource): Map<String, Any?> {
+        require(file.key() == "database") { "This is not the database config file" }
+        return ConfigValues.copyTree(file.values(env))
+    }
+    ```
+
+`copyTree` copies the tree and then checks the copy. The result is unmodifiable, and its keys are
+in the order of the source map at every level. A later change to the map the class returned does
+not reach the copy. The depth limit is `ConfigSource.DEFAULT_MAX_KEY_DEPTH`, which is 32, and a list counts one level. A
+tree nested deeper fails with `CONFIG_KEY_TOO_DEEP`. `copyTree(tree, maxDepth)` sets
+another limit, from 3 to 1024.
+
+| Error | When |
+|---|---|
+| `DiwanContractsConfigKeyMalformedException` | A key in the tree is empty or has a dot. |
+| `DiwanContractsConfigUnsupportedValueException` | A key is not a `String`, or a value has an unsupported type. |
+| `DiwanContractsConfigKeyTooDeepException` | The tree is deeper than the limit, which includes a map that holds itself. |
+| `NullPointerException` | The tree, or a key in it, is `null`. |
+| `IllegalArgumentException` | `maxDepth` is below 3 or above 1024. |
+
+The first two errors name the full dotted key, such as `database.pool.max`, and never the
+value, because a value may be a password or a token. A stored `null` leaf is kept.
+
+### Override a ConfigFile
+
+An application changes a package's config the way it would publish a config file: it copies the
+class into its own config folder, keeps the key, and edits the values it wants to change. There is
+no merge and no extension point, so the copy states every key the application wants. The
+application then passes its copy wherever the package takes a `ConfigFile`.
+
+=== "Java"
+    ```java
+    package com.example.app.config;
+
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigFile;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
+
+    public class AppDatabaseConfigFile implements ConfigFile {
+
+        @Override
+        public String key() {
+            return "database";
+        }
+
+        @Override
+        public Map<String, Object> values(ConfigSource env) {
+            return Map.of(
+                "host", "db.internal",
+                "port", env.getInt("DB_PORT").orElse(5433),
+                "pool", Map.of("max", 20));
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    package com.example.app.config
+
+    import org.aristonis.diwan.contracts.config.ConfigFile
+    import org.aristonis.diwan.contracts.config.ConfigSource
+
+    class AppDatabaseConfigFile : ConfigFile {
+
+        override fun key() = "database"
+
+        override fun values(env: ConfigSource): Map<String, Any> = mapOf(
+            "host" to "db.internal",
+            "port" to env.getInt("DB_PORT").orElse(5433),
+            "pool" to mapOf("max" to 20),
+        )
+    }
+    ```
+
+A subclass that replaces `values()` works the same way, because the package class is public and not
+final; the replacement still states every key, since nothing is merged.
 
 ## Run the test kit
 
 The kit checks every rule of the `ConfigSource` contract against your implementation. It is plain
 Java. A broken rule is an `AssertionError`, so any test framework can run it, and it adds no
 dependency. It is published as its own artifact, `org.aristonis:diwan-contracts-testing`, and the runtime jar
-never holds it. Its classes are in the package `org.aristonis.diwan.contracts.testing`.
+never holds it. Its config classes are in the package `org.aristonis.diwan.contracts.testing.config`.
 
 Add it to the test dependencies:
 
 === "Gradle (Kotlin)"
     ```kotlin
-    testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+    testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    testImplementation 'org.aristonis:diwan-contracts-testing:0.3.0'
+    testImplementation 'org.aristonis:diwan-contracts-testing:0.4.0'
     ```
 === "Maven"
     ```xml
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts-testing</artifactId>
-      <version>0.3.0</version>
+      <version>0.4.0</version>
       <scope>test</scope>
     </dependency>
     ```
@@ -469,7 +815,7 @@ framework can report each rule on its own. With JUnit, use one test method, or o
 === "Java"
     ```java
     import java.util.stream.Stream;
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
     import org.junit.jupiter.api.DynamicTest;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.TestFactory;
@@ -490,7 +836,7 @@ framework can report each rule on its own. With JUnit, use one test method, or o
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
     import org.junit.jupiter.api.DynamicTest
     import org.junit.jupiter.api.Test
     import org.junit.jupiter.api.TestFactory
@@ -513,14 +859,18 @@ framework can report each rule on its own. With JUnit, use one test method, or o
 When your implementation throws an unexpected exception, the failure shows the class name and the
 stack trace of that exception and never its message, because the message may quote a stored value.
 
-The names of the checks have the shape `source.<group>.<rule>`. The checks of the group
+The names of the checks have the shape `source.<group>.<rule>`. The snapshot rules are in the group
+`source.snapshot.` (13 checks: reads equal the parent at the full key, errors name the full key, `prefix()`
+and nesting, depth, the empty prefix, bad prefixes, empty branches, list order, children that are falsy
+values, sibling prefixes, special names, read-only key sets, and a `toString` that hides values), and
+`source.shape.snapshotKeepsParentValue` proves that the value of a prefix stays on the parent. The checks of the group
 `source.grammar.` hold the rejections that a later release may accept, so a kit of a newer version can
 fail an implementation that passed an older one. To keep only the stable rules, filter that prefix out
 of `checks()`. Check names outside `source.grammar.` never change once shipped; names under `source.grammar.` may change in a minor release. This runs the locale check too, so keep it out of parallel runs:
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract;
 
     static void runWithoutGrammar() {
         new ConfigSourceContract(MapSource::new).checks().stream()
@@ -530,7 +880,7 @@ of `checks()`. Check names outside `source.grammar.` never change once shipped; 
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigSourceContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
 
     fun runTheKitWithoutGrammar() {
         ConfigSourceContract { MapSource(it) }.checks()
@@ -545,12 +895,59 @@ value is read the same way in every locale, and restores it afterwards. It is pa
 `verifyAll()` leaves it out. Run it on its own, never in parallel with tests that depend on the
 default locale.
 
+### Check a ConfigFile
+
+`ConfigFileContract` checks a `ConfigFile` the same way. Give it a factory that returns a new
+`ConfigFile`. It calls `values` with an env that holds no name at all, so a class that calls
+`env.require()` fails `configFile.values.passesCopyTree`. `verifyAll()` runs the four checks and
+reports every broken rule together, and `checks()` returns one `ContractCheck` per rule.
+
+| Check | Rule |
+|---|---|
+| `configFile.key.oneSegment` | `key()` is one plain name: not null, not empty, no dot, no whitespace, no control character, checked untrimmed, and the same text on every call. |
+| `configFile.values.neverNull` | `values(env)` never returns `null`. |
+| `configFile.values.passesCopyTree` | The tree passes `ConfigValues.copyTree`. |
+| `configFile.values.sameOnTwoCalls` | Two calls give two different map objects with equal content and the same entry order at every level. |
+
+The names never change once shipped.
+
+=== "Java"
+    ```java
+    import org.aristonis.diwan.contracts.testing.config.ConfigFileContract;
+    import org.junit.jupiter.api.Test;
+
+    class DatabaseConfigFileTest {
+
+        @Test
+        void followsTheConfigFileContract() {
+            new ConfigFileContract(DatabaseConfigFile::new).verifyAll();
+        }
+    }
+    ```
+=== "Kotlin"
+    ```kotlin
+    import org.aristonis.diwan.contracts.testing.config.ConfigFileContract
+    import org.junit.jupiter.api.Test
+
+    class DatabaseConfigFileTest {
+
+        @Test
+        fun followsTheConfigFileContract() {
+            ConfigFileContract { DatabaseConfigFile() }.verifyAll()
+        }
+    }
+    ```
+
 ## Test a repository
 
 `ConfigRepositoryContract` checks every rule of the `ConfigRepository` contract, including the
 changes (`set`, `setAll`, `prepend`, `push`), the read-only `toMap()` view and reads while other
 threads write. It comes from the same artifact and the same package. Give it a factory that returns a
 new, empty repository on every call. `verifyAll()` and `checks()` work as they do for the source kit.
+
+Two more checks, in the group `repository.snapshot.`, prove the repository rules of `snapshot`:
+`fixedAtTheCall` (a later write never shows in a snapshot taken before it) and `neverHalfVisible` (a
+snapshot taken while another thread writes shows the state before a write or after it, never a mix).
 
 The `checks()` of the repository kit also hold the source checks, including the locale check
 `source.typed.enumTurkishLocale`, which `verifyAll()` skips. Run that check on its own, as described
@@ -559,7 +956,7 @@ text values, so the repository must accept that form.
 
 === "Java"
     ```java
-    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract;
+    import org.aristonis.diwan.contracts.testing.config.ConfigRepositoryContract;
     import org.junit.jupiter.api.Test;
 
     class MyRepositoryContractTest {
@@ -572,7 +969,7 @@ text values, so the repository must accept that form.
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.contracts.testing.ConfigRepositoryContract
+    import org.aristonis.diwan.contracts.testing.config.ConfigRepositoryContract
     import org.junit.jupiter.api.Test
 
     class MyRepositoryContractTest {

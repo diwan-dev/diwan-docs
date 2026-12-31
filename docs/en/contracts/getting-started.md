@@ -8,7 +8,7 @@ This page adds Diwan Contracts to your project.
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-contracts:0.3.0")
+        implementation("org.aristonis:diwan-contracts:0.4.0")
     }
     ```
 
@@ -16,7 +16,7 @@ This page adds Diwan Contracts to your project.
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-contracts:0.3.0'
+        implementation 'org.aristonis:diwan-contracts:0.4.0'
     }
     ```
 
@@ -26,7 +26,7 @@ This page adds Diwan Contracts to your project.
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts</artifactId>
-      <version>0.3.0</version>
+      <version>0.4.0</version>
     </dependency>
     ```
 
@@ -59,14 +59,29 @@ The `org.aristonis.diwan.contracts.config` package holds `ConfigSource`, `Config
 `ConfigValues`. Your code uses the first two when it reads configuration or implements a source;
 `ConfigValues` serves the author of a repository. See [Config](config.md).
 
-The test kit is a separate artifact, `org.aristonis:diwan-contracts-testing`, with the package
-`org.aristonis.diwan.contracts.testing`. Add it to the test classpath of your project:
+The test kit is a separate artifact, `org.aristonis:diwan-contracts-testing`, with the root package
+`org.aristonis.diwan.contracts.testing` (`ContractCheck`) and one package per group (`config`,
+`console`, `error`, `support`, `validation`). Add it to the test classpath of your project:
 
 ```kotlin
-testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
 ```
+
+## Validation
+
+The `org.aristonis.diwan.contracts.validation` package holds `ValidationRule`, `Failures`,
+`Validator`, `Factory`, `ValidationErrors` and `DiwanContractsValidationException`. Your code uses them when it
+writes a rule or runs a validator over input data. The `org.aristonis.diwan.contracts.support`
+package holds `MessageBag`, which collects messages under keys. See [Validation](validation.md)
+and [Message bag](message-bag.md).
+
+The same test artifact has a kit for your own bag, `new MessageBagContract(MyBag::new).verifyAll()`,
+and a kit for your own leaked-password verifier,
+`new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. A kit for your own validator is `new ValidatorContract(MyFactory::new).verifyAll()`, and a kit for your own kernel is `new KernelContract(factory).verifyAll()`, see [Console](console.md#test-your-own-kernel).
 
 ## Next steps
 
 - [Arrayable](arrayable.md): turn your own objects into plain key and value data.
 - [Config](config.md): read configuration values and implement a source.
+- [Validation](validation.md): write a rule and read the errors of a validator.
+- [Message bag](message-bag.md): collect messages under keys.
