@@ -123,7 +123,7 @@ whose example has an option that it does not declare, `users:purge`, which also 
 ERROR  name "prune" is claimed by 2 commands:
          users:prune (alias)  Delete old users
          users:purge (alias)  Remove every user
-ERROR  cache:warm: example "cache:warm --all" does not work: unknown option at position 1
+ERROR  cache:warm: example "cache:warm --all" does not work: unknown option at position 1; to give it as an argument, write -- after the options, then the word
 NOTE   cache:warm: no description
 NOTE   cache:warm: input force has no description
 NOTE   names Cache:Clear and cache:clear differ only in letter case

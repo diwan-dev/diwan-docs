@@ -25,14 +25,14 @@ all. More reasons can be added, so a `switch` over `WrongInputReason` needs a de
 
 | Reason | What happened | What to do |
 |---|---|---|
-| `UNKNOWN_OPTION` | A word has the form of an option that the command does not declare. | Check the option name. To give a word that starts with a dash as an argument, type `--` before it. |
+| `UNKNOWN_OPTION` | A word has the form of an option that the command does not declare. | Check the option name. To give a word that starts with a dash as an argument, type `--` after the options, then the word. |
 | `TOO_MANY_ARGUMENTS` | There are more arguments than the command takes. | Remove the extra words. |
 | `MISSING` | A required argument is not given. | Give it. |
 | `REPEATED` | An option or a flag that takes one value is given more than once. | Type it once. |
 | `VALUE_NOT_EXPECTED` | A value is joined to a flag. | Type the flag alone. |
 | `VALUE_MISSING` | An option that needs a value has none. | Add the value. |
 | `VALUE_NEEDS_EQUALS` | A value that starts with a dash is not joined to its option. | Type `--name=VALUE`. |
-| `JOINED_SHORT_OPTIONS` | Short options, or a short option and its value, are joined in one word. | Give each one as its own word. |
+| `JOINED_SHORT_OPTIONS` | Short options, or a short option and its value, are joined in one word. | Give each one as its own word. To give the word as an argument, type `--` after the options, then the word. |
 | `BAD_VALUE` | The value type of an input does not accept the value. The message says what is expected. | Give a value of that type. |
 | `LOST_CHARACTER` | A word holds the replacement character U+FFFD. | Check the character encoding of what sends the words. |
 

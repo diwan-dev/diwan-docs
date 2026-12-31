@@ -222,7 +222,8 @@ Some words belong to the run and are not read as inputs before `--`: the
 | `-- -5` | Two dashes end the options, so `-5` is an argument. |
 
 A short name can be a digit, so `-5` alone is read as an option. To give it as an argument, type
-two dashes before it.
+two dashes before it. The two dashes go after the options, because every word after them is an
+argument.
 
 These are wrong input:
 
