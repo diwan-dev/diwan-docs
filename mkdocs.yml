@@ -112,6 +112,31 @@ nav:
           - Rules: contracts/ai/rules.md
           - Feedback: contracts/ai/feedback.md
           - Report an issue: contracts/ai/report-issue.md
+  - Console:
+      - Home: console/index.md
+      - Getting started: console/getting-started.md
+      - Guides:
+          - Commands: console/guides/commands.md
+          - Input: console/guides/input.md
+          - Entry point: console/guides/entry-point.md
+          - Running commands: console/guides/running.md
+          - Output and calls: console/guides/output.md
+          - Terminal: console/guides/terminal.md
+          - Questions: console/guides/questions.md
+          - Stopping: console/guides/stopping.md
+          - Built-in commands: console/guides/built-in-commands.md
+      - Errors: console/errors.md
+      - Reference:
+          - Error codes: console/reference/error-codes.md
+          - Configuration keys: console/reference/configuration.md
+          - API reference: console/reference/api-reference.md
+      - AI agents:
+          - AI agents overview: console/ai/index.md
+          - Agent rules file: console/ai/agent.md
+          - Skills: console/ai/skills.md
+          - Rules: console/ai/rules.md
+          - Feedback: console/ai/feedback.md
+          - Report an issue: console/ai/report-issue.md
 
 extra_css:
   - stylesheets/brand.css
@@ -141,6 +166,17 @@ plugins:
             Database: "قاعدة البيانات (Database)"
             Collections: "المجموعات (Collections)"
             Contracts: "العقود (Contracts)"
+            Console: "الأوامر (Console)"
+            Commands: "الأوامر"
+            Input: "المدخلات"
+            Running commands: "تشغيل الأوامر"
+            Output and calls: "المخرجات والاستدعاءات"
+            Built-in commands: "الأوامر المدمجة"
+            Entry point: "نقطة الدخول"
+            Terminal: "الطرفية (Terminal)"
+            Questions: "الأسئلة"
+            Stopping: "الإيقاف"
+            Configuration keys: "مفاتيح الإعدادات"
             Lists: "القوائم (Lists)"
             JSON: "كتابة JSON (JSON)"
             Keyed maps: "الخرائط المفتاحية (Keyed maps)"

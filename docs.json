@@ -76,6 +76,26 @@
         }
       ],
       "defaultVersion": "main"
+    },
+    {
+      "key": "console",
+      "title": "Console",
+      "source": "docs/{lang}/console/",
+      "defaultPage": "index.md",
+      "repository": "https://github.com/diwan-dev/diwan-console",
+      "versions": [
+        {
+          "name": "main",
+          "title": "main",
+          "ref": "main"
+        },
+        {
+          "name": "0.x",
+          "title": "0.1.0",
+          "ref": "console/0.x"
+        }
+      ],
+      "defaultVersion": "main"
     }
   ],
   "versioning": {
