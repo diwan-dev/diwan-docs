@@ -315,6 +315,10 @@ matches. It sets no other limit, so limit the size and depth of data from a clie
 `make`. A client that chooses map keys with equal hash codes can make any JDK hash map slow, most of
 all when the keys are not `Comparable`.
 
+A field takes far more memory than its text. As a rough guide, for short names on a 64-bit JVM, a
+field takes 300 bytes during the run and 700 bytes once it has failed. So 500,000 failing items, a
+body of about 2 MB, need some 350 MB.
+
 ### Key length limit { #key-length-limit }
 
 A map key matched by a `*` may hold at most 255 characters, the value of
@@ -389,6 +393,9 @@ shown. This example sets a small limit to show the error:
 | `VALIDATION_RULE_MISPLACED` | a rule cannot work where it was placed, from `make`, `sometimes`, `after` or the run |
 | `RULE_KEY_MALFORMED` | a [malformed rule key](nested-data.md#malformed-keys) |
 | `INPUT_KEY_TOO_LONG` | a result call when a `*` meets a [map key over the limit](#key-length-limit) |
+| `RULES_NESTED_TOO_DEEP` | the run finds [rules that hold rules](holding-rules.md#where) nested deeper than the limit at one field |
+| `INPUT_NESTED_TOO_DEEP` | the run finds data that nests deeper than the maps of [`anyOf`](holding-rules.md#any-of) may follow, or that makes them repeat more checks than allowed |
+| `CAST_CYCLE` | the run finds two [`anyOf`](holding-rules.md#any-of) fields that ask for the cast value of each other |
 
 An exception or an `Error` thrown by a rule ends the run. The first result call throws that same
 object, and so does every later one, so a run that broke never reads as a pass. To retry, make a new

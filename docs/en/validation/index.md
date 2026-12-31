@@ -35,7 +35,7 @@ write a rule as an object, give the rules for each field, and read the checked d
   or map, and checked data that keeps the shape of the input.
 - [Errors](errors.md) by field and by rule, and a message bag.
 
-The built-in type rules check the type of a value and the presence rules check that a field is there
+The built-in type rules check the type of a value and the presence rules check that a field is there,
 has a value or has none; the comparison rules ask for a yes or a no, or compare two fields; the size, set and
 text rules check the value that the type rule gives; the date rules read and compare dates; the format
 rules check the form of a text; `nullable` and `bail` only change how the rules

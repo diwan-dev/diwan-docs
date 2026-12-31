@@ -835,6 +835,15 @@ A rule that wraps a `FieldAwareRule` implements `FieldAwareRule` too, and passes
   use throws `IllegalStateException`.
 - **Call the validator.** A result call from inside a rule throws `VALIDATION_RUN_IN_PROGRESS`.
 - **Send an empty message.** `fail` refuses it with an exception, which ends the run.
+- **Call `validate` of `anyOf`, `onlyWhen`, `forEach` or `onError`.** Only the validator can run
+  them, so the call throws `UnsupportedOperationException`. Put these rules in the rule list
+  directly. To handle a rule that throws, use [`onError`](holding-rules.md#on-error); to choose rules
+  by a condition, use [`onlyWhen`](holding-rules.md#only-when) or
+  [`forEach`](holding-rules.md#for-each).
+- **Run another built-in rule inside your own.** Many of them, such as `min`, `same`, `notIn` and the
+  date comparisons, are a `FieldAwareRule`: called without the view, they throw
+  `UnsupportedOperationException`. The others see only the value you give them, without the placement
+  and cast handling they have in the rule list. List them directly.
 
 ## Errors { #errors }
 

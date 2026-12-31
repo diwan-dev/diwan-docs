@@ -319,7 +319,7 @@
 
 ## المفاتيح المطلوبة في map { #array-keys }
 
-تُنجح `Rules.requiredArrayKeys(names...)` الـ map التي تحمل كل مفتاح مسمّى. اسمها `required_array_keys` ورسالتها `The address field must contain entries for: city / zip.`
+تُنجح `Rules.requiredArrayKeys(first, more...)` الـ map التي تحمل كل مفتاح مسمّى. اسمها `required_array_keys` ورسالتها `The address field must contain entries for: city / zip.`
 
 - كل قيمة ليست map تفشل بتلك الرسالة، ومنها القائمة و`null`. ومع [`nullable()`](rules.md#allows-null) على الحقل لا تُفحص `null` الموجودة.
 - الاسم هو المفتاح بحرفه: `a.b` مفتاح واحد، لا `b` داخل `a`. ولا يطابقه إلا مفتاح من نوع `String`.
@@ -493,4 +493,4 @@
 
 ## الأخطاء { #errors }
 
-ترمي دالة القاعدة `NullPointerException` للاسم `null`، و`IllegalArgumentException` للاسم الفارغ، أو الاسم الذي فيه مقطع فارغ مثل `a..b`، أو القيمة المعطاة التي لا تستطيع المقارنة بها. وترمي `requiredArrayKeys` الاستثناء `NullPointerException` لاسم المفتاح `null`، و`IllegalArgumentException` حين لا يُعطى أي اسم. والاسم الذي نجومه أكثر من نجوم مفتاح القاعدة، أو القاعدة الضمنية المعطاة لـ `after`، يرمي `VALIDATION_RULE_MISPLACED`. وتطلق القاعدة الفاشلة `VALIDATION_FAILED` من `validate()` و`validated()`. راجع [رموز الأخطاء](../reference/error-codes.md).
+ترمي دالة القاعدة `NullPointerException` للاسم `null`، و`IllegalArgumentException` للاسم الفارغ، أو الاسم الذي فيه مقطع فارغ مثل `a..b`، أو القيمة المعطاة التي لا تستطيع المقارنة بها. وترمي `requiredArrayKeys` الاستثناء `NullPointerException` لاسم المفتاح `null`؛ وهي تأخذ اسمًا واحدًا على الأقل، فالاستدعاء دون اسم لا يُترجَم (compile). والاسم الذي نجومه أكثر من نجوم مفتاح القاعدة، أو القاعدة الضمنية المعطاة لـ `after`، يرمي `VALIDATION_RULE_MISPLACED`. وتطلق القاعدة الفاشلة `VALIDATION_FAILED` من `validate()` و`validated()`. راجع [رموز الأخطاء](../reference/error-codes.md).

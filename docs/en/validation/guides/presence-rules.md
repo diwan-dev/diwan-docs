@@ -355,7 +355,7 @@ fails `integer()`:
 
 ## Required keys of a map { #array-keys }
 
-`Rules.requiredArrayKeys(names...)` passes a map that holds every named key. Its name is
+`Rules.requiredArrayKeys(first, more...)` passes a map that holds every named key. Its name is
 `required_array_keys` and its message is `The address field must contain entries for: city / zip.`
 
 - Every value that is not a map fails with that message, a list and a `null` included. With
@@ -563,8 +563,8 @@ For a condition of another kind, use [`sometimes`](validator.md#sometimes), or w
 
 A rule method throws `NullPointerException` for a `null` name, and `IllegalArgumentException` for an
 empty name, a name with an empty segment such as `a..b`, or a given value it cannot compare with.
-`requiredArrayKeys` throws `NullPointerException` for a `null` key name and
-`IllegalArgumentException` when no name is given. A name with more stars than the rule key, or an
+`requiredArrayKeys` throws `NullPointerException` for a `null` key name; it takes at least one name,
+so a call without one does not compile. A name with more stars than the rule key, or an
 implicit rule given to `after`, throws `VALIDATION_RULE_MISPLACED`. A
 failed rule raises `VALIDATION_FAILED` from `validate()` and `validated()`. See
 [Error codes](../reference/error-codes.md).

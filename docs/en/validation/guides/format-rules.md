@@ -35,10 +35,17 @@ The default is wide. Besides everyday addresses it passes:
 
 - a domain of one label, such as `user@localhost`;
 - a quoted local part, such as `"john doe"@example.com`;
-- an address or other text in brackets, such as `user@[192.0.2.1]`;
-- a comment, such as `john(home)@example.com`;
+- an IP address in brackets as the whole domain, such as `user@[192.0.2.1]` or
+  `user@[IPv6:2001:db8::1]`;
+- a comment in parentheses that holds no `@` and is not at the end of the domain, such as
+  `john(home)@example.com`;
 - a space or tab that no backslash escapes, such as a space before the `@`;
+- a backslash before a sign or a space outside quotes, such as `a\+b@example.com`;
+- a later domain label that starts with a hyphen, such as `user@sub.-example.com`;
 - a local part of more than 64 bytes.
+
+Text in brackets that is no IP address fails. With the comments taken out, the rest must still be a
+valid address, so `a@(x)@example.com` fails.
 
 `withStrict()` refuses all of these. **Use `email().withStrict()` where you want everyday addresses
 only.** Emoji and other symbols outside ASCII fail in both. The rule does no lookup and sends
@@ -46,6 +53,10 @@ nothing.
 
 A passing address may still hold Unicode spaces and signs that look like `@` or a dot. Do not split
 it by hand or show it as trusted text.
+
+**Warning:** an accepted default address can still hold signs such as `<`, `>` and `,` inside quotes
+or a comment. Use `email().withStrict()` when the address goes into a mail header or a page, and
+still escape it there.
 
 === "Java"
     ```java
@@ -317,7 +328,9 @@ These hosts fail without a call:
 The check runs in the thread that validates and holds it until it returns. Give it its own time
 limit, and on Android do not validate with a network check on the main thread. An `Exception`
 from the check fails the rule, and neither the message nor a cause shows it; an `Error` goes to the
-caller. A rule shared between threads needs a thread-safe check.
+caller. So a lookup that throws counts as "not active", and
+[`onError`](holding-rules.md#on-error) around `activeUrl` has nothing to catch. A rule shared between
+threads needs a thread-safe check.
 
 **Warning:** `activeUrl` is no protection against requests to internal hosts. As `localhost` above
 shows, an internal name passes, a public name can point to an internal address, and it can change

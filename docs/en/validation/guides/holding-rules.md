@@ -449,6 +449,10 @@ real error goes, so log it there; the text shown to the user never holds it:
 | `forEach` or `onlyWhen` directly in an `anyOf` list entry | `IllegalArgumentException`; put `anyOf` inside them, or use a map entry |
 | `forEach` or `onlyWhen` holding `anyOf`, `onError` or each other | allowed |
 
+Only the validator can run these four rules. A rule of yours that calls their `validate` gets
+`UnsupportedOperationException`, so put them in the rule list directly; see
+[what a rule must not do](rules.md#must-not).
+
 Rules that nest without data, such as pickers that pick pickers, or list entries and `onError` inside
 each other, may go 32 levels deep. More ends the run with
 [`RULES_NESTED_TOO_DEEP`](../reference/error-codes.md).

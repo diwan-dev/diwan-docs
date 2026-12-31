@@ -119,6 +119,9 @@ value is a number, it also refuses a text of more than 1000 characters that hold
 or a point. A boolean fails `notIn` when a given value reads as the same boolean, such as `1` or
 `"true"` for `true`.
 
+With no type rule, `notIn` lets an empty list pass, and a map whose values are not among the given
+ones. Put `string()`, or another type rule, first when one value is expected.
+
 ## contains and doesntContain { #contains }
 
 Both take a list or a map only; every other value fails. `contains` asks that each given value

@@ -1,3 +1,14 @@
+# Agent rules file
+
+An agent in your project reads one rules file at the start of a session: `AGENTS.md` for most agents, `CLAUDE.md` for Claude Code. Add the block below to it. It is a copy of `ai/AGENTS.md` in the code repository, so take the newer copy from there when you upgrade Diwan Validation.
+
+## How to include it
+
+Paste the block into the file under its own heading. Or keep a copy of `ai/AGENTS.md` in your repository and point to it from your file. Claude Code reads another file when `CLAUDE.md` holds the line `@ai/AGENTS.md`.
+
+## The block
+
+````markdown
 # Diwan Validation rules
 
 Diwan Validation (`org.aristonis:diwan-validation`) checks input data, a map of values that may
@@ -69,6 +80,7 @@ Always:
   alone measures the length of the text.
 - For an allowed list use `oneOf`, with numbers for a number field. Put `distinct()` on a key with
   a `*`, and give `inArray` the list's name without a star.
+- Put `string()` first beside `notIn`: without a type rule a list or map gets through.
 - `regex` matches the whole value and `notRegex` searches. Write `[0-9]`, not `\d`.
 - Put `date()` or `dateFormat` on a field that a date comparison checks: the comparison never reads
   text. In a pattern write `uuuu` for the year. Pass a `java.time` value, not date text.
@@ -76,6 +88,8 @@ Always:
   `after("starts")` on `ends`.
 - For a web link name the schemes, `url("http", "https")`: `url()` accepts 312, `data` and `file`
   among them. For everyday email addresses use `email().withStrict()`.
+- For an address that goes into a mail header or a page, use `email().withStrict()` and still
+  escape it.
 - On the field that a condition reads, such as `type` in `requiredIf("type", "card")`, accept only
   the values you expect with your own rule. A type rule
   alone lets `"Card"` through, and the condition is then off. For a number field give a number.
@@ -108,8 +122,9 @@ Always:
   `getCast(other)`, or `get` with `get`. Never build a path from an input value or key.
 - Limit the size and depth of data from a client before `make`. The library limits only the length
   of a map key that a `*` matches: 255 by default, another value with `withMaxKeyLength(int)`.
-  A longer key ends the run with `diwan.validation.INPUT_KEY_TOO_LONG`; answer it like other bad
-  input from the sender.
+  A longer key ends the run with `diwan.validation.INPUT_KEY_TOO_LONG`, and data too deep for the
+  maps of `anyOf` with `diwan.validation.INPUT_NESTED_TOO_DEEP`; answer both like other bad input
+  from the sender.
 - Escape `field()` and the keys of the error maps and the message bag before you log or show
   them: a `*` path holds keys the sender chose.
 - Give a parent that has rules under it a rule of its own when it must be sent or must be a map
@@ -122,6 +137,12 @@ Never:
 - Never implement `IntegerRule` or `NumericRule`.
 - Never treat `activeUrl` as protection against requests to internal hosts; your host check decides
   what active means, and the address is checked when the connection is made.
+- Never wrap `activeUrl` in `onError` to catch an exception of your check: it is already a
+  validation failure, so `onError` catches nothing.
+- Never call `validate` of `anyOf`, `onlyWhen`, `forEach` or `onError` from your own rule: it
+  throws `UnsupportedOperationException`. List them in the rule list. `min`, `same`, `notIn`,
+  the date comparisons and other rules that read fields throw it too when called without the
+  `FieldValues` view.
 - Never use `withMaxLimit` to limit a value. It limits the size of a number the rule will read.
 - Never throw from a rule for bad input. A throw ends the whole run.
 - Never put the value, or a part of it, in a message.
@@ -146,3 +167,10 @@ in `guides/date-rules.md`, the email, identifier and format rules in `guides/for
 The Javadoc is the
 exact reference for every type. A skill that matches the task is in `skills/`:
 `diwan-validation-usage` for writing code and `diwan-validation-report-issue` for reporting a bug.
+````
+
+## Keep it short
+
+The block is rules only. Task steps are in the [skills](skills.md), which load when they are needed. Do not paste the guides into the rules file.
+
+Each rule has a reason and a guide page in [Rules](rules.md).

@@ -118,6 +118,10 @@ characters is one way:
 A message may name the field too, when the rule puts the attribute in its text, so escape messages
 in the same way.
 
+A field name joins the keys with dots. An input key that holds a dot, such as `a.b` in `meta["a.b"]`,
+gives the same name, `meta.a.b`, as nested keys do. So when the sender chooses the keys, the name is
+not a unique path. `validated()` is not affected.
+
 ## The message bag
 
 `getMessageBag()` gives the same failures as plain text, keyed by field:
@@ -400,7 +404,10 @@ failure. The wrapper passes on the name and the declarations of the rule it wrap
 
 This wrapper is for a plain rule. When the wrapped rule is a `TypeRule` or a `FieldAwareRule`, the
 wrapper must implement the same interface and pass the calls on; see
-[Rules](guides/rules.md).
+[Rules](guides/rules.md). `anyOf`, `onlyWhen`, `forEach` and `onError` cannot be wrapped, since only
+the validator can run them. Many built-in rules, such as `min` and `same`, are a `FieldAwareRule`. To
+handle a built-in rule or a rule that holds rules, use
+[`onError`](guides/holding-rules.md#on-error).
 
 A `sometimes` condition that throws is different: the exception comes out of the `sometimes` call,
 nothing is added, and the validator stays usable.

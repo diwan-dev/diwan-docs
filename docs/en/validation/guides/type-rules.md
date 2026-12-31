@@ -272,8 +272,9 @@ once, with `The <attribute> field has keys that are not allowed.` The message do
 keys. A key that is not a `String`, such as the number 1, fails the same way, and so does a `null`
 key. A value that is not a map, a list included, fails with `The <attribute> field must be a map.`
 
-Give at least one name. `arrayKeys()` with no name throws `IllegalArgumentException`, and a `null`
-name throws `NullPointerException`. For example:
+Give at least one name: the signature is `arrayKeys(first, more...)`, so a call without a name does
+not compile. A `null` name
+throws `NullPointerException`. For example:
 
 === "Java"
     ```java

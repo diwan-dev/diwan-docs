@@ -239,7 +239,7 @@
 
 تقبل `Rules.arrayKeys("city", "zip")` قيمة من النوع `Map` كل مفاتيحها من الأسماء التي تعطيها. ولا بأس بأن يغيب اسم عن الـ map، والـ map الفارغة تنجح. والـ map التي فيها أي مفتاح آخر تفشل مرة واحدة، برسالة `The <attribute> field has keys that are not allowed.` ولا تسرد الرسالة المفاتيح. والمفتاح الذي ليس `String`، مثل العدد 1، يفشل بالطريقة نفسها، وكذلك المفتاح `null`. والقيمة التي ليست map، ومنها القائمة، تفشل برسالة `The <attribute> field must be a map.`
 
-أعط اسمًا واحدًا على الأقل. `arrayKeys()` دون اسم ترمي `IllegalArgumentException`، واسم `null` يرمي `NullPointerException`. مثلًا:
+أعط اسمًا واحدًا على الأقل: التوقيع هو `arrayKeys(first, more...)`، فالاستدعاء دون اسم لا يُترجَم (compile). واسم `null` يرمي `NullPointerException`. مثلًا:
 
 === "Java"
     ```java

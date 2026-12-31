@@ -742,6 +742,8 @@
 - **الاحتفاظ بـ `Failures` أو `FieldValues`.** لا يعملان إلا أثناء الاستدعاء الذي أُعطيا له؛ والاستعمال اللاحق يرمي `IllegalStateException`.
 - **استدعاء المدقق.** استدعاء النتيجة من داخل قاعدة يرمي `VALIDATION_RUN_IN_PROGRESS`.
 - **إرسال رسالة فارغة.** ترفضها `fail` باستثناء، وينتهي التشغيل به.
+- **استدعاء `validate` الخاصة بـ `anyOf` أو `onlyWhen` أو `forEach` أو `onError`.** المدقق وحده يستطيع تشغيلها، فيرمي الاستدعاء `UnsupportedOperationException`. ضع هذه القواعد في قائمة القواعد مباشرة. ولمعالجة قاعدة ترمي استثناءً استعمل [`onError`](holding-rules.md#on-error)؛ ولاختيار القواعد بشرط استعمل [`onlyWhen`](holding-rules.md#only-when) أو [`forEach`](holding-rules.md#for-each).
+- **تشغيل قاعدة جاهزة أخرى داخل قاعدتك.** كثير منها، مثل `min` و`same` و`notIn` ومقارنات التواريخ، هو `FieldAwareRule`: إذا استُدعي دون عرض الحقول رمى `UnsupportedOperationException`. أما البقية فلا ترى إلا القيمة التي تعطيها لها، دون ما لها في قائمة القواعد من معالجة الموضع وتحويل القيمة. ضعها في القائمة مباشرة.
 
 ## الأخطاء { #errors }
 
