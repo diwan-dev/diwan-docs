@@ -14,6 +14,8 @@ The top key `config` is defined by the class `ConfigConfigFile`. It holds one ke
 
 `config.max_key_depth` is the most segments a key or a prefix may have: `database.pool.size` has three, and a list index counts as one. The repository reads it once, when it is built, and the limit stays fixed for the life of the repository. When the environment name is absent, the default applies.
 
+The repository reads `CONFIG_MAX_KEY_DEPTH` only when you pass `new ConfigConfigFile()` to `of(env, files...)`, or your copy of it. Without that file the environment name is ignored and the limit is 32.
+
 A value that is not a whole number throws `CONFIG_VALUE_INVALID` (a Diwan Contracts code). A whole number below 3 or above 1024 throws `diwan.config.LIMIT_OUT_OF_RANGE`, with the key and the range in its context and never the value. For what the limit does to a read or a write, see [Key depth limit](../guides/store.md#key-depth-limit).
 
 ## The config file class { #config-file-class }

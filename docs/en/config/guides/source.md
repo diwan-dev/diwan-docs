@@ -13,8 +13,9 @@ and is itself a `ConfigSource`.
 
 These rules hold for every source:
 
-- A source is built once through a static factory and never changes afterwards. Any number of
-  threads can read it at the same time.
+- A source is built once through a static factory. A `MapConfigSource` never changes afterwards. A
+  `LayeredConfigSource` is as fixed as its layers. Any number of threads can read a source at the
+  same time.
 - A key with dots is walked one segment at a time, as in the [key rules](../../contracts/config.md#keys).
 - `toString()` and error messages name keys, variables and files, never a value.
 - A name may hold a value and also have names below it, such as `FOO` and `FOO.BAR`. Each name keeps
@@ -34,7 +35,7 @@ These rules hold for every source:
 ## MapConfigSource { #mapconfigsource }
 
 `MapConfigSource` is the one source class for values in memory. It has one factory per kind of
-input: [`of`](#mapconfigsource-of) for values written in code, [`system`](#system) for the process
+input: [`of`](#mapconfigsource-of) for values written in code, [`environment`](#environment) for the process
 environment, [`properties`](#properties) and [`propertiesFromClasspath`](#propertiesfromclasspath)
 for `.properties` text, and [`interpolated`](#interpolated) for another source with its `${NAME}`
 references resolved.
@@ -74,9 +75,9 @@ Rules:
 - A key with more segments than the limit (32) fails at build with `CONFIG_KEY_TOO_DEEP`.
 - A `null` map or a `null` key fails with a `NullPointerException`.
 
-## MapConfigSource.system() { #system }
+## MapConfigSource.environment() { #environment }
 
-Environment variables. `MapConfigSource.system()` takes a snapshot of the process environment when
+Environment variables. `MapConfigSource.environment()` takes a snapshot of the process environment when
 you call it; later changes to the environment are not seen.
 
 === "Java"
@@ -85,7 +86,7 @@ you call it; later changes to the environment are not seen.
     import java.util.Set;
     import org.aristonis.diwan.config.source.MapConfigSource;
 
-    MapConfigSource env = MapConfigSource.system();
+    MapConfigSource env = MapConfigSource.environment();
     String home = env.get("HOME").orElse("");
     Set<String> skipped = env.skippedNames();
     ```
@@ -95,7 +96,7 @@ you call it; later changes to the environment are not seen.
     ```kotlin
     import org.aristonis.diwan.config.source.MapConfigSource
 
-    val env = MapConfigSource.system()
+    val env = MapConfigSource.environment()
     val home: String = env.get("HOME").orElse("")
     val skipped: Set<String> = env.skippedNames()
     ```
@@ -111,7 +112,7 @@ Rules:
   variable it reads. To use another variable name, copy the package's config class into your own
   config folder and change the name there.
 - The environment can hold names that are not valid keys (an empty name, `a..b`, a leading or
-  trailing dot, Windows names that start with `=`). `system()` does not fail your application start
+  trailing dot, Windows names that start with `=`). `environment()` does not fail your application start
   for them. It skips only those names, and a name with more than 32 segments the same way as a malformed one. Every other name is kept with its value, so `FOO` and
   `FOO.BAR` are both kept. The result does not depend on the order of the environment.
 - Nothing is skipped silently. `skippedNames()` lists the skipped names in natural string order,
@@ -168,9 +169,10 @@ Rules:
   reads with `properties`, under the properties syntax: quotes around a value stay part of the
   value, and a line such as `export DB_HOST=db` is read as the key `export` with the value
   `DB_HOST=db`.
-- A file that is missing or unreadable, a resource that is not found, or a malformed `\u` escape
-  fails with `READ_FAILED`, thrown as `DiwanConfigReadFailedException`. The original failure is kept as the cause. The error names only the
-  file name, the resource name or `stream`, never a directory path and never a value.
+- A file that is missing or unreadable, a resource that is not found, bytes that are not valid
+  UTF-8, or a malformed `\u` escape fails with `READ_FAILED`, thrown as `DiwanConfigReadFailedException`. The error names only the
+  file name, the resource name you gave or `stream`, and never a value. The original failure is kept
+  as the cause; it can hold the full path of the file, so do not show it to end users.
 - Keys are checked like in every source: `CONFIG_KEY_MALFORMED` and `CONFIG_KEY_TOO_DEEP` (more than 32 segments) at build.
 - Android: an asset is not on the class path. Open it with the asset manager and pass the stream to
   `properties(InputStream)`.
@@ -201,7 +203,8 @@ Rules:
 - The context class loader is tried first, then the loader of this library, and a leading slash in
   the name is ignored.
 - A resource that is not found fails with `READ_FAILED`, thrown as
-  `DiwanConfigReadFailedException`, and the error names only the resource name.
+  `DiwanConfigReadFailedException`, and the error names only the resource name. A name
+  that is empty or ends with `/` is a folder and fails the same way.
 - Android: it works only for a resource packaged in the application.
 
 ## LayeredConfigSource
@@ -230,8 +233,10 @@ the config tree of your application.
 
 Rules:
 
-- The first layer that has a value for a name wins. Later layers are not asked. A stored `null` is
-  not a value, so the next layer answers.
+- The first layer that has a value for a name wins. Later layers are not asked. A stored `null` and
+  an empty list are not a value, so the next layer answers. A higher layer cannot clear a list.
+- The layers are asked on every read. A later write to a repository used as a layer shows;
+  `snapshot("")` gives a source that stays fixed.
 - Nothing else is merged or checked. There are no rules for lists or maps and no check when the
   source is built. A name may be a value in one layer and have names below it in another; each read
   follows the same first-wins rule.

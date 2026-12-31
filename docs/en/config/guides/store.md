@@ -15,8 +15,9 @@ repository keeps the result under the package's own key, such as `database.host`
 
 ### From config files { #of-env-files }
 
-`MapConfigRepository.of(env, files...)` takes a `ConfigSource` with the environment and any number
-of `ConfigFile` objects. A `ConfigFile` names its top key with `key()` and returns its nested map
+`MapConfigRepository.of(env, files...)` takes a `ConfigSource` with the environment and one or more
+`ConfigFile` objects. A source alone does not compile, because without a file the repository would have
+no keys. A `ConfigFile` names its top key with `key()` and returns its nested map
 of values with `values(env)`. The repository calls `key()` and `values(env)` once for each file and
 stores the map under that key. Files are never merged: every file has its own key, and two files
 with the same key fail with `CONFIG_KEYS_CLASH`.
@@ -30,7 +31,7 @@ A config file reads from the environment with literal defaults:
     import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    public final class DatabaseConfig implements ConfigFile {
+    public class DatabaseConfig implements ConfigFile {
         @Override
         public String key() {
             return "database";
@@ -72,7 +73,7 @@ Build the repository from the environment of the [previous page](../getting-star
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(MapConfigSource.system(), new DatabaseConfig());
+            MapConfigRepository.of(MapConfigSource.environment(), new DatabaseConfig());
 
     int port = config.getInt("database.port").orElse(5432);
     ```
@@ -83,7 +84,7 @@ Build the repository from the environment of the [previous page](../getting-star
     import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(MapConfigSource.system(), DatabaseConfig())
+    val config = MapConfigRepository.of(MapConfigSource.environment(), DatabaseConfig())
 
     val port: Int = config.getInt("database.port").orElse(5432)
     ```
@@ -177,7 +178,7 @@ inside the list replaces the item, and the list size appends.
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = MapConfigSource.propertiesFromClasspath("env.properties");
-    ConfigSource env = LayeredConfigSource.of(MapConfigSource.system(), file);
+    ConfigSource env = LayeredConfigSource.of(MapConfigSource.environment(), file);
 
     MapConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig());
     ```
@@ -191,7 +192,7 @@ inside the list replaces the item, and the list size appends.
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = MapConfigSource.propertiesFromClasspath("env.properties")
-    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.system(), file)
+    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.environment(), file)
 
     val config = MapConfigRepository.of(env, DatabaseConfig())
     ```
@@ -236,7 +237,7 @@ gives the default:
 
 - `keys(prefix)` lists the names one level below the prefix. The empty prefix lists the top level.
 - `getStringList(key)` returns an empty list for a key with nothing stored, and fails with
-  `CONFIG_NOT_A_LIST` for a key that holds a single value.
+  `CONFIG_NOT_A_LIST` for a key that holds a single value or a map that is not a list.
 - `toMap()` returns the tree as nested maps and lists, in the order they were written. It is a snapshot: a later write does not
   change a map you already hold, and you cannot change the maps and lists it returns.
 
@@ -349,6 +350,7 @@ it. A `null` is stored only when you call `set(key, null)`, as the next section 
     import java.util.HashMap;
     import java.util.List;
     import java.util.Map;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     Map<String, Object> tree = new HashMap<>();
     tree.put("a", null);
@@ -364,6 +366,8 @@ it. A `null` is stored only when you call `set(key, null)`, as the next section 
 === "Kotlin"
 
     ```kotlin
+    import org.aristonis.diwan.config.store.MapConfigRepository
+
     val tree = hashMapOf<String, Any?>(
         "a" to null,
         "b" to mapOf<String, Any>(),
@@ -389,8 +393,8 @@ called, `x` was never written, `e` holds the empty string, and `b.c` holds a val
 | Branch (has keys below) | `b` | `true` | empty |
 
 `get` gives an empty result for a stored null, so `orElse` gives your default, and `has` stays
-`true` so you can tell the key was written. In Laravel, `get` gives `null` for a stored null; here
-the result is empty and never the text `null`.
+`true` so you can tell the key was written. The result is
+never the text `null`.
 
 ## Kotlin and the Float trap { #float-trap }
 
@@ -433,6 +437,7 @@ Without a config file or a `config.max_key_depth` entry in the map, the limit is
 `CONFIG_MAX_KEY_DEPTH`; its type, default and range are in
 [Configuration keys](../reference/configuration.md). The repository reads the limit once, when it
 is built: from the config file passed to `of(env, files...)`, or from the map passed to `of(Map)`.
+Without `new ConfigConfigFile()` among the files, the environment name is ignored.
 The value must be a whole number from 3 to 1024.
 
 The limit is fixed for the life of the repository. A later `set("config.max_key_depth", 100)` stores
@@ -452,7 +457,7 @@ literal. Pass your copy in place of the package's file, never next to it: two fi
     import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    public final class ConfigConfigFile implements ConfigFile {
+    public class AppConfigConfigFile implements ConfigFile {
         @Override
         public String key() {
             return "config";
@@ -475,7 +480,7 @@ literal. Pass your copy in place of the package's file, never next to it: two fi
     import org.aristonis.diwan.contracts.config.ConfigFile
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    class ConfigConfigFile : ConfigFile {
+    class AppConfigConfigFile : ConfigFile {
         override fun key(): String = "config"
 
         override fun values(env: ConfigSource): Map<String, Any> = mapOf(
@@ -489,22 +494,22 @@ Pass the copy to the repository like any other config file:
 === "Java"
 
     ```java
-    import com.example.app.config.ConfigConfigFile;
+    import com.example.app.config.AppConfigConfigFile;
     import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(MapConfigSource.system(), new ConfigConfigFile());
+            MapConfigRepository.of(MapConfigSource.environment(), new AppConfigConfigFile());
     ```
 
 === "Kotlin"
 
     ```kotlin
-    import com.example.app.config.ConfigConfigFile
+    import com.example.app.config.AppConfigConfigFile
     import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(MapConfigSource.system(), ConfigConfigFile())
+    val config = MapConfigRepository.of(MapConfigSource.environment(), AppConfigConfigFile())
     ```
 
 The limit can fail in three ways:
@@ -517,12 +522,13 @@ The limit can fail in three ways:
 
 ## Errors { #errors }
 
-Every error is a Diwan Contracts config exception (a subclass of `DiwanContractsConfigException`) unless noted, and a `USAGE` error: fix the
-call. The context names keys, never a value. The full tables are in [Errors](../errors.md).
+Every error is a Diwan Contracts config exception (a subclass of `DiwanContractsConfigException`) unless noted. Most are `USAGE`
+errors: fix the call. `CONFIG_SET_CONFLICT`, `CONFIG_NOT_A_LIST` and `LIMIT_OUT_OF_RANGE` are `CONFIG`
+errors: fix the settings or the stored state. The context names keys, never a value. The full tables are in [Errors](../errors.md).
 
 | Code | When the repository raises it |
 |---|---|
-| `CONFIG_KEY_MALFORMED` | A key is empty or has an empty segment, in a map, in a read or in a write. A `key()` with a dot, a space or a control character. |
+| `CONFIG_KEY_MALFORMED` | A key is empty or has an empty segment, in a map, in a read or in a write. A name in a nested map holds a dot. A `key()` with a dot, a space or a control character. |
 | `CONFIG_KEY_TOO_DEEP` | A key or a prefix has more segments than the limit, or a map is nested deeper than the limit or holds itself, in a build, a read or a write. See [Key depth limit](#key-depth-limit). |
 | `CONFIG_UNSUPPORTED_VALUE` | A value outside the accepted forms (such as a Kotlin `Float`), a key that is not text, or a key below a list index (a list holds no map and no list). |
 | `CONFIG_KEYS_CLASH` | Two config files with the same `key()`, or two keys on one path in `setAll`. |

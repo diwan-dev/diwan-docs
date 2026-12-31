@@ -87,7 +87,7 @@ Build the file source and the environment source, and list the environment first
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = MapConfigSource.propertiesFromClasspath("env.properties");
-    ConfigSource env = LayeredConfigSource.of(MapConfigSource.system(), file);
+    ConfigSource env = LayeredConfigSource.of(MapConfigSource.environment(), file);
 
     int port = env.getInt("DB_PORT").orElse(5432); // the process value, or 5432 from the file
     String host = env.get("DB_HOST").orElse("");   // the process value, or localhost
@@ -101,7 +101,7 @@ Build the file source and the environment source, and list the environment first
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = MapConfigSource.propertiesFromClasspath("env.properties")
-    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.system(), file)
+    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.environment(), file)
 
     val port: Int = env.getInt("DB_PORT").orElse(5432) // the process value, or 5432 from the file
     val host: String = env.get("DB_HOST").orElse("")   // the process value, or localhost
@@ -117,7 +117,7 @@ result, is the package's own config class, not this source. The rules of each so
 The config tree of your application is a `MapConfigRepository`. Build it once, when the application
 starts, from the layered source of the previous section and one `ConfigFile` for each package the
 application uses. A `ConfigFile` is the package's list of keys with their defaults; each package
-ships one. The examples below use two of them, `DatabaseConfigFile` and `CacheConfigFile`.
+ships one. The examples below use two example classes, `DatabaseConfigFile` and `CacheConfigFile`.
 
 === "Java"
 

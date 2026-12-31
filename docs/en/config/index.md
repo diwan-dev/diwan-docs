@@ -16,7 +16,7 @@ Version 0.1.0 has two source classes, both in package `org.aristonis.diwan.confi
 | Source | What it reads |
 |---|---|
 | [`MapConfigSource.of`](guides/source.md#mapconfigsource-of) | Values written in code, from a map of dot keys to text. |
-| [`MapConfigSource.system`](guides/source.md#system) | A snapshot of the process environment, with exact names. |
+| [`MapConfigSource.environment`](guides/source.md#environment) | A snapshot of the process environment, with exact names. |
 | [`MapConfigSource.properties`](guides/source.md#properties) and [`propertiesFromClasspath`](guides/source.md#propertiesfromclasspath) | A `.properties` file, stream or classpath resource, read as UTF-8. |
 | [`LayeredConfigSource`](guides/source.md#layeredconfigsource) | Several sources in priority order: the first that has a name wins. |
 | [`MapConfigSource.interpolated`](guides/source.md#interpolated) | Another source, with `${NAME}` references replaced by values from a third source. |
@@ -24,8 +24,9 @@ Version 0.1.0 has two source classes, both in package `org.aristonis.diwan.confi
 The application's config tree is not one of these sources. It is [`MapConfigRepository`](guides/store.md), in package `org.aristonis.diwan.config.store`,
 the one type of this module that changes after it is built.
 
-Both are final classes built with static factories. Each one is immutable once built and safe to
-read from many threads. A short example:
+Both are final classes built with static factories. A `MapConfigSource` is
+immutable once built, a `LayeredConfigSource` is as fixed as its layers, and both are safe to read from
+many threads. A short example:
 
 === "Java"
 
@@ -81,7 +82,7 @@ read from many threads. A short example:
     ```
 
 The dependencies are Diwan Contracts (`org.aristonis:diwan-contracts`) and Diwan Collections (`org.aristonis:diwan-collections`). On the module path, the module is
-`org.aristonis.diwan.config`; it exports three packages: `org.aristonis.diwan.config`, `org.aristonis.diwan.config.source` and `org.aristonis.diwan.config.store`.
+`org.aristonis.diwan.config`; it exports five packages: `org.aristonis.diwan.config`, `org.aristonis.diwan.config.config`, `org.aristonis.diwan.config.exception`, `org.aristonis.diwan.config.source` and `org.aristonis.diwan.config.store`.
 
 ## Requirements
 

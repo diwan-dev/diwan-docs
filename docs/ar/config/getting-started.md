@@ -79,7 +79,7 @@ DB_PORT = 5432
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = MapConfigSource.propertiesFromClasspath("env.properties");
-    ConfigSource env = LayeredConfigSource.of(MapConfigSource.system(), file);
+    ConfigSource env = LayeredConfigSource.of(MapConfigSource.environment(), file);
 
     int port = env.getInt("DB_PORT").orElse(5432); // the process value, or 5432 from the file
     String host = env.get("DB_HOST").orElse("");   // the process value, or localhost
@@ -93,7 +93,7 @@ DB_PORT = 5432
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = MapConfigSource.propertiesFromClasspath("env.properties")
-    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.system(), file)
+    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.environment(), file)
 
     val port: Int = env.getInt("DB_PORT").orElse(5432) // the process value, or 5432 from the file
     val host: String = env.get("DB_HOST").orElse("")   // the process value, or localhost
@@ -103,7 +103,7 @@ DB_PORT = 5432
 
 ## ابنِ إعدادات التطبيق { #build-the-application-config }
 
-شجرة إعدادات تطبيقك هي `MapConfigRepository`. ابنها مرة واحدة عند بدء التطبيق، من المصدر الطبقي في القسم السابق ومن `ConfigFile` واحد لكل حزمة يستعملها التطبيق. `ConfigFile` هو قائمة مفاتيح الحزمة بقيمها الافتراضية، وكل حزمة تأتي بواحد. تستعمل الأمثلة أدناه اثنين منها، `DatabaseConfigFile` و`CacheConfigFile`.
+شجرة إعدادات تطبيقك هي `MapConfigRepository`. ابنها مرة واحدة عند بدء التطبيق، من المصدر الطبقي في القسم السابق ومن `ConfigFile` واحد لكل حزمة يستعملها التطبيق. `ConfigFile` هو قائمة مفاتيح الحزمة بقيمها الافتراضية، وكل حزمة تأتي بواحد. تستعمل الأمثلة أدناه صنفين للمثال، `DatabaseConfigFile` و`CacheConfigFile`.
 
 === "Java"
 

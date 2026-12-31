@@ -8,7 +8,7 @@
 
 ### من ملفات الإعدادات { #of-env-files }
 
-‏`MapConfigRepository.of(env, files...)` تأخذ `ConfigSource` فيه البيئة وأي عدد من كائنات `ConfigFile`. يسمّي `ConfigFile` مفتاحه الأعلى بـ `key()` ويعيد map متداخلة بقيمه من `values(env)`. يستدعي المستودع `key()` و`values(env)` مرة واحدة لكل ملف، ويخزّن الـ map تحت ذلك المفتاح. لا تُدمج الملفات أبدًا: لكل ملف مفتاحه، وملفان بالمفتاح نفسه يفشلان بـ `CONFIG_KEYS_CLASH`.
+‏`MapConfigRepository.of(env, files...)` تأخذ `ConfigSource` فيه البيئة وكائن `ConfigFile` واحدًا أو أكثر. والمصدر وحده لا يُترجَم (لا يقبله المترجم)، لأن المستودع بلا ملف يكون بلا مفاتيح. يسمّي `ConfigFile` مفتاحه الأعلى بـ `key()` ويعيد map متداخلة بقيمه من `values(env)`. يستدعي المستودع `key()` و`values(env)` مرة واحدة لكل ملف، ويخزّن الـ map تحت ذلك المفتاح. لا تُدمج الملفات أبدًا: لكل ملف مفتاحه، وملفان بالمفتاح نفسه يفشلان بـ `CONFIG_KEYS_CLASH`.
 
 ملف إعدادات يقرأ من البيئة بقيم افتراضية مكتوبة في الكود:
 
@@ -19,7 +19,7 @@
     import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    public final class DatabaseConfig implements ConfigFile {
+    public class DatabaseConfig implements ConfigFile {
         @Override
         public String key() {
             return "database";
@@ -61,7 +61,7 @@
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(MapConfigSource.system(), new DatabaseConfig());
+            MapConfigRepository.of(MapConfigSource.environment(), new DatabaseConfig());
 
     int port = config.getInt("database.port").orElse(5432);
     ```
@@ -72,7 +72,7 @@
     import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(MapConfigSource.system(), DatabaseConfig())
+    val config = MapConfigRepository.of(MapConfigSource.environment(), DatabaseConfig())
 
     val port: Int = config.getInt("database.port").orElse(5432)
     ```
@@ -151,7 +151,7 @@
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
     ConfigSource file = MapConfigSource.propertiesFromClasspath("env.properties");
-    ConfigSource env = LayeredConfigSource.of(MapConfigSource.system(), file);
+    ConfigSource env = LayeredConfigSource.of(MapConfigSource.environment(), file);
 
     MapConfigRepository config = MapConfigRepository.of(env, new DatabaseConfig());
     ```
@@ -165,7 +165,7 @@
     import org.aristonis.diwan.contracts.config.ConfigSource
 
     val file: ConfigSource = MapConfigSource.propertiesFromClasspath("env.properties")
-    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.system(), file)
+    val env: ConfigSource = LayeredConfigSource.of(MapConfigSource.environment(), file)
 
     val config = MapConfigRepository.of(env, DatabaseConfig())
     ```
@@ -205,7 +205,7 @@
     ```
 
 - `keys(prefix)` تسرد الأسماء في مستوى واحد تحت البادئة. والبادئة الفارغة تسرد المستوى الأعلى.
-- `getStringList(key)` تعيد قائمة فارغة لمفتاح لا شيء مخزّن فيه، وتفشل بـ `CONFIG_NOT_A_LIST` لمفتاح يحمل قيمة مفردة.
+- `getStringList(key)` تعيد قائمة فارغة لمفتاح لا شيء مخزّن فيه، وتفشل بـ `CONFIG_NOT_A_LIST` لمفتاح يحمل قيمة مفردة أو map ليست قائمة.
 - `toMap()` تعيد الشجرة في صورة maps وقوائم متداخلة، بترتيب كتابتها. وهي لقطة: الكتابة اللاحقة لا تغيّر map أخذتها من قبل، ولا تستطيع تغيير الـ maps والقوائم التي تعيدها.
 
 ## مرّره في صورة ConfigSource { #pass-as-config-source }
@@ -305,6 +305,7 @@
     import java.util.HashMap;
     import java.util.List;
     import java.util.Map;
+    import org.aristonis.diwan.config.store.MapConfigRepository;
 
     Map<String, Object> tree = new HashMap<>();
     tree.put("a", null);
@@ -320,6 +321,8 @@
 === "Kotlin"
 
     ```kotlin
+    import org.aristonis.diwan.config.store.MapConfigRepository
+
     val tree = hashMapOf<String, Any?>(
         "a" to null,
         "b" to mapOf<String, Any>(),
@@ -343,7 +346,7 @@
 | نص فارغ | `e` | `true` | `Optional.of("")` |
 | فرع (تحته مفاتيح) | `b` | `true` | فارغة |
 
-‏`get` تعيد نتيجة فارغة لـ null المخزّن، فتعطيك `orElse` قيمتك الافتراضية، وتبقى `has` بـ `true` لتعرف أن المفتاح كُتب. في Laravel تعيد `get` القيمة `null` لـ null المخزّن؛ أما هنا فالنتيجة فارغة، وليست أبدًا النص `null`.
+‏`get` تعيد نتيجة فارغة لـ null المخزّن، فتعطيك `orElse` قيمتك الافتراضية، وتبقى `has` بـ `true` لتعرف أن المفتاح كُتب. والنتيجة ليست أبدًا النص `null`.
 
 ## Kotlin وفخ Float { #float-trap }
 
@@ -379,7 +382,7 @@
 بدون ملف إعدادات ولا مدخل `config.max_key_depth` في الـ map، الحد 32. والمفتاح هو `config.max_key_depth`، وتقرؤه `ConfigConfigFile` من اسم البيئة
 `CONFIG_MAX_KEY_DEPTH`؛ ونوعه وافتراضيه ونطاقه في
 [مفاتيح الإعدادات](../reference/configuration.md). يقرأ المستودع الحد مرة واحدة، عند بنائه: من ملف الإعدادات الممرَّر إلى
-`of(env, files...)`، أو من الـ map الممرَّرة إلى `of(Map)`. يجب أن تكون القيمة عددًا صحيحًا من 3 إلى 1024.
+`of(env, files...)`، أو من الـ map الممرَّرة إلى `of(Map)`. وبدون `new ConfigConfigFile()` بين الملفات يُهمل اسم البيئة. يجب أن تكون القيمة عددًا صحيحًا من 3 إلى 1024.
 
 الحد ثابت طوال عمر المستودع. استدعاء لاحق مثل `set("config.max_key_depth", 100)` يخزّن القيمة، لكن الحد يبقى الذي قُرئ عند البناء؛ و`maxKeyDepth()` تعيد الحد المعمول به.
 
@@ -397,7 +400,7 @@
     import org.aristonis.diwan.contracts.config.ConfigFile;
     import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    public final class ConfigConfigFile implements ConfigFile {
+    public class AppConfigConfigFile implements ConfigFile {
         @Override
         public String key() {
             return "config";
@@ -420,7 +423,7 @@
     import org.aristonis.diwan.contracts.config.ConfigFile
     import org.aristonis.diwan.contracts.config.ConfigSource
 
-    class ConfigConfigFile : ConfigFile {
+    class AppConfigConfigFile : ConfigFile {
         override fun key(): String = "config"
 
         override fun values(env: ConfigSource): Map<String, Any> = mapOf(
@@ -434,22 +437,22 @@
 === "Java"
 
     ```java
-    import com.example.app.config.ConfigConfigFile;
+    import com.example.app.config.AppConfigConfigFile;
     import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.config.store.MapConfigRepository;
 
     MapConfigRepository config =
-            MapConfigRepository.of(MapConfigSource.system(), new ConfigConfigFile());
+            MapConfigRepository.of(MapConfigSource.environment(), new AppConfigConfigFile());
     ```
 
 === "Kotlin"
 
     ```kotlin
-    import com.example.app.config.ConfigConfigFile
+    import com.example.app.config.AppConfigConfigFile
     import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.config.store.MapConfigRepository
 
-    val config = MapConfigRepository.of(MapConfigSource.system(), ConfigConfigFile())
+    val config = MapConfigRepository.of(MapConfigSource.environment(), AppConfigConfigFile())
     ```
 
 يمكن للحد أن يفشل بثلاث طرق:
@@ -462,11 +465,11 @@
 
 ## الأخطاء { #errors }
 
-‏كل خطأ هو من أصناف `DiwanContractsConfigException` في Diwan Contracts ما لم يُذكر غير ذلك، ومن نوع `USAGE`: أصلح الاستدعاء. السياق يذكر المفاتيح، ولا يذكر أبدًا قيمة. الجداول الكاملة في [الأخطاء](../errors.md).
+‏كل خطأ هو من أصناف `DiwanContractsConfigException` في Diwan Contracts ما لم يُذكر غير ذلك. معظمها من نوع `USAGE`: أصلح الاستدعاء. أما `CONFIG_SET_CONFLICT` و`CONFIG_NOT_A_LIST` و`LIMIT_OUT_OF_RANGE` فمن نوع `CONFIG`: أصلح الإعدادات أو الحالة المخزنة. السياق يذكر المفاتيح، ولا يذكر أبدًا قيمة. الجداول الكاملة في [الأخطاء](../errors.md).
 
 | الرمز | متى يطلقه المستودع |
 |---|---|
-| `CONFIG_KEY_MALFORMED` | مفتاح فارغ أو فيه مقطع فارغ، في map أو في قراءة أو في كتابة. أو `key()` فيه نقطة أو مسافة أو محرف تحكم. |
+| `CONFIG_KEY_MALFORMED` | مفتاح فارغ أو فيه مقطع فارغ، في map أو في قراءة أو في كتابة. أو اسم في map متداخلة فيه نقطة. أو `key()` فيه نقطة أو مسافة أو محرف تحكم. |
 | `CONFIG_KEY_TOO_DEEP` | مفتاح أو بادئة لها مقاطع أكثر من الحد، أو map متداخلة أعمق من الحد أو تحوي نفسها، في البناء أو القراءة أو الكتابة. انظر [حد عمق المفاتيح](#key-depth-limit). |
 | `CONFIG_UNSUPPORTED_VALUE` | قيمة خارج الصور المقبولة (مثل `Float` في Kotlin)، أو مفتاح ليس نصًا، أو مفتاح تحت فهرس قائمة (القائمة لا تحمل map ولا قائمة). |
 | `CONFIG_KEYS_CLASH` | ملفا إعدادات بالـ `key()` نفسه، أو مفتاحان على مسار واحد في `setAll`. |

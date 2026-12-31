@@ -2,13 +2,13 @@
 
 Diwan Config (`org.aristonis:diwan-config`) gives Java ready-made sources of configuration values
 for the `ConfigSource` contract of `org.aristonis:diwan-contracts`: `MapConfigSource`
-(factories `of`, `system`, `properties`, `propertiesFromClasspath` and `interpolated`),
+(factories `of`, `environment`, `properties`, `propertiesFromClasspath` and `interpolated`),
 `LayeredConfigSource`, and the application's config tree `MapConfigRepository`, a
 `ConfigRepository`. Errors extend the abstract `DiwanConfigException`; each error code has its own
 exception class. It runs on Java 17 or later and on Android 9 (API 28) or later, and its
 runtime dependencies are `org.aristonis:diwan-contracts` and `org.aristonis:diwan-collections`
 (an implementation dependency; Gradle and Maven bring both in). Public types are in five packages:
-`org.aristonis.diwan.config` (the abstract `DiwanConfigException`), `org.aristonis.diwan.config.config`
+`org.aristonis.diwan.config` (the abstract `DiwanConfigException` and the `DiwanConfigErrorCode` enum), `org.aristonis.diwan.config.config`
 (`ConfigConfigFile`, the file that sets the key depth limit), `org.aristonis.diwan.config.exception`
 (one class per error code), `org.aristonis.diwan.config.source` (the sources)
 and `org.aristonis.diwan.config.store` (`MapConfigRepository`).
@@ -24,12 +24,12 @@ the sources below, or the config tree, instead of writing your own `ConfigSource
 
 ## Entry points
 
-Every source is built once with a static factory and never changes afterwards. You read it through
+Every source is built once with a static factory. You read it through
 the `ConfigSource` interface.
 
 ```java
 ConfigSource map = MapConfigSource.of(Map.of("db.host", "localhost", "db.port", "5432"));
-MapConfigSource env = MapConfigSource.system();                         // copy of System.getenv()
+MapConfigSource env = MapConfigSource.environment();                    // copy of System.getenv()
 MapConfigSource fixedEnv = MapConfigSource.of(Map.of("DB_HOST", "db1")); // for tests, no real environment
 Set<String> dropped = env.skippedNames();                              // names that were not valid keys, never values
 ConfigSource file = MapConfigSource.properties(Path.of("app.properties"));       // UTF-8
@@ -49,7 +49,7 @@ ConfigSource db = config.snapshot("database.connections.main");       // read-on
 String dbHost = db.getString("host").orElseThrow();                    // an error names database.connections.main.host
 ```
 
-`MapConfigRepository` is built once at startup, from `ConfigFile` objects (`of(env, files...)`) or
+`MapConfigRepository` is built once at startup, from one or more `ConfigFile` objects (`of(env, files...)`) or
 from a nested map (`of(Map)`). `set`, `setAll`, `prepend` and `push` are for tests and rare changes
 at run time. Code that only reads takes the repository as a `ConfigSource`.
 
@@ -73,8 +73,9 @@ again and references do not nest.
 
 Always:
 
-- Build a source once and keep it. Every source is immutable and safe to read from many threads.
-  A change to the map, the file or the environment after the build is not seen; build a new source.
+- Build a source once and keep it. It is safe to read from many threads. A change
+  to the map, the file or the environment after the build is not seen; build a new source. A
+  `LayeredConfigSource` asks its layers on every read, so it is as fixed as they are.
 - Build the config tree once at startup and pass it to read-only code as a `ConfigSource`. A change
   to a source file needs a restart to apply. `set`, `setAll`, `prepend` and `push` are for tests and
   rare run-time changes; the write rules are in Entry points.
@@ -101,21 +102,22 @@ Always:
   error; the value stays readable on the parent. A list prefix gives the children `0` to `n-1`.
   The result is never a `ConfigRepository` and has no write method. There is no new error code.
 - Expect `LayeredConfigSource` to be a plain overwrite: the first layer that has a name wins, names
-  from all layers merge, and `getStringList` asks one layer. There are no list or map rules and no
+  from all layers merge, and `getStringList` asks one layer. An empty list does not hide a lower one. There are no list or map rules and no
   check at build.
-- Use `MapConfigSource.system()` names exactly as the environment has them. There is no case folding and no
+- Use `MapConfigSource.environment()` names exactly as the environment has them. There is no case folding and no
   `_` to `.` mapping, so `get("db.host")` never finds `DB_HOST`. To read an environment name as a
   config key, put the environment under `MapConfigSource.interpolated` as the variables source, or
   read `env.getString("DB_HOST")` yourself and put the value under your own config key.
-- Expect `MapConfigSource.system()` not to fail on bad environment names. It skips only names that
+- Expect `MapConfigSource.environment()` not to fail on bad environment names. It skips only names that
   are not valid keys; read `skippedNames()` to see what was skipped. `MapConfigSource.of(Map)` is strict and throws.
 - Expect `MapConfigSource.interpolated(source, variables)` to resolve every value at build, so a
   bad reference fails there and not at the first read.
 - Expect every read and write to check key depth: a key or prefix with more segments than
   `maxKeyDepth()` throws `CONFIG_KEY_TOO_DEEP`. The limit is 32 by default. Set it with
   `config.max_key_depth` (environment `CONFIG_MAX_KEY_DEPTH`, range 3 to 1024) through
-  `ConfigConfigFile` passed to `MapConfigRepository.of(env, ...)`. A layered or interpolating source
-  uses the smallest limit of the sources under it.
+  `ConfigConfigFile` passed to `MapConfigRepository.of(env, ...)`. Without that file the
+  environment name is ignored. A layered source uses the smallest limit of its layers; an interpolated
+  source uses the limit of the source it wraps.
 - Catch `DiwanContractsConfigException` (diwan-contracts) for key and value problems, its case
   class such as `DiwanContractsConfigKeyTooDeepException` for a deep key, the specific exception
   class of this library (`DiwanConfigReadFailedException`, `DiwanConfigInterpolationSyntaxException`,
@@ -123,25 +125,10 @@ Always:
   `DiwanConfigLimitOutOfRangeException`) for its errors, or `DiwanException` for the errors of every
   Diwan package. `DiwanConfigException` is the abstract base: catch it to handle the library's errors
   at once; it is never thrown itself. All are unchecked. Catch the class, not the code; the code is
-  for logs and support. The codes:
-  - `diwan.config.READ_FAILED` (context `source`): a properties file or resource is missing or
-    cannot be read or decoded. The context holds the file or resource name without a directory.
-  - `diwan.config.INTERPOLATION_SYNTAX` (context `key`): a `${...}` reference is unclosed, nested,
-    empty or has a malformed name.
-  - `diwan.config.INTERPOLATION_VARIABLE_MISSING` (context `key`, `variable`): `${NAME}` has no
-    fallback and the variables source has no `NAME`.
-  - `CONFIG_KEY_MALFORMED` comes from diwan-contracts (`DiwanContractsConfigKeyMalformedException`).
-  - `CONFIG_KEY_TOO_DEEP` comes from diwan-contracts (`DiwanContractsConfigKeyTooDeepException`): a
-    key or prefix has more segments than the source's `maxKeyDepth()`.
-  - `diwan.config.LIMIT_OUT_OF_RANGE` (`DiwanConfigLimitOutOfRangeException`; context `key`, `min`,
-    `max`): `config.max_key_depth` is outside 3 to 1024.
-  - `diwan.config.NULL_CONFIG_FILE_RESULT` (context `file`, `member`): a `ConfigFile` returns `null`
-    from `key()` or `values(env)`.
-  - The repository also throws the contracts codes `CONFIG_KEYS_CLASH`, `CONFIG_UNSUPPORTED_VALUE`
-    (a float or short, or a key below a list index), `CONFIG_SET_CONFLICT` (a write below a single
-    value or a stored `null`, or a non-index or past-the-end list position) and `CONFIG_NOT_A_LIST`.
+  for logs and support. The classes are in `org.aristonis.diwan.config.exception`. Every code, its
+  cause and its fix are in `errors.md` and `reference/error-codes.md` of the docs.
 - Expect messages, context and `toString` to name keys, variable names and file names, and never a
-  configuration value.
+  configuration value. The cause of a `DiwanConfigReadFailedException` can hold a full file path.
 
 Never:
 
@@ -150,7 +137,7 @@ Never:
 - Never print or log a value in a message of your own that you read with `require`; the library's
   own messages hold no value, so keep yours the same.
 - Never change a map after passing it to a source and expect the source to follow. It was copied.
-- Never rely on `MapConfigSource.system()` being case-insensitive, even on Windows.
+- Never rely on `MapConfigSource.environment()` being case-insensitive, even on Windows.
 - Never use reflection or annotations to load configuration through this library; there is none.
 - Never store a `float` or a `short`: the repository refuses them with `CONFIG_UNSUPPORTED_VALUE`.
   Write `1.5`, not `1.5f`. Accepted scalars are `String`, `Integer`, `Long`, a finite `Double`,
