@@ -10,6 +10,7 @@ one section per package.
 | Database | `docs/<lang>/database/` | [diwan-database](https://github.com/diwan-dev/diwan-database) |
 | Collections | `docs/<lang>/collections/` | [diwan-collections](https://github.com/diwan-dev/diwan-collections) |
 | Contracts | `docs/<lang>/contracts/` | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) |
+| Config | `docs/<lang>/config/` | [diwan-config](https://github.com/diwan-dev/diwan-config) |
 | Console | `docs/<lang>/console/` | [diwan-console](https://github.com/diwan-dev/diwan-console) |
 
 The pages live under `docs/en` (English) and `docs/ar` (Arabic); `docs/<lang>/index.md` is the
