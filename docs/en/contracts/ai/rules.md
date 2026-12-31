@@ -6,6 +6,7 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 
 | Rule | Why | Read |
 |---|---|---|
+| Exit the process from the entry code, never from the kernel. | The kernel returns a status, and the entry code exits with it after `terminate`. | [Console](../console.md) |
 | Return a non-null map from `toMap()`. | Callers do not check for `null`. An object with no data returns an empty map. | [Arrayable](../arrayable.md) |
 | Keep every key non-null. Values may be `null`. | A map with a `null` key breaks code that sorts or converts the keys. A value may be absent. | [Arrayable](../arrayable.md) |
 | Document whether the returned map is a fresh copy or a read-only view. | The caller needs to know whether the map changes when the object changes. | [Arrayable](../arrayable.md) |
@@ -17,10 +18,11 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Give a snapshot the full path of its branch as `prefix()`, and an empty source for a missing, value-only or stored-null prefix. | Every source then reports one prefix and one empty shape. | [Config](../config.md) |
 | Read config through the named getters. From Kotlin call `getInt`, never `get(key, Int::class.java)`. | The named getters give one typed read with one error shape. | [Config](../config.md) |
 | Override `getStringList` in a source that can change. | One call then reads one consistent state. | [Config](../config.md) |
+| Keep the `values()` method of every enum you read with `getEnum` when R8 shrinks the app. | Without it `getEnum` fails with `CONFIG_ENUM_UNAVAILABLE`. | [Config](../config.md) |
 | Classify a config failure by `errorCode()` and `kind()`, never by its message. | The code and kind are stable; the message text can change. | [Config](../config.md) |
 | Read an exact decimal (money, rates) with `getString` and convert it yourself. | `getDouble` is approximate. | [Config](../config.md) |
 | Treat a stored `null` as empty, the same as a missing key. | A source has one way to say a value is absent. | [Config](../config.md) |
-| Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, and `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`. Take both from `org.aristonis:diwan-contracts-testing`. | The test kit checks the behavior every source and repository must share. | [Config](../config.md) |
+| Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`, and `ConfigFileContract.verifyAll()` against every `ConfigFile`. Take them from `org.aristonis:diwan-contracts-testing`. | The test kit checks the behavior every source, repository and config file must share. | [Config](../config.md) |
 | Run `MessageBagContract.verifyAll()` against every `MessageBag` you write. Its checks are named `bag.*`. | The test kit checks the behavior every bag must share. | [Message bag](../message-bag.md) |
 | Build every `ValidationErrors` implementation immutable. | Callers share the result and must not see it change. | [Validation](../validation.md) |
 | Run `UncompromisedVerifierContract.verifyAll()` against every `UncompromisedVerifier` you write. Its checks are named `verifier.*`. | The test kit checks the behavior every verifier must share, with no network. | [Validation](../validation.md) |
@@ -44,6 +46,9 @@ These are the rules in `ai/AGENTS.md`, each with its reason and the page that ex
 | Call or expect `toArray()` or `toList()` on an `Arrayable`. | The contract has only `toMap()`. "Array" in the name means plain data, not a Java array. | [Arrayable](../arrayable.md) |
 | Put row values or user data in an error's context. | Context is read by logs and callers, so it must hold no personal data. | [Errors](../errors.md) |
 | Put a configuration value in an error's message, context or cause. | A configuration value can be a secret. | [Config](../config.md) |
+| Put a second default for a config value in consuming-package code. | The default lives in the `ConfigFile` only. | [Config](../config.md) |
+| Call `env.require()` in a `ConfigFile`. | A correct `ConfigFile` never throws on an empty env; a required key fails in the consuming package's `from()`. | [Config](../config.md) |
+| Read `env` directly in a consuming package once its `ConfigFile` copy is in use. | The checked copy is the one view of the package's settings. | [Config](../config.md) |
 | Split a list value on commas. | Each indexed child is one element, so `a,b` is one element. | [Config](../config.md) |
 | Rely on a form that is rejected today staying rejected. | The accepted forms of a typed read may grow, never shrink. | [Config](../config.md) |
 | Change or remove a shipped error code except on purpose, as a BREAKING change. Never reuse a removed code. | Callers depend on the code staying the same. Add a new code instead. | [Errors](../errors.md) |

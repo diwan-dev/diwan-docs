@@ -1,15 +1,26 @@
 # Skills
 
-A skill is a folder with one `SKILL.md`. Its frontmatter has a `name` and a `description`. The agent reads the description and loads the skill when the task matches, so the steps do not take space in the context until they are needed.
+A skill is a folder with a `SKILL.md`. Its frontmatter has a `name` and a `description`. The agent reads the description and loads the skill when the task matches, so the steps do not take space in the context until they are needed.
 
 ## The skills
 
 | Skill | Triggers when |
 |---|---|
-| `diwan-contracts-usage` | You add Diwan Contracts, implement `Arrayable` on a class, read an `Arrayable` and convert nested values, read configuration through `ConfigSource` or `ConfigRepository` with typed reads (`getInt`, `getEnum`, `getDuration`, `getStringList`), implement a config source or repository, run the config test kit (`ConfigSourceContract`, `ConfigRepositoryContract`, from `diwan-contracts-testing`), write a `ConfigFile` (the "Write a ConfigFile" section), check its keys with `ConfigValues.copyTree`, limit key depth with `maxKeyDepth()` (`CONFIG_KEY_TOO_DEEP`), test it with `ConfigFileContract`, catch `DiwanException`, read error codes, define a package's error codes, pin a package's shipped error codes with `ErrorCodePin`, write a validation rule (the "Write a rule" section), read other input fields from a rule with `FieldAwareRule` and `FieldValues`, run a `Validator` from a `Factory` (`Factory.make(data, rules)`), handle a throwing rule, add an `after` rule and read its `ValidationErrors` ("Validate and read errors"), test your own `Factory` with the `ValidatorContract` kit, implement or test an `UncompromisedVerifier` (`UncompromisedVerifierContract`), write an input object with `ValidatesWhenResolved`, or use a `MessageBag` and its `MessageBagContract` kit ("Message bag"), implement `Jsonable` or call `toJson()`, write a `JsonEncoder` adapter, catch `DiwanContractsJsonEncodingException`, test with `JsonEncoderContract` or `JsonableContract`, or read a `JSON_*` error code ("JSON" section), or implement `ConsoleKernel`, run a command by name with `call` or `handle`, write the command-line entry that ends with `terminate`, list command names, or test a `ConsoleKernel` with the `KernelContract` kit ("Console" section). |
+| `diwan-contracts-usage` | You are adding Diwan Contracts, or implementing, calling or testing one of its types: `Arrayable`, configuration (`ConfigSource`, `ConfigRepository`, `ConfigFile`), validation (`ValidationRule`, `Validator`, `Factory`), `MessageBag`, JSON (`Jsonable`, `JsonEncoder`), `ConsoleKernel`, or errors (`DiwanException`, a package's error codes, `ErrorCodePin`). |
 | `diwan-contracts-report-issue` | A Diwan Contracts type behaves differently from the docs, or you ask to report a bug. |
 
-Every skill has the same parts: task steps, the real API, a minimal example and a list of pitfalls.
+Every skill has task steps, an example and a list of pitfalls.
+
+`diwan-contracts-usage` is split. `SKILL.md` holds the steps, `Arrayable`, the import table, the full error-code table and the general pitfalls. The agent opens a topic file only when the task needs it:
+
+| File in `references/` | Topic |
+|---|---|
+| `config.md` | `ConfigSource`, `ConfigRepository`, `ConfigFile` and the config test kits. |
+| `validation.md` | Rules, validators, errors, verifiers and their test kits. |
+| `message-bag.md` | `MessageBag` and its test kit. |
+| `json.md` | `Jsonable`, `JsonEncoder`, `JSON_*` codes and the JSON test kits. |
+| `console.md` | `ConsoleKernel` and `KernelContract`. |
+| `errors.md` | `DiwanException`, error kinds, a package's error codes and `ErrorCodePin`. |
 
 The names start with `diwan-contracts-` so they sit beside the skills of other Diwan packages in one skills folder.
 
@@ -25,7 +36,7 @@ cp -r ai/skills/* .claude/skills/
 cp -r ai/skills/* ~/.claude/skills/
 ```
 
-Other agents that support the Agent Skills format have their own skills directory. Copy the same folders there. Keep each folder whole, with its `SKILL.md` inside.
+Other agents that support the Agent Skills format have their own skills directory. Copy the same folders there. Keep each folder whole, with its `SKILL.md` and `references/` inside.
 
 When you upgrade Diwan Contracts, copy the skills again. They are versioned with the code.
 

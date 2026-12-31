@@ -22,8 +22,8 @@ holds the validation package (`ValidationRule`, `TypeRule`, `Failures`, `Validat
 `MessageProvider`, with test kits for message bags (`MessageBagContract`), for verifiers
 (`UncompromisedVerifierContract`) and for validators (`ValidatorContract`). It also holds the JSON
 types `Jsonable` and `JsonEncoder` and the exception `DiwanContractsJsonEncodingException` (all in the `support`
-package), with the test kits `JsonEncoderContract` and `JsonableContract`. It also holds the console package
-(`ConsoleKernel`), with the test kit `KernelContract`.
+package), with the test kits `JsonEncoderContract` and `JsonableContract`. It also holds the
+console package (`ConsoleKernel`), with the test kit `KernelContract`.
 
 ## Entry point
 
@@ -47,26 +47,40 @@ class and must return a new stream on every call.
 `org.aristonis.diwan.contracts.config.ConfigSource` is a read-only source of values addressed by
 dot-separated keys such as `database.connections.main.host`. An implementer writes `get(String)`
 (the stored text, or empty), `keys(String)` (the child names one level below a prefix, in
-natural string order) and `snapshot(String)`; every other method is a default built on `get`, `keys` and `prefix()`. A source built from flat
-keys keeps both a key's value and its child keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
-`getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`, `getDuration` and
-`getStringList`, plus `require` for a text that must exist. `ConfigRepository` is a source that
-can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
+natural string order) and `snapshot(String)`; every other method is a default built on `get`, `keys` and
+`prefix()`.
 `snapshot(prefix)` returns a read-only source over one branch: its keys are relative to the prefix, every
 read acts like the read of the full key on the parent, an error names the full key, `prefix()` is the full
 path of the branch, `maxKeyDepth()` is the parent's and a key counts prefix plus key. The empty prefix gives
 the whole source; a missing, value-only or stored-null prefix gives an empty source; the value of the prefix
 stays on the parent; the values are fixed at the call, so take the snapshot where the values are used. A
 repository snapshot reads one root. Build full keys with `ConfigKeys.join(prefix(), key)` and
-`ConfigKeys.joinPrefix(prefix(), child)`.
-`ConfigKeys` holds the key and prefix checks. A list is stored as indexed children
-(`key.0`, `key.1`, ...). To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
+`ConfigKeys.joinPrefix(prefix(), child)`. A source built from flat keys keeps both a key's value and its child
+keys (`a` and `a.b`); a repository refuses that shape. Typed reads are
+`getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getEnum`, `getDuration` and
+`getStringList`, plus `require` for a text that must exist. `ConfigRepository` is a source that
+can also change at run time (`set`, `setAll`, `prepend`, `push`, `has`, `toMap()`).
+`ConfigKeys` holds the key and prefix checks. A list reads as indexed children
+(`key.0`, `key.1`, ...); a repository stores a list as a `List`, and `toMap()` keeps write order. To test your own source, add the artifact `org.aristonis:diwan-contracts-testing` (package
 `org.aristonis.diwan.contracts.testing.config`) as a test dependency and run
 `new ConfigSourceContract(MySource::new).verifyAll()`. For a repository run
 `new ConfigRepositoryContract(MyRepository::new).verifyAll()` (the repository kit takes a
 supplier of an empty repository). The snapshot checks are named `source.snapshot.*`,
 `source.shape.snapshotKeepsParentValue` and `repository.snapshot.*`. A repository calls `ConfigValues.copyForSet` or
 `ConfigValues.checkElement` before its lock, and `ConfigValues.nativeText` for the text view.
+
+A package that reads config ships one public, non-final `<Package>ConfigFile` class that implements
+`ConfigFile`, in the `config` folder of its package root. `key()` returns the package prefix, one
+plain name such as `database`. `values(ConfigSource env)` builds one nested map of every key with
+its literal default, for example `env.getInt("DB_PORT").orElse(5432)`; no value comes from a
+constant, a limit included. A key with no default is left out. Env names are lookups only, and a
+correct `ConfigFile` never calls `env.require()`. The consuming package checks `key()` against its
+prefix and runs `ConfigValues.copyTree(file.values(env))` once, never reading `env` directly.
+`copyTree` allows depth `ConfigSource.DEFAULT_MAX_KEY_DEPTH` (32), read through `maxKeyDepth()`; a list
+counts one level, and a tree deeper than the limit fails with `CONFIG_KEY_TOO_DEEP`. `copyTree(tree, maxDepth)`
+sets another depth, and a depth outside 3 to 1024 is refused. Apps override a config class by copying it. Test it with
+`new ConfigFileContract(MyConfigFile::new).verifyAll()` (artifact `diwan-contracts-testing`, package `org.aristonis.diwan.contracts.testing.config`), or in
+Kotlin `ConfigFileContract(::MyConfigFile).verifyAll()`.
 
 ## Validation entry point
 
@@ -149,7 +163,7 @@ read-only input map as its value, reports with `fail.fail(attribute, message)` (
 records under `""`), its errors carry its `ruleName()`, and it may also implement `FieldAwareRule`.
 `validated()` keeps the input shape: it returns the present input keys that have a rule of their
 own, plus the parents that hold them, and a list stays a `List`. A parent key ruled alone comes back whole, because its value is what its rule
-checked; when a parent and keys under it both have rules, only the ruled keys under it come back. A present key whose value is null is kept with the value null. The keys come in rule order.
+checked; when a parent and keys under it both have rules, only the ruled keys under it come back. The cast of a type rule on that map or list parent is not in the result; a ruled key under it still holds its own cast. A present key whose value is null is kept with the value null. The keys come in rule order.
 `errors()` returns
 `ValidationErrors` grouped by field in insertion order; `FieldErrors.rule(name)` looks up by
 `ruleName()`. Each `ValidationError` gives `field()`, `input()` (the raw value, `null` when
@@ -159,13 +173,15 @@ read-only, in the rule's order) and `ruleKey()` (the rule key as written: `tags.
 
 `validate()` throws `DiwanContractsValidationFailedException` on failure (code `VALIDATION_FAILED`,
 kind `DATA`, context `fieldCount` and `errorCount`). Catch that class, or the abstract base
-`DiwanContractsValidationException` to cover all five validation errors, and classify by the class
+`DiwanContractsValidationException` to cover all six validation error classes, and classify by the class
 or by `errorCode()`: `DiwanContractsValidationAlreadyRunException` (`VALIDATION_ALREADY_RUN`, kind
 `USAGE`), `DiwanContractsValidationRunInProgressException` (`VALIDATION_RUN_IN_PROGRESS`, kind
-`USAGE`), `DiwanContractsValidationTypeRuleDuplicateException` (`VALIDATION_TYPE_RULE_DUPLICATE`, kind `USAGE`), `DiwanContractsValidationRuleMisplacedException` (`VALIDATION_RULE_MISPLACED`, kind `USAGE`, context `rule`: a path with more stars than the rule key, or a rule that works on a field given to `after`) and `DiwanContractsValidationVerifierUnavailableException`
-(`VALIDATION_VERIFIER_UNAVAILABLE`, kind `TRANSIENT`, no cause). Only the failed exception has
-`errors()`: a frozen copy, with a constant message.
-`ValidatesWhenResolved.validateResolved()` returns on a pass and throws
+`USAGE`), `DiwanContractsValidationTypeRuleDuplicateException` (`VALIDATION_TYPE_RULE_DUPLICATE`, kind
+`USAGE`), `DiwanContractsValidationRuleMisplacedException` (`VALIDATION_RULE_MISPLACED`, kind `USAGE`,
+context `rule`: a path with more stars than the rule key, or a rule that works on a field given to
+`after`) and `DiwanContractsValidationVerifierUnavailableException` (`VALIDATION_VERIFIER_UNAVAILABLE`,
+kind `TRANSIENT`, no cause). Only the failed exception has `errors()`: a frozen copy, with a constant
+message. `ValidatesWhenResolved.validateResolved()` returns on a pass and throws
 `DiwanContractsValidationFailedException`.
 
 `UncompromisedVerifier.verify(CharSequence value, int threshold)` returns `true` when the value
@@ -177,32 +193,57 @@ negative threshold is an `IllegalArgumentException`.
 wildcard and nothing else (a key equal to the pattern text has no special rank; use `get(key)` for
 one exact key); `DiwanContractsMessageBagException` is the abstract base of the bag error; its one case is
 `DiwanContractsMessageEmptyException` with the code `MESSAGE_EMPTY` (kind `USAGE`, context key `key`). To test your own bag, add
-`org.aristonis:diwan-contracts-testing` as a test dependency and run
-`new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks in `BagAddChecks`,
-`BagMergeChecks`, `BagReadChecks`, `BagOrderChecks`, `BagMatchingChecks` and `BagSafetyChecks`.
+`org.aristonis:diwan-contracts-testing` (package `org.aristonis.diwan.contracts.testing.support`) as a test dependency and run
+`new MessageBagContract(MyBag::new).verifyAll()`. The kit groups its checks by name prefix, such as
+`bag.add.` and `bag.merge.`.
 
-To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 123
+To test your own `Factory`, run `new ValidatorContract(MyFactory::new).verifyAll()`. It runs 127
 checks, named `validator.<group>.<name>`, grouped in `ValidatorRunChecks`,
 `ValidatorRegisterChecks`, `ValidatorReportChecks`, `ValidatorInputChecks`,
 `ValidatorPathChecks`, `ValidatorContentChecks`, `ValidatorResultChecks`,
 `ValidatorTypeChecks`, `ValidatorFieldStopChecks`, `ValidatorRunStopChecks`,
-`ValidatorCastChecks` and `ValidatorFieldChecks`.
+`ValidatorCastChecks`, `ValidatorCastPathChecks` and `ValidatorFieldChecks`.
 
 To test your own `UncompromisedVerifier`, run
 `new UncompromisedVerifierContract(source -> new MyVerifier(source)).verifyAll()`. The kit passes
 each check a `VerifierSource` (`timesSeen(CharSequence)`) that your verifier must ask for the
 count; it also throws `VerifierSource.Unreachable` and `VerifierSource.ErrorAnswer`, and your
-verifier must turn each into `DiwanContractsValidationVerifierUnavailableException` with no cause. Check
+verifier must turn each into `new DiwanContractsValidationVerifierUnavailableException()` with no cause. Check
 names are `verifier.<group>.<rule>`.
 
 To test your own `ConsoleKernel`, run `new KernelContract(fixture -> buildKernelFrom(fixture)).verifyAll()`.
-The kit runs 60 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 59 of them and leaves out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole process; run that check on its own, from `checks()`. The factory gets a `KernelFixture` with the kit commands, their aliases, the default command and two lifecycle steps. Each check builds its own kernels from the factory, a new kernel on every call, and a check may call the factory more than once. The factory must not bootstrap the kernel or run a command before it returns. Register only the commands and aliases of the fixture, and turn off the commands your kernel brings itself, such as `list` and `help`: the kit expects `commandNames()` to hold exactly the registered names. `KitCommand.run` declares `throws Exception`; adapt it for a client interface that does not declare it by rethrowing a `RuntimeException` or an `Error` as it is and wrapping a checked `Exception`. Wire the bootstrap step as `fixture::bootstrapStep`, never `fixture.bootstrapStep()`.
+The kit runs 60 checks, named `kernel.<group>.<rule>`. `verifyAll()` runs 59 of them and leaves out `kernel.locale.turkishLookup`, which sets the JVM default locale for the whole
+process; run that check on its own, from `checks()`. The factory gets a `KernelFixture` with the
+kit commands, their aliases, the default command and two lifecycle steps. Each check builds its
+own kernels from the factory, a new kernel on every call, and a check may call the factory more
+than once. The factory must not bootstrap the kernel or run a command before it returns.
+Register only the commands and aliases of the fixture, and turn off the commands your kernel brings
+itself, such as `list` and `help`: the kit expects `commandNames()` to hold exactly the registered
+names.
+`KitCommand.run` declares `throws Exception`; adapt it for a client interface that does not
+declare it by rethrowing a `RuntimeException` or an `Error` as it is and wrapping a checked
+`Exception`. Wire the bootstrap step as `fixture::bootstrapStep`, never `fixture.bootstrapStep()`.
 
 Field paths and bag keys are not sanitized. The `toString` of every error and result type prints
 counts only, never a field name, key or value. Do not log or serialize `errors()`: `input()`
 always returns the raw value, and masking sensitive input is the application's job. Encode field
 paths and bag keys before logging them. `DiwanContractsValidationFailedException` keeps its errors transient (empty
 after deserialization); never deserialize untrusted data into it.
+
+## JSON entry point
+
+`Jsonable` declares `toJson()`, which returns one compact RFC 8259 value and never `null`, and a
+default `toJson(JsonEncoder)` that returns `toJson()`.
+
+`JsonEncoder` has `encode(value)` (compact) and `encodePretty(value)` (indented). It refuses types
+outside its value model and nesting deeper than `maxDepth()`
+(default `JsonEncoder.DEFAULT_MAX_DEPTH`, 512 levels).
+
+`DiwanContractsJsonEncodingException` subclasses carry the code of each refusal: `JSON_UNSUPPORTED_TYPE`,
+`JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`, `JSON_TOO_DEEP` or `JSON_INVALID_TEXT`. Its message never
+holds a value.
+
+The kits `JsonEncoderContract` and `JsonableContract` test your own implementations.
 
 ## Console entry point
 
@@ -213,11 +254,14 @@ one writer are default methods that pass it as both; an override keeps that resu
 both writers: its result goes to `output`, warnings and errors go to `errors`, and so does the
 failure line of `handle`. Flush both, close and store neither. Lookup is exact and
 case-sensitive. An unknown
-command makes `call` throw a `DiwanException` of kind `USAGE` and makes `handle` return status 1; the
-contract names no code for it, so the implementing package owns it. The entry code calls `handle`,
-then `terminate(arguments, status)` in a `finally` block, then exits with the status; start the status
-at 1 so an `Error` still gives `terminate` a status. `call` is not followed by `terminate`. The
-nested-call limit is read through `maxCallDepth()`, never the constant `DEFAULT_MAX_CALL_DEPTH`.
+command makes `call` throw a `DiwanException` of kind `USAGE` and makes `handle` return status 1;
+its code and message belong to the implementing package, and no error text holds an argument
+after the command word. On `InterruptedException` the kernel sets the thread's interrupt flag again before it
+reports. The entry code calls `handle`, then calls `terminate(arguments, status)` in a `finally`
+block; then it exits with the status, or, after an `Error`, lets it go on after `terminate`. Start
+the status at 1 so an `Error` still gives `terminate` a status. `call` is not followed by
+`terminate`. The nested-call limit is read through `maxCallDepth()`, never the constant
+`DEFAULT_MAX_CALL_DEPTH`.
 
 ## Rules
 
@@ -232,10 +276,13 @@ Always:
 - Build the map with a `LinkedHashMap` (wrapped read-only if needed) when a value can be `null`.
   `Map.of` and `Map.copyOf` reject `null` values.
 - Catch `DiwanException` for a Diwan error, not `RuntimeException`.
-- Call `ConfigKeys.requireKey` or `ConfigKeys.requirePrefix` first inside `get`, `keys` and `snapshot` of a
-  `ConfigSource`, on the full key or prefix from `ConfigKeys.join` or `joinPrefix`, so a bad key is one
-  error everywhere and the error names the full key.
+- Call `ConfigKeys.requireKey(full, maxKeyDepth())` or `ConfigKeys.requirePrefix(full, maxKeyDepth())`
+  first inside `get`, `keys` and `snapshot` of a `ConfigSource`, on the full key or prefix from
+  `ConfigKeys.join` or `joinPrefix`, so a bad key is one error everywhere and the error names the full
+  key. The one-argument forms apply 32 segments.
 - Take `snapshot(prefix)` where its values are used; it never shows a later change.
+- Give a snapshot the full path of its branch as `prefix()`, and an empty source for a missing,
+  value-only or stored-null prefix.
 - Read config through the named getters. From Kotlin call `getInt`, never
   `get(key, Int::class.java)`.
 - Override `getStringList` in a source that can change, also one that wraps a repository, so one
@@ -246,7 +293,7 @@ Always:
 - Read an exact decimal (money, rates) with `getString` and convert it yourself. `getDouble` is
   approximate.
 - Treat a stored `null` as empty, the same as a missing key.
-- Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, and `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`.
+- Run `ConfigSourceContract.verifyAll()` against every `ConfigSource` you write, `ConfigRepositoryContract.verifyAll()` against every `ConfigRepository`, and `ConfigFileContract.verifyAll()` against every `ConfigFile` you write.
 - Run `MessageBagContract.verifyAll()` against every `MessageBag` you write.
 - Run `ValidatorContract.verifyAll()` against every `Factory` you write.
 - Forward `implicit()`, `allowsNull()`, `stopsOnFailure()` and `validateMissing` in a rule that wraps another rule.
@@ -276,6 +323,9 @@ Never:
 - Call a result method from inside a rule. It throws `VALIDATION_RUN_IN_PROGRESS`.
 - Keep a `FieldValues` after its call, or call a field-aware rule without the view.
 - Rely on `errors()` of a deserialized `DiwanContractsValidationFailedException`. It is empty after deserialization.
+- Put a second default for a config value in consuming-package code (no `orElse(DEFAULT)` when the package reads the copied map). The default lives in the `ConfigFile` only.
+- Call `env.require()` in a `ConfigFile`; a required key fails in the consuming package's `from()`.
+- Read `env` directly in a consuming package once its `ConfigFile` copy is in use.
 - Return or log `originalMessage()`. It can hold row values or personal data, so use it for local
   debugging only.
 
