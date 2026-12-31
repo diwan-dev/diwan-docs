@@ -60,12 +60,13 @@ A command-line application gives its kernel and the words of `main` to
 
 `ConsoleMain` calls `handle` and then `terminate`. `handle` takes the words of the command line, the
 command name first. It runs that command, flushes both writers and returns the exit status. It never
-closes a writer. It has two forms:
+closes a writer. It has three forms:
 
 | Form | What the run can do |
 |---|---|
 | `handle(words, terminal)` | Write colour and [ask questions](questions.md), as far as the [terminal](terminal.md) allows. |
 | `handle(words, output, errors)` | Write plain text to your two writers. It never asks. |
+| `handle(words, output)` | Write plain text, results and errors, to one writer. It never asks. |
 
 With [an entry of your own](entry-point.md#own-entry), call `terminate` in a `finally` block. A
 writer of your own made with `new PrintWriter(System.out, true)` flushes at each `println`. Without

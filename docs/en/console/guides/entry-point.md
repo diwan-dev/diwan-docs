@@ -54,14 +54,17 @@ question.
 | What happens | The process exits with |
 |---|---|
 | The command returns a status from 0 to 255. | That status. |
-| The command returns another number, cannot be run, or throws an exception. | 1, with one line on the error stream. |
+| The command returns another number. | 1. |
+| The command cannot be run, or throws an exception. | 1, with one line on the error stream. |
 | Ctrl+C or `kill` ends the process. | 130 or 143 on Linux, not the status of the command. |
 | The process is ending already when `exit` is called. | The status of that ending. No command runs. |
 
-When a serious JVM error (an `Error`) ends the command, or your terminal fails, the end steps still
-run, with the status 1. The process then shows the failure and ends with 1, also when threads of your
-application still run. Never call `exit` from a shutdown hook. A failure is shown by the uncaught exception handler of the thread that called
-`exit`, which by default prints it.
+When a serious JVM error (an `Error`) ends the command, or your terminal fails during it, the end
+steps still run, with the status 1. When the terminal fails before that, because it cannot give its
+writers or its colour answers, no start step, command or end step runs. In each case the process
+shows the failure and ends with 1, also when threads of your application still run. The failure is
+shown by the uncaught exception handler of the thread that called `exit`, which by default prints
+it. Never call `exit` from a shutdown hook.
 
 ## Streams { #streams }
 

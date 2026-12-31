@@ -11,37 +11,36 @@ it reads nothing, no environment name either, and uses the defaults.
 | `console.stop_timeout` | `CONSOLE_STOP_TIMEOUT` | whole number, seconds | at least 0 | `30` | How long a [stop](../guides/stopping.md) waits for a command. 0 means no wait. |
 | `console.question_tries` | `CONSOLE_QUESTION_TRIES` | whole number, answers | at least 1 | `3` | How many answers one [question](../guides/questions.md) takes. |
 
-The kernel returns them with `maxCallDepth()`, `stopTimeout()` and `questionTries()`. The defaults
-of the last two are also the constants `CommandKernel.DEFAULT_STOP_TIMEOUT` and
+The kernel returns them with `maxCallDepth()`, `stopTimeout()`, which gives a `Duration`, and
+`questionTries()`. The defaults of the last two are also the constants `CommandKernel.DEFAULT_STOP_TIMEOUT` and
 `CommandKernel.DEFAULT_QUESTION_TRIES`. Other keys are ignored.
 
 ## Give the settings { #give }
 
-There are two ways. The last `config` call wins. The examples use the sources of Diwan Config
-(`org.aristonis:diwan-config`); any `ConfigSource` of Diwan Contracts works.
+There are two ways. The last `config` call wins. Both take a `ConfigSource` of Diwan Contracts. The
+examples use the class `MapSource` from
+[Implement a source](../../contracts/config.md#implement-a-source); copy it into your application.
 
 With the config file of the package and the source of the environment names:
 
 === "Java"
     ```java
-    import org.aristonis.diwan.config.source.MapConfigSource;
     import org.aristonis.diwan.console.CommandKernel;
     import org.aristonis.diwan.console.config.ConsoleConfigFile;
 
     CommandKernel kernel = CommandKernel.builder("shop", "2.4.0")
             .add(prune)
-            .config(new ConsoleConfigFile(), MapConfigSource.system())
+            .config(new ConsoleConfigFile(), new MapSource(System.getenv()))
             .build();
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.config.source.MapConfigSource
     import org.aristonis.diwan.console.CommandKernel
     import org.aristonis.diwan.console.config.ConsoleConfigFile
 
     val kernel = CommandKernel.builder("shop", "2.4.0")
         .add(prune)
-        .config(ConsoleConfigFile(), MapConfigSource.system())
+        .config(ConsoleConfigFile(), MapSource(System.getenv()))
         .build()
     ```
 
@@ -49,11 +48,10 @@ With the configuration that your application already built, which holds the keys
 
 === "Java"
     ```java
-    import org.aristonis.diwan.config.store.MapConfigRepository;
+    import java.util.Map;
+    import org.aristonis.diwan.contracts.config.ConfigSource;
 
-    MapConfigRepository config = MapConfigRepository.of(
-            MapConfigSource.system(),
-            new ConsoleConfigFile());
+    ConfigSource config = new MapSource(Map.of("console.stop_timeout", "5"));
 
     CommandKernel kernel = CommandKernel.builder("shop", "2.4.0")
             .add(prune)
@@ -62,12 +60,7 @@ With the configuration that your application already built, which holds the keys
     ```
 === "Kotlin"
     ```kotlin
-    import org.aristonis.diwan.config.store.MapConfigRepository
-
-    val config = MapConfigRepository.of(
-        MapConfigSource.system(),
-        ConsoleConfigFile()
-    )
+    val config = MapSource(mapOf("console.stop_timeout" to "5"))
 
     val kernel = CommandKernel.builder("shop", "2.4.0")
         .add(prune)

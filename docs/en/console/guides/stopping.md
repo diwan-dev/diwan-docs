@@ -235,7 +235,7 @@ around:
 
 The process waits at most 30 seconds. Set
 [`console.stop_timeout`](../reference/configuration.md) to change it. 0 means no wait.
-`stopTimeout()` of the kernel returns the value.
+`stopTimeout()` of the kernel returns the value as a `Duration`.
 
 ## Do not call System.exit in a command { #system-exit }
 

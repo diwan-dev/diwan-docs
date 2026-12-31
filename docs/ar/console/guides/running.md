@@ -50,12 +50,13 @@
     ConsoleMain.exit(kernel, args)
     ```
 
-‏تستدعي `ConsoleMain` الدالة `handle` ثم `terminate`. تأخذ `handle` كلمات سطر الأوامر، واسم الأمر أولها. تشغّل ذلك الأمر، وتفرّغ (flush) الكاتبين، وتُرجع حالة الخروج. ولا تغلق أي كاتب. ولها صيغتان:
+‏تستدعي `ConsoleMain` الدالة `handle` ثم `terminate`. تأخذ `handle` كلمات سطر الأوامر، واسم الأمر أولها. تشغّل ذلك الأمر، وتفرّغ (flush) الكاتبين، وتُرجع حالة الخروج. ولا تغلق أي كاتب. ولها ثلاث صيغ:
 
 | الصيغة | ما يستطيعه التشغيل |
 |---|---|
 | `handle(words, terminal)` | يكتب الألوان و[يسأل](questions.md)، بقدر ما تسمح [الطرفية](terminal.md). |
 | `handle(words, output, errors)` | يكتب نصًا عاديًا في كاتبيك. ولا يسأل أبدًا. |
+| `handle(words, output)` | يكتب نصًا عاديًا، النتائج والأخطاء، في كاتب واحد. ولا يسأل أبدًا. |
 
 ‏مع [مدخل من صنعك](entry-point.md#own-entry) استدعِ `terminate` في كتلة `finally`. والكاتب الذي تصنعه بـ `new PrintWriter(System.out, true)` يفرّغ عند كل `println`. ودون `true` ينتظر النص حتى ينتهي الأمر، ويضيع عند Ctrl+C.
 

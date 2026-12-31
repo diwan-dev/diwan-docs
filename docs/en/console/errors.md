@@ -167,6 +167,6 @@ not put a secret or a typed value in it.
 
 ## Native Java exceptions
 
-A `null` argument fails with a `NullPointerException`, which carries no code. A `null` default is
-different: it fails with `BAD_DEFINITION`. The full list is in
+A `null` argument fails with a `NullPointerException`, which carries no code. A `null` default of
+an argument or an option is different: it fails with `BAD_DEFINITION`. The full list is in
 [Error codes](reference/error-codes.md#native-java-exceptions).

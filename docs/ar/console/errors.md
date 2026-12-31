@@ -145,4 +145,4 @@
 
 ## استثناءات Java الأصلية { #native-java-exceptions }
 
-‏الوسيط `null` يفشل بـ `NullPointerException`، وهو لا يحمل رمزًا. والقيمة الافتراضية `null` مختلفة: تفشل بـ `BAD_DEFINITION`. القائمة الكاملة في [رموز الأخطاء](reference/error-codes.md#native-java-exceptions).
+‏الوسيط `null` يفشل بـ `NullPointerException`، وهو لا يحمل رمزًا. والقيمة الافتراضية `null` لوسيط أو خيار مختلفة: تفشل بـ `BAD_DEFINITION`. القائمة الكاملة في [رموز الأخطاء](reference/error-codes.md#native-java-exceptions).

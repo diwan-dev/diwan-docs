@@ -200,7 +200,7 @@
 
 ## حد الإيقاف { #limit }
 
-‏تنتظر العملية 30 ثانية على الأكثر. اضبط [`console.stop_timeout`](../reference/configuration.md) لتغييرها. و0 يعني لا انتظار. وتُرجع `stopTimeout()` الخاصة بـ kernel القيمة.
+‏تنتظر العملية 30 ثانية على الأكثر. اضبط [`console.stop_timeout`](../reference/configuration.md) لتغييرها. و0 يعني لا انتظار. وتُرجع `stopTimeout()` الخاصة بـ kernel القيمة بنوع `Duration`.
 
 ## لا تستدعِ System.exit داخل أمر { #system-exit }
 
