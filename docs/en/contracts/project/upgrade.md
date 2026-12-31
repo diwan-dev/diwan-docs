@@ -5,8 +5,9 @@ Start from [Getting started](../getting-started.md).
 
 ## 0.3 to 0.4
 
-`ConfigSource` gains a third method, and five rules of `ConfigRepository` changed. All of them are
-breaking. The rules are on the [Config](../config.md) page.
+`ConfigSource` gains a third method, the config error types changed, the one-argument `ConfigKeys`
+checks limit the key depth, seven rules of `ConfigRepository` changed, and the test kit renamed checks
+and moved its classes. All of them are breaking. The config rules are on the [Config](../config.md) page.
 
 ### ConfigSource gains snapshot
 
@@ -55,6 +56,96 @@ The kit has new checks for it. `ConfigSourceContract` runs the 13 checks `source
 and `repository.snapshot.neverHalfVisible`. A source that returns an always empty snapshot fails them all.
 The full example source is on the [Config](../config.md#implement-a-source) page.
 
+### ConfigException is now DiwanContractsConfigException
+
+`ConfigException` is renamed to `DiwanContractsConfigException`, in the same package, and it is now
+abstract. A `catch` of it still covers all its codes. Change the type name where you use it:
+
+=== "Java"
+    ```java
+    // 0.3
+    catch (ConfigException e) { ... }
+
+    // 0.4
+    catch (DiwanContractsConfigException e) { ... }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    catch (e: ConfigException) { ... }
+
+    // 0.4
+    catch (e: DiwanContractsConfigException) { ... }
+    ```
+
+An exception serialized under the old class name `ConfigException` does not deserialize into the new
+class.
+
+### Each config code has its own class
+
+The static factories of `ConfigException` are removed. Each error code has its own public final class
+in `org.aristonis.diwan.contracts.config.exception`, and a throw site uses `new`. The codes, messages
+and context keys are unchanged.
+
+=== "Java"
+    ```java
+    // 0.3
+    throw ConfigException.keyMissing("database.host");
+
+    // 0.4
+    throw new DiwanContractsConfigKeyMissingException("database.host");
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    throw ConfigException.keyMissing("database.host")
+
+    // 0.4
+    throw DiwanContractsConfigKeyMissingException("database.host")
+    ```
+
+Replace each factory with the constructor of its class, which takes the same arguments:
+
+| 0.3 factory of `ConfigException` | 0.4 class | Constructor arguments |
+|---|---|---|
+| `keyMissing` | `DiwanContractsConfigKeyMissingException` | `String key` |
+| `valueInvalid` | `DiwanContractsConfigValueInvalidException` | `String key, Class<?> type` |
+| `notAList` | `DiwanContractsConfigNotAListException` | `String key` |
+| `setConflict` | `DiwanContractsConfigSetConflictException` | `String key` |
+| `unsupportedType` | `DiwanContractsConfigUnsupportedTypeException` | `Class<?> type` |
+| `unsupportedValue` | `DiwanContractsConfigUnsupportedValueException` | `String key, String valueTypeName` |
+| `keyMalformed` | `DiwanContractsConfigKeyMalformedException` | `String key` |
+| `keysClash` | `DiwanContractsConfigKeysClashException` | `String key, String otherKey` |
+| `enumAmbiguous` | `DiwanContractsConfigEnumAmbiguousException` | `Class<?> type` |
+| `enumUnavailable` | `DiwanContractsConfigEnumUnavailableException` | `Class<?> type` |
+
+### The one-argument ConfigKeys checks limit the depth
+
+`ConfigKeys.requireKey(key)` and `ConfigKeys.requirePrefix(prefix)` now refuse a key or prefix of more
+than 32 segments with `CONFIG_KEY_TOO_DEEP`. To apply another limit, use the two-argument forms and pass
+the limit, normally `maxKeyDepth()`:
+
+=== "Java"
+    ```java
+    // 0.3
+    ConfigKeys.requireKey(key);
+    ConfigKeys.requirePrefix(prefix);
+
+    // 0.4, with the limit of this source
+    ConfigKeys.requireKey(key, maxKeyDepth());
+    ConfigKeys.requirePrefix(prefix, maxKeyDepth());
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    ConfigKeys.requireKey(key)
+    ConfigKeys.requirePrefix(prefix)
+
+    // 0.4, with the limit of this source
+    ConfigKeys.requireKey(key, maxKeyDepth())
+    ConfigKeys.requirePrefix(prefix, maxKeyDepth())
+    ```
+
 ### Set on a key with children replaces the branch
 
 `set` on a key that has children used to fail with `CONFIG_SET_CONFLICT`. It now replaces the whole
@@ -88,6 +179,7 @@ If you relied on the failure to protect a branch, check `has(key)` before you wr
 A key below a stored list used to fail. It now writes by index: `0` to `size-1` replaces an element,
 the index equal to the size appends. A larger index, a negative index, a segment that is not an
 index and a bad form such as `01` still fail with `CONFIG_SET_CONFLICT`.
+A `null`, `List` or `Map` value written by index fails with `CONFIG_UNSUPPORTED_VALUE`.
 
 === "Java"
     ```java
@@ -202,6 +294,55 @@ keys must come in order. To store a whole list, use `set(key, List)`.
     // redis.0.host is refused with CONFIG_UNSUPPORTED_VALUE
     ```
 
+### setAll writes one entry at a time
+
+`setAll` is now the same as calling `set` for each entry in the map's order, all or nothing. Keys that
+skip a list index fail, and index keys out of order make a map, not a list:
+
+=== "Java"
+    ```java
+    // 0.4, on a repository with no key under "w"
+    Map<String, Object> ordered = new LinkedHashMap<>();
+    ordered.put("w.0", "a");
+    ordered.put("w.2", "c");
+    repository.setAll(ordered); // fails with CONFIG_SET_CONFLICT, nothing is stored
+
+    Map<String, Object> reversed = new LinkedHashMap<>();
+    reversed.put("w.1", "b");
+    reversed.put("w.0", "a");
+    repository.setAll(reversed); // "w" is a map with the keys "1" and "0"
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.4, on a repository with no key under "w"
+    repository.setAll(linkedMapOf("w.0" to "a", "w.2" to "c")) // fails with CONFIG_SET_CONFLICT, nothing is stored
+
+    repository.setAll(linkedMapOf("w.1" to "b", "w.0" to "a")) // "w" is a map with the keys "1" and "0"
+    ```
+
+`setAll` is no cheaper way to build a list, and each index write copies the list. To store a whole list,
+call `set(key, List)`.
+
+### prepend and push store an index map as a list
+
+`prepend` and `push` accept a map whose keys are exactly `0` to `n-1`, in any order, as a list, and they
+store the result as a `List`. A repository that kept a map there must now store a `List`.
+
+=== "Java"
+    ```java
+    // 0.4, "w" is a map with the keys "1" and "0"
+    repository.push("w", "c");
+    // 0.3: toMap().get("w") could be a List or a Map
+    // 0.4: toMap().get("w") is a List: ["a", "b", "c"]
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.4, "w" is a map with the keys "1" and "0"
+    repository.push("w", "c")
+    // 0.3: toMap()["w"] could be a List or a Map
+    // 0.4: toMap()["w"] is a List: ["a", "b", "c"]
+    ```
+
 ### Test kit imports
 
 The classes of `diwan-contracts-testing` moved from the one package
@@ -243,6 +384,7 @@ now `toMapKeepsWriteOrder`. A repository that follows the new rules passes them.
 new checks for these rules: `keyBelowListIndexRefused`, `setAllWritesInOrder`,
 `createdNodeShapeFollowsWriteOrder`, `keysStaySorted`, `outOfOrderIndexMapBecomesList` and
 `nonIndexMapNotAList`.
+The check `branchReadsLikeList` now expects a `List` in `toMap()`.
 
 === "Java"
     ```java

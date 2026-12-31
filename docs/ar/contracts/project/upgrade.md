@@ -4,7 +4,7 @@
 
 ## من 0.3 إلى 0.4
 
-تحصل `ConfigSource` على دالة ثالثة، وتغيّرت خمس قواعد في `ConfigRepository`. كلها تغييرات `BREAKING`. القواعد في صفحة [الإعدادات](../config.md).
+تحصل `ConfigSource` على دالة ثالثة، وتغيّرت أنواع أخطاء الإعدادات، وصار لعمق المفتاح حد في فحوص `ConfigKeys` ذات الوسيط الواحد، وتغيّرت سبع قواعد في `ConfigRepository`، وأعادت مجموعة الاختبار تسمية فحوص ونقلت أصنافها. كلها تغييرات `BREAKING`. قواعد الإعدادات في صفحة [الإعدادات](../config.md).
 
 ### `ConfigSource` تحصل على snapshot
 
@@ -45,6 +45,90 @@
 
 ‏في المجموعة فحوص جديدة لها. تشغّل `ConfigSourceContract` الفحوص الثلاثة عشر `source.snapshot.*` والفحص `source.shape.snapshotKeepsParentValue`، وتضيف `ConfigRepositoryContract` الفحصين `repository.snapshot.fixedAtTheCall` و`repository.snapshot.neverHalfVisible`. المصدر الذي يعيد لقطة فارغة دائمًا يفشل فيها كلها. المثال الكامل للمصدر في صفحة [الإعدادات](../config.md#implement-a-source).
 
+### صار `ConfigException` هو `DiwanContractsConfigException`
+
+‏تغيّر اسم `ConfigException` إلى `DiwanContractsConfigException` في الحزمة نفسها، وصار مجرّدًا. `catch` عليه ما زال يغطي كل رموزه. غيّر اسم النوع حيث تستعمله:
+
+=== "Java"
+    ```java
+    // 0.3
+    catch (ConfigException e) { ... }
+
+    // 0.4
+    catch (DiwanContractsConfigException e) { ... }
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    catch (e: ConfigException) { ... }
+
+    // 0.4
+    catch (e: DiwanContractsConfigException) { ... }
+    ```
+
+‏الاستثناء المسلسَل باسم الصنف القديم `ConfigException` لا يُفك تسلسله إلى الصنف الجديد.
+
+### لكل رمز إعدادات صنفه
+
+‏أُزيلت دوال المصنع الساكنة في `ConfigException`. لكل رمز خطأ صنف عام نهائي خاص به في `org.aristonis.diwan.contracts.config.exception`، ومكان الرمي يستعمل `new`. الرموز والرسائل ومفاتيح السياق لم تتغيّر.
+
+=== "Java"
+    ```java
+    // 0.3
+    throw ConfigException.keyMissing("database.host");
+
+    // 0.4
+    throw new DiwanContractsConfigKeyMissingException("database.host");
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    throw ConfigException.keyMissing("database.host")
+
+    // 0.4
+    throw DiwanContractsConfigKeyMissingException("database.host")
+    ```
+
+‏استبدل بكل دالة مصنع بانيَ صنفها، وهو يأخذ الوسائط نفسها:
+
+| دالة المصنع في `ConfigException` (0.3) | الصنف في 0.4 | وسائط الباني |
+|---|---|---|
+| `keyMissing` | `DiwanContractsConfigKeyMissingException` | `String key` |
+| `valueInvalid` | `DiwanContractsConfigValueInvalidException` | `String key, Class<?> type` |
+| `notAList` | `DiwanContractsConfigNotAListException` | `String key` |
+| `setConflict` | `DiwanContractsConfigSetConflictException` | `String key` |
+| `unsupportedType` | `DiwanContractsConfigUnsupportedTypeException` | `Class<?> type` |
+| `unsupportedValue` | `DiwanContractsConfigUnsupportedValueException` | `String key, String valueTypeName` |
+| `keyMalformed` | `DiwanContractsConfigKeyMalformedException` | `String key` |
+| `keysClash` | `DiwanContractsConfigKeysClashException` | `String key, String otherKey` |
+| `enumAmbiguous` | `DiwanContractsConfigEnumAmbiguousException` | `Class<?> type` |
+| `enumUnavailable` | `DiwanContractsConfigEnumUnavailableException` | `Class<?> type` |
+
+### فحوص `ConfigKeys` ذات الوسيط الواحد تحدّ العمق
+
+‏`ConfigKeys.requireKey(key)` و`ConfigKeys.requirePrefix(prefix)` ترفضان الآن مفتاحًا أو بادئة بأكثر من 32 جزءًا بـ `CONFIG_KEY_TOO_DEEP`. لتطبيق حد آخر استعمل الصيغتين ذواتي الوسيطين ومرّر الحد، وهو عادةً `maxKeyDepth()`:
+
+=== "Java"
+    ```java
+    // 0.3
+    ConfigKeys.requireKey(key);
+    ConfigKeys.requirePrefix(prefix);
+
+    // 0.4, with the limit of this source
+    ConfigKeys.requireKey(key, maxKeyDepth());
+    ConfigKeys.requirePrefix(prefix, maxKeyDepth());
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    ConfigKeys.requireKey(key)
+    ConfigKeys.requirePrefix(prefix)
+
+    // 0.4, with the limit of this source
+    ConfigKeys.requireKey(key, maxKeyDepth())
+    ConfigKeys.requirePrefix(prefix, maxKeyDepth())
+    ```
+
 ### `set` على مفتاح له أبناء تستبدل الفرع
 
 كانت `set` على مفتاح له أبناء تفشل بـ `CONFIG_SET_CONFLICT`. الآن تستبدل الفرع كله، بما فيه القائمة. يبقى التعارض فقط تحت قيمة واحدة أو `null` مخزَّنة.
@@ -75,6 +159,7 @@
 ### الكتابة تحت قائمة مخزَّنة تكتب بالفهرس
 
 كان المفتاح تحت قائمة مخزَّنة يفشل. الآن يكتب بالفهرس: من `0` إلى `size-1` يستبدل عنصرًا، والفهرس المساوي للحجم يضيف عنصرًا. الفهرس الأكبر أو السالب أو الجزء الذي ليس فهرسًا أو الصيغة الخاطئة مثل `01` تفشل بـ `CONFIG_SET_CONFLICT` كما كانت.
+القيمة `null` أو `List` أو `Map` المكتوبة بالفهرس تفشل بـ `CONFIG_UNSUPPORTED_VALUE`.
 
 === "Java"
     ```java
@@ -181,25 +266,50 @@
     // redis.0.host is refused with CONFIG_UNSUPPORTED_VALUE
     ```
 
-### إعادة تسمية فحوص الحزمة
+### `setAll` تكتب إدخالًا بعد إدخال
 
-إذا شغّلت فحوص `diwan-contracts-testing` على مستودعك، فقد تغيّرت ثلاثة فحوص مع هذه القواعد: صار `setBelowStoredListConflicts` هو `setBelowStoredListWritesByIndex`، وصار `setOnKeyWithChildrenConflicts` هو `setOnKeyWithChildrenReplacesBranch`، وصار `toMapIsSorted` هو `toMapKeepsWriteOrder`. المستودع الذي يتبع القواعد الجديدة يجتازها. وفي الحزمة أيضًا فحوص جديدة لهذه القواعد: `keyBelowListIndexRefused` و`setAllWritesInOrder` و`createdNodeShapeFollowsWriteOrder` و`keysStaySorted` و`outOfOrderIndexMapBecomesList` و`nonIndexMapNotAList`.
+‏`setAll` صارت مثل استدعاء `set` لكل إدخال بترتيب الـ map، كلها أو لا شيء. المفاتيح التي تتخطّى فهرسًا في قائمة تفشل، ومفاتيح الفهارس خارج الترتيب تصنع map لا قائمة:
 
 === "Java"
     ```java
-    // 0.3
-    checks.stream().filter(c -> c.name().endsWith("toMapIsSorted"));
+    // 0.4, on a repository with no key under "w"
+    Map<String, Object> ordered = new LinkedHashMap<>();
+    ordered.put("w.0", "a");
+    ordered.put("w.2", "c");
+    repository.setAll(ordered); // fails with CONFIG_SET_CONFLICT, nothing is stored
 
-    // 0.4
-    checks.stream().filter(c -> c.name().endsWith("toMapKeepsWriteOrder"));
+    Map<String, Object> reversed = new LinkedHashMap<>();
+    reversed.put("w.1", "b");
+    reversed.put("w.0", "a");
+    repository.setAll(reversed); // "w" is a map with the keys "1" and "0"
     ```
 === "Kotlin"
     ```kotlin
-    // 0.3
-    checks.filter { it.name().endsWith("toMapIsSorted") }
+    // 0.4, on a repository with no key under "w"
+    repository.setAll(linkedMapOf("w.0" to "a", "w.2" to "c")) // fails with CONFIG_SET_CONFLICT, nothing is stored
 
-    // 0.4
-    checks.filter { it.name().endsWith("toMapKeepsWriteOrder") }
+    repository.setAll(linkedMapOf("w.1" to "b", "w.0" to "a")) // "w" is a map with the keys "1" and "0"
+    ```
+
+‏`setAll` ليست طريقة أرخص لبناء قائمة، وكل كتابة بالفهرس تنسخ القائمة. لتخزين قائمة كاملة استدعِ `set(key, List)`.
+
+### `prepend` و`push` تخزّنان map الفهارس قائمةً
+
+‏`prepend` و`push` تقبلان map مفاتيحها من `0` إلى `n-1` بالضبط، بأي ترتيب، على أنها قائمة، وتخزّنان النتيجة `List`. المستودع الذي كان يُبقي map هناك يجب أن يخزّن الآن `List`.
+
+=== "Java"
+    ```java
+    // 0.4, "w" is a map with the keys "1" and "0"
+    repository.push("w", "c");
+    // 0.3: toMap().get("w") could be a List or a Map
+    // 0.4: toMap().get("w") is a List: ["a", "b", "c"]
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.4, "w" is a map with the keys "1" and "0"
+    repository.push("w", "c")
+    // 0.3: toMap()["w"] could be a List or a Map
+    // 0.4: toMap()["w"] is a List: ["a", "b", "c"]
     ```
 
 ### استيراد صفوف مجموعة الاختبار
@@ -230,4 +340,26 @@
 
     // 0.4
     import org.aristonis.diwan.contracts.testing.config.ConfigSourceContract
+    ```
+
+### إعادة تسمية فحوص الحزمة
+
+إذا شغّلت فحوص `diwan-contracts-testing` على مستودعك، فقد تغيّرت ثلاثة فحوص مع هذه القواعد: صار `setBelowStoredListConflicts` هو `setBelowStoredListWritesByIndex`، وصار `setOnKeyWithChildrenConflicts` هو `setOnKeyWithChildrenReplacesBranch`، وصار `toMapIsSorted` هو `toMapKeepsWriteOrder`. المستودع الذي يتبع القواعد الجديدة يجتازها. وفي الحزمة أيضًا فحوص جديدة لهذه القواعد: `keyBelowListIndexRefused` و`setAllWritesInOrder` و`createdNodeShapeFollowsWriteOrder` و`keysStaySorted` و`outOfOrderIndexMapBecomesList` و`nonIndexMapNotAList`.
+الفحص `branchReadsLikeList` يتوقّع الآن `List` في `toMap()`.
+
+=== "Java"
+    ```java
+    // 0.3
+    checks.stream().filter(c -> c.name().endsWith("toMapIsSorted"));
+
+    // 0.4
+    checks.stream().filter(c -> c.name().endsWith("toMapKeepsWriteOrder"));
+    ```
+=== "Kotlin"
+    ```kotlin
+    // 0.3
+    checks.filter { it.name().endsWith("toMapIsSorted") }
+
+    // 0.4
+    checks.filter { it.name().endsWith("toMapKeepsWriteOrder") }
     ```
