@@ -72,8 +72,16 @@ nav:
   - Collections:
       - Home: collections/index.md
       - Getting started: collections/getting-started.md
-      - Lists: collections/lists.md
-      - Custom lists: collections/custom-lists.md
+      - Guides:
+          - Lists: collections/guides/lists.md
+          - Keyed maps: collections/guides/keyed.md
+          - Path helpers: collections/guides/paths.md
+          - Custom lists: collections/guides/custom-lists.md
+          - JSON: collections/guides/json.md
+          - Lazy views: collections/guides/lazy.md
+      - Errors: collections/errors.md
+      - Reference:
+          - Error codes: collections/reference/error-codes.md
       - AI agents:
           - AI agents overview: collections/ai/index.md
           - Agent rules file: collections/ai/agent.md
@@ -81,6 +89,8 @@ nav:
           - Rules: collections/ai/rules.md
           - Feedback: collections/ai/feedback.md
           - Report an issue: collections/ai/report-issue.md
+      - Project:
+          - Upgrade guide: collections/project/upgrade.md
   - Contracts:
       - Home: contracts/index.md
       - Getting started: contracts/getting-started.md
@@ -132,7 +142,15 @@ plugins:
             Collections: "المجموعات (Collections)"
             Contracts: "العقود (Contracts)"
             Lists: "القوائم (Lists)"
+            JSON: "كتابة JSON (JSON)"
+            Keyed maps: "الخرائط المفتاحية (Keyed maps)"
+            Path helpers: "مساعدات المسارات (Path helpers)"
             Custom lists: "قوائم مخصّصة"
+            Lazy views: "العروض الكسولة (Lazy views)"
+            Errors: "الأخطاء"
+            Project: "المشروع"
+            Reference: "المرجع"
+            Error codes: "رموز الأخطاء"
             Getting started: "البدء"
             Guides: "الأدلة"
             Connections and transactions: "الاتصالات والمعاملات"

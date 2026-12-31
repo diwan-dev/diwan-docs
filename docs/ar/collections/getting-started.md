@@ -8,7 +8,7 @@
 
     ```kotlin
     dependencies {
-        implementation("org.aristonis:diwan-collections:0.1.0")
+        implementation("org.aristonis:diwan-collections:0.2.0")
     }
     ```
 
@@ -16,7 +16,7 @@
 
     ```groovy
     dependencies {
-        implementation 'org.aristonis:diwan-collections:0.1.0'
+        implementation 'org.aristonis:diwan-collections:0.2.0'
     }
     ```
 
@@ -26,11 +26,11 @@
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-collections</artifactId>
-      <version>0.1.0</version>
+      <version>0.2.0</version>
     </dependency>
     ```
 
-لا تعتمد الحزمة على أي مكتبة وقت التشغيل. تجلبها Diwan Database معها، فلا تضيفها بنفسك إلا حين يستعملها كودك دون Diwan Database.
+تعتمد الحزمة على `diwan-contracts` فقط، ويجلبها Gradle وMaven معها. تجلبها Diwan Database معها، فلا تضيفها بنفسك إلا حين يستعملها كودك دون Diwan Database.
 
 ## الوحدات (Modules) { #modules }
 
@@ -42,7 +42,7 @@ module com.example.app {
 }
 ```
 
-تصدّر الوحدة حزمة واحدة هي `org.aristonis.diwan.collection`. وعلى مسار الأصناف (class path) لا يلزم شيء آخر.
+تصدّر الوحدة خمس حزم: `org.aristonis.diwan.collection` (الأنواع الأساسية والاستثناء الجذر)، و`org.aristonis.diwan.collection.exception` (الأخطاء المحدّدة)، و`org.aristonis.diwan.collection.list` (الصنف الأساس للقوائم و`Partition`)، و`org.aristonis.diwan.collection.path` (أداة `Arr`)، و`org.aristonis.diwan.collection.json` (مُرمِّز JSON الصارم). وعلى مسار الأصناف (class path) لا يلزم شيء آخر.
 
 ## المتطلبات { #requirements }
 
@@ -53,4 +53,4 @@ module com.example.app {
 
 ## الخطوات التالية { #next-steps }
 
-- [القوائم](lists.md): أنشئ قائمة للقراءة فقط، وحوّلها، وابحث عن عناصر فيها.
+- [القوائم](guides/lists.md): أنشئ قائمة للقراءة فقط، وحوّلها، وابحث عن عناصر فيها.

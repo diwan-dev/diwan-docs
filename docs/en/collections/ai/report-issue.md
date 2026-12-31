@@ -8,7 +8,7 @@ A security problem is not filed as a public issue, a public discussion or a pull
 
 ## Before you file
 
-1. Check the [Lists](../lists.md) guide. Some behavior that looks wrong is a documented rule, such as a read-only list that throws `UnsupportedOperationException`, or `sole` that throws when more than one item matches.
+1. Check the [Lists](../guides/lists.md) guide. Some behavior that looks wrong is a documented rule, such as a read-only list that throws `UnsupportedOperationException`, or `sole` that throws when more than one item matches.
 2. In Kotlin, check that the call reaches the library and not a standard library function such as `first()`.
 3. Reduce the failure to the smallest code that still fails.
 
