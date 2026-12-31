@@ -18,6 +18,7 @@ command can write colour, ask questions and stop cleanly on Ctrl+C.
 | `CommandRun` | One run: the values of the inputs, the typed words, the two writers, status lines, questions, the stop, calls to other commands and `fail`. |
 | `Argument` and `Option` | The inputs. Each one has a value type made by `Values`. |
 | `CommandKernel` | Holds the commands and runs one by its name. |
+| `AroundStep` | A hook that runs around each command. |
 | `ConsoleMain` | The entry of a command-line application. |
 | `Terminal` | Where a person reads and types. |
 
@@ -100,7 +101,7 @@ module is `org.aristonis.diwan.console`; it exports five packages:
 - [Commands](guides/commands.md): names, texts, the body and the exit status.
 - [Input](guides/input.md): arguments, options, value types and how typed words are read.
 - [Entry point](guides/entry-point.md): one line in `main`.
-- [Running commands](guides/running.md): the kernel, exit statuses, start and end steps.
+- [Running commands](guides/running.md): the kernel, exit statuses, start and end steps, hooks around each command.
 - [Output and calls](guides/output.md): the two writers, quiet and verbose, calls between commands.
 - [Terminal](guides/terminal.md): colour, status lines, tables and a terminal of your own.
 - [Questions](guides/questions.md): ask the person who runs the command.
