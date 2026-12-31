@@ -1367,7 +1367,9 @@ for the output format, for example HTML or JSON, before you send it out.
 `validated()` returns only the input keys that are present and have a rule of their own, plus the
 parent maps or lists needed to hold them. A parent key with a rule and no rule under it comes back
 with its whole value, because that value is what the rule checked. When a parent and keys under it
-both have rules, only the ruled keys under it come back. A present key whose value is null is kept with the value null. The keys come in rule order. The result is an unmodifiable nested copy
+both have rules, only the ruled keys under it come back. When the input value at such a parent is a map
+or a list, the cast of a type rule on the parent is not in the result; a ruled key under it still holds its
+own cast. A present key whose value is null is kept with the value null. The keys come in rule order. The result is an unmodifiable nested copy
 that keeps the input shape: a map stays a map, and kept list items stay a List in input order,
 renumbered from 0.
 
@@ -1728,7 +1730,7 @@ Kotest, one test per check:
     })
     ```
 
-The kit has 123 checks. Each name has the shape `validator.<group>.<rule>`.
+The kit has 127 checks. Each name has the shape `validator.<group>.<rule>`.
 
 | Group | What it checks |
 |---|---|

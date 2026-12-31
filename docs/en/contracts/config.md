@@ -127,6 +127,9 @@ In a package these reads live inside its `ConfigFile`, which reads the environme
 literal in `orElse` is the key's one default (see [Config file](#config-file)). Code that reads the
 package's copied map adds no default of its own.
 
+A value that only one connection or store needs is the exception: it may stay text in the map, and the
+typed getters convert it when it is used. A bad value then never stops an application that does not use it.
+
 === "Java"
     ```java
     import java.time.Duration;
@@ -322,6 +325,10 @@ cut.
 
 A stored `null` reads as empty in `get` and in every typed read, never as the text `null`, while
 `has` is `true` for it. A `null` is a value, so setting a key below it is a conflict.
+
+In a tree a repository is built from, a `null` leaf and an empty map mean not set: `has` is `false`
+and a key below can be set. An empty list is a stored empty list. This differs from
+`set(key, null)`, which stores a `null`.
 
 `set` copies a list, so changing the caller's list afterwards changes nothing in the repository.
 `set` on a key that has children replaces the whole branch, a list included. A conflict stays only
@@ -618,8 +625,8 @@ Write one public, non-final class per package and build the whole map inside `va
 - The names you pass to `env` (`DB_PORT`) are lookups. The class reads each one by its exact name.
   They are not config keys, and the typed getters of `ConfigSource` are the only way the class reads
   the environment.
-- A key with no default is left out of the map, which means it is not set. `Map.of` cannot hold
-  `null`, so a class that needs a stored `null` puts it in a `LinkedHashMap`.
+- A key with no default is left out of the map, or put as `null` in a `LinkedHashMap`, because
+  `Map.of` cannot hold `null`.
 - A correct `ConfigFile` never throws on an empty environment. It never calls `env.require()`. A
   required key fails in the package that is built from the file, not in the file itself.
 
@@ -782,18 +789,18 @@ Add it to the test dependencies:
 
 === "Gradle (Kotlin)"
     ```kotlin
-    testImplementation("org.aristonis:diwan-contracts-testing:0.3.0")
+    testImplementation("org.aristonis:diwan-contracts-testing:0.4.0")
     ```
 === "Gradle (Groovy)"
     ```groovy
-    testImplementation 'org.aristonis:diwan-contracts-testing:0.3.0'
+    testImplementation 'org.aristonis:diwan-contracts-testing:0.4.0'
     ```
 === "Maven"
     ```xml
     <dependency>
       <groupId>org.aristonis</groupId>
       <artifactId>diwan-contracts-testing</artifactId>
-      <version>0.3.0</version>
+      <version>0.4.0</version>
       <scope>test</scope>
     </dependency>
     ```
