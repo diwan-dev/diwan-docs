@@ -13,7 +13,7 @@
 
 ## من ملف إعدادات { #from-file }
 
-تقرأ `ValidatorFactory.from(file, env)` أسماء البيئة الخاصة بالملف من `env`. مرّر `MapConfigSource.system()` لبيئة العملية، وهنا تقوم map مقامها:
+تقرأ `ValidatorFactory.from(file, env)` أسماء البيئة الخاصة بالملف من `env`. مرّر `MapConfigSource.environment()` لبيئة العملية، وهنا تقوم map مقامها:
 
 === "Java"
     ```java

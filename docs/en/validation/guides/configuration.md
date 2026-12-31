@@ -19,7 +19,7 @@ Config (`org.aristonis:diwan-config`).
 ## From a config file { #from-file }
 
 `ValidatorFactory.from(file, env)` reads the environment names of the file from `env`. Pass
-`MapConfigSource.system()` for the environment of the process; a map stands for it here:
+`MapConfigSource.environment()` for the environment of the process; a map stands for it here:
 
 === "Java"
     ```java
