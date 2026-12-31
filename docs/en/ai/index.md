@@ -22,6 +22,7 @@ version you use. Nothing in it runs at build time or is needed at run time.
 | Contracts | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) | `diwan-contracts-usage`, `diwan-contracts-report-issue` | [AI agents](../contracts/ai/index.md) |
 | Config | [diwan-config](https://github.com/diwan-dev/diwan-config) | `diwan-config-usage`, `diwan-config-report-issue` | [AI agents](../config/ai/index.md) |
 | Console | [diwan-console](https://github.com/diwan-dev/diwan-console) | `diwan-console-usage`, `diwan-console-report-issue` | [AI agents](../console/ai/index.md) |
+| Validation | [diwan-validation](https://github.com/diwan-dev/diwan-validation) | `diwan-validation-usage`, `diwan-validation-report-issue` | [AI agents](../validation/ai/index.md) |
 
 Skill names never repeat across packages, so the skills of every package can sit in one skills
 folder.

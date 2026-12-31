@@ -13,6 +13,7 @@
 | [Contracts](contracts/index.md) | واجهات مشتركة تطبّقها مكتبات Diwan وتقبلها، ورموز الأخطاء المشتركة بينها. | الإصدار 0.4.0 على Maven Central |
 | [Config](config/index.md) | الإعدادات لتطبيقك: قراءة القيم من المصادر، مع أنواع محددة وتحقق ورموز أخطاء. | الإصدار 0.1.0 على Maven Central |
 | [Console](console/index.md) | أوامر لها مدخلات وخيارات محددة الأنواع، تُعرَّف ككائنات Java عادية. | الإصدار 0.1.0 على Maven Central |
+| [Validation](validation/index.md) | افحص بيانات الإدخال بقواعدك، ومنها الـ maps والقوائم المتداخلة، واقرأ كل فشل. | الإصدار 0.1.0 على Maven Central |
 
 كل حزم Java تستعمل الـ groupId `org.aristonis`، وتحتاج Java 17 أو أحدث، ولا تعتمد وقت التشغيل على أي مكتبة من خارج Diwan.
 

@@ -19,6 +19,7 @@
 | Contracts | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) | `diwan-contracts-usage`، `diwan-contracts-report-issue` | [وكلاء الذكاء الاصطناعي](../contracts/ai/index.md) |
 | Config | [diwan-config](https://github.com/diwan-dev/diwan-config) | `diwan-config-usage`، `diwan-config-report-issue` | [وكلاء الذكاء الاصطناعي](../config/ai/index.md) |
 | Console | [diwan-console](https://github.com/diwan-dev/diwan-console) | `diwan-console-usage`، `diwan-console-report-issue` | [وكلاء الذكاء الاصطناعي](../console/ai/index.md) |
+| Validation | [diwan-validation](https://github.com/diwan-dev/diwan-validation) | `diwan-validation-usage`، `diwan-validation-report-issue` | [وكلاء الذكاء الاصطناعي](../validation/ai/index.md) |
 
 لا يتكرر اسم مهارة بين الحزم، فتستطيع مهارات كل الحزم أن تجتمع في مجلد مهارات واحد.
 

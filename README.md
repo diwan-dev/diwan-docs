@@ -12,6 +12,7 @@ one section per package.
 | Contracts | `docs/<lang>/contracts/` | [diwan-contracts](https://github.com/diwan-dev/diwan-contracts) |
 | Config | `docs/<lang>/config/` | [diwan-config](https://github.com/diwan-dev/diwan-config) |
 | Console | `docs/<lang>/console/` | [diwan-console](https://github.com/diwan-dev/diwan-console) |
+| Validation | `docs/<lang>/validation/` | [diwan-validation](https://github.com/diwan-dev/diwan-validation) |
 
 The pages live under `docs/en` (English) and `docs/ar` (Arabic); `docs/<lang>/index.md` is the
 Diwan home page. They are built with MkDocs and the Material theme. This repo is only the source;

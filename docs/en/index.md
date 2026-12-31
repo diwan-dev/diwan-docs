@@ -16,6 +16,7 @@ through Diwan, and each operation is logged, checked and has a status.
 | [Contracts](contracts/index.md) | Shared interfaces the Diwan libraries implement and accept, and their shared error codes. | 0.4.0 on Maven Central |
 | [Config](config/index.md) | Settings for your app: read values from sources, typed and checked, with error codes. | 0.1.0 on Maven Central |
 | [Console](console/index.md) | Commands with typed arguments and options, defined as plain Java objects. | 0.1.0 on Maven Central |
+| [Validation](validation/index.md) | Check input data against your own rules, nested maps and lists included, and read every failure. | 0.1.0 on Maven Central |
 
 All Java packages use the groupId `org.aristonis`, need Java 17 or later and depend on
 no library outside Diwan at run time.
